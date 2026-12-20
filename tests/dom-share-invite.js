@@ -25,6 +25,8 @@ window.__tokenClaimCalls = 0;
 window.__revokedLinks = [];
 window.__personsNeqCalls = 0;
 window.__refreshCalls = 0;
+window.__mutations = [];
+window.__rpcCalls = [];
 window.__rows = {
   persons: ${mode === "owner" ? `[{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",note:"",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
   shared_persons: ${mode === "viewer" ? `[{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
@@ -43,8 +45,11 @@ window.supabase = { createClient() {
     let inserted = null;
     const b = {
       select(){return b;}, eq(){return b;}, neq(){ if(table==="persons")window.__personsNeqCalls++; return b;}, order(){return b;},
-      range(){return b;}, abortSignal(){return b;}, upsert(){return b;},
-      insert(row){ inserted = row; return b; }, update(){return b;}, delete(){return b;},
+      range(){return b;}, abortSignal(){return b;},
+      upsert(row){ window.__mutations.push({table,op:"upsert",row}); return b; },
+      insert(row){ inserted = row; window.__mutations.push({table,op:"insert",row}); return b; },
+      update(row){ window.__mutations.push({table,op:"update",row}); return b; },
+      delete(){ window.__mutations.push({table,op:"delete"}); return b; },
       maybeSingle(){return Promise.resolve({data:(window.__rows[table]||[])[0]||null,error:null});},
       single(){
         if (inserted) {
@@ -83,6 +88,7 @@ window.supabase = { createClient() {
     },
     from(table){ return builder(table); },
     rpc(name,args){
+      window.__rpcCalls.push({name,args});
       const q = {abortSignal(){return q;}, then(res,rej){
         let result = {data:1,error:null};
         if (name === "claim_person_shares") window.__claimCalls++;
@@ -133,8 +139,10 @@ function openApp(url, mode) {
   o$("authPassword").value = "12345678";
   o$("authForm").dispatchEvent(new ow.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => od.body.textContent.includes("حساباتي"), "owner home");
+  assert.ok(o$("addPersonBtn") && o$("backupBtn"), "owner retains home management");
   od.querySelector("[data-person='p1']").click();
   await waitFor(() => od.body.textContent.includes("مشاركة للمتابعة"), "share section");
+  assert.ok(o$("addExpense") && o$("addCash") && o$("editPerson") && o$("scanBtn") && o$("addCat"), "owner retains person management");
   assert.ok(od.body.textContent.includes("إنشاء رابط دعوة"), "owner sees token invite option");
   assert.ok(od.body.textContent.includes("دعوة ببريد المتابع"), "owner sees email invite option");
   o$("createInviteLink").click();
@@ -161,7 +169,8 @@ function openApp(url, mode) {
   assert.ok(!/amount|balance|token|2500/i.test(link), "no financial data or token in invite link");
   const message = od.querySelector("[data-invite-message]").value;
   assert.ok(message.includes("الحج علي شندي") && message.includes("viewer@example.com") && message.includes(link), "ready message complete");
-  assert.ok(message.includes("بريدك الإلكتروني الشخصي") && message.includes("ليس بريد صاحب الحساب"), "message says viewer own email");
+  assert.ok(message.includes("السلام عليكم") && message.includes("بريدك الإلكتروني الشخصي") && message.includes("للمتابعة فقط دون تعديل") && message.includes("إذا واجهتك أي مشكلة، تواصل معي"), "polite invite message complete");
+  assert.ok(!/2500|جنيه|EGP/.test(message), "no financial data in invite message");
   assert.ok(!message.includes("owner@example.com"), "owner email absent from message");
   od.querySelector("[data-copy-invite='viewer@example.com']").click();
   await waitFor(() => ow.__copied === link, "copy invite link");
@@ -189,6 +198,51 @@ function openApp(url, mode) {
   assert.ok(vd.body.textContent.includes("أسمنت"), "initial shared movement");
   assert.ok(!vd.body.textContent.includes("permission denied for table persons"), "viewer permission denial handled via shared_persons");
   assert.strictEqual(vw.__personsNeqCalls, 0, "viewer never falls back to persons neq query");
+  for (const id of ["addCash","addCat","editPerson","scanBtn","shareForm","createInviteLink"]) {
+    assert.strictEqual(v$(id), null, "viewer has no management control " + id);
+  }
+  assert.strictEqual(vd.querySelector("[data-edit-tx]"), null, "viewer cannot edit transactions");
+  assert.strictEqual(vd.querySelector("[data-del-tx]"), null, "viewer cannot delete transactions");
+  assert.ok(v$("reportsBtn") && v$("csvBtn") && v$("printBtn"), "viewer can open reports/export/print");
+
+  vd.querySelector("[data-cat='c1']").click();
+  await waitFor(() => vd.body.textContent.includes("دفتر حركات البند"), "viewer category page");
+  for (const id of ["editCat","scanCat","bulkAmountsBtn","addExpCat","shareForm","createInviteLink"]) {
+    assert.strictEqual(v$(id), null, "viewer category has no management control " + id);
+  }
+  assert.ok(v$("catQ") && v$("fSort") && v$("catReportsBtn"), "viewer category search/sort/reports");
+  v$("catQ").value = "أسمنت";
+  v$("catQ").dispatchEvent(new vw.Event("input", { bubbles: true }));
+  await waitFor(() => vd.body.textContent.includes("النتائج:") && vd.body.textContent.includes("أسمنت"), "viewer category search");
+  v$("fSort").value = "amount";
+  v$("fSort").dispatchEvent(new vw.Event("change", { bubbles: true }));
+  await waitFor(() => vd.body.textContent.includes("أسمنت"), "viewer sort");
+  vd.querySelector("[data-range='custom']").click();
+  await waitFor(() => v$("fFrom") && v$("fTo"), "viewer custom date range");
+  v$("fFrom").value = "2026-12-20";
+  v$("fFrom").dispatchEvent(new vw.Event("change", { bubbles: true }));
+  v$("fTo").value = "2026-12-20";
+  v$("fTo").dispatchEvent(new vw.Event("change", { bubbles: true }));
+  await waitFor(() => vd.body.textContent.includes("أسمنت"), "viewer date filter");
+
+  v$("catReportsBtn").click();
+  await waitFor(() => vd.body.textContent.includes("التقارير") && vd.body.textContent.includes("متابعة فقط"), "viewer reports");
+  assert.ok(v$("rPrint") && v$("rCsv") && v$("rFrom") && v$("rTo"), "viewer report controls");
+  assert.ok(v$("rBackup") && v$("rRestore"), "viewer can backup/restore own private workspace only");
+  assert.ok(vd.body.textContent.includes("لا تشمل الحسابات التي تتابعها"), "backup excludes followed accounts");
+  assert.ok(vd.body.textContent.includes("نشاط الأشهر الستة الأخيرة"), "viewer report chart");
+
+  vd.querySelector("[data-nav='home']").click();
+  await waitFor(() => vd.body.textContent.includes("حسابات أتابعها") && vd.body.textContent.includes("حساباتي"), "viewer normal home plus followed accounts");
+  assert.ok(v$("addPersonBtn") && v$("backupBtn"), "viewer can use own private workspace normally");
+  vw.__mutations.length = 0;
+  v$("themeBtn").click();
+  v$("numeralsBtn").click();
+  await sleep(50);
+  assert.ok(vw.__mutations.length >= 2 && vw.__mutations.every(m => m.table === "user_settings" && m.op === "upsert"),
+    "viewer settings write only own settings row");
+  vd.querySelector("[data-person='p1']").click();
+  await waitFor(() => vd.body.textContent.includes("دفتر الحركات"), "viewer returns to shared person");
 
   vw.__rows.transactions.push({id:"t2",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:100000,description:"حديد جديد",notes:"",occurred_at:"2026-12-20T13:00:00",seq:2,source:"manual"});
   vw.dispatchEvent(new vw.Event("focus"));

@@ -499,13 +499,13 @@ function inviteTokenLinkFor(baseUrl,token){
 }
 function inviteLinkMessage(accountName,link){
   if(typeof window!=="undefined"&&window.BandI18n&&window.BandI18n.lang==="en")
-    return `Invitation to view account ${accountName} on Band\nOpen the link and register with your personal email, or log in if you already have an account. After confirming your email, you will be able to view this account only, and new activity will appear for you.\n${link}`;
-  return `دعوة لمتابعة حساب ${accountName} على بند Band\nافتح الرابط وسجّل ببريدك الإلكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب. بعد تأكيد البريد ستتمكن من متابعة هذا الحساب فقط، وسيظهر لديك كل جديد.\n${link}`;
+    return `Hello,\nI invite you to view the “${accountName}” account on Band through this link:\n${link}\nRegister with your personal email, or log in if you already have an account, then confirm your email. You will be able to view cash received, expenses, the balance and new activity, for viewing only.\nIf you face any problem, please contact me.`;
+  return `السلام عليكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإلكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
 }
 function inviteMessage(accountName,email,link){
   if(typeof window!=="undefined"&&window.BandI18n&&window.BandI18n.lang==="en")
-    return `Invitation to view account ${accountName} on Band\nOpen the link and register with your personal email: ${email}\nThis is your email, not the account owner's email. After confirming your email, you will be able to view this account only, and new activity will appear for you.\n${link}`;
-  return `دعوة لمتابعة حساب ${accountName} على بند Band\nافتح الرابط وسجّل ببريدك الإلكتروني الشخصي: ${email}\nهذا بريدك أنت، وليس بريد صاحب الحساب. بعد تأكيد البريد ستتمكن من متابعة هذا الحساب فقط، وسيظهر لديك كل جديد.\n${link}`;
+    return `Hello,\nI invite you to view the “${accountName}” account on Band through this link:\n${link}\nRegister with your personal email: ${email}\nOr log in if you already have an account, then confirm your email. You will be able to view cash received, expenses, the balance and new activity, for viewing only.\nIf you face any problem, please contact me.`;
+  return `السلام عليكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإلكتروني الشخصي: ${email}\nأو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
 }
 if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText};}
 
@@ -623,7 +623,7 @@ $("logoutBtn").onclick=async()=>{
 $("langBtn").onclick=()=>{const next=window.BandI18n.lang==="en"?"ar":"en";window.BandI18n.setLang(next);setAuthTab(state.authTab);applyInviteLanding();if(state.user)render();};
 $("themeBtn").onclick=async()=>{state.settings.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme();await saveSettings();};
 $("numeralsBtn").onclick=async()=>{state.settings.numerals=state.settings.numerals==="arab"?"latn":"arab";applyTheme();await saveSettings();if(state.user)render();};
-async function saveSettings(){try{localStorage.setItem("band-theme",state.settings.theme);}catch(e){}
+async function saveSettings(){try{localStorage.setItem("band-theme",state.settings.theme);localStorage.setItem("band-numerals",state.settings.numerals);}catch(e){}
   if(!state.user)return;
   const{error}=await sb.from("user_settings").upsert({owner_user_id:state.user.id,numerals:state.settings.numerals,theme:state.settings.theme,currency:"EGP",decimals:2});
   if(error)toast("لم تُحفظ الإعدادات في الحساب: "+error.message);}
@@ -841,6 +841,8 @@ const isSharedPerson=p=>!!p&&!!state.user&&p.owner_user_id!==state.user.id;
 const ownPersons=()=>state.persons.filter(isOwnPerson);
 const sharedPersons=()=>state.persons.filter(isSharedPerson);
 const ownTxs=()=>state.transactions.filter(t=>state.user&&t.owner_user_id===state.user.id);
+const canManagePerson=p=>isOwnPerson(p);
+const denyReadOnly=()=>{toast("هذا حساب للمتابعة فقط، ولا يمكنك تعديله أو إدارته");return false;};
 
 function isValidView(v){
   if(!v||v.name==="home")return true;
@@ -927,8 +929,8 @@ function personCard(p,shared){
     ${personCats(p.id).length} بند · ${personTxs(p.id).length} حركة</p>
     <span class="open-person-hint">اضغط لفتح الحساب ←</span></button>`;
 }
-function dashboardActivityHtml(){
-  const txs=[...ownTxs()].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
+function dashboardActivityHtml(sourceTxs){
+  const txs=[...(sourceTxs||ownTxs())].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
   if(!txs.length)return "";
   const months=[];const now=new Date();
   for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);
@@ -951,6 +953,7 @@ function dashboardActivityHtml(){
 }
 function renderHome(){
   const mine=ownPersons().filter(p=>!p.is_archived),archived=ownPersons().filter(p=>p.is_archived),following=sharedPersons();
+  document.body.dataset.role="owner";
   const tot=computeTotals(ownTxs());
   $("content").innerHTML=`
     <div class="row spread"><h2>حساباتي</h2>
@@ -985,7 +988,7 @@ document.addEventListener("keydown",e=>{if($("modal").classList.contains("hidden
     if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
     else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
 
-function personModal(person){if(person&&isSharedPerson(person)){toast("هذا حساب للمتابعة فقط، ولا يمكنك تعديله");return;}
+function personModal(person){if(person&&!canManagePerson(person)){denyReadOnly();return;}
   modal(`<h3>${person?"تعديل شخص":"شخص جديد"}</h3><form id="pf">
     <label>الاسم<input id="pName" required value="${esc(person?person.name:"")}"></label>
     <label>ملاحظة<input id="pNote" value="${esc(person?person.note:"")}"></label>
@@ -1106,8 +1109,12 @@ function ledgerHtml(txs,personId,readOnly,emptyText){
 function bindLedger(){
   const more=$("moreLedger");if(more)more.onclick=()=>{state.ledgerLimit+=20;render();};
   document.querySelectorAll("[data-edit-tx]").forEach(b=>b.onclick=()=>{
-    const t=state.transactions.find(x=>x.id===b.dataset.editTx);txModal(t.person_id,t.tx_type,t);});
+    const t=state.transactions.find(x=>x.id===b.dataset.editTx);
+    if(!t||!canManagePerson(personById(t.person_id))){denyReadOnly();return;}
+    txModal(t.person_id,t.tx_type,t);});
   document.querySelectorAll("[data-del-tx]").forEach(b=>b.onclick=async()=>{
+    const t=state.transactions.find(x=>x.id===b.dataset.delTx);
+    if(!t||!canManagePerson(personById(t.person_id))){denyReadOnly();return;}
     if(!confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا."))return;
     const{error}=await sb.from("transactions").delete().eq("id",b.dataset.delTx);
     if(error){toast(error.message);return;}toast("حُذفت");await loadAllKeepView();});
@@ -1149,6 +1156,7 @@ function inviteLinkStatus(link){
   return "صالح حتى "+fmtDate(link.expires_at);
 }
 function shareSectionHtml(p){
+  if(!canManagePerson(p))return "";
   if(!state.shareReady)return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
     <p class="muted small">ميزة المشاركة غير مفعّلة بعد في قاعدة البيانات. شغّل ملف <b>band-share-viewer.sql</b> في Supabase SQL Editor مرة واحدة، ثم حدّث الصفحة.</p></div>`;
   const list=state.shares.filter(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id);
@@ -1195,6 +1203,7 @@ async function copyText(text,okMessage){
   }
 }
 function bindShareSection(p){
+  if(!canManagePerson(p))return;
   const createLink=$("createInviteLink");
   if(createLink)createLink.onclick=async()=>{
     const msg=$("inviteLinkMsg");createLink.disabled=true;if(msg)msg.textContent="جارٍ إنشاء رابط الدعوة…";
@@ -1283,9 +1292,10 @@ function renderPerson(pid){
     <div class="row spread"><h2>دفتر الحركات</h2>
       <div class="row"><button id="csvBtn">تصدير Excel</button>
       <button id="printBtn">كشف للطباعة / PDF</button>
-      ${readOnly?"":`<button id="reportsBtn">التقارير والنسخة الاحتياطية</button>`}</div></div>
+      <button id="reportsBtn">${readOnly?"التقارير":"التقارير والنسخة الاحتياطية"}</button></div></div>
     ${filtersHtml()}
     <div id="ledger">${ledgerHtml(filterTxs(txs),pid,readOnly)}</div>`;
+  $("reportsBtn").onclick=()=>navigate({name:"reports",personId:pid});
   if(readOnly){$("refreshBtn").onclick=()=>loadAllKeepView();}
   else{
     $("editPerson").onclick=()=>personModal(p);
@@ -1293,7 +1303,6 @@ function renderPerson(pid){
     $("addExpense").onclick=()=>txModal(pid,"expense");
     $("addCat").onclick=()=>catModal(pid);
     $("scanBtn").onclick=()=>scanModal(pid,null);
-    $("reportsBtn").onclick=()=>navigate({name:"reports",personId:pid});
     bindShareSection(p);
   }
   document.querySelectorAll("[data-cat]").forEach(el=>{const open=()=>navigate({name:"category",personId:pid,categoryId:el.dataset.cat});
@@ -1322,6 +1331,10 @@ function renderCategory(pid,cid){
       <button class="primary" id="addExpCat">+ مصروف في هذا البند</button>`}</div></div>
     ${readOnly?`<div class="card shared-note">👁 متابعة فقط · <span data-last-refresh>${lastRefreshText()}</span></div>`:""}
     ${kpis(tot,`<div class="kpi gold-top"><div class="muted">إجمالي البند</div><div class="v num">${fmt(total)}</div></div>`)}
+    <div class="row spread"><h2>دفتر حركات البند</h2><div class="row">
+      <button id="catCsvBtn">تصدير Excel</button>
+      <button id="catPrintBtn">كشف للطباعة / PDF</button>
+      <button id="catReportsBtn">${readOnly?"التقارير":"التقارير والنسخة الاحتياطية"}</button></div></div>
     ${filtersHtml(state.categorySearch[cid]||"")}
     <div id="catSearchSummary" class="search-summary" aria-live="polite"></div>
     <div id="ledger"></div>`;
@@ -1341,6 +1354,10 @@ function renderCategory(pid,cid){
     bindLedger();
   };
   bindFilters(()=>renderCategory(pid,cid),updateCategoryLedger,value=>{state.categorySearch[cid]=value;updateCategoryLedger();});
+  const visibleCategoryTxs=()=>filterTxs(txs).filter(t=>txMatchesSearch(t,state.categorySearch[cid]||""));
+  $("catCsvBtn").onclick=()=>exportExcel(pid,visibleCategoryTxs());
+  $("catPrintBtn").onclick=()=>printStatement(pid,visibleCategoryTxs());
+  $("catReportsBtn").onclick=()=>navigate({name:"reports",personId:pid});
   updateCategoryLedger();
   if(searchWasFocused){const input=$("catQ");input.focus();try{input.setSelectionRange(searchSelection[0],searchSelection[1]);}catch{}}
 }
@@ -1348,7 +1365,7 @@ function renderCategory(pid,cid){
 function bulkAmountsModal(pid,cid){
   const p=personById(pid),c=catById(cid);
   if(!p||!c)return;
-  if(isSharedPerson(p)){toast("هذا حساب للمتابعة فقط، ولا يمكنك تعديله");return;}
+  if(!canManagePerson(p)){denyReadOnly();return;}
   const categoryTotal=personTxs(pid).filter(t=>t.tx_type==="expense"&&t.category_id===cid)
     .reduce((sum,t)=>sum+Number(t.amount_minor),0);
   const balance=computeTotals(personTxs(pid)).balance;
@@ -1530,7 +1547,7 @@ function bulkAmountsModal(pid,cid){
   const first=rowsEl.querySelector(".bulk-amount");if(first)first.focus();
 }
 
-function catModal(pid,cat){if(isSharedPerson(personById(pid))){toast("هذا حساب للمتابعة فقط، ولا يمكنك تعديله");return;}
+function catModal(pid,cat){if(!canManagePerson(personById(pid))){denyReadOnly();return;}
   modal(`<h3>${cat?"تعديل بند":"بند جديد"}</h3><form id="cf">
     <label>اسم البند<input id="cName" required value="${esc(cat?cat.name:"")}"></label>
     <div class="row"><button class="primary" type="submit">حفظ</button>
@@ -1549,7 +1566,7 @@ function catModal(pid,cat){if(isSharedPerson(personById(pid))){toast("هذا ح�
     if(error){$("cMsg").textContent=error.message;return;}
     closeModal();replaceView({name:"person",personId:pid});await loadAllKeepView();};
 }
-function txModal(pid,type,tx,pinnedCat){if(isSharedPerson(personById(pid))){toast("هذا حساب للمتابعة فقط، ولا يمكنك تعديله");return;}
+function txModal(pid,type,tx,pinnedCat){if(!canManagePerson(personById(pid))){denyReadOnly();return;}
   const cats=personCats(pid);
   modal(`<h3>${tx?"تعديل حركة":type==="cash_in"?"نقدية مستلمة":"مصروف جديد"} — ${esc(personById(pid).name)}</h3>
   <form id="tf">
@@ -1639,28 +1656,41 @@ function printStatement(pid,txs){
   window.print();
 }
 function renderReports(pid){
-  const tot=computeTotals(ownTxs());
+  const accessible=state.persons;
+  const selected=accessible.find(p=>p.id===pid)||accessible[0]||null;
+  const readOnly=!!selected&&isSharedPerson(selected);
+  const selectedTxs=selected?personTxs(selected.id):[];
+  const tot=computeTotals(selectedTxs);
+  document.body.dataset.role=readOnly?"viewer":"owner";
   $("content").innerHTML=`
-    <h2>التقارير والنسخة الاحتياطية</h2>
+    <div class="row spread"><h2>التقارير والنسخة الاحتياطية</h2>
+      ${readOnly?`<span class="badge-view">👁 متابعة فقط</span>`:""}</div>
+    ${readOnly?`<div class="card shared-note">👁 هذا الحساب للمتابعة فقط · تقارير وبحث وتصفية دون تعديله أو مشاركته. النسخة الاحتياطية والاستعادة أدناه لمساحتك الخاصة فقط ولا تشمل حسابات المتابعة.</div>`:""}
     ${kpis(tot)}
+    ${dashboardActivityHtml(selectedTxs)}
     <div class="grid">
       <div class="card"><h3>كشف حساب للطباعة / PDF</h3>
-        <label>الشخص<select id="rPerson">${ownPersons().map(p=>`<option value="${p.id}" ${p.id===pid?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
+        <label>الشخص<select id="rPerson">${accessible.map(p=>`<option value="${p.id}" ${selected&&p.id===selected.id?"selected":""}>${esc(p.name)}${isSharedPerson(p)?" — متابعة فقط":""}</option>`).join("")}</select></label>
         <label>من تاريخ<input type="date" id="rFrom"></label>
         <label>إلى تاريخ<input type="date" id="rTo"></label>
         <div class="row"><button class="primary" id="rPrint">طباعة / حفظ PDF</button>
         <button id="rCsv">تصدير Excel</button></div></div>
-      <div class="card"><h3>نسخة احتياطية JSON</h3>
+      <div class="card"><h3>نسخة احتياطية JSON لمساحتك الخاصة</h3>
+        <p class="muted small">لا تشمل الحسابات التي تتابعها، ولا تؤثر الاستعادة فيها.</p>
         <div class="row"><button class="primary" id="rBackup">تنزيل نسخة احتياطية</button></div>
         <label>استعادة نسخة<input type="file" id="rRestore" accept=".json,application/json"></label>
         <p class="msg" id="rMsg"></p></div>
     </div>`;
-  const sel=$("rPerson");if(sel&&!sel.options.length){$("rPrint").disabled=true;$("rCsv").disabled=true;}
+  const sel=$("rPerson");
+  if(sel&&!sel.options.length){$("rPrint").disabled=true;$("rCsv").disabled=true;}
   const reportTxs=()=>{let rows=personTxs(sel.value);const from=$("rFrom").value,to=$("rTo").value;
     if(from)rows=rows.filter(t=>localDateInput(new Date(t.occurred_at))>=from);
     if(to)rows=rows.filter(t=>localDateInput(new Date(t.occurred_at))<=to);return rows;};
-  if(sel){$("rPrint").onclick=()=>printStatement(sel.value,reportTxs());
-         $("rCsv").onclick=()=>exportExcel(sel.value,reportTxs());}
+  if(sel){
+    sel.onchange=()=>renderReports(sel.value);
+    $("rPrint").onclick=()=>printStatement(sel.value,reportTxs());
+    $("rCsv").onclick=()=>exportExcel(sel.value,reportTxs());
+  }
   $("rBackup").onclick=()=>exportBackup().catch(e=>toast("لم تُنزّل النسخة الاحتياطية: "+(e.message||e),true));
   $("rRestore").onchange=e=>{if(e.target.files[0])restoreBackup(e.target.files[0]);};
 }
@@ -1691,7 +1721,7 @@ async function exportBackup(){
   toast("تم تنزيل النسخة الاحتياطية");
 }
 async function restoreBackup(file){
-  const msg=$("rMsg");msg.className="msg";
+  const msg=$("rMsg");if(!msg)return;msg.className="msg";
   if(file.size>25*1024*1024){msg.textContent="ملف النسخة أكبر من 25 ميغابايت؛ توقفت الاستعادة.";return;}
   let data;
   try{data=JSON.parse(await file.text());}catch{msg.textContent="هذا الملف ليس JSON صالحًا.";return;}
@@ -1708,7 +1738,7 @@ async function restoreBackup(file){
   const ok=confirm(`ملخص النسخة: ${persons.length} شخص، ${cats.length} بند، ${txs.length} حركة، ${shares.length} دعوة متابعة.`+
     (otherOwner?"\nهذه النسخة من حساب آخر؛ وستُكتب في حسابك الحالي فقط.":"")+
     `\nقبل الاستعادة ستُنزّل نسخة احتياطية من حالتك الحالية تلقائيًا.`+
-    `\nستستبدل الاستعادة بيانات حسابك الحالي بالكامل في عملية واحدة آمنة. ستُلغى مشاركات المتابعة الحالية، وستعود دعوات النسخة v3 معلقة حتى يدخل المتابع ببريده نفسه؛ أما نسخ v1/v2 فلا تحتوي على دعوات، ولذلك يجب دعوة المتابعين من جديد. هل أنت متأكد؟`);
+    `\nستستبدل الاستعادة بيانات مساحتك الخاصة فقط، ولن تؤثر في الحسابات المشتركة معك للمتابعة. ستُلغى مشاركات المتابعة الحالية، وستعود دعوات النسخة v3 معلقة حتى يدخل المتابع ببريده نفسه؛ أما نسخ v1/v2 فلا تحتوي على دعوات، ولذلك يجب دعوة المتابعين من جديد. هل أنت متأكد؟`);
   if(!ok){msg.textContent="أُلغيت الاستعادة، وبقيت بياناتك كما هي.";return;}
   msg.textContent="جارٍ تنزيل نسخة من حالتك الحالية قبل الاستعادة…";
   try{await exportBackup();}catch(e){msg.textContent="تعذر تنزيل نسخة من حالتك الحالية، فتوقفت الاستعادة وبقيت بياناتك كما هي.";return;}
@@ -1887,7 +1917,7 @@ async function recognizeStatementImage(file,onStatus){
   }
   return best;
 }
-function scanModal(pid,pinnedCat){if(isSharedPerson(personById(pid))){toast("المسح الضوئي لصاحب الحساب فقط؛ وأنت في وضع المتابعة فقط");return;}
+function scanModal(pid,pinnedCat){if(!canManagePerson(personById(pid))){toast("المسح الضوئي لصاحب الحساب فقط؛ وأنت في وضع المتابعة فقط");return;}
   const p=personById(pid),cats=personCats(pid);
   modal(`<h3>مسح كشف ضوئيًا — ${esc(p.name)}${pinnedCat&&catById(pinnedCat)?" · بند: "+esc(catById(pinnedCat).name):""}</h3>
     <div class="row">

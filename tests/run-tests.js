@@ -341,7 +341,11 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(parsed.searchParams.get("token"), token);
   assert.ok(!/email|amount|balance|account/.test(link));
   assert.deepStrictEqual(m.parseInviteParams(parsed.search), {type:"link", token});
-  assert.ok(m.inviteLinkMessage("الحج علي", link).includes("بريدك الإلكتروني الشخصي"));
+  const tokenMessage = m.inviteLinkMessage("الحج علي", link);
+  assert.ok(tokenMessage.includes("السلام عليكم") && tokenMessage.includes("المستلم والمصروفات والرصيد") &&
+    tokenMessage.includes("للمتابعة فقط دون تعديل") && tokenMessage.includes("إذا واجهتك أي مشكلة، تواصل معي"));
+  const emailMessage = m.inviteMessage("الحج علي", "viewer@example.com", link);
+  assert.ok(emailMessage.includes("viewer@example.com") && emailMessage.includes("أكّد بريدك"));
   assert.strictEqual(m.formatMoney(123456, "latn", "en"), "1,234.56 EGP");
   const enCsv = m.buildCsvRows([
     {id:"e1",tx_type:"expense",amount_minor:10000,description:"مواد",category_id:"c1",occurred_at:"2026-01-02",seq:1}

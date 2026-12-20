@@ -236,6 +236,12 @@ const EN={
 "استُخدم رابط الدعوة بالفعل؛ اطلب رابطًا جديدًا.":"The invitation link has already been used; request a new link.",
 "هذا رابط دعوة أنشأته أنت؛ أرسله إلى المتابع ليفتحه من حسابه.":"You created this invitation link; send it to the viewer to open from their account.",
 "رابط الدعوة غير صالح؛ اطلب رابطًا جديدًا.":"The invitation link is invalid; request a new link.",
+"التقارير":"Reports","الحسابات المشتركة":"Shared accounts",
+"👁 متابعة فقط · يمكنك التصفح والبحث والتصفية وعرض التقارير دون تعديل أي بيانات.":"👁 View only · You can browse, search, filter and view reports without editing any data.",
+"👁 هذا الحساب للمتابعة فقط · تقارير وبحث وتصفية دون تعديله أو مشاركته. النسخة الاحتياطية والاستعادة أدناه لمساحتك الخاصة فقط ولا تشمل حسابات المتابعة.":"👁 This account is view-only · Reports, search and filtering without editing or sharing it. Backup and restore below apply only to your private workspace and exclude followed accounts.",
+"هذا حساب للمتابعة فقط، ولا يمكنك تعديله أو إدارته":"This is a view-only account; you cannot edit or manage it",
+"دفتر حركات البند":"Category transaction ledger","— متابعة فقط":"— View only",
+"نسخة احتياطية JSON لمساحتك الخاصة":"JSON backup of your private workspace","لا تشمل الحسابات التي تتابعها، ولا تؤثر الاستعادة فيها.":"Followed accounts are excluded, and restore does not affect them.",
 "ج.م":"EGP","جنيه":"EGP"
 };
 const keys=Object.keys(EN).sort((a,b)=>b.length-a.length);
