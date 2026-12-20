@@ -822,7 +822,9 @@ function handleInviteAfterLoad(){
   }
 }
 function sharedRefreshDue(){
-  return !!state.user&&sharedPersons().length>0&&document.visibilityState!=="hidden"&&$("modal").classList.contains("hidden")&&!state.refreshInFlight&&!loadingPromise&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+  const current=state.view&&state.view.personId?personById(state.view.personId):null;
+  const shareEmail=$("shareEmail");
+  return !!state.user&&(sharedPersons().length>0||canManagePerson(current))&&document.visibilityState!=="hidden"&&$("modal").classList.contains("hidden")&&!state.refreshInFlight&&!loadingPromise&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))&&!(shareEmail&&shareEmail.value.trim());
 }
 async function refreshSharedSilently(){
   if(!sharedRefreshDue())return;
@@ -1155,6 +1157,38 @@ function inviteLinkStatus(link){
   if(new Date(link.expires_at)<=new Date())return "منتهي الصلاحية";
   return "صالح حتى "+fmtDate(link.expires_at);
 }
+function accountViewersHtml(p,list,links){
+  const active=list.filter(sh=>sh.status==="active");
+  const pending=list.filter(sh=>sh.status!=="active");
+  const shareRow=(sh,isActive)=>`<div class="share-row" data-account-viewer="${isActive?"active":"pending"}">
+      <div class="row spread">
+        <span dir="ltr">${esc(sh.viewer_email)}</span>
+        <span class="badge-view">${isActive?"يتابع الآن ✓":"دعوة معلقة"}</span>
+      </div>
+      <p class="muted small">${isActive?"لديه وصول للمتابعة فقط":"في انتظار تسجيله ببريده الشخصي"}</p>
+      <div class="row">
+        ${isActive?"":`<button type="button" data-copy-invite="${esc(sh.viewer_email)}">نسخ رابط الدعوة</button>
+        <a class="button-link" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(inviteMessage(p.name,sh.viewer_email,inviteLinkFor(location.href,sh.viewer_email,p.name)))}">إرسال عبر واتساب</a>`}
+        <button class="danger" data-revoke-share="${sh.id}">${isActive?"إلغاء الوصول":"إلغاء الدعوة"}</button>
+      </div></div>`;
+  const linkRow=link=>{
+    const valid=!link.revoked_at&&Number(link.used_count)<Number(link.max_uses)&&new Date(link.expires_at)>new Date();
+    return `<div class="share-row" data-invite-link-status="${link.revoked_at?"revoked":Number(link.used_count)>=Number(link.max_uses)?"used":new Date(link.expires_at)<=new Date()?"expired":"valid"}">
+      <div class="row spread"><span>رابط دعوة</span><span class="badge-view">${esc(inviteLinkStatus(link))}</span></div>
+      <p class="muted small">أُنشئ في ${fmtDate(link.created_at)}${link.last_used_at?` · آخر استخدام ${fmtDate(link.last_used_at)}`:""}</p>
+      ${valid?`<div class="row"><button class="danger" type="button" data-revoke-invite-link="${link.id}">إلغاء الرابط</button></div>`:""}
+    </div>`;
+  };
+  return `<section class="account-viewers" data-account-viewers aria-label="متابعو الحساب">
+    <div class="row spread"><h4>متابعو الحساب</h4><span class="muted small" data-last-refresh>${lastRefreshText()}</span></div>
+    <h5>المتابعون النشطون (${active.length})</h5>
+    ${active.length?active.map(sh=>shareRow(sh,true)).join(""):`<p class="muted small">لا يوجد متابعون نشطون بعد.</p>`}
+    <h5>الدعوات المعلقة (${pending.length})</h5>
+    ${pending.length?pending.map(sh=>shareRow(sh,false)).join(""):`<p class="muted small">لا توجد دعوات معلقة.</p>`}
+    <h5>روابط الدعوة (${links.length})</h5>
+    ${state.inviteLinkReady?(links.length?links.map(linkRow).join(""):`<p class="muted small">لا توجد روابط دعوة بعد.</p>`):`<p class="muted small">روابط الدعوة غير مفعّلة بعد في قاعدة البيانات.</p>`}
+  </section>`;
+}
 function shareSectionHtml(p){
   if(!canManagePerson(p))return "";
   if(!state.shareReady)return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
@@ -1163,14 +1197,11 @@ function shareSectionHtml(p){
   const links=state.inviteLinks.filter(link=>link.person_id===p.id&&link.owner_user_id===state.user.id);
   const ready=state.lastInvite&&state.lastInvite.personId===p.id?state.lastInvite.email:"";
   return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
+    ${accountViewersHtml(p,list,links)}
     <h4>إنشاء رابط دعوة</h4>
     ${state.inviteLinkReady?`<div class="row"><button class="primary" type="button" id="createInviteLink">إنشاء رابط دعوة</button></div>
     <p class="msg" id="inviteLinkMsg"></p>
-    <div id="tokenInviteReady">${inviteTokenReadyHtml(p)}</div>
-    ${links.length?`<div>${links.map(link=>`<div class="share-row"><div class="row spread">
-      <span>رابط دعوة · ${esc(inviteLinkStatus(link))}</span>
-      ${!link.revoked_at&&Number(link.used_count)<Number(link.max_uses)&&new Date(link.expires_at)>new Date()?`<button class="danger" type="button" data-revoke-invite-link="${link.id}">إلغاء الرابط</button>`:""}
-    </div></div>`).join("")}</div>`:""}`
+    <div id="tokenInviteReady">${inviteTokenReadyHtml(p)}</div>`
     :`<p class="muted small">رابط الدعوة غير مفعّل بعد في قاعدة البيانات. شغّل ملف <b>band-invite-links.sql</b> في Supabase SQL Editor مرة واحدة، ثم حدّث الصفحة.</p>`}
     <h4>دعوة ببريد المتابع</h4>
     <form id="shareForm" class="row">
@@ -1179,17 +1210,6 @@ function shareSectionHtml(p){
     </form>
     <p class="msg" id="shareMsg"></p>
     <div id="inviteReady">${ready?inviteReadyHtml(p,ready):""}</div>
-    ${list.length?`<div>${list.map(sh=>`<div class="share-row">
-      <div class="row spread">
-        <span dir="ltr">${esc(sh.viewer_email)}</span>
-        <span class="badge-view">${sh.status==="active"?"يتابع الآن ✓":"في انتظار تسجيله ببريده الشخصي"}</span>
-      </div>
-      <div class="row">
-        <button type="button" data-copy-invite="${esc(sh.viewer_email)}">نسخ رابط الدعوة</button>
-        <a class="button-link" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(inviteMessage(p.name,sh.viewer_email,inviteLinkFor(location.href,sh.viewer_email,p.name)))}">إرسال عبر واتساب</a>
-        <button class="danger" data-revoke-share="${sh.id}">إلغاء المشاركة</button>
-      </div></div>`).join("")}</div>`
-    :`<p class="muted small">لم تشارك هذا الحساب مع أي شخص بعد.</p>`}
   </div>`;
 }
 async function copyText(text,okMessage){

@@ -83,6 +83,9 @@ th{background:var(--brand);color:var(--brand-text)}
 .shared-card{border:2px dashed var(--accent)}
 .shared-note{border:2px dashed var(--accent);margin:12px 0;line-height:1.8}
 .share-row{padding:10px 0;border-bottom:1px solid var(--border)}
+.account-viewers{border:1px solid var(--border);border-radius:14px;padding:4px 14px 10px;margin:12px 0}
+.account-viewers h5{margin:16px 0 4px;font-size:15px}
+.account-viewers .share-row:last-child{border-bottom:0}
 button:disabled{opacity:.55;cursor:wait}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .card-btn{display:block;width:100%;text-align:right;font:inherit}

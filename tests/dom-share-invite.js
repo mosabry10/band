@@ -32,8 +32,17 @@ window.__rows = {
   shared_persons: ${mode === "viewer" ? `[{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
   categories: [{id:"c1",owner_user_id:"owner1",person_id:"p1",name:"المصروفات",color:null,sort_order:0,created_at:"2026-12-20"}],
   transactions: [{id:"t1",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:250000,description:"أسمنت",notes:"",occurred_at:"2026-12-20T12:00:00",seq:1,source:"manual"}],
-  person_shares: [],
-  person_invite_links: [],
+  person_shares: ${mode === "owner" ? `[
+    {id:"s-active",person_id:"p1",owner_user_id:"owner1",viewer_email:"active@example.com",viewer_user_id:"viewer-active",status:"active",created_at:"2026-12-20"},
+    {id:"s-pending",person_id:"p1",owner_user_id:"owner1",viewer_email:"pending@example.com",viewer_user_id:null,status:"pending",created_at:"2026-12-20"},
+    {id:"s-other",person_id:"p2",owner_user_id:"owner1",viewer_email:"other@example.com",viewer_user_id:"viewer-other",status:"active",created_at:"2026-12-20"}
+  ]` : `[]`},
+  person_invite_links: ${mode === "owner" ? `[
+    {id:"link-valid",person_id:"p1",owner_user_id:"owner1",expires_at:"2027-12-27T12:00:00",max_uses:1,used_count:0,revoked_at:null,last_used_at:null,created_at:"2026-12-20"},
+    {id:"link-used",person_id:"p1",owner_user_id:"owner1",expires_at:"2027-12-27T12:00:00",max_uses:1,used_count:1,revoked_at:null,last_used_at:"2026-12-20T13:00:00",created_at:"2026-12-20"},
+    {id:"link-revoked",person_id:"p1",owner_user_id:"owner1",expires_at:"2027-12-27T12:00:00",max_uses:1,used_count:0,revoked_at:"2026-12-20T14:00:00",last_used_at:null,created_at:"2026-12-20"},
+    {id:"link-expired",person_id:"p1",owner_user_id:"owner1",expires_at:"2020-12-20T12:00:00",max_uses:1,used_count:0,revoked_at:null,last_used_at:null,created_at:"2026-12-20"}
+  ]` : `[]`},
   user_settings: [{numerals:"latn",theme:"dark"}]
 };
 window.supabase = { createClient() {
@@ -42,14 +51,14 @@ window.supabase = { createClient() {
     : `{id:"viewer1",email:"viewer@example.com"}`};
   let session = null, cb = null;
   function builder(table) {
-    let inserted = null;
+    let inserted = null, deleteId = null;
     const b = {
-      select(){return b;}, eq(){return b;}, neq(){ if(table==="persons")window.__personsNeqCalls++; return b;}, order(){return b;},
+      select(){return b;}, eq(col,val){ if(col==="id"){deleteId=val; const m=window.__mutations.find(x=>x.table===table&&x.op==="delete"&&x.id==null); if(m)m.id=val;} return b;}, neq(){ if(table==="persons")window.__personsNeqCalls++; return b;}, order(){return b;},
       range(){return b;}, abortSignal(){return b;},
       upsert(row){ window.__mutations.push({table,op:"upsert",row}); return b; },
       insert(row){ inserted = row; window.__mutations.push({table,op:"insert",row}); return b; },
       update(row){ window.__mutations.push({table,op:"update",row}); return b; },
-      delete(){ window.__mutations.push({table,op:"delete"}); return b; },
+      delete(){ window.__mutations.push({table,op:"delete",id:deleteId}); return b; },
       maybeSingle(){return Promise.resolve({data:(window.__rows[table]||[])[0]||null,error:null});},
       single(){
         if (inserted) {
@@ -60,6 +69,9 @@ window.supabase = { createClient() {
         return Promise.resolve({data:(window.__rows[table]||[])[0]||null,error:null});
       },
       then(res,rej){
+        if (deleteId && window.__mutations.some(m=>m.table===table&&m.op==="delete"&&m.id===deleteId)) {
+          window.__rows[table] = (window.__rows[table]||[]).filter(r=>r.id!==deleteId);
+        }
         const denied = ${mode === "viewer" ? "true" : "false"} && table === "persons";
         const result = denied
           ? {data:null,error:{code:"42501",message:"permission denied for table persons"}}
@@ -120,6 +132,7 @@ function openApp(url, mode) {
   const { window } = dom;
   window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener() {} }));
   window.scrollTo = () => {};
+  window.confirm = () => true;
   Object.defineProperty(window.navigator, "clipboard", {
     configurable: true,
     value: { writeText: async text => { window.__copied = text; } }
@@ -145,6 +158,25 @@ function openApp(url, mode) {
   assert.ok(o$("addExpense") && o$("addCash") && o$("editPerson") && o$("scanBtn") && o$("addCat"), "owner retains person management");
   assert.ok(od.body.textContent.includes("إنشاء رابط دعوة"), "owner sees token invite option");
   assert.ok(od.body.textContent.includes("دعوة ببريد المتابع"), "owner sees email invite option");
+  const viewers = od.querySelector("[data-account-viewers]");
+  assert.ok(viewers && viewers.textContent.includes("متابعو الحساب"), "owner sees Account Viewers section");
+  assert.ok(viewers.querySelector("[data-account-viewer='active']").textContent.includes("active@example.com"), "active viewer email listed");
+  assert.ok(viewers.querySelector("[data-account-viewer='pending']").textContent.includes("pending@example.com"), "pending viewer email listed separately");
+  assert.ok(!viewers.textContent.includes("other@example.com"), "viewers of another account are not listed");
+  for (const status of ["valid","used","revoked","expired"]) {
+    assert.ok(viewers.querySelector(`[data-invite-link-status='${status}']`), "invite link status " + status);
+  }
+  assert.ok(!/token_hash|secret-token/.test(viewers.textContent), "invite token is not exposed");
+  assert.ok(viewers.querySelector("[data-revoke-share='s-active']"), "owner can revoke active viewer");
+  ow.__rows.person_shares.find(x=>x.id==="s-pending").status = "active";
+  ow.__rows.person_shares = ow.__rows.person_shares.filter(x=>x.id!=="s-active");
+  ow.dispatchEvent(new ow.Event("focus"));
+  await waitFor(() => {
+    const v = od.querySelector("[data-account-viewers]");
+    return v && v.querySelector("[data-account-viewer='active']")?.textContent.includes("pending@example.com") && !v.textContent.includes("active@example.com");
+  }, "viewers list auto-updates on acceptance and access loss");
+  od.querySelector("[data-revoke-share='s-pending']").click();
+  await waitFor(() => !od.querySelector("[data-account-viewers]").textContent.includes("pending@example.com"), "owner revoke removes viewer from list");
   o$("createInviteLink").click();
   await waitFor(() => od.querySelector("[data-token-invite-ready]"), "token invite ready");
   const tokenLink = od.querySelector("[data-token-invite-link]").value;
@@ -194,6 +226,8 @@ function openApp(url, mode) {
   assert.ok(!vd.body.textContent.includes("حساباتي"), "viewer does not land on owner home");
   assert.strictEqual(v$("addExpense"), null, "viewer cannot add expense");
   assert.strictEqual(v$("shareForm"), null, "viewer cannot share further");
+  assert.strictEqual(vd.querySelector("[data-account-viewers]"), null, "viewer cannot see Account Viewers list");
+  assert.ok(!vd.body.textContent.includes("active@example.com"), "viewer does not see other viewer emails");
   assert.ok(v$("refreshBtn"), "viewer refresh button");
   assert.ok(vd.body.textContent.includes("أسمنت"), "initial shared movement");
   assert.ok(!vd.body.textContent.includes("permission denied for table persons"), "viewer permission denial handled via shared_persons");

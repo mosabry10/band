@@ -216,7 +216,7 @@ const EN={
 "تعذر التحقق من الجلسة الآن:":"Could not verify the session now:",
 "تحقق من الاتصال":"check your connection",
 "— تحقق من الاتصال وسجّل دخولك أو حدّث الصفحة.":"— check your connection and log in or refresh the page.",
-"إنشاء رابط دعوة":"Create invitation link","دعوة ببريد المتابع":"Invite by viewer email",
+"متابعو الحساب":"Account Viewers","المتابعون النشطون":"Active viewers","الدعوات المعلقة":"Pending invitations","روابط الدعوة":"Invitation links","دعوة معلقة":"Pending invitation","لديه وصول للمتابعة فقط":"Has view-only access","إلغاء الوصول":"Revoke access","إلغاء الدعوة":"Revoke invitation","لا يوجد متابعون نشطون بعد.":"No active viewers yet.","لا توجد دعوات معلقة.":"No pending invitations.","لا توجد روابط دعوة بعد.":"No invitation links yet.","روابط الدعوة غير مفعّلة بعد في قاعدة البيانات.":"Invitation links are not enabled in the database yet.","أُنشئ في":"Created on","آخر استخدام":"Last used","إنشاء رابط دعوة":"Create invitation link","دعوة ببريد المتابع":"Invite by viewer email",
 "رابط الدعوة جاهز للإرسال":"Invitation link ready to send",
 "صالح لمدة ٧ أيام ولاستخدام واحد. سيسجل المتابع ببريده الشخصي.":"Valid for 7 days and one use. The viewer will register with their personal email.",
 "رابط دعوة":"Invitation link","أُلغي":"Revoked","استُخدم ✓":"Used ✓","منتهي الصلاحية":"Expired","صالح حتى":"Valid until",
