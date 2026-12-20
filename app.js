@@ -393,23 +393,26 @@ function splitPastedAmounts(text){
 }
 function summarizeBulkAmounts(entries){
   const list=Array.isArray(entries)?entries:[];
-  const items=[],invalidIndexes=[];
+  const items=[],invalidIndexes=[],invalidDateIndexes=[];
   let total=0n;
   list.forEach((entry,index)=>{
     const raw=typeof entry==="string"?entry:(entry&&entry.amount);
     const text=String(raw??"").trim();
     if(!text)return;
     const minor=parseAmountToMinor(text);
-    if(!minor){invalidIndexes.push(index);return;}
+    const date=parseDisplayDate(entry&&entry.date);
+    if(!minor)invalidIndexes.push(index);
+    if(!date)invalidDateIndexes.push(index);
+    if(!minor||!date)return;
     total+=BigInt(minor);
-    items.push({index,amount:text,amountMinor:minor,
+    items.push({index,amount:text,amountMinor:minor,date,
       description:String((entry&&entry.description)||"").trim()});
   });
-  const tooMany=items.length+invalidIndexes.length>MAX_BULK_AMOUNTS;
+  const tooMany=items.length+new Set([...invalidIndexes,...invalidDateIndexes]).size>MAX_BULK_AMOUNTS;
   const totalTooLarge=total>BigInt(MAX_MINOR);
-  return {items,invalidIndexes,count:items.length,
+  return {items,invalidIndexes,invalidDateIndexes,count:items.length,
     totalMinor:totalTooLarge?null:Number(total),tooMany,totalTooLarge,
-    valid:items.length>0&&invalidIndexes.length===0&&!tooMany&&!totalTooLarge};
+    valid:items.length>0&&invalidIndexes.length===0&&invalidDateIndexes.length===0&&!tooMany&&!totalTooLarge};
 }
 function buildBulkExpenseRows({personId,categoryId,date,description,items}={}){
   const shared=String(description||"").trim()||"مصروفات قديمة";
@@ -420,7 +423,7 @@ function buildBulkExpenseRows({personId,categoryId,date,description,items}={}){
     amount_minor:item.amountMinor,
     description:String(item.description||"").trim()||shared,
     notes:"",
-    occurred_at:occurredAtForDate(date),
+    occurred_at:occurredAtForDate(item.date||date),
     source:"manual"
   }));
 }
@@ -1045,7 +1048,7 @@ function bulkAmountsModal(pid,cid){
     <div class="row">
       <button type="button" id="bulkPasteAdd">ضيف المبالغ الملصوقة</button>
     </div>
-    <div class="bulk-head" aria-hidden="true"><span>المبلغ (جنيه)</span><span>وصف اختياري للمبلغ ده</span><span></span></div>
+    <div class="bulk-head" aria-hidden="true"><span>المبلغ (جنيه)</span><span>تاريخ المبلغ</span><span>وصف اختياري للمبلغ ده</span><span></span></div>
     <div id="bulkRows"></div>
     <div class="row" style="margin-top:10px">
       <button type="button" id="bulkAddRow">+ مبلغ تاني</button>
@@ -1059,12 +1062,14 @@ function bulkAmountsModal(pid,cid){
   </form>`);
   let saving=false;
   const rowsEl=$("bulkRows"),previewEl=$("bulkPreview"),msgEl=$("bulkMsg"),saveBtn=$("bulkSave");
-  function rowHtml(amount="",description=""){
+  function rowHtml(amount="",description="",date=$("bulkDate").value){
     return `<div class="bulk-row">
-      <label class="bulk-amount-label"><span class="sr-only">المبلغ</span>
+      <label class="bulk-amount-label"><span class="bulk-field-label">المبلغ (جنيه)</span>
         <input class="bulk-amount" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(amount)}">
         <small class="bulk-parsed muted"></small></label>
-      <label class="bulk-desc-label"><span class="sr-only">وصف اختياري</span>
+      <label class="bulk-date-label"><span class="bulk-field-label">تاريخ المبلغ</span>
+        <input class="bulk-row-date" type="date" required value="${esc(date)}"></label>
+      <label class="bulk-desc-label"><span class="bulk-field-label">وصف اختياري للمبلغ ده</span>
         <input class="bulk-row-desc" autocomplete="off" value="${esc(description)}"></label>
       <button type="button" class="danger bulk-delete" aria-label="حذف الصف" title="حذف الصف">حذف</button>
     </div>`;
@@ -1072,6 +1077,7 @@ function bulkAmountsModal(pid,cid){
   function collect(){
     return [...rowsEl.querySelectorAll(".bulk-row")].map(row=>({
       amount:row.querySelector(".bulk-amount").value,
+      date:row.querySelector(".bulk-row-date").value,
       description:row.querySelector(".bulk-row-desc").value
     }));
   }
@@ -1079,9 +1085,14 @@ function bulkAmountsModal(pid,cid){
     const entries=collect(),summary=summarizeBulkAmounts(entries);
     [...rowsEl.querySelectorAll(".bulk-row")].forEach((row,index)=>{
       const input=row.querySelector(".bulk-amount"),parsed=row.querySelector(".bulk-parsed");
+      const dateInput=row.querySelector(".bulk-row-date");
       const value=input.value.trim(),minor=value?parseAmountToMinor(value):null;
+      const dateInvalid=!!value&&!parseDisplayDate(dateInput.value);
       input.classList.toggle("invalid",!!value&&!minor);
       input.setAttribute("aria-invalid",value&&!minor?"true":"false");
+      dateInput.classList.toggle("invalid",dateInvalid);
+      dateInput.setAttribute("aria-invalid",dateInvalid?"true":"false");
+      row.classList.toggle("invalid-row",(!minor&&!!value)||dateInvalid);
       parsed.textContent=value?(minor?"= "+fmt(minor):"راجع الرقم"):"";
       parsed.classList.toggle("warn",!!value&&!minor);
     });
@@ -1095,6 +1106,7 @@ function bulkAmountsModal(pid,cid){
       <div><span>إجمالي البند بعد الحفظ</span><b class="num">${fmt(categoryAfter)}</b></div>
       <div><span>${balanceLabel}</span><b class="num ${balanceAfter<0?"expense":"income"}">${fmt(Math.abs(balanceAfter))}</b></div>`;
     if(summary.invalidIndexes.length)msgEl.textContent="في مبلغ أو أكتر مش مقروء؛ راجع الصفوف اللي تحتها «راجع الرقم».";
+    else if(summary.invalidDateIndexes.length)msgEl.textContent="في تاريخ مبلغ مش صحيح؛ راجع الصفوف المعلّمة بالأحمر.";
     else if(summary.tooMany)msgEl.textContent="الحد الأقصى "+MAX_BULK_AMOUNTS+" مبلغ في المرة الواحدة.";
     else if(summary.totalTooLarge)msgEl.textContent="مجموع المبالغ أكبر من الحد الآمن؛ قسّمه على مرتين.";
     else if(!saving)msgEl.textContent="";
@@ -1103,15 +1115,17 @@ function bulkAmountsModal(pid,cid){
     return summary;
   }
   function bindRow(row){
-    const amount=row.querySelector(".bulk-amount"),desc=row.querySelector(".bulk-row-desc");
+    const amount=row.querySelector(".bulk-amount"),desc=row.querySelector(".bulk-row-desc"),date=row.querySelector(".bulk-row-date");
     amount.oninput=update;desc.oninput=update;
+    date.oninput=()=>{row.dataset.dateEdited="1";update();};
+    date.onchange=()=>{row.dataset.dateEdited="1";update();};
     row.querySelector(".bulk-delete").onclick=()=>{
       if(saving)return;
       row.remove();
       if(!rowsEl.children.length)addRow();
       update();
     };
-    [amount,desc].forEach(input=>input.onkeydown=e=>{
+    [amount,date,desc].forEach(input=>input.onkeydown=e=>{
       if(e.key!=="Enter")return;
       e.preventDefault();
       if(saving)return;
@@ -1128,9 +1142,9 @@ function bulkAmountsModal(pid,cid){
       update();
     };
   }
-  function addRow(amount="",description=""){
+  function addRow(amount="",description="",date=$("bulkDate").value){
     const wrap=document.createElement("div");
-    wrap.innerHTML=rowHtml(amount,description);
+    wrap.innerHTML=rowHtml(amount,description,date);
     const row=wrap.firstElementChild;
     rowsEl.appendChild(row);
     bindRow(row);
@@ -1138,6 +1152,14 @@ function bulkAmountsModal(pid,cid){
     return row;
   }
   addRow();addRow();addRow();
+  const syncSharedDate=()=>{
+    [...rowsEl.querySelectorAll(".bulk-row")].forEach(row=>{
+      if(row.dataset.dateEdited!=="1")row.querySelector(".bulk-row-date").value=$("bulkDate").value;
+    });
+    update();
+  };
+  $("bulkDate").oninput=syncSharedDate;
+  $("bulkDate").onchange=syncSharedDate;
   $("bulkAddRow").onclick=()=>{
     if(saving)return;
     if(rowsEl.children.length>=MAX_BULK_AMOUNTS){msgEl.textContent="الحد الأقصى "+MAX_BULK_AMOUNTS+" مبلغ في المرة الواحدة.";return;}
@@ -1161,7 +1183,6 @@ function bulkAmountsModal(pid,cid){
     if(saving)return;
     const summary=update();
     if(!summary.valid){msgEl.textContent=msgEl.textContent||"اكتب مبلغًا صحيحًا واحدًا على الأقل قبل الحفظ.";return;}
-    if(!$("bulkDate").value){msgEl.textContent="اختار التاريخ المشترك الأول.";return;}
     saving=true;update();
     saveBtn.textContent="جاري الحفظ…";
     msgEl.className="msg";msgEl.textContent="جاري حفظ الحركات…";

@@ -195,18 +195,25 @@ console.log("ALL_FRONTEND_TESTS_OK");
     m.splitPastedAmounts("1500\n٢٥٠٫٥٠ 1,250, 12,50 + 100;200"),
     ["1500","٢٥٠٫٥٠","1,250","12,50","100","200"]);
   const summary=m.summarizeBulkAmounts([
-    {amount:"1500",description:"أسمنت"},
-    {amount:"٢٥٠٫٥٠",description:""},
-    {amount:"1,250",description:"نقل"},
-    {amount:"",description:""}
+    {amount:"1500",description:"أسمنت",date:"2026-12-01"},
+    {amount:"٢٥٠٫٥٠",description:"",date:"2026-12-02"},
+    {amount:"1,250",description:"نقل",date:"03/12/2026"},
+    {amount:"",description:"",date:""}
   ]);
   assert.strictEqual(summary.valid,true);
   assert.strictEqual(summary.count,3);
   assert.strictEqual(summary.totalMinor,300050);
-  const invalid=m.summarizeBulkAmounts([{amount:"100"},{amount:"abc"},{amount:"0"}]);
+  assert.deepStrictEqual(summary.items.map(x=>x.date),["2026-12-01","2026-12-02","2026-12-03"]);
+  const invalid=m.summarizeBulkAmounts([
+    {amount:"100",date:"2026-12-01"},
+    {amount:"abc",date:"2026-12-01"},
+    {amount:"0",date:"2026-12-01"},
+    {amount:"50",date:"31/02/2026"}
+  ]);
   assert.strictEqual(invalid.valid,false);
   assert.deepStrictEqual(invalid.invalidIndexes,[1,2]);
-  assert.strictEqual(m.summarizeBulkAmounts(Array.from({length:201},()=>({amount:"1"}))).tooMany,true);
+  assert.deepStrictEqual(invalid.invalidDateIndexes,[3]);
+  assert.strictEqual(m.summarizeBulkAmounts(Array.from({length:201},()=>({amount:"1",date:"2026-12-01"}))).tooMany,true);
   const rows=m.buildBulkExpenseRows({
     personId:"p1",categoryId:"c1",date:"2026-12-01",
     description:"مصروفات قديمة",items:summary.items
@@ -215,6 +222,8 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(rows.every(r=>r.person_id==="p1"&&r.category_id==="c1"&&r.tx_type==="expense"&&r.source==="manual"));
   assert.deepStrictEqual(rows.map(r=>r.description),["أسمنت","مصروفات قديمة","نقل"]);
   assert.deepStrictEqual(rows.map(r=>r.amount_minor),[150000,25050,125000]);
+  assert.deepStrictEqual(rows.map(r=>m.localDateInput(new Date(r.occurred_at))),
+    ["2026-12-01","2026-12-02","2026-12-03"]);
   assert.ok(rows.every(r=>new Date(r.occurred_at).getHours()===12));
   const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
   assert.ok(src.includes('id="bulkAmountsBtn"')&&src.includes("جمع مبالغ قديمة"),"category bulk button required");

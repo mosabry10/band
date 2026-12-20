@@ -123,6 +123,11 @@ async function waitFor(fn, label, timeout = 5000) {
   click($("bulkAmountsBtn"));
   await waitFor(() => text().includes("جمع مبالغ قديمة — مواد بناء"), "bulk modal");
 
+  setValue($("bulkDate"), "2026-12-01");
+  assert.deepStrictEqual(
+    Array.from(window.document.querySelectorAll(".bulk-row-date"), el => el.value),
+    ["2026-12-01", "2026-12-01", "2026-12-01"]);
+
   // Paste several amounts at once; preview shows count, sum, category and balance.
   setValue($("bulkPaste"), "1500\n٢٥٠٫٥٠ 1,250");
   click($("bulkPasteAdd"));
@@ -132,6 +137,20 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.ok($("bulkPreview").textContent.includes("5,999.50"), "balance after save");
   assert.strictEqual($("bulkSave").disabled, false);
 
+  let rowDates = window.document.querySelectorAll(".bulk-row-date");
+  setValue(rowDates[0], "2026-11-15");
+  setValue($("bulkDate"), "2026-12-05");
+  rowDates = window.document.querySelectorAll(".bulk-row-date");
+  assert.deepStrictEqual(Array.from(rowDates, el => el.value),
+    ["2026-11-15", "2026-12-05", "2026-12-05"],
+    "shared date changes only rows not edited individually");
+  setValue(rowDates[1], "");
+  assert.strictEqual($("bulkSave").disabled, true, "invalid row date blocks save");
+  assert.ok(rowDates[1].classList.contains("invalid"));
+  assert.ok(text().includes("تاريخ مبلغ مش صحيح"));
+  setValue(rowDates[1], "2026-12-06");
+  assert.strictEqual($("bulkSave").disabled, false, "fixing row date re-enables save");
+
   // Optional per-row description + Enter adds a row; invalid amount blocks save.
   const descs = window.document.querySelectorAll(".bulk-row-desc");
   setValue(descs[0], "أسمنت قديم");
@@ -139,6 +158,7 @@ async function waitFor(fn, label, timeout = 5000) {
   amounts[2].dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   amounts = window.document.querySelectorAll(".bulk-amount");
   assert.strictEqual(amounts.length, 4, "Enter adds a row");
+  assert.strictEqual(window.document.querySelectorAll(".bulk-row-date")[3].value, "2026-12-05");
   setValue(amounts[3], "abc");
   assert.strictEqual($("bulkSave").disabled, true, "invalid amount blocks save");
   assert.ok(text().includes("راجع الرقم"));
@@ -161,6 +181,15 @@ async function waitFor(fn, label, timeout = 5000) {
     r.person_id === "p1" && r.category_id === "c1" && r.tx_type === "expense"));
   assert.strictEqual(window.__bulkInsertCalls[0][0].description, "أسمنت قديم");
   assert.strictEqual(window.__bulkInsertCalls[0][1].description, "مصروفات قديمة");
+  const localDate = iso => {
+    const d = new Date(iso);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" +
+      String(d.getDate()).padStart(2, "0");
+  };
+  assert.deepStrictEqual(
+    Array.from(window.__bulkInsertCalls[0], r => localDate(r.occurred_at)),
+    ["2026-11-15", "2026-12-06", "2026-12-05"],
+    "each bulk expense keeps its own date");
 
   console.log("DOM_BULK_AMOUNTS_OK");
   window.close();

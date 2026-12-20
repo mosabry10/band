@@ -113,11 +113,13 @@ td,.card,.share-row{overflow-wrap:anywhere}
 
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .bulk-shared{display:grid;grid-template-columns:1fr 190px;gap:12px}
-.bulk-head,.bulk-row{display:grid;grid-template-columns:minmax(150px,.8fr) minmax(180px,1.2fr) auto;gap:10px;align-items:start}
+.bulk-head,.bulk-row{display:grid;grid-template-columns:minmax(140px,.8fr) minmax(160px,.8fr) minmax(180px,1.2fr) auto;gap:10px;align-items:start}
 .bulk-head{margin:14px 0 4px;color:var(--muted);font-size:13px;font-weight:700}
 .bulk-row{padding:8px 0;border-bottom:1px solid var(--border)}
-.bulk-row label{margin:0}
-.bulk-row input{margin-top:0}
+.bulk-row.invalid-row{outline:2px solid var(--expense);outline-offset:-2px;border-radius:10px;padding-inline:8px}
+.bulk-row label{margin:0;min-width:0}
+.bulk-field-label{display:none}
+.bulk-row input{margin-top:0;min-width:0}
 .bulk-parsed{display:block;min-height:20px;margin-top:3px}
 .bulk-delete{margin-top:2px}
 input.invalid{border-color:var(--expense);outline:2px solid color-mix(in srgb,var(--expense) 35%,transparent)}
@@ -129,8 +131,10 @@ input.invalid{border-color:var(--expense);outline:2px solid color-mix(in srgb,va
   .bulk-shared{grid-template-columns:1fr}
   .bulk-head{display:none}
   .bulk-row{grid-template-columns:minmax(0,1fr) auto}
+  .bulk-field-label{display:block;margin-bottom:5px;color:var(--muted);font-size:13px;font-weight:700}
   .bulk-amount-label{grid-column:1}
-  .bulk-delete{grid-column:2;grid-row:1}
+  .bulk-delete{grid-column:2;grid-row:1;align-self:end}
+  .bulk-date-label{grid-column:1/-1}
   .bulk-desc-label{grid-column:1/-1}
   .bulk-preview{grid-template-columns:1fr 1fr}
 }
