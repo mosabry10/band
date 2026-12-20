@@ -28,8 +28,8 @@ window.__refreshCalls = 0;
 window.__mutations = [];
 window.__rpcCalls = [];
 window.__rows = {
-  persons: ${mode === "owner" ? `[{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",note:"",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
-  shared_persons: ${mode === "viewer" ? `[{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
+  persons: ${mode === "owner" ? `[{id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",note:"",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
+  shared_persons: ${mode === "viewer" ? `[{id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
   categories: [{id:"c1",owner_user_id:"owner1",person_id:"p1",name:"المصروفات",color:null,sort_order:0,created_at:"2026-12-20"}],
   transactions: [{id:"t1",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:250000,description:"أسمنت",notes:"",occurred_at:"2026-12-20T12:00:00",seq:1,source:"manual"}],
   person_shares: ${mode === "owner" ? `[
@@ -111,7 +111,7 @@ window.supabase = { createClient() {
         }
         if (name === "claim_person_invite_link") {
           window.__tokenClaimCalls++;
-          result = {data:[{person_id:"p1",account_name:"الحج علي شندي"}],error:null};
+          result = {data:[{person_id:"p1",account_name:"شخص تجريبي"}],error:null};
         }
         if (name === "revoke_person_invite_link") {
           window.__revokedLinks.push(args.p_link_id);
@@ -196,11 +196,11 @@ function openApp(url, mode) {
   const parsed = new URL(link);
   assert.strictEqual(parsed.searchParams.get("invite"), "1");
   assert.strictEqual(parsed.searchParams.get("email"), "viewer@example.com");
-  assert.strictEqual(parsed.searchParams.get("account"), "الحج علي شندي");
+  assert.strictEqual(parsed.searchParams.get("account"), "شخص تجريبي");
   assert.ok(!link.includes("owner@example.com"), "owner email absent from invite link");
   assert.ok(!/amount|balance|token|2500/i.test(link), "no financial data or token in invite link");
   const message = od.querySelector("[data-invite-message]").value;
-  assert.ok(message.includes("الحج علي شندي") && message.includes("viewer@example.com") && message.includes(link), "ready message complete");
+  assert.ok(message.includes("شخص تجريبي") && message.includes("viewer@example.com") && message.includes(link), "ready message complete");
   assert.ok(message.includes("السلام عليكم") && message.includes("بريدك الإلكتروني الشخصي") && message.includes("للمتابعة فقط دون تعديل") && message.includes("إذا واجهتك أي مشكلة، تواصل معي"), "polite invite message complete");
   assert.ok(!/2500|جنيه|EGP/.test(message), "no financial data in invite message");
   assert.ok(!message.includes("owner@example.com"), "owner email absent from message");
@@ -222,7 +222,7 @@ function openApp(url, mode) {
   v$("authForm").dispatchEvent(new vw.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => vd.body.textContent.includes("دفتر الحركات") && vd.body.textContent.includes("متابعة فقط"), "viewer lands on shared person");
   assert.ok(vw.__claimCalls > 0, "claim_person_shares called");
-  assert.ok(vd.body.textContent.includes("الحج علي شندي"), "shared account visible");
+  assert.ok(vd.body.textContent.includes("شخص تجريبي"), "shared account visible");
   assert.ok(!vd.body.textContent.includes("حساباتي"), "viewer does not land on owner home");
   assert.strictEqual(v$("addExpense"), null, "viewer cannot add expense");
   assert.strictEqual(v$("shareForm"), null, "viewer cannot share further");
@@ -293,7 +293,7 @@ function openApp(url, mode) {
   assert.ok(td.querySelector("[data-auth-tab='signup']").classList.contains("active"), "token signup tab active");
   t$("authEmail").value = "another@example.com";
   t$("authPassword").value = "12345678";
-  tw.__rows.shared_persons = [{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",is_archived:false,created_at:"2026-12-20"}];
+  tw.__rows.shared_persons = [{id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",is_archived:false,created_at:"2026-12-20"}];
   t$("authForm").dispatchEvent(new tw.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => td.body.textContent.includes("دفتر الحركات") && td.body.textContent.includes("متابعة فقط"), "token viewer lands on shared person");
   assert.ok(tw.__tokenClaimCalls > 0, "claim_person_invite_link called");

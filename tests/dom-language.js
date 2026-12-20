@@ -20,7 +20,7 @@ async function waitFor(fn, label, timeout = 5000) {
 
 const stub = `
 window.__rows = {
-  persons: [{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",note:"",is_archived:false,created_at:"2026-12-20"}],
+  persons: [{id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",note:"",is_archived:false,created_at:"2026-12-20"}],
   shared_persons: [],
   categories: [{id:"c1",owner_user_id:"owner1",person_id:"p1",name:"بند الأجور",color:null,sort_order:0,created_at:"2026-12-20"}],
   transactions: [
@@ -136,7 +136,7 @@ window.supabase = { createClient() {
   assert.ok(document.body.textContent.includes("Invite by viewer email"));
   assert.ok(document.body.textContent.includes("Scan statement"));
   assert.ok(document.body.textContent.includes("Cash received"));
-  assert.ok(document.body.textContent.includes("الحج علي شندي"), "person name preserved");
+  assert.ok(document.body.textContent.includes("شخص تجريبي"), "person name preserved");
   assert.ok(document.body.textContent.includes("بند الأجور"), "category name preserved in English mode");
   assert.ok(document.body.textContent.includes("مصروفات اليوم من السوق"), "transaction description preserved in English mode");
   assert.ok(!document.body.textContent.includes("Expenses Today"), "user description must not be translated");

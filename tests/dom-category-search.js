@@ -11,7 +11,7 @@ window.supabase={createClient(){
   const user={id:"u1",email:"test@example.com"};
   let session=null,cb=null;
   const rows={
-    persons:[{id:"p1",owner_user_id:"u1",name:"الحج علي شندي",note:"",is_archived:false,created_at:"2026-12-20"}],
+    persons:[{id:"p1",owner_user_id:"u1",name:"شخص تجريبي",note:"",is_archived:false,created_at:"2026-12-20"}],
     shared_persons:[],
     categories:[{id:"c1",owner_user_id:"u1",person_id:"p1",name:"المصروفات",color:null,sort_order:0,created_at:"2026-12-20"}],
     transactions:[

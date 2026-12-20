@@ -30,7 +30,7 @@
 19. done — band-audit-fixes-tests.sql لاختبار PostgreSQL/RLS محليًا.
 20. done — تقرير شامل وقائمة ما قبل النشر.
 21. done — شُغّل band-audit-fixes.sql في Supabase الإنتاجي وظهر Success (2026-12-20).
-22. needs manual action — اختبار حسابين حقيقيين ومشاركة الحج علي وصورة كشف حقيقية على الآيفون.
+22. needs manual action — اختبار حسابين حقيقيين ومشاركة شخص تجريبي وصورة كشف حقيقية على الآيفون.
 23. done — نُشر تحديث الواجهة على GitHub Pages بعد تشغيل SQL.
 
 

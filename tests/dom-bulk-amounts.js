@@ -19,7 +19,7 @@ window.supabase = { createClient() {
   const user = { id: "u1", email: "test@example.com" };
   let session = null, cb = null;
   const rows = {
-    persons: [{id:"p1",owner_user_id:"u1",name:"الحج علي شندي",note:"",is_archived:false,created_at:"2026-12-20"}],
+    persons: [{id:"p1",owner_user_id:"u1",name:"شخص تجريبي",note:"",is_archived:false,created_at:"2026-12-20"}],
     shared_persons: [],
     categories: [{id:"c1",owner_user_id:"u1",person_id:"p1",name:"مواد بناء",color:null,sort_order:0,created_at:"2026-12-20"}],
     transactions: [
@@ -118,7 +118,7 @@ async function waitFor(fn, label, timeout = 5000) {
   click(window.document.querySelector("[data-person='p1']"));
   await waitFor(() => text().includes("دفتر الحركات"), "person page");
   click(window.document.querySelector("[data-cat='c1']"));
-  await waitFor(() => text().includes("مواد بناء — الحج علي شندي"), "category page");
+  await waitFor(() => text().includes("مواد بناء — شخص تجريبي"), "category page");
   assert.ok($("bulkAmountsBtn"), "bulk amounts button inside category");
   click($("bulkAmountsBtn"));
   await waitFor(() => text().includes("جمع مبالغ قديمة — مواد بناء"), "bulk modal");

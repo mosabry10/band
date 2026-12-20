@@ -18,7 +18,7 @@ window.supabase = { createClient() {
   const user = { id: "u1", email: "test@example.com" };
   let session = null, cb = null;
   const rows = {
-    persons: [{id:"p1",owner_user_id:"u1",name:"الحج علي شندي",note:"",is_archived:false,created_at:"2026-12-20"}],
+    persons: [{id:"p1",owner_user_id:"u1",name:"شخص تجريبي",note:"",is_archived:false,created_at:"2026-12-20"}],
     shared_persons: [],
     categories: [{id:"c1",owner_user_id:"u1",person_id:"p1",name:"مواد بناء",color:null,sort_order:0,created_at:"2026-12-20"}],
     transactions: [{id:"t1",owner_user_id:"u1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"cash_in",amount_minor:100000,description:"العهدة",notes:"",occurred_at:"2026-12-20T12:00:00",seq:1,source:"manual"}],
@@ -115,7 +115,7 @@ async function waitFor(fn, label, timeout = 5000) {
   click(window.document.querySelector("[data-person='p1']"));
   await waitFor(() => text().includes("دفتر الحركات"), "person page");
   click(window.document.querySelector("[data-cat='c1']"));
-  await waitFor(() => text().includes("مواد بناء — الحج علي شندي"), "category page");
+  await waitFor(() => text().includes("مواد بناء — شخص تجريبي"), "category page");
   click($("backBtn"));
   await waitFor(() => text().includes("دفتر الحركات"), "back to person");
   click($("backBtn"));

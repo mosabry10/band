@@ -58,7 +58,7 @@ assert.ok(csv[1].includes("'=عهدة"));assert.ok(csv.at(-1).includes("749.50")
 // Backup validation v2/v3, shares, broken relations.
 let backup={meta:{app:"band",schemaVersion:3,scope:"user_account",
   counts:{persons:1,categories:1,transactions:1,scanDrafts:0,personShares:1}},
- persons:[{id:"p1",name:"الحج علي"}],categories:[{id:"c1",person_id:"p1",name:"مواد"}],
+ persons:[{id:"p1",name:"شخص تجريبي"}],categories:[{id:"c1",person_id:"p1",name:"مواد"}],
  transactions:[{id:"t1",person_id:"p1",category_id:"c1",tx_type:"expense",amount_minor:100,occurred_at:"2026-01-01T12:00:00Z"}],
  scanDrafts:[],personShares:[{id:"s1",person_id:"p1",viewer_email:"viewer@example.com"}]};
 assert.strictEqual(m.validateBackup(backup).ok,true);
@@ -341,10 +341,10 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(parsed.searchParams.get("token"), token);
   assert.ok(!/email|amount|balance|account/.test(link));
   assert.deepStrictEqual(m.parseInviteParams(parsed.search), {type:"link", token});
-  const tokenMessage = m.inviteLinkMessage("الحج علي", link);
+  const tokenMessage = m.inviteLinkMessage("شخص تجريبي", link);
   assert.ok(tokenMessage.includes("السلام عليكم") && tokenMessage.includes("المستلم والمصروفات والرصيد") &&
     tokenMessage.includes("للمتابعة فقط دون تعديل") && tokenMessage.includes("إذا واجهتك أي مشكلة، تواصل معي"));
-  const emailMessage = m.inviteMessage("الحج علي", "viewer@example.com", link);
+  const emailMessage = m.inviteMessage("شخص تجريبي", "viewer@example.com", link);
   assert.ok(emailMessage.includes("viewer@example.com") && emailMessage.includes("أكّد بريدك"));
   assert.strictEqual(m.formatMoney(123456, "latn", "en"), "1,234.56 EGP");
   const enCsv = m.buildCsvRows([
@@ -362,7 +362,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   const fs = require("fs");
   const { buildBandXlsx } = require("../xlsx.js");
   const bytes = buildBandXlsx({
-    personName: "الحج علي شندي", lang: "ar", logoBytes: fs.readFileSync("logo.png"),
+    personName: "شخص تجريبي", lang: "ar", logoBytes: fs.readFileSync("assets/logo.png"),
     printDate: "2026-12-20T12:00:00Z",
     categories: [{id:"c1",name:"مواد/بناء"},{id:"c2",name:"العهدة"}],
     transactions: [
@@ -384,10 +384,10 @@ console.log("ALL_FRONTEND_TESTS_OK");
   })).toString("utf8");
   assert.ok(enText.includes('name="Summary"') && enText.includes('name="Advance"') && enText.includes("Band — Account statement"));
   const visibleText = Buffer.from(buildBandXlsx({
-    personName:"الحج علي شندي",lang:"ar",logoBytes:fs.readFileSync("logo.png"),printDate:"2026-12-21T12:00:00Z",
+    personName:"شخص تجريبي",lang:"ar",logoBytes:fs.readFileSync("assets/logo.png"),printDate:"2026-12-21T12:00:00Z",
     categories:[{id:"c1",name:"الطنطاوي"},{id:"c2",name:"الطوب"},{id:"c3",name:"المصروفات"}],
     transactions:[
-      {id:"v0",tx_type:"cash_in",category_id:null,amount_minor:178125000,description:"العهده",notes:"",occurred_at:"2026-12-01",seq:1},
+      {id:"v0",tx_type:"cash_in",category_id:null,amount_minor:10000000,description:"العهده",notes:"",occurred_at:"2026-12-01",seq:1},
       {id:"v1",tx_type:"expense",category_id:"c1",amount_minor:47500000,description:"دفعة الطنطاوي",notes:"",occurred_at:"2026-12-10",seq:2}
     ]
   })).toString("utf8");

@@ -1675,7 +1675,7 @@ function download(name,content,type){
 async function exportExcel(pid,txs){
   const p=personById(pid);
   let logoBytes=null;
-  for(const src of ["logo.png?v=20261221-categoryprint-xlsx","favicon-192.png?v=20261221-categoryprint-xlsx"]){
+  for(const src of ["assets/logo.png?v=20261221-organized","assets/favicon-192.png?v=20261221-organized"]){
     try{
       const response=await fetch(src);
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}
@@ -1715,7 +1715,7 @@ function printCategoryStatement(pid,cid,txs){
       <tr><td><b>${fmt(categoryTotal)}</b></td><td>${allCategoryTxs.length}</td></tr></table>`;
   $("printArea").innerHTML=`
     <div class="print-brand">
-      <img src="logo.png?v=20261221-categoryprint-xlsx" alt="بند Band">
+      <img src="assets/logo.png?v=20261221-organized" alt="بند Band">
       <div><div class="print-brand-name">بند <span>Band</span></div><h1>كشف بند</h1></div>
     </div>
     <p>الحساب: <b data-no-translate>${esc(p.name)}</b> · البند: <b data-no-translate>${esc(c.name)}</b> · تاريخ الطباعة: ${fmtDate(new Date().toISOString())}</p>
@@ -1740,7 +1740,7 @@ function printStatement(pid,txs){
     return `<tr><td data-no-translate>${esc(c.name)}</td><td>${ct.length}</td><td>${fmt(sum)}</td><td>${period.expenses?Math.round(sum/period.expenses*100):0}%</td></tr>`;}).join("");
   $("printArea").innerHTML=`
     <div class="print-brand">
-      <img src="logo.png?v=20261221-categoryprint-xlsx" alt="بند Band">
+      <img src="assets/logo.png?v=20261221-organized" alt="بند Band">
       <div><div class="print-brand-name">بند <span>Band</span></div><h1>كشف حساب</h1></div>
     </div>
     <p>الحساب: <b data-no-translate>${esc(p?p.name:"")}</b> · تاريخ الطباعة: ${fmtDate(new Date().toISOString())}</p>

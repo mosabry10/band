@@ -1,48 +1,87 @@
-# بند Band — النسخة العامة متعددة المستخدمين
+# بند Band
 
-تطبيق ويب ثابت (HTML/CSS/JS) جاهز للنشر على GitHub Pages، مرتبط بـ Supabase Auth + PostgreSQL RLS.
-كل مستخدم يسجّل بحسابه الخاص، وبياناته معزولة على مستوى قاعدة البيانات (`owner_user_id = auth.uid()`).
+## العربية
 
-## الملفات
-- `index.html` — الواجهة بالفصحى RTL أو الإنجليزية LTR
-- `styles.css` — هوية بند: أخضر `#0F5C4D`، ذهبي `#C88A2B`، خلفية `#F6F7F6` + وضع ليلي
-- `theme-init.js` — تطبيق الثيم قبل الرسم لمنع الوميض
-- `app.js` — المنطق كله: دخول/تسجيل/استعادة، أشخاص، حساب تراكمي، بنود، دفتر حركات،
-  فلاتر، تقارير/طباعة PDF بهوية بند، تصدير Excel متعدد الأوراق بهوية بند، نسخة احتياطية JSON schema v3 (تشمل دعوات المتابعة وترجع pending) واستعادة ذرية، وتقرأ v1/v2،
-  جمع مبالغ قديمة داخل كل بند مع معاينة قبل الحفظ، مسح متعدد الصور (OCR عربي/إنجليزي في المتصفح بـ Tesseract.js، معالجة صورة وتجربة تدوير للصور الجانبية وتصفية سطور العك) مع مراجعة بطاقات موبايل قبل الحفظ
-  عبر RPC `confirm_scan_draft`.
+**بند** تطبيق ويب لإدارة العُهد والمصروفات بحسابات مستقلة لكل شخص، وبنود مصروفات، ودفتر حركات تراكمي، وتقارير وطباعة وتصدير Excel، ومسح أوراق بمراجعة قبل الحفظ، ومشاركة حساب للمتابعة للقراءة فقط.
 
-## الأمان
-- في الكود المفتاح العام (publishable) فقط — لا service_role ولا كلمة مرور قاعدة بيانات.
-- لا صلاحيات لزائر غير مسجّل على الجداول؛ كل الاستعلامات بجلسة المستخدم وRLS.
-- لا حفظ تلقائي من المسح: مراجعة وتأكيد صريح أولًا.
+- الموقع: https://mosabry10.github.io/band/
+- المستودع: https://github.com/mosabry10/band
+- الواجهة: HTML/CSS/JavaScript ثابتة على GitHub Pages.
+- الحسابات وقاعدة البيانات: Supabase Auth + PostgreSQL Row Level Security.
+- اللغات: العربية الفصحى RTL والإنجليزية LTR.
+- لا يحتوي المستودع على كلمات سر أو `service_role` أو بيانات مالية شخصية؛ الموجود في الواجهة هو المفتاح العام القابل للنشر فقط، والحماية تعتمد على تسجيل الدخول وRLS.
 
-## حالة Supabase والنشر
-- شُغّلت في الإنتاج بنجاح ملفات all-in-one والمشاركة وaudit وhardening وinvite-links وإصلاح pgcrypto وstrict-readonly (2026-12-20)، والواجهة منشورة على GitHub Pages.
-- ما زال مطلوبًا اختبار ثلاثة حسابات حقيقية، ومسح آيفون حقيقي، واستعادة على حساب تجريبي؛ لا تُعد هذه متحققًا منها لمجرد نجاح الاختبارات المحلية.
+### التشغيل محليًا
 
-Site URL وRedirect URLs مضبوطة على https://mosabry10.github.io/band/ منذ 2026-12-20.
-كلمة المرور الجديدة عند إنشاء الحساب أو الاستعادة: 8 خانات على الأقل، والأرقام فقط مسموحة. تسجيل الدخول لا يفرض الحد حتى تدخل الحسابات القديمة ذات 6/7 رموز. دعوات المتابعة تبدأ pending دائمًا وتتفعّل عند دخول المتابع ببريد مؤكد مطابق، والمتابع لا يرى ملاحظة الشخص.
+```bash
+python3 -m http.server 8000
+```
 
-## روابط دعوة المتابعة
-- خياران: إنشاء رابط دعوة دون كتابة بريد، أو دعوة ببريد المتابع الشخصي.
-- رابط الدعوة عشوائي، صالح ٧ أيام ولاستخدام واحد، قابل للإلغاء، ويُخزن hash له فقط.
-- شُغّل `sql/band-invite-links.sql` وإصلاح pgcrypto في الإنتاج بنجاح.
+ثم افتح `http://localhost:8000/`. تسجيل الدخول والبيانات يحتاجان مشروع Supabase المضبوط للبرنامج واتصالًا بالإنترنت.
 
+### الاختبارات
 
-## متابعو الحساب
-- يرى مالك الحساب فقط قسم «متابعو الحساب»: البريد الإلكتروني للمتابعين النشطين، والدعوات المعلقة منفصلة، وحالة روابط الدعوة دون التوكن، مع إلغاء الوصول.
-- تتحدث القائمة تلقائيًا أثناء فتح صفحة الحساب أو الرجوع إليها.
+```bash
+npm install
+npm test
+npm run test:dom
+```
 
-## المتابعة للقراءة فقط والعزل
-- الصلاحية لكل حساب على حدة: المتابع يستخدم بند عاديًا ويدير مساحته الخاصة كاملة، لكن الحساب المشترك معه للقراءة فقط.
-- في الحساب المشترك يتصفح ويبحث ويفلتر ويرتب ويختار فترة ويرى التقارير والرسوم ويصدّر/يطبع، ولا يضيف أو يعدل أو يحذف أو يمسح أو يشارك أو يدعو أحدًا إليه.
-- مشاركة المتابع لحساباته الخاصة لا تمنح من يدعوهم أي وصول إلى الحساب المشترك معه؛ كل مشاركة مرتبطة بحساب واحد ومالكه فقط.
-- النسخة الاحتياطية والاستعادة لمساحة المستخدم الخاصة فقط، ولا تشملان حسابات المتابعة ولا تؤثران فيها.
-- رسالة الدعوة الجاهزة للرابط والبريد بالفصحى أو الإنجليزية حسب لغة الواجهة، ولا تحتوي على مبالغ أو بيانات مالية.
-- `sql/band-strict-readonly-viewer.sql` يعيد فرض RLS والمنح الدقيقة وRPCs؛ شُغّل في الإنتاج بموافقة محمد وظهر Success.
+اختبارات DOM تستخدم `jsdom`. اختبارات SQL المحلية موجودة في `tests/` وتحتاج PostgreSQL محليًا يحاكي Supabase؛ لا تشغّل أي SQL إنتاجي دون نسخة احتياطية وموافقة صريحة.
 
-## الاختبارات المحلية وحدودها
-- `npm test` لاختبارات Node، و`npm run test:dom` لاختبارات DOM الستة باستخدام jsdom المثبت من `package.json`.
-- فُحص XLSX الحدّي في openpyxl وLibreOffice؛ Microsoft Excel نفسه لم يُختبر هنا.
-- Tesseract.js 5.1.1 يحمّل بيانات اللغة افتراضيًا من jsDelivr المسموح في CSP؛ أكّد ذلك في DevTools عند أول مسح حقيقي.
+### خريطة المجلدات
+
+- `index.html`, `app.js`, `i18n.js`, `xlsx.js`, `styles.css`, `theme-init.js` — كود الواجهة في الجذر حتى يعمل GitHub Pages مباشرة.
+- `assets/` — الشعار والأيقونات وصورة المشاركة.
+- `vendor/` — مكتبة Supabase المضمّنة للواجهة.
+- `sql/` — ترحيلات قاعدة البيانات الحالية، و`sql/archive/` للملفات المستبدلة.
+- `tests/` — اختبارات Node وDOM وSQL.
+- `docs/` — سجل التعديلات وقائمة ما قبل النشر وفهرس الملفات.
+
+التفاصيل الكاملة في [`docs/FILE-INDEX.md`](docs/FILE-INDEX.md)، وحالة النشر في [`docs/PRE-RELEASE-CHECKLIST.md`](docs/PRE-RELEASE-CHECKLIST.md).
+
+### الأمان والمشاركة
+
+- كل مستخدم له مساحة خاصة معزولة بـRLS.
+- المتابع يرى الحساب المشترك معه فقط للقراءة، ولا يستطيع تعديله أو إعادة مشاركته.
+- المتابع يستطيع استخدام بند وإدارة حساباته الخاصة، ومن يدعوهم لا يرون الحساب المشترك معه.
+- المسح لا يحفظ تلقائيًا؛ لا بد من مراجعة وتأكيد.
+- بصمة النسخة الاحتياطية تكشف تلف الملف، ولا تثبت الملكية ولا تمنع التلاعب.
+
+## English
+
+**Band** is a web app for cash advances and expenses: independent person accounts, expense categories, a cumulative ledger, reports, printing, Excel export, reviewed OCR scanning, and strict read-only account sharing.
+
+- Live site: https://mosabry10.github.io/band/
+- Repository: https://github.com/mosabry10/band
+- Frontend: static HTML/CSS/JavaScript on GitHub Pages.
+- Accounts and database: Supabase Auth + PostgreSQL Row Level Security.
+- Languages: Arabic RTL and English LTR.
+- This repository contains no passwords, `service_role` key, or personal financial data. The frontend contains only the publishable key; protection depends on authentication and RLS.
+
+### Run locally
+
+```bash
+python3 -m http.server 8000
+```
+
+Open `http://localhost:8000/`. Sign-in and data require the configured Supabase project and an internet connection.
+
+### Tests
+
+```bash
+npm install
+npm test
+npm run test:dom
+```
+
+DOM tests use `jsdom`. Local SQL tests live in `tests/` and need a local PostgreSQL instance simulating Supabase. Never run production SQL without a backup and explicit approval.
+
+### Repository map
+
+- Root frontend files stay at the repository root so GitHub Pages serves them directly.
+- `assets/` contains the logo, icons, and share image.
+- `vendor/` contains the bundled Supabase browser library.
+- `sql/` contains current database migrations; `sql/archive/` contains superseded files.
+- `tests/` contains Node, DOM, and SQL tests.
+- `docs/` contains the changelog, release checklist, and file index.
