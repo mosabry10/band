@@ -232,6 +232,53 @@ function parseOcrText(text){
   }
   return items;
 }
+
+const MAX_BULK_AMOUNTS=200;
+function splitPastedAmounts(text){
+  // Separators: lines, spaces/tabs, semicolons, plus signs, and commas
+  // followed by whitespace. A comma inside one token stays part of that
+  // amount, so 1,250 and 12,50 keep the existing parser's meaning.
+  return String(text||"")
+    .replace(/[؛;+]/g,"\n")
+    .replace(/,\s+/g,"\n")
+    .replace(/،\s+/g,"\n")
+    .split(/[\s]+/)
+    .map(x=>x.trim())
+    .filter(Boolean);
+}
+function summarizeBulkAmounts(entries){
+  const list=Array.isArray(entries)?entries:[];
+  const items=[],invalidIndexes=[];
+  let total=0n;
+  list.forEach((entry,index)=>{
+    const raw=typeof entry==="string"?entry:(entry&&entry.amount);
+    const text=String(raw??"").trim();
+    if(!text)return;
+    const minor=parseAmountToMinor(text);
+    if(!minor){invalidIndexes.push(index);return;}
+    total+=BigInt(minor);
+    items.push({index,amount:text,amountMinor:minor,
+      description:String((entry&&entry.description)||"").trim()});
+  });
+  const tooMany=items.length+invalidIndexes.length>MAX_BULK_AMOUNTS;
+  const totalTooLarge=total>BigInt(MAX_MINOR);
+  return {items,invalidIndexes,count:items.length,
+    totalMinor:totalTooLarge?null:Number(total),tooMany,totalTooLarge,
+    valid:items.length>0&&invalidIndexes.length===0&&!tooMany&&!totalTooLarge};
+}
+function buildBulkExpenseRows({personId,categoryId,date,description,items}={}){
+  const shared=String(description||"").trim()||"مصروفات قديمة";
+  return (items||[]).map(item=>({
+    person_id:personId,
+    category_id:categoryId,
+    tx_type:"expense",
+    amount_minor:item.amountMinor,
+    description:String(item.description||"").trim()||shared,
+    notes:"",
+    occurred_at:occurredAtForDate(date),
+    source:"manual"
+  }));
+}
 function buildCsvRows(txs,categoryName,formatDate,openingMinor){
   const rows=withRunningBalance(txs,openingMinor),bal=new Map(rows.map(t=>[t.id,t._balance]));
   const sorted=[...txs].sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0));
@@ -245,7 +292,7 @@ function buildCsvRows(txs,categoryName,formatDate,openingMinor){
   lines.push(["الإجمالي","","","صافي الفترة","",""+minorToMajor(tot.balance).toFixed(2),minorToMajor((openingMinor||0)+tot.balance).toFixed(2)].map(csvCell).join(","));
   return lines;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS};}
 
 /* ---------- التطبيق ---------- */
 if(typeof document!=="undefined"){
@@ -851,6 +898,7 @@ function renderCategory(pid,cid){
       ${readOnly?`<button id="refreshBtn">↻ تحديث</button>`:`
       <button id="editCat">تعديل البند</button>
       <button class="accent" id="scanCat">📷 اسكان كشف للبند ده</button>
+      <button class="accent" id="bulkAmountsBtn">🧮 جمع مبالغ قديمة</button>
       <button class="primary" id="addExpCat">+ مصروف على البند ده</button>`}</div></div>
     ${kpis(tot,`<div class="kpi gold-top"><div class="muted">إجمالي البند</div><div class="v num">${fmt(total)}</div></div>`)}
     ${filtersHtml()}
@@ -859,10 +907,182 @@ function renderCategory(pid,cid){
   else{
     $("editCat").onclick=()=>catModal(pid,c);
     $("scanCat").onclick=()=>scanModal(pid,cid);
+    $("bulkAmountsBtn").onclick=()=>bulkAmountsModal(pid,cid);
     $("addExpCat").onclick=()=>txModal(pid,"expense",null,cid);
   }
   bindFilters(()=>renderCategory(pid,cid),()=>{$("ledger").innerHTML=ledgerHtml(filterTxs(txs),pid,readOnly);bindLedger();});bindLedger();
 }
+
+function bulkAmountsModal(pid,cid){
+  const p=personById(pid),c=catById(cid);
+  if(!p||!c)return;
+  if(isSharedPerson(p)){toast("ده حساب متابعة فقط، مش هتقدر تعدّله");return;}
+  const categoryTotal=personTxs(pid).filter(t=>t.tx_type==="expense"&&t.category_id===cid)
+    .reduce((sum,t)=>sum+Number(t.amount_minor),0);
+  const balance=computeTotals(personTxs(pid)).balance;
+  modal(`<h3>🧮 جمع مبالغ قديمة — ${esc(c.name)}</h3>
+  <p class="muted small">اكتب كل مبلغ صرفته قبل كده في صف لوحده، والبرنامج هيجمعهم. مش هيتحفظ أي حاجة إلا لما تدوس تأكيد الحفظ، وكل مبلغ هيتسجل حركة مصروف مستقلة تقدر تعدّلها أو تحذفها بعد كده.</p>
+  <form id="bulkForm">
+    <div class="bulk-shared">
+      <label>وصف مشترك<input id="bulkDesc" value="مصروفات قديمة" placeholder="مصروفات قديمة"></label>
+      <label>التاريخ المشترك<input id="bulkDate" type="date" required value="${todayInput()}"></label>
+    </div>
+    <label>لصق مبالغ مرة واحدة
+      <textarea id="bulkPaste" rows="3" placeholder="مثال: 1500 ثم سطر جديد ٢٥٠٫٥٠ ثم مسافة 1,250"></textarea>
+    </label>
+    <div class="row">
+      <button type="button" id="bulkPasteAdd">ضيف المبالغ الملصوقة</button>
+      <span class="muted small">ينفع الفصل بسطر أو مسافة أو فاصلة وبعدها مسافة أو +</span>
+    </div>
+    <div class="bulk-head" aria-hidden="true"><span>المبلغ (جنيه)</span><span>وصف اختياري للمبلغ ده</span><span></span></div>
+    <div id="bulkRows"></div>
+    <div class="row" style="margin-top:10px">
+      <button type="button" id="bulkAddRow">+ مبلغ تاني</button>
+      <span class="muted small">دوس Enter وانت في أي مبلغ عشان يضيف صف جديد.</span>
+    </div>
+    <div id="bulkPreview" class="bulk-preview" aria-live="polite"></div>
+    <div class="row">
+      <button class="primary" id="bulkSave" type="submit" disabled>تأكيد حفظ المبالغ</button>
+      <button type="button" data-close-modal>إلغاء</button>
+    </div>
+    <p class="msg" id="bulkMsg" role="status"></p>
+  </form>`);
+  let saving=false;
+  const rowsEl=$("bulkRows"),previewEl=$("bulkPreview"),msgEl=$("bulkMsg"),saveBtn=$("bulkSave");
+  function rowHtml(amount="",description=""){
+    return `<div class="bulk-row">
+      <label class="bulk-amount-label"><span class="sr-only">المبلغ</span>
+        <input class="bulk-amount" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(amount)}">
+        <small class="bulk-parsed muted"></small></label>
+      <label class="bulk-desc-label"><span class="sr-only">وصف اختياري</span>
+        <input class="bulk-row-desc" autocomplete="off" placeholder="اختياري" value="${esc(description)}"></label>
+      <button type="button" class="danger bulk-delete" aria-label="حذف الصف" title="حذف الصف">حذف</button>
+    </div>`;
+  }
+  function collect(){
+    return [...rowsEl.querySelectorAll(".bulk-row")].map(row=>({
+      amount:row.querySelector(".bulk-amount").value,
+      description:row.querySelector(".bulk-row-desc").value
+    }));
+  }
+  function update(){
+    const entries=collect(),summary=summarizeBulkAmounts(entries);
+    [...rowsEl.querySelectorAll(".bulk-row")].forEach((row,index)=>{
+      const input=row.querySelector(".bulk-amount"),parsed=row.querySelector(".bulk-parsed");
+      const value=input.value.trim(),minor=value?parseAmountToMinor(value):null;
+      input.classList.toggle("invalid",!!value&&!minor);
+      input.setAttribute("aria-invalid",value&&!minor?"true":"false");
+      parsed.textContent=value?(minor?"= "+fmt(minor):"راجع الرقم"):"";
+      parsed.classList.toggle("warn",!!value&&!minor);
+    });
+    const total=summary.totalMinor||0;
+    const categoryAfter=categoryTotal+total;
+    const balanceAfter=balance-total;
+    const balanceLabel=balanceAfter>0?"المتبقي بعد الحفظ":balanceAfter<0?"العجز بعد الحفظ":"الرصيد بعد الحفظ (متوازن)";
+    previewEl.innerHTML=`
+      <div><span>عدد المبالغ</span><b class="num">${summary.count}</b></div>
+      <div><span>مجموع المبالغ</span><b class="num expense">${fmt(total)}</b></div>
+      <div><span>إجمالي البند بعد الحفظ</span><b class="num">${fmt(categoryAfter)}</b></div>
+      <div><span>${balanceLabel}</span><b class="num ${balanceAfter<0?"expense":"income"}">${fmt(Math.abs(balanceAfter))}</b></div>`;
+    if(summary.invalidIndexes.length)msgEl.textContent="في مبلغ أو أكتر مش مقروء؛ راجع الصفوف اللي تحتها «راجع الرقم».";
+    else if(summary.tooMany)msgEl.textContent="الحد الأقصى "+MAX_BULK_AMOUNTS+" مبلغ في المرة الواحدة.";
+    else if(summary.totalTooLarge)msgEl.textContent="مجموع المبالغ أكبر من الحد الآمن؛ قسّمه على مرتين.";
+    else if(!saving)msgEl.textContent="";
+    saveBtn.disabled=saving||!summary.valid;
+    saveBtn.textContent=summary.count?`تأكيد حفظ ${summary.count} حركة بمجموع ${fmt(total)}`:"تأكيد حفظ المبالغ";
+    return summary;
+  }
+  function bindRow(row){
+    const amount=row.querySelector(".bulk-amount"),desc=row.querySelector(".bulk-row-desc");
+    amount.oninput=update;desc.oninput=update;
+    row.querySelector(".bulk-delete").onclick=()=>{
+      if(saving)return;
+      row.remove();
+      if(!rowsEl.children.length)addRow();
+      update();
+    };
+    [amount,desc].forEach(input=>input.onkeydown=e=>{
+      if(e.key!=="Enter")return;
+      e.preventDefault();
+      if(saving)return;
+      const next=addRow();
+      next.querySelector(".bulk-amount").focus();
+    });
+    amount.onpaste=e=>{
+      const text=(e.clipboardData||window.clipboardData)?.getData("text")||"";
+      const tokens=splitPastedAmounts(text);
+      if(tokens.length<2)return;
+      e.preventDefault();
+      amount.value=tokens[0];
+      tokens.slice(1).forEach(token=>addRow(token));
+      update();
+    };
+  }
+  function addRow(amount="",description=""){
+    const wrap=document.createElement("div");
+    wrap.innerHTML=rowHtml(amount,description);
+    const row=wrap.firstElementChild;
+    rowsEl.appendChild(row);
+    bindRow(row);
+    update();
+    return row;
+  }
+  addRow();addRow();addRow();
+  $("bulkAddRow").onclick=()=>{
+    if(saving)return;
+    if(rowsEl.children.length>=MAX_BULK_AMOUNTS){msgEl.textContent="الحد الأقصى "+MAX_BULK_AMOUNTS+" مبلغ في المرة الواحدة.";return;}
+    const row=addRow();row.querySelector(".bulk-amount").focus();
+  };
+  $("bulkPasteAdd").onclick=()=>{
+    if(saving)return;
+    const tokens=splitPastedAmounts($("bulkPaste").value);
+    if(!tokens.length){msgEl.textContent="الصق المبالغ الأول في المربع اللي فوق.";return;}
+    const emptyRows=[...rowsEl.querySelectorAll(".bulk-row")]
+      .filter(row=>!row.querySelector(".bulk-amount").value.trim());
+    tokens.forEach((token,index)=>{
+      if(emptyRows[index])emptyRows[index].querySelector(".bulk-amount").value=token;
+      else addRow(token);
+    });
+    $("bulkPaste").value="";
+    update();
+  };
+  $("bulkForm").onsubmit=async e=>{
+    e.preventDefault();
+    if(saving)return;
+    const summary=update();
+    if(!summary.valid){msgEl.textContent=msgEl.textContent||"اكتب مبلغًا صحيحًا واحدًا على الأقل قبل الحفظ.";return;}
+    if(!$("bulkDate").value){msgEl.textContent="اختار التاريخ المشترك الأول.";return;}
+    saving=true;update();
+    saveBtn.textContent="جاري الحفظ…";
+    msgEl.className="msg";msgEl.textContent="جاري حفظ الحركات…";
+    [...$("bulkForm").querySelectorAll("input,textarea,button")].forEach(el=>el.disabled=true);
+    const rows=buildBulkExpenseRows({
+      personId:pid,categoryId:cid,date:$("bulkDate").value,
+      description:$("bulkDesc").value,items:summary.items
+    });
+    let result;
+    try{
+      result=await sb.from("transactions").insert(rows).select("id");
+    }catch(error){
+      result={data:null,error};
+    }
+    if(result.error){
+      saving=false;
+      [...$("bulkForm").querySelectorAll("input,textarea,button")].forEach(el=>el.disabled=false);
+      update();
+      msgEl.textContent="ما اتحفظش أي مبلغ؛ الحفظ الجماعي اترفض كله. السبب: "+(result.error.message||result.error);
+      return;
+    }
+    const inserted=Array.isArray(result.data)?result.data.length:null;
+    closeModal();
+    toast(inserted===rows.length
+      ?`اتحفظت ${rows.length} حركة بمجموع ${fmt(summary.totalMinor)}`
+      :`اتبعت طلب حفظ ${rows.length} حركة؛ حدّث الصفحة وراجع السجل قبل أي إعادة`);
+    await loadAllKeepView();
+  };
+  const first=rowsEl.querySelector(".bulk-amount");if(first)first.focus();
+}
+
 function catModal(pid,cat){if(isSharedPerson(personById(pid))){toast("ده حساب متابعة فقط، مش هتقدر تعدّله");return;}
   modal(`<h3>${cat?"تعديل بند":"بند جديد"}</h3><form id="cf">
     <label>اسم البند<input id="cName" required value="${esc(cat?cat.name:"")}" placeholder="مواد بناء / نقل / أجور…"></label>

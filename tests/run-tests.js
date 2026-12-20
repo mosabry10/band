@@ -187,3 +187,39 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(src.includes('const showBack=v.name!=="home"'),"back button must be hidden on home");
   console.log("HOME_NO_BACK_OK");
 }
+
+// Bulk old-amounts regressions: paste splitting, live sum, invalid rows,
+// shared/per-row descriptions, and independent expense rows.
+{
+  assert.deepStrictEqual(
+    m.splitPastedAmounts("1500\n٢٥٠٫٥٠ 1,250, 12,50 + 100;200"),
+    ["1500","٢٥٠٫٥٠","1,250","12,50","100","200"]);
+  const summary=m.summarizeBulkAmounts([
+    {amount:"1500",description:"أسمنت"},
+    {amount:"٢٥٠٫٥٠",description:""},
+    {amount:"1,250",description:"نقل"},
+    {amount:"",description:""}
+  ]);
+  assert.strictEqual(summary.valid,true);
+  assert.strictEqual(summary.count,3);
+  assert.strictEqual(summary.totalMinor,300050);
+  const invalid=m.summarizeBulkAmounts([{amount:"100"},{amount:"abc"},{amount:"0"}]);
+  assert.strictEqual(invalid.valid,false);
+  assert.deepStrictEqual(invalid.invalidIndexes,[1,2]);
+  assert.strictEqual(m.summarizeBulkAmounts(Array.from({length:201},()=>({amount:"1"}))).tooMany,true);
+  const rows=m.buildBulkExpenseRows({
+    personId:"p1",categoryId:"c1",date:"2026-12-01",
+    description:"مصروفات قديمة",items:summary.items
+  });
+  assert.strictEqual(rows.length,3);
+  assert.ok(rows.every(r=>r.person_id==="p1"&&r.category_id==="c1"&&r.tx_type==="expense"&&r.source==="manual"));
+  assert.deepStrictEqual(rows.map(r=>r.description),["أسمنت","مصروفات قديمة","نقل"]);
+  assert.deepStrictEqual(rows.map(r=>r.amount_minor),[150000,25050,125000]);
+  assert.ok(rows.every(r=>new Date(r.occurred_at).getHours()===12));
+  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  assert.ok(src.includes('id="bulkAmountsBtn"')&&src.includes("جمع مبالغ قديمة"),"category bulk button required");
+  assert.ok(src.includes("إجمالي البند بعد الحفظ")&&src.includes("بعد الحفظ"),"bulk preview required");
+  assert.ok(src.includes('sb.from("transactions").insert(rows).select("id")'),"bulk save must be one batch insert");
+  assert.ok(src.includes("if(saving)return;"),"bulk double-submit guard required");
+  console.log("BULK_AMOUNTS_OK");
+}
