@@ -87,6 +87,11 @@ function withTimeout(promise,ms,message){
   let timer;const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message||"انتهت مهلة الاتصال")),ms);});
   return Promise.race([Promise.resolve(promise),timeout]).finally(()=>clearTimeout(timer));
 }
+function unpackCoreData(core){
+  // fetchCoreData returns {p,c,t,sh}; accept that object shape explicitly.
+  if(Array.isArray(core))return{p:core[0],c:core[1],t:core[2],sh:core[3]};
+  return{p:core&&core.p,c:core&&core.c,t:core&&core.t,sh:core&&core.sh};
+}
 function minorToMajor(m){return (Number(m||0)/100);}
 function formatMoney(minor,numerals){
   const n=BigInt(Math.trunc(Number(minor||0))),neg=n<0n,a=neg?-n:n;
@@ -173,7 +178,7 @@ function buildCsvRows(txs,categoryName,formatDate,openingMinor){
   lines.push(["الإجمالي","","","صافي الفترة","",""+minorToMajor(tot.balance).toFixed(2),minorToMajor((openingMinor||0)+tot.balance).toFixed(2)].map(csvCell).join(","));
   return lines;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData};}
 
 /* ---------- التطبيق ---------- */
 if(typeof document!=="undefined"){
@@ -331,7 +336,7 @@ async function fetchCoreData(){
 async function loadAll(){
   show("mainView");const token=++state.loadToken;$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
   try{
-    const[p,c,t,sh]=await fetchCoreData();
+    const{p,c,t,sh}=unpackCoreData(await fetchCoreData());
     let s={data:null};
     try{s=await withTimeout(sb.from("user_settings").select("numerals,theme").maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات");}
     catch(e){s={data:null};}
@@ -477,7 +482,7 @@ function personModal(person){if(person&&isSharedPerson(person)){toast("ده حس
 }
 async function loadAllKeepView(){
   const v=state.view;const token=++state.loadToken;
-  const[p,c,t,sh]=await fetchCoreData();
+  const{p,c,t,sh}=unpackCoreData(await fetchCoreData());
   if(token!==state.loadToken)return;
   if(p.error||c.error||t.error){toast("خطأ في تحديث البيانات");return;}
   state.persons=p.data;state.categories=c.data;state.transactions=t.data;

@@ -88,3 +88,14 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(!src.includes('loadingForUser!==session.user.id&&(!state.user'),"same-user SIGNED_IN must not be ignored");
   console.log("LOGIN_LOAD_REGRESSIONS_OK");
 })().catch(e=>{console.error(e);process.exit(1);});
+
+// Core-data load regression: fetchCoreData returns an object, not an array.
+{
+  const core={p:{data:[{id:"p1"}],error:null},c:{data:[],error:null},t:{data:[],error:null},sh:{data:[],error:null}};
+  const{p,c,t,sh}=m.unpackCoreData(core);
+  assert.strictEqual(p.data[0].id,"p1");assert.deepStrictEqual(c.data,[]);assert.deepStrictEqual(t.data,[]);assert.deepStrictEqual(sh.data,[]);
+  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  assert.ok(!src.includes("const[p,c,t,sh]=await fetchCoreData()"),"core object must not be array-destructured");
+  assert.strictEqual((src.match(/unpackCoreData\(await fetchCoreData\(\)\)/g)||[]).length,2);
+  console.log("CORE_DATA_LOAD_REGRESSIONS_OK");
+}
