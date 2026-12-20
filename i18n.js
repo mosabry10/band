@@ -101,7 +101,7 @@ const EN={
 "تحقق من الرقم":"Check the number","المبلغ =":"Amount =",
 "تحقق من المبلغ أولًا؛ يجب أن يكون رقمًا أكبر من صفر.":"Check the amount first; it must be greater than zero.",
 "تم الحفظ وتحديث الرصيد":"Saved and balance updated","تم تنزيل ملف Excel":"Excel file downloaded",
-"بند — كشف حساب":"Band — Account statement","كشف حساب":"Account statement","الحساب:":"Account:","تاريخ الطباعة:":"Print date:",
+"بند — كشف حساب":"Band — Account statement","بند Band — كشف بند":"Band — Category statement","كشف حساب":"Account statement","كشف بند":"Category statement","طباعة هذا البند":"Print this category","الحساب:":"Account:","البند:":"Category:","تاريخ الطباعة:":"Print date:","الفترة:":"Period:","بحث:":"Search:","إجمالي البند في الفترة":"Category total for period","عدد حركات الفترة":"Transactions in period","إجمالي البند الكلي":"Overall category total","عدد حركات البند الكلي":"Overall category transactions",
 "إجماليات الفترة معروضة في الجدول أدناه، والرصيد الحالي الكلي للحساب منفصل حتى تبقى الأرقام متسقة.":"Period totals are shown in the table below, and the account's current total balance is separate so the figures remain consistent.",
 "مستلم الفترة":"Received in period","مصروفات الفترة":"Expenses in period","صافي الفترة":"Net for period",
 "الرصيد الحالي الكلي":"Current total balance","عدد البنود":"Categories","ملخص البنود":"Category summary",

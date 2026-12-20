@@ -383,6 +383,24 @@ console.log("ALL_FRONTEND_TESTS_OK");
     transactions:[{id:"e1",tx_type:"expense",category_id:"c1",amount_minor:10000,description:"Cement",occurred_at:"2026-12-02",seq:1}]
   })).toString("utf8");
   assert.ok(enText.includes('name="Summary"') && enText.includes('name="Advance"') && enText.includes("Band — Account statement"));
+  const visibleText = Buffer.from(buildBandXlsx({
+    personName:"الحج علي شندي",lang:"ar",logoBytes:fs.readFileSync("logo.png"),printDate:"2026-12-21T12:00:00Z",
+    categories:[{id:"c1",name:"الطنطاوي"},{id:"c2",name:"الطوب"},{id:"c3",name:"المصروفات"}],
+    transactions:[
+      {id:"v0",tx_type:"cash_in",category_id:null,amount_minor:178125000,description:"العهده",notes:"",occurred_at:"2026-12-01",seq:1},
+      {id:"v1",tx_type:"expense",category_id:"c1",amount_minor:47500000,description:"دفعة الطنطاوي",notes:"",occurred_at:"2026-12-10",seq:2}
+    ]
+  })).toString("utf8");
+  assert.ok(visibleText.includes('activeTab="0" firstSheet="0"'),"summary must be explicit active sheet");
+  assert.ok(visibleText.includes('tabSelected="1"')&&visibleText.includes('tabSelected="0"'),"only first sheet tab selected");
+  assert.ok(visibleText.includes('<dimension ref="A1:F12"/>')&&visibleText.includes('<dimension ref="A1:D6"/>'),"sheet dimensions start at A1");
+  assert.ok(visibleText.includes('<selection activeCell="A1" sqref="A1"/>'),"selection starts at A1");
+  assert.ok(!visibleText.includes('activeCell="A5"')&&!visibleText.includes("<pane "),"no frozen pane hiding the header");
+  assert.ok(visibleText.includes("xl/sharedStrings.xml")&&!visibleText.includes("inlineStr"),"Excel shared strings instead of inline strings");
+  assert.ok(visibleText.includes("لا توجد حركات في هذا البند"),"empty category explains itself");
+  assert.ok(visibleText.includes("&apos;المصروفات&apos;!D6"),"empty category total row follows the empty-state row");
+  assert.ok(visibleText.indexOf("<pageMargins")<visibleText.indexOf("<pageSetup"),"worksheet page setup element order is Excel-compatible");
+  console.log("XLSX_VISIBLE_FROM_A1_OK");
   console.log("XLSX_MULTI_SHEET_OK");
 }
 

@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "scripts": {
     "test": "node tests/run-tests.js",
-    "test:dom": "node tests/dom-navigation.js && node tests/dom-bulk-amounts.js && node tests/dom-scan-review.js && node tests/dom-category-search.js && node tests/dom-share-invite.js && node tests/dom-language.js"
+    "test:dom": "node tests/dom-navigation.js && node tests/dom-bulk-amounts.js && node tests/dom-scan-review.js && node tests/dom-category-search.js && node tests/dom-share-invite.js && node tests/dom-language.js && node tests/dom-category-print.js"
   },
   "devDependencies": {
     "jsdom": "26.1.0"

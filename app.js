@@ -1398,7 +1398,7 @@ function renderCategory(pid,cid){
     ${kpis(tot,`<div class="kpi gold-top"><div class="muted">إجمالي البند</div><div class="v num">${fmt(total)}</div></div>`)}
     <div class="row spread"><h2>دفتر حركات البند</h2><div class="row">
       <button id="catCsvBtn">تصدير Excel</button>
-      <button id="catPrintBtn">كشف للطباعة / PDF</button>
+      <button id="catPrintBtn">طباعة هذا البند</button>
       <button id="catReportsBtn">${readOnly?"التقارير":"التقارير والنسخة الاحتياطية"}</button></div></div>
     ${filtersHtml(state.categorySearch[cid]||"")}
     <div id="catSearchSummary" class="search-summary" aria-live="polite"></div>
@@ -1421,7 +1421,7 @@ function renderCategory(pid,cid){
   bindFilters(()=>renderCategory(pid,cid),updateCategoryLedger,value=>{state.categorySearch[cid]=value;updateCategoryLedger();});
   const visibleCategoryTxs=()=>filterTxs(txs).filter(t=>txMatchesSearch(t,state.categorySearch[cid]||""));
   $("catCsvBtn").onclick=()=>exportExcel(pid,visibleCategoryTxs());
-  $("catPrintBtn").onclick=()=>printStatement(pid,visibleCategoryTxs());
+  $("catPrintBtn").onclick=()=>printCategoryStatement(pid,cid,visibleCategoryTxs());
   $("catReportsBtn").onclick=()=>navigate({name:"reports",personId:pid});
   updateCategoryLedger();
   if(searchWasFocused){const input=$("catQ");input.focus();try{input.setSelectionRange(searchSelection[0],searchSelection[1]);}catch{}}
@@ -1675,7 +1675,7 @@ function download(name,content,type){
 async function exportExcel(pid,txs){
   const p=personById(pid);
   let logoBytes=null;
-  for(const src of ["logo.png?v=20261221-defects1","favicon-192.png?v=20261221-defects1"]){
+  for(const src of ["logo.png?v=20261221-categoryprint-xlsx","favicon-192.png?v=20261221-categoryprint-xlsx"]){
     try{
       const response=await fetch(src);
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}
@@ -1694,6 +1694,43 @@ async function exportExcel(pid,txs){
   toast("تم تنزيل ملف Excel");
 }
 
+function printCategoryStatement(pid,cid,txs){
+  const p=personById(pid),c=catById(cid);
+  if(!p||!c)return;
+  const allCategoryTxs=personTxs(pid).filter(t=>t.category_id===cid);
+  const printed=[...(txs||[])].filter(t=>t.person_id===pid&&t.category_id===cid)
+    .sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0));
+  const periodTotal=printed.reduce((sum,t)=>sum+Number(t.amount_minor),0);
+  const categoryTotal=allCategoryTxs.reduce((sum,t)=>sum+Number(t.amount_minor),0);
+  const isSubset=printed.length!==allCategoryTxs.length;
+  const rangeLabels={all:"الكل",today:"اليوم",yesterday:"أمس",week:"الأسبوع",month:"الشهر",custom:"فترة مخصصة"};
+  const rangeLabel=rangeLabels[state.filter.range]||"الكل";
+  const customRange=state.filter.range==="custom"&&(state.filter.from||state.filter.to)
+    ?` · <span>من تاريخ</span>: ${state.filter.from?fmtDate(state.filter.from+"T12:00:00"):"—"} · <span>إلى تاريخ</span>: ${state.filter.to?fmtDate(state.filter.to+"T12:00:00"):"—"}`:"";
+  const search=(state.categorySearch[cid]||"").trim();
+  const summary=isSubset
+    ?`<table><tr><th>إجمالي البند في الفترة</th><th>عدد حركات الفترة</th><th>إجمالي البند الكلي</th><th>عدد حركات البند الكلي</th></tr>
+      <tr><td><b>${fmt(periodTotal)}</b></td><td>${printed.length}</td><td>${fmt(categoryTotal)}</td><td>${allCategoryTxs.length}</td></tr></table>`
+    :`<table><tr><th>إجمالي البند</th><th>عدد الحركات</th></tr>
+      <tr><td><b>${fmt(categoryTotal)}</b></td><td>${allCategoryTxs.length}</td></tr></table>`;
+  $("printArea").innerHTML=`
+    <div class="print-brand">
+      <img src="logo.png?v=20261221-categoryprint-xlsx" alt="بند Band">
+      <div><div class="print-brand-name">بند <span>Band</span></div><h1>كشف بند</h1></div>
+    </div>
+    <p>الحساب: <b data-no-translate>${esc(p.name)}</b> · البند: <b data-no-translate>${esc(c.name)}</b> · تاريخ الطباعة: ${fmtDate(new Date().toISOString())}</p>
+    <p>الفترة: <span>${rangeLabel}</span>${customRange}${search?` · بحث: <span data-no-translate>${esc(search)}</span>`:""}</p>
+    ${summary}
+    <h2>دفتر حركات البند</h2>
+    <table><thead><tr><th>التاريخ</th><th>الوصف</th><th>المبلغ</th></tr></thead>
+    <tbody>${printed.length?printed.map(t=>`<tr>
+      <td>${fmtDate(t.occurred_at)}</td>
+      <td data-no-translate>${esc(t.description)}${t.notes?`<br><small>${esc(t.notes)}</small>`:""}</td>
+      <td>${fmt(t.amount_minor)}</td></tr>`).join(""):`<tr><td colspan="3">لا توجد حركات في هذه الفترة.</td></tr>`}</tbody></table>
+    <p class="print-footer">بند Band — كشف بند <span data-no-translate>${esc(c.name)}</span> · <span data-no-translate>${esc(p.name)}</span></p>`;
+  if(window.BandI18n)window.BandI18n.apply($("printArea"));
+  window.print();
+}
 function printStatement(pid,txs){
   const p=personById(pid),tot=computeTotals(personTxs(pid)),period=computeTotals(txs),cats=personCats(pid);
   const rows=withRunningBalance(personTxs(pid));const bal=new Map(rows.map(t=>[t.id,t._balance]));
@@ -1703,7 +1740,7 @@ function printStatement(pid,txs){
     return `<tr><td data-no-translate>${esc(c.name)}</td><td>${ct.length}</td><td>${fmt(sum)}</td><td>${period.expenses?Math.round(sum/period.expenses*100):0}%</td></tr>`;}).join("");
   $("printArea").innerHTML=`
     <div class="print-brand">
-      <img src="logo.png?v=20261221-defects1" alt="بند Band">
+      <img src="logo.png?v=20261221-categoryprint-xlsx" alt="بند Band">
       <div><div class="print-brand-name">بند <span>Band</span></div><h1>كشف حساب</h1></div>
     </div>
     <p>الحساب: <b data-no-translate>${esc(p?p.name:"")}</b> · تاريخ الطباعة: ${fmtDate(new Date().toISOString())}</p>

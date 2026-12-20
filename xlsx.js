@@ -49,33 +49,36 @@ function displayDate(value){
   const d=new Date(s);
   return isNaN(d)?s:String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear();
 }
-function cellXml(cell,col,row){
+function cellXml(cell,col,row,sharedStrings){
   if(!cell)return "";
   const ref=cellRef(col,row),style=cell.style?` s="${cell.style}"`:"";
   if(cell.formula)return `<c r="${ref}"${style}><f>${escXml(cell.formula)}</f><v>${Number(cell.value||0)}</v></c>`;
   if(typeof cell.value==="number")return `<c r="${ref}"${style}><v>${cell.value}</v></c>`;
-  return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${escXml(safeText(cell.value))}</t></is></c>`;
+  return `<c r="${ref}" t="s"${style}><v>${sharedStrings.get(safeText(cell.value))}</v></c>`;
 }
-function sheetXml(sheet,lang,hasLogo){
-  const rows=sheet.rows.map((row,rowIndex)=>`<row r="${rowIndex+1}"${row.height?` ht="${row.height}" customHeight="1"`:""}>${row.cells.map((cell,col)=>cellXml(cell,col,rowIndex)).join("")}</row>`).join("");
+function sheetXml(sheet,lang,hasLogo,index,sharedStrings){
+  const rows=sheet.rows.map((row,rowIndex)=>`<row r="${rowIndex+1}"${row.height?` ht="${row.height}" customHeight="1"`:""}>${row.cells.map((cell,col)=>cellXml(cell,col,rowIndex,sharedStrings)).join("")}</row>`).join("");
   const merges=sheet.merges&&sheet.merges.length?`<mergeCells count="${sheet.merges.length}">${sheet.merges.map(ref=>`<mergeCell ref="${ref}"/>`).join("")}</mergeCells>`:"";
-  const cols=sheet.widths.map((width,index)=>`<col min="${index+1}" max="${index+1}" width="${width}" customWidth="1"/>`).join("");
+  const cols=sheet.widths.map((width,colIndex)=>`<col min="${colIndex+1}" max="${colIndex+1}" width="${width}" customWidth="1"/>`).join("");
+  const dimension=`A1:${colName(sheet.widths.length-1)}${sheet.rows.length}`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheetViews><sheetView workbookViewId="0"${lang==="ar"?' rightToLeft="1"':""}><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A5" sqref="A5"/></sheetView></sheetViews>
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="${dimension}"/>
+<sheetViews><sheetView workbookViewId="0" showGridLines="1" tabSelected="${index===0?1:0}"${lang==="ar"?' rightToLeft="1"':""}><selection activeCell="A1" sqref="A1"/></sheetView></sheetViews>
 <sheetFormatPr defaultRowHeight="18"/><cols>${cols}</cols><sheetData>${rows}</sheetData>${merges}
-<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/><pageMargins left="0.35" right="0.35" top="0.45" bottom="0.45" header="0.2" footer="0.2"/>
+<printOptions horizontalCentered="1"/><pageMargins left="0.35" right="0.35" top="0.45" bottom="0.45" header="0.2" footer="0.2"/>
+<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>
 ${hasLogo?'<drawing r:id="rId1"/>':""}</worksheet>`;
 }
-function drawingXml(){
+function drawingXml(colIndex){
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
-<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>47625</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>47625</xdr:rowOff></xdr:from>
+<xdr:oneCellAnchor><xdr:from><xdr:col>${colIndex}</xdr:col><xdr:colOff>47625</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>47625</xdr:rowOff></xdr:from>
 <xdr:ext cx="685800" cy="685800"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Band logo"/><xdr:cNvPicPr/></xdr:nvPicPr>
 <xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>
 <xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="685800" cy="685800"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`;
 }
-function stylesXml(){
+function stylesXml(lang){
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>
@@ -97,16 +100,16 @@ function stylesXml(){
 <border><left style="thin"><color rgb="FFDCE3E0"/></left><right style="thin"><color rgb="FFDCE3E0"/></right><top style="thin"><color rgb="FFDCE3E0"/></top><bottom style="thin"><color rgb="FFDCE3E0"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
 <cellXfs count="10">
-<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="center" wrapText="1"/></xf>
-<xf numFmtId="0" fontId="1" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center"/></xf>
-<xf numFmtId="0" fontId="2" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center"/></xf>
-<xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="center"/></xf>
-<xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center"/></xf>
-<xf numFmtId="164" fontId="4" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center"/></xf>
-<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="center" wrapText="1"/></xf>
-<xf numFmtId="0" fontId="4" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center"/></xf>
-<xf numFmtId="164" fontId="4" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="center" wrapText="1" readingOrder="${lang==="ar"?2:1}"/></xf>
+<xf numFmtId="0" fontId="1" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center" readingOrder="${lang==="ar"?2:1}"/></xf>
+<xf numFmtId="0" fontId="2" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center" readingOrder="${lang==="ar"?2:1}"/></xf>
+<xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="${lang==="ar"?2:1}"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="center" readingOrder="${lang==="ar"?2:1}"/></xf>
+<xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center" readingOrder="${lang==="ar"?2:1}"/></xf>
+<xf numFmtId="164" fontId="4" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center" readingOrder="${lang==="ar"?2:1}"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="center" wrapText="1" readingOrder="${lang==="ar"?2:1}"/></xf>
+<xf numFmtId="0" fontId="4" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center" readingOrder="${lang==="ar"?2:1}"/></xf>
+<xf numFmtId="164" fontId="4" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center" readingOrder="${lang==="ar"?2:1}"/></xf>
 </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 }
 function buildBandXlsx(input){
@@ -115,12 +118,14 @@ function buildBandXlsx(input){
     summary:"Summary",advance:"Advance",uncategorized:"No category",title:"Band — Account statement",
     account:"Account",printDate:"Print date",received:"Total received",expenses:"Total expenses",remaining:"Remaining",
     category:"Category",total:"Total",count:"Transactions",date:"Date",type:"Type",description:"Description",note:"Note",
-    amount:"Amount",balance:"Balance after transaction",cash:"Cash received",expense:"Expense",categoryTotal:"Category total"
+    amount:"Amount",balance:"Balance after transaction",cash:"Cash received",expense:"Expense",categoryTotal:"Category total",
+    accountSummary:"Account summary",categorySummary:"Category summary",noTransactions:"No transactions in this category",noCash:"No cash received transactions",noCategories:"No categories yet"
   }:{
     summary:"ملخص",advance:"العهدة",uncategorized:"بدون بند",title:"بند Band — كشف حساب",
     account:"الحساب",printDate:"تاريخ الطباعة",received:"إجمالي المستلم",expenses:"إجمالي المصروفات",remaining:"المتبقي",
     category:"البند",total:"الإجمالي",count:"عدد الحركات",date:"التاريخ",type:"النوع",description:"الوصف",note:"ملاحظة",
-    amount:"المبلغ",balance:"الرصيد بعد الحركة",cash:"نقدية مستلمة",expense:"مصروف",categoryTotal:"إجمالي البند"
+    amount:"المبلغ",balance:"الرصيد بعد الحركة",cash:"نقدية مستلمة",expense:"مصروف",categoryTotal:"إجمالي البند",
+    accountSummary:"ملخص الحساب",categorySummary:"ملخص البنود",noTransactions:"لا توجد حركات في هذا البند",noCash:"لا توجد حركات نقدية مستلمة",noCategories:"لا توجد بنود بعد"
   };
   const personName=String(input&&input.personName||"");
   const printDate=displayDate(input&&input.printDate||new Date().toISOString());
@@ -147,13 +152,13 @@ function buildBandXlsx(input){
   const expenses=categoryTotals.reduce((sum,value)=>sum+value,0);
   const remaining=received-expenses;
   const brandRows=lastCol=>[
-    {height:42,cells:[null,{value:L.title,style:1}]},
-    {height:24,cells:[null,{value:`${L.account}: ${personName} · ${L.printDate}: ${printDate}`,style:2}]}
+    {height:42,cells:[{value:L.title,style:1}]},
+    {height:24,cells:[{value:`${L.account}: ${personName} · ${L.printDate}: ${printDate}`,style:2}]}
   ];
-  const merges=lastCol=>["B1:"+colName(lastCol)+"1","B2:"+colName(lastCol)+"2"];
-  const advanceTotalRow=5+cashRows.length;
+  const merges=lastCol=>["A1:"+colName(lastCol)+"1","A2:"+colName(lastCol)+"2"];
+  const advanceTotalRow=5+Math.max(1,cashRows.length);
   const advanceSheet={
-    name:advanceName,widths:[16,20,34,24,18,20],merges:merges(5),
+    name:advanceName,widths:[16,20,34,24,18,20],merges:[...merges(5),...(cashRows.length?[]:["A5:F5"])],
     rows:[
       ...brandRows(5),
       {height:24,cells:[
@@ -162,7 +167,7 @@ function buildBandXlsx(input){
         {value:L.remaining,style:8},{value:remaining,formula:`${sheetRef(summaryName)}!B6`,style:9}
       ]},
       {height:24,cells:[L.date,L.type,L.description,L.note,L.amount,L.balance].map(value=>({value,style:3}))},
-      ...cashRows.map((t,index)=>{
+      ...(cashRows.length?cashRows.map((t,index)=>{
         const row=5+index;
         const balance=cashRows.slice(0,index+1).reduce((sum,x)=>sum+money(x.amount_minor),0);
         return {cells:[
@@ -171,24 +176,24 @@ function buildBandXlsx(input){
           {value:money(t.amount_minor),style:4},
           {value:balance,formula:index?`F${row-1}+E${row}`:`E${row}`,style:4}
         ]};
-      }),
+      }):[{height:24,cells:[{value:L.noCash,style:7}]}]),
       {height:24,cells:[null,null,null,{value:L.total,style:5},
         {value:received,formula:cashRows.length?`SUM(E5:E${advanceTotalRow-1})`:"0",style:6},null]}
     ]
   };
   const builtCategorySheets=categorySheets.map((sheet,index)=>{
-    const totalRow=5+sheet.rows.length;
+    const totalRow=5+Math.max(1,sheet.rows.length);
     sheet.totalRow=totalRow;sheet.total=categoryTotals[index];
     return {
-      name:sheet.sheetName,widths:[16,38,28,20],merges:merges(3),
+      name:sheet.sheetName,widths:[16,38,28,20],merges:[...merges(3),...(sheet.rows.length?[]:["A5:D5"])],
       rows:[
         ...brandRows(3),
-        {height:24,cells:[{value:L.categoryTotal,style:8},{value:sheet.total,formula:`D${totalRow}`,style:9},null,null]},
+        {height:24,cells:[{value:L.categoryTotal,style:8},{value:sheet.total,formula:`D${totalRow}`,style:9},{value:L.count,style:8},{value:sheet.rows.length,style:8}]},
         {height:24,cells:[L.date,L.description,L.note,L.amount].map(value=>({value,style:3}))},
-        ...sheet.rows.map(t=>({cells:[
+        ...(sheet.rows.length?sheet.rows.map(t=>({cells:[
           {value:displayDate(t.occurred_at),style:7},{value:t.description||"",style:7},
           {value:t.notes||"",style:7},{value:money(t.amount_minor),style:4}
-        ]})),
+        ]})):[{height:24,cells:[{value:L.noTransactions,style:7}]}]),
         {height:24,cells:[null,null,{value:L.total,style:5},
           {value:sheet.total,formula:sheet.rows.length?`SUM(D5:D${totalRow-1})`:"0",style:6}]}
       ]
@@ -198,20 +203,20 @@ function buildBandXlsx(input){
     ? categorySheets.map(sheet=>`${sheetRef(sheet.sheetName)}!D${sheet.totalRow}`).join("+")
     : "0";
   const summarySheet={
-    name:summaryName,widths:[34,22,18,18,18,18],merges:merges(5),
+    name:summaryName,widths:[34,22,18,18,18,18],merges:[...merges(5),"A3:F3","A7:F7",...(categorySheets.length?[]:["A9:F9"])],
     rows:[
       ...brandRows(5),
-      {height:8,cells:[]},
+      {height:24,cells:[{value:L.accountSummary,style:8}]},
       {height:24,cells:[{value:L.received,style:8},{value:received,formula:`${sheetRef(advanceName)}!E${advanceTotalRow}`,style:9}]},
       {height:24,cells:[{value:L.expenses,style:8},{value:expenses,formula:expenseFormula,style:9}]},
       {height:24,cells:[{value:L.remaining,style:5},{value:remaining,formula:"B4-B5",style:6}]},
-      {height:8,cells:[]},
+      {height:24,cells:[{value:L.categorySummary,style:8}]},
       {height:24,cells:[L.category,L.total,L.count].map(value=>({value,style:3}))},
-      ...categorySheets.map(sheet=>({cells:[
+      ...(categorySheets.length?categorySheets.map(sheet=>({cells:[
         {value:sheet.name,style:7},
         {value:sheet.total,formula:`${sheetRef(sheet.sheetName)}!D${sheet.totalRow}`,style:4},
         {value:sheet.rows.length,style:7}
-      ]})),
+      ]})):[{height:24,cells:[{value:L.noCategories,style:7}]}]),
       {height:24,cells:[
         {value:L.expenses,style:5},
         {value:expenses,formula:categorySheets.length?`SUM(B9:B${8+categorySheets.length})`:"0",style:6},
@@ -221,6 +226,12 @@ function buildBandXlsx(input){
   };
   const sheets=[summarySheet,advanceSheet,...builtCategorySheets];
   const logoBytes=input&&input.logoBytes instanceof Uint8Array&&input.logoBytes.length?input.logoBytes:null;
+  const sharedStrings=new Map();let sharedStringCount=0;
+  for(const sheet of sheets)for(const row of sheet.rows)for(const cell of row.cells){
+    if(!cell||cell.formula||typeof cell.value==="number")continue;
+    const value=safeText(cell.value);sharedStringCount++;
+    if(!sharedStrings.has(value))sharedStrings.set(value,sharedStrings.size);
+  }
   const files=[];
   files.push({name:"[Content_Types].xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -229,6 +240,7 @@ function buildBandXlsx(input){
 ${logoBytes?'<Default Extension="png" ContentType="image/png"/>':""}
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
 <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>
 ${sheets.map((sheet,index)=>`<Override PartName="/xl/worksheets/sheet${index+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}
 ${logoBytes?sheets.map((sheet,index)=>`<Override PartName="/xl/drawings/drawing${index+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join(""):""}
 </Types>`});
@@ -238,23 +250,26 @@ ${logoBytes?sheets.map((sheet,index)=>`<Override PartName="/xl/drawings/drawing$
 </Relationships>`});
   files.push({name:"xl/workbook.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<workbookPr/><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="18000" windowHeight="9000"/></bookViews>
-<sheets>${sheets.map((sheet,index)=>`<sheet name="${escXml(sheet.name)}" sheetId="${index+1}" r:id="rId${index+1}"/>`).join("")}</sheets>
+<workbookPr/><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="18000" windowHeight="9000" activeTab="0" firstSheet="0"/></bookViews>
+<sheets>${sheets.map((sheet,index)=>`<sheet name="${escXml(sheet.name)}" sheetId="${index+1}" state="visible" r:id="rId${index+1}"/>`).join("")}</sheets>
 <calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`});
   files.push({name:"xl/_rels/workbook.xml.rels",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 ${sheets.map((sheet,index)=>`<Relationship Id="rId${index+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index+1}.xml"/>`).join("")}
 <Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+<Relationship Id="rId${sheets.length+2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>
 </Relationships>`});
-  files.push({name:"xl/styles.xml",data:stylesXml()});
+  files.push({name:"xl/styles.xml",data:stylesXml(lang)});
+  files.push({name:"xl/sharedStrings.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${sharedStringCount}" uniqueCount="${sharedStrings.size}">${[...sharedStrings.keys()].map(value=>`<si><t xml:space="preserve">${escXml(value)}</t></si>`).join("")}</sst>`});
   sheets.forEach((sheet,index)=>{
-    files.push({name:`xl/worksheets/sheet${index+1}.xml`,data:sheetXml(sheet,lang,!!logoBytes)});
+    files.push({name:`xl/worksheets/sheet${index+1}.xml`,data:sheetXml(sheet,lang,!!logoBytes,index,sharedStrings)});
     if(logoBytes){
       files.push({name:`xl/worksheets/_rels/sheet${index+1}.xml.rels`,data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${index+1}.xml"/>
 </Relationships>`});
-      files.push({name:`xl/drawings/drawing${index+1}.xml`,data:drawingXml()});
+      files.push({name:`xl/drawings/drawing${index+1}.xml`,data:drawingXml(sheet.widths.length-1)});
       files.push({name:`xl/drawings/_rels/drawing${index+1}.xml.rels`,data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/logo.png"/>
