@@ -348,6 +348,9 @@ console.log("ALL_FRONTEND_TESTS_OK");
   ], ()=>"بناء", x=>x, 0, "en");
   assert.ok(enCsv[0].includes('"Date"') && enCsv[0].includes('"Category"'));
   assert.ok(enCsv[1].includes('"Expense"') && enCsv[1].includes("مواد"));
+  assert.ok(m.inviteRpcErrorText({code:"42883",message:"function gen_random_bytes(integer) does not exist"}).includes("gen_random_bytes"));
+  assert.ok(!m.inviteRpcErrorText({code:"42883",message:"function gen_random_bytes(integer) does not exist"}).includes("غير مفعّل"));
+  assert.ok(m.inviteRpcErrorText({code:"PGRST202",message:"Could not find the function in the schema cache"}).includes("غير مفعّل"));
   console.log("LANGUAGE_INVITE_LINK_OK");
 }
 

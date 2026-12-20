@@ -1,4 +1,5 @@
-create extension if not exists "pgcrypto";
+create schema if not exists extensions;
+create extension if not exists "pgcrypto" with schema extensions;
 
 do $$
 begin
@@ -50,7 +51,7 @@ create or replace function public.bind_person_share_viewer()
 returns trigger
 language plpgsql
 security definer
-set search_path = public, auth
+set search_path = public, auth, extensions
 as $$
 begin
   new.viewer_email := lower(trim(new.viewer_email));
@@ -91,7 +92,7 @@ create or replace function public.guard_person_share_update()
 returns trigger
 language plpgsql
 security definer
-set search_path = public, auth
+set search_path = public, auth, extensions
 as $$
 begin
   if new.person_id <> old.person_id
@@ -139,7 +140,7 @@ create or replace function public.create_person_invite_link(p_person_id uuid)
 returns table (id uuid, token text, expires_at timestamptz)
 language plpgsql
 security definer
-set search_path = public, auth
+set search_path = public, auth, extensions
 as $$
 declare
   v_uid uuid := auth.uid();
@@ -176,7 +177,7 @@ create or replace function public.revoke_person_invite_link(p_link_id uuid)
 returns boolean
 language plpgsql
 security definer
-set search_path = public, auth
+set search_path = public, auth, extensions
 as $$
 declare
   v_uid uuid := auth.uid();
@@ -199,7 +200,7 @@ create or replace function public.claim_person_invite_link(p_token text)
 returns table (person_id uuid, account_name text)
 language plpgsql
 security definer
-set search_path = public, auth
+set search_path = public, auth, extensions
 as $$
 declare
   v_uid uuid := auth.uid();

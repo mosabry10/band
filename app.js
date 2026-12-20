@@ -483,6 +483,13 @@ function parseInviteParams(search){
   if(!isValidInviteEmail(email))return null;
   return{type:"email",email,account:String(q.get("account")||"").slice(0,80)};
 }
+function inviteRpcErrorText(error){
+  const message=String(error&&error.message||error||"");
+  const code=String(error&&error.code||"");
+  if(code==="PGRST202"||/schema cache|could not find the function/i.test(message))
+    return "رابط الدعوة غير مفعّل بعد في قاعدة البيانات. شغّل ملف band-invite-links.sql مرة واحدة، ثم حدّث الصفحة."+(message?" ("+message+")":"");
+  return "لم يُنشأ رابط الدعوة: "+message+(code?" ["+code+"]":"");
+}
 function inviteTokenLinkFor(baseUrl,token){
   const url=new URL(baseUrl);
   url.search="";url.hash="";
@@ -500,7 +507,7 @@ function inviteMessage(accountName,email,link){
     return `Invitation to view account ${accountName} on Band\nOpen the link and register with your personal email: ${email}\nThis is your email, not the account owner's email. After confirming your email, you will be able to view this account only, and new activity will appear for you.\n${link}`;
   return `دعوة لمتابعة حساب ${accountName} على بند Band\nافتح الرابط وسجّل ببريدك الإلكتروني الشخصي: ${email}\nهذا بريدك أنت، وليس بريد صاحب الحساب. بعد تأكيد البريد ستتمكن من متابعة هذا الحساب فقط، وسيظهر لديك كل جديد.\n${link}`;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText};}
 
 if(typeof document!=="undefined"){
 if(!window.supabase){document.getElementById("loading").textContent="تعذر تحميل مكتبة الاتصال؛ حدّث الصفحة وحاول مرة أخرى.";throw new Error("supabase-js missing");}
@@ -713,9 +720,9 @@ async function fetchCoreData(user){
       try{localStorage.removeItem("band-pending-invite-token");}catch(e){}
     }catch(e){
       const message=String(e&&e.message||e);
-      if(/claim_person_invite_link|person_invite_links|schema cache|does not exist|not found/i.test(message)){
+      if(String(e&&e.code||"")==="PGRST202"||/schema cache|could not find the function/i.test(message)){
         state.inviteLinkReady=false;
-        state.inviteClaimError="رابط الدعوة غير مفعّل بعد في قاعدة البيانات؛ شغّل ملف band-invite-links.sql مرة واحدة ثم افتح الرابط مرة أخرى.";
+        state.inviteClaimError=inviteRpcErrorText(e).replace("لم يُنشأ رابط الدعوة:","تعذر تفعيل رابط الدعوة:");
       }else if(/EMAIL_NOT_CONFIRMED|email.*confirm/i.test(message)){
         state.inviteClaimError="أكّد بريدك الإلكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.";
       }else{
@@ -1176,9 +1183,7 @@ function bindShareSection(p){
       await loadAllKeepView();
     }catch(e){
       createLink.disabled=false;
-      if(msg)msg.textContent=/create_person_invite_link|person_invite_links|schema cache|does not exist|not found/i.test(String(e&&e.message||e))
-        ?"رابط الدعوة غير مفعّل بعد في قاعدة البيانات. شغّل ملف band-invite-links.sql مرة واحدة، ثم حدّث الصفحة."
-        :"لم يُنشأ رابط الدعوة: "+(e&&e.message||e);
+      if(msg)msg.textContent=inviteRpcErrorText(e);
     }
   };
   document.querySelectorAll("[data-copy-token-invite]").forEach(b=>b.onclick=()=>{
