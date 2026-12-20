@@ -7,7 +7,7 @@ body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg
 .wrap{max-width:1100px;margin:0 auto;padding:18px 14px 60px}
 .topbar{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--surface);border-bottom:2px solid var(--accent)}
 .brand{display:flex;gap:10px;align-items:center}
-.brand .logo{width:42px;height:42px;border-radius:11px;background:#0F5C4D;color:#C88A2B;display:grid;place-items:center;font-size:24px;font-weight:800}
+.brand .logo{width:48px;height:48px;border-radius:12px;background:#fff;object-fit:contain;padding:3px;box-sizing:border-box;flex:0 0 auto}
 .brand strong{font-size:20px;display:block;line-height:1}
 .brand small{color:var(--accent);font-weight:700;letter-spacing:2px}
 .top-actions{display:flex;gap:8px;align-items:center}
