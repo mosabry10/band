@@ -7,6 +7,7 @@
 - `xlsx.js` — إنشاء ملف Excel متعدد الأوراق بهوية بند.
 - `styles.css` — الهوية والألوان والوضع الليلي والموبايل والطباعة.
 - `theme-init.js` — تطبيق الثيم قبل الرسم لمنع الوميض.
+- `admin.html` و`admin.js` — لوحة إدارة منفصلة لصاحب البرنامج فقط، غير مرتبطة بواجهة بند الأساسية.
 - `package.json` و`package-lock.json` — أوامر الاختبار واعتمادية `jsdom` للتطوير فقط.
 
 ## الأصول والمكتبات
@@ -21,6 +22,7 @@
 - `sql/band-invite-links.sql` — روابط دعوة المتابعة.
 - `sql/band-invite-links-fix.sql` — إصلاح مسار `pgcrypto` في Supabase.
 - `sql/band-strict-readonly-viewer.sql` — فرض المتابعة للقراءة فقط والعزل الكامل.
+- `sql/band-admin-stats.sql` — إحصاءات مستخدمين مجمعة لصاحب البرنامج فقط، دون بريد أو بيانات مالية؛ لم يُشغّل إنتاجيًا بعد.
 - `sql/archive/band-viewer-permissions-fix.sql` — ملف مستبدل بملف strict-readonly؛ لا يُشغّل من جديد.
 
 ## الاختبارات
@@ -32,6 +34,8 @@
 - `tests/dom-share-invite.js` — المشاركة والدعوات ومتابعو الحساب.
 - `tests/dom-language.js` — العربية/الإنجليزية وعدم ترجمة بيانات المستخدم.
 - `tests/dom-category-print.js` — طباعة بند واحد فقط والمتابع للقراءة فقط.
+- `tests/dom-admin-stats.js` — لوحة الإدارة المنفصلة للمالك فقط، ورفض المستخدم العادي والمتابع، وغياب الإدارة عن برنامج بند الأساسي.
+- `tests/band-admin-stats-tests.sql` — اختبارات دالة إحصاءات الإدارة ورفض غير المالك وanon محليًا.
 - `tests/band-strict-readonly-viewer-tests.sql` — اختبارات RLS محلية.
 
 ## التوثيق
