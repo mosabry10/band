@@ -514,7 +514,7 @@ if(!window.supabase){document.getElementById("loading").textContent="تعذر ت
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const state={user:null,persons:[],categories:[],transactions:[],shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
+const state={user:null,persons:[],categories:[],transactions:[],shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
   view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",lastRefreshAt:null,refreshInFlight:false};
 
 function toast(msg){const t=$("toast");t.textContent=window.BandI18n?window.BandI18n.translateString(msg):msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3500);}
@@ -682,15 +682,29 @@ async function fetchAllPaged(makeQuery){
   }
   return{data:all,error:null};
 }
+function isPermissionDenied(error){
+  return String(error&&error.code||"")==="42501"||/permission denied/i.test(String(error&&error.message||error||""));
+}
+function isMissingSharedPersons(error){
+  return String(error&&error.code||"")==="PGRST205"||/shared_persons.*(schema cache|does not exist|not found)|could not find.*shared_persons/i.test(String(error&&error.message||error||""));
+}
 async function fetchPersons(userId){
-  const own=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at"));
-  if(own.error)return own;
-  let shared=await fetchAllPaged(()=>sb.from("shared_persons").select("id,owner_user_id,name,is_archived,created_at").order("created_at"));
-  if(shared.error){
-    shared=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,is_archived,created_at").neq("owner_user_id",userId).order("created_at"));
+  const[own,shared]=await Promise.all([
+    fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at")),
+    fetchAllPaged(()=>sb.from("shared_persons").select("id,owner_user_id,name,is_archived,created_at").order("created_at"))
+  ]);
+  if(shared.error&&!isMissingSharedPersons(shared.error))return shared;
+  if(shared.error)state.shareReady=false;
+  const sharedRows=shared.error?[]:shared.data;
+  if(own.error){
+    if(isPermissionDenied(own.error)&&(sharedRows.length||state.claimedInvitePersonId)){
+      state.ownPersonsUnavailable=true;
+      return{data:sharedRows.map(x=>({...x,note:""})),error:null};
+    }
+    return own;
   }
-  if(shared.error)return shared;
-  return{data:[...own.data,...shared.data.map(x=>({...x,note:""}))],error:null};
+  state.ownPersonsUnavailable=false;
+  return{data:[...own.data,...sharedRows.map(x=>({...x,note:""}))],error:null};
 }
 async function rpcWithTimeout(name,args,timeout=8000){
   const controller=typeof AbortController!=="undefined"?new AbortController():null;
@@ -700,7 +714,7 @@ async function rpcWithTimeout(name,args,timeout=8000){
   try{return await withTimeout(query,timeout,"انتهت مهلة ربط دعوات المتابعة");}
   finally{if(timer)clearTimeout(timer);}
 }
-async function fetchCoreData(user){
+async function fetchCoreDataOnce(user){
   const userId=user&&user.id;
   if(!userId)throw new Error("الجلسة غير متاحة لتحميل البيانات؛ سجّل دخولك وحاول مرة أخرى.");
   try{
@@ -743,6 +757,17 @@ async function fetchCoreData(user){
     fetchAllPaged(()=>sb.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at"))]);
   if(links.error)state.inviteLinkReady=false;else state.inviteLinkReady=true;
   return{p,c,t,sh,links};
+}
+async function fetchCoreData(user){
+  const first=await fetchCoreDataOnce(user);
+  const denied=[first.p,first.c,first.t].some(r=>r&&isPermissionDenied(r.error));
+  if(!denied||!sb.auth.refreshSession)return first;
+  try{
+    const refreshed=await withTimeout(sb.auth.refreshSession(),10000,"انتهت مهلة تحديث الجلسة");
+    if(refreshed&&refreshed.error)return first;
+    if(refreshed&&refreshed.data&&refreshed.data.user&&refreshed.data.user.id===user.id)state.user=refreshed.data.user;
+  }catch(e){return first;}
+  return fetchCoreDataOnce(user);
 }
 async function loadAll(user,generation=state.authGeneration){
   state.user=user;state.sessionUserId=user.id;resetNavigation();show("mainView");crumbs();

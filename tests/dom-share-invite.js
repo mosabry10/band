@@ -23,6 +23,8 @@ window.__copied = "";
 window.__claimCalls = 0;
 window.__tokenClaimCalls = 0;
 window.__revokedLinks = [];
+window.__personsNeqCalls = 0;
+window.__refreshCalls = 0;
 window.__rows = {
   persons: ${mode === "owner" ? `[{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",note:"",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
   shared_persons: ${mode === "viewer" ? `[{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
@@ -40,7 +42,7 @@ window.supabase = { createClient() {
   function builder(table) {
     let inserted = null;
     const b = {
-      select(){return b;}, eq(){return b;}, neq(){return b;}, order(){return b;},
+      select(){return b;}, eq(){return b;}, neq(){ if(table==="persons")window.__personsNeqCalls++; return b;}, order(){return b;},
       range(){return b;}, abortSignal(){return b;}, upsert(){return b;},
       insert(row){ inserted = row; return b; }, update(){return b;}, delete(){return b;},
       maybeSingle(){return Promise.resolve({data:(window.__rows[table]||[])[0]||null,error:null});},
@@ -52,7 +54,13 @@ window.supabase = { createClient() {
         }
         return Promise.resolve({data:(window.__rows[table]||[])[0]||null,error:null});
       },
-      then(res,rej){return Promise.resolve({data:window.__rows[table]||[],error:null}).then(res,rej);}
+      then(res,rej){
+        const denied = ${mode === "viewer" ? "true" : "false"} && table === "persons";
+        const result = denied
+          ? {data:null,error:{code:"42501",message:"permission denied for table persons"}}
+          : {data:window.__rows[table]||[],error:null};
+        return Promise.resolve(result).then(res,rej);
+      }
     };
     return b;
   }
@@ -60,6 +68,7 @@ window.supabase = { createClient() {
     auth: {
       onAuthStateChange(fn){ cb = fn; setTimeout(()=>fn("INITIAL_SESSION", session),0); return {data:{subscription:{unsubscribe(){}}}}; },
       async getSession(){ return {data:{session},error:null}; },
+      async refreshSession(){ window.__refreshCalls++; return {data:{session,user},error:null}; },
       async signInWithPassword({email}){
         if (email !== user.email) return {data:null,error:{message:"Invalid login credentials"}};
         session = {user}; setTimeout(()=>cb && cb("SIGNED_IN",session),0);
@@ -178,6 +187,8 @@ function openApp(url, mode) {
   assert.strictEqual(v$("shareForm"), null, "viewer cannot share further");
   assert.ok(v$("refreshBtn"), "viewer refresh button");
   assert.ok(vd.body.textContent.includes("أسمنت"), "initial shared movement");
+  assert.ok(!vd.body.textContent.includes("permission denied for table persons"), "viewer permission denial handled via shared_persons");
+  assert.strictEqual(vw.__personsNeqCalls, 0, "viewer never falls back to persons neq query");
 
   vw.__rows.transactions.push({id:"t2",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:100000,description:"حديد جديد",notes:"",occurred_at:"2026-12-20T13:00:00",seq:2,source:"manual"});
   vw.dispatchEvent(new vw.Event("focus"));
@@ -200,6 +211,8 @@ function openApp(url, mode) {
   assert.ok(tw.__tokenClaimCalls > 0, "claim_person_invite_link called");
   assert.strictEqual(t$("addExpense"), null, "token viewer cannot add expense");
   assert.strictEqual(t$("shareForm"), null, "token viewer cannot share further");
+  assert.ok(!td.body.textContent.includes("permission denied for table persons"), "token viewer permission denial handled via shared_persons");
+  assert.strictEqual(tw.__personsNeqCalls, 0, "token viewer never falls back to persons neq query");
   tokenViewerDom.window.close();
 
   console.log("DOM_SHARE_INVITE_OK");
