@@ -83,6 +83,10 @@ function validateBackup(data){
   const c=data.meta.counts;if(c&&(c.persons!==persons.length||c.categories!==cats.length||c.transactions!==txs.length||(c.scanDrafts??drafts.length)!==drafts.length||(c.personShares??shares.length)!==shares.length))return err("عدد السجلات مش مطابق لملخص النسخة.");
   return {ok:true,persons,categories:cats,transactions:txs,scanDrafts:drafts,personShares:shares};
 }
+function withTimeout(promise,ms,message){
+  let timer;const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message||"انتهت مهلة الاتصال")),ms);});
+  return Promise.race([Promise.resolve(promise),timeout]).finally(()=>clearTimeout(timer));
+}
 function minorToMajor(m){return (Number(m||0)/100);}
 function formatMoney(minor,numerals){
   const n=BigInt(Math.trunc(Number(minor||0))),neg=n<0n,a=neg?-n:n;
@@ -169,7 +173,7 @@ function buildCsvRows(txs,categoryName,formatDate,openingMinor){
   lines.push(["الإجمالي","","","صافي الفترة","",""+minorToMajor(tot.balance).toFixed(2),minorToMajor((openingMinor||0)+tot.balance).toFixed(2)].map(csvCell).join(","));
   return lines;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout};}
 
 /* ---------- التطبيق ---------- */
 if(typeof document!=="undefined"){
@@ -211,15 +215,21 @@ $("authForm").onsubmit=async e=>{e.preventDefault();
     if(state.authTab==="signup"){
       const{data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split("#")[0]}});
       if(error)throw error;
-      if(data.session){msg.className="msg ok";msg.textContent="تم إنشاء الحساب والدخول.";}
+      if(data.session){state.user=data.session.user;msg.textContent="تم إنشاء الحساب. جاري تحميل بياناتك…";await startLoad(state.user);msg.textContent="";}
       else{msg.className="msg ok";msg.textContent="تم إنشاء الحساب. افتح إيميلك ودوس رابط التأكيد، وبعدين سجّل دخولك من هنا.";}
     }else if(state.authTab==="reset"){
       const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split("#")[0]});
       if(error)throw error;
       msg.className="msg ok";msg.textContent="لو الإيميل مسجل، هيوصلك رابط لاستعادة كلمة السر. افتحه واكتب كلمة سر جديدة.";
     }else{
-      const{error}=await sb.auth.signInWithPassword({email,password});
+      const{data,error}=await sb.auth.signInWithPassword({email,password});
       if(error)throw error;
+      // Do not rely only on SIGNED_IN: it is ignored when the same user
+      // was already in state after a failed boot load, leaving جاري التنفيذ.
+      if(data&&data.user)state.user=data.user;
+      msg.textContent="تم الدخول. جاري تحميل بياناتك…";
+      await startLoad(state.user);
+      msg.textContent="";
     }
   }catch(err){msg.textContent=authErrorAr(err);}
 };
@@ -247,7 +257,14 @@ async function saveSettings(){try{localStorage.setItem("band-theme",state.settin
   const{error}=await sb.from("user_settings").upsert({owner_user_id:state.user.id,numerals:state.settings.numerals,theme:state.settings.theme,currency:"EGP",decimals:2});
   if(error)toast("ما اتحفظتش الإعدادات على الحساب: "+error.message);}
 
-let loadingForUser=null;
+let loadingForUser=null,loadingPromise=null;
+function startLoad(user){
+  if(!user)return Promise.resolve(false);
+  if(loadingPromise&&loadingForUser===user.id)return loadingPromise;
+  state.user=user;loadingForUser=user.id;
+  loadingPromise=loadAll().finally(()=>{if(loadingForUser===user.id){loadingForUser=null;loadingPromise=null;}});
+  return loadingPromise;
+}
 sb.auth.onAuthStateChange((event,session)=>{
   // Never await Supabase calls inside this callback (supabase-js guidance).
   setTimeout(()=>{
@@ -255,13 +272,10 @@ sb.auth.onAuthStateChange((event,session)=>{
       state.loadToken=(state.loadToken||0)+1;state.persons=[];state.categories=[];state.transactions=[];state.shares=[];
       state.view={name:"home"};state.filter={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};state.ledgerLimit=20;
       $("content").innerHTML="";$("crumbs").innerHTML="";$("printArea").innerHTML="";closeModal();
-      state.user=event==="PASSWORD_RECOVERY"?(session?session.user:null):null;loadingForUser=null;
+      state.user=event==="PASSWORD_RECOVERY"?(session?session.user:null):null;loadingForUser=null;loadingPromise=null;
       show(event==="PASSWORD_RECOVERY"?"recoveryView":"authView");return;
     }
-    if(event==="SIGNED_IN"&&session&&loadingForUser!==session.user.id&&(!state.user||state.user.id!==session.user.id)){
-      state.user=session.user;loadingForUser=session.user.id;
-      loadAll().finally(()=>{if(loadingForUser===session.user.id)loadingForUser=null;});
-    }
+    if(event==="SIGNED_IN"&&session)startLoad(session.user);
   },0);
 });
 
@@ -269,7 +283,15 @@ sb.auth.onAuthStateChange((event,session)=>{
 async function fetchAllPaged(makeQuery){
   const pageSize=1000;let from=0,all=[];
   for(;;){
-    const{data,error}=await makeQuery().range(from,from+pageSize-1);
+    let data,error;
+    try{
+      const controller=typeof AbortController!=="undefined"?new AbortController():null;
+      let query=makeQuery().range(from,from+pageSize-1);
+      if(controller&&query.abortSignal)query=query.abortSignal(controller.signal);
+      const timer=controller?setTimeout(()=>controller.abort(),12000):null;
+      try{({data,error}=await withTimeout(query,15000,"انتهت مهلة تحميل البيانات؛ راجع النت وحاول تاني."));}
+      finally{if(timer)clearTimeout(timer);}
+    }catch(e){return{data:null,error:{message:e&&e.name==="AbortError"?"انتهت مهلة تحميل البيانات؛ راجع النت وحاول تاني.":String(e&&e.message||e)}};}
     if(error)return{data:null,error};
     all=all.concat(data||[]);
     if(!data||data.length<pageSize)break;
@@ -290,7 +312,15 @@ async function fetchPersons(){
   return{data:[...own.data,...shared.data.map(x=>({...x,note:""}))],error:null};
 }
 async function fetchCoreData(){
-  const claim=await sb.rpc("claim_person_shares");state.shareReady=!claim.error;
+  // Claim must never block the owner's own data if it is slow/fails.
+  try{
+    const controller=typeof AbortController!=="undefined"?new AbortController():null;
+    let query=sb.rpc("claim_person_shares");
+    if(controller&&query.abortSignal)query=query.abortSignal(controller.signal);
+    const timer=controller?setTimeout(()=>controller.abort(),6000):null;
+    try{const claim=await withTimeout(query,8000,"انتهت مهلة ربط دعوات المتابعة");state.shareReady=!claim.error;}
+    finally{if(timer)clearTimeout(timer);}
+  }catch(e){state.shareReady=false;}
   const[p,c,t,sh]=await Promise.all([
     fetchPersons(),
     fetchAllPaged(()=>sb.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at")),
@@ -300,14 +330,24 @@ async function fetchCoreData(){
 }
 async function loadAll(){
   show("mainView");const token=++state.loadToken;$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
-  const[p,c,t,sh]=await fetchCoreData();
-  const s=await sb.from("user_settings").select("numerals,theme").maybeSingle();
-  if(token!==state.loadToken)return;
-  for(const r of[p,c,t]) if(r.error){$("content").innerHTML="<p class='msg'>خطأ في التحميل: "+esc(r.error.message)+"</p>";return;}
-  state.persons=p.data;state.categories=c.data;state.transactions=t.data;
-  state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
-  if(s.data){state.settings={numerals:s.data.numerals,theme:s.data.theme};applyTheme();try{localStorage.setItem("band-theme",state.settings.theme);}catch(e){}}
-  state.view={name:"home"};render();
+  try{
+    const[p,c,t,sh]=await fetchCoreData();
+    let s={data:null};
+    try{s=await withTimeout(sb.from("user_settings").select("numerals,theme").maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات");}
+    catch(e){s={data:null};}
+    if(token!==state.loadToken)return false;
+    for(const r of[p,c,t]) if(r.error)throw new Error(r.error.message);
+    state.persons=p.data;state.categories=c.data;state.transactions=t.data;
+    state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
+    if(s.data){state.settings={numerals:s.data.numerals,theme:s.data.theme};applyTheme();try{localStorage.setItem("band-theme",state.settings.theme);}catch(e){}}
+    state.view={name:"home"};render();return true;
+  }catch(e){
+    if(token!==state.loadToken)return false;
+    // A data-load failure is not a session failure: stay signed in and retry.
+    $("content").innerHTML="<div class='card center'><p class='msg'>مش قادر أحمل بياناتك دلوقتي: "+esc(e&&e.message||e)+"</p><button class='primary' id='retryLoadBtn' type='button'>حاول تاني</button></div>";
+    const b=$("retryLoadBtn");if(b)b.onclick=()=>startLoad(state.user);
+    return false;
+  }
 }
 const personById=id=>state.persons.find(p=>p.id===id);
 const catById=id=>state.categories.find(c=>c.id===id);
@@ -1002,11 +1042,11 @@ function reviewTable(pid,pinnedCat,cats,items,note){
 /* ----- بدء التشغيل ----- */
 async function boot(){
   try{
-    const{data:{session},error}=await sb.auth.getSession();
+    const{data:{session},error}=await withTimeout(sb.auth.getSession(),10000,"انتهت مهلة التحقق من الجلسة");
     if(error)throw error;
-    if(session){state.user=session.user;await loadAll();}
-    else show("authView");
-  }catch(e){show("authView");$("authMsg").textContent="مش قادر أتحقق من الجلسة؛ راجع النت وسجل دخولك.";}
+    if(session)await startLoad(session.user);
+    else{state.user=null;show("authView");}
+  }catch(e){state.user=null;show("authView");$("authMsg").textContent="مش قادر أتحقق من الجلسة؛ راجع النت وسجل دخولك.";}
 }
 boot();
 }

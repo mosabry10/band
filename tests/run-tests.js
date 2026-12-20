@@ -77,3 +77,14 @@ console.log("ALL_FRONTEND_TESTS_OK");
   it=m.parseOcrText("موبايل 01001234567");assert.strictEqual(it.length,0);
   console.log("FINAL_REGRESSIONS_OK");
 }
+
+// Login/load regressions: timeout helper + explicit load after sign-in.
+(async()=>{
+  await assert.rejects(m.withTimeout(new Promise(()=>{}),5,"timeout"),/timeout/);
+  assert.strictEqual(await m.withTimeout(Promise.resolve(7),1000),7);
+  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  assert.ok(src.includes("await startLoad(state.user)"),"sign-in must explicitly load data");
+  assert.ok(src.includes("retryLoadBtn"),"load failure must offer retry without logging out");
+  assert.ok(!src.includes('loadingForUser!==session.user.id&&(!state.user'),"same-user SIGNED_IN must not be ignored");
+  console.log("LOGIN_LOAD_REGRESSIONS_OK");
+})().catch(e=>{console.error(e);process.exit(1);});
