@@ -185,3 +185,25 @@ input.invalid{border-color:var(--expense);outline:2px solid color-mix(in srgb,va
 @media(max-width:640px){.review-summary{grid-template-columns:minmax(0,1fr)}}
 
 .review-summary{position:static;margin:14px 0}
+
+html{scroll-padding-top:92px}
+.ledger-wrap{scroll-margin-top:92px}
+.ledger-table td{overflow-wrap:normal;word-break:normal}
+.ledger-date,.ledger-type,.ledger-category,.ledger-amount,.ledger-balance,.ledger-actions{white-space:nowrap}
+.ledger-date .ledger-value{direction:ltr;unicode-bidi:isolate}
+.ledger-desc{overflow-wrap:anywhere}
+.ledger-actions button+button{margin-inline-start:6px}
+@media(max-width:900px){
+  .ledger-wrap{overflow:visible;border:0;border-radius:0;background:transparent}
+  .ledger-table{min-width:0;width:100%;background:transparent;overflow:visible}
+  .ledger-table thead{display:none}
+  .ledger-table tbody{display:grid;gap:12px}
+  .ledger-table tr{display:block;padding:8px 14px;border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:var(--shadow)}
+  .ledger-table td{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0;padding:9px 0;border-bottom:1px solid var(--border);text-align:left}
+  .ledger-table td::before{content:attr(data-label);flex:0 0 auto;color:var(--muted);font-weight:700;white-space:nowrap}
+  .ledger-table .ledger-value{min-width:0;white-space:nowrap}
+  .ledger-table .ledger-desc .ledger-value{white-space:normal;overflow-wrap:anywhere;text-align:left}
+  .ledger-table .ledger-actions{justify-content:flex-end;border-bottom:0}
+  .ledger-table .ledger-actions::before{content:none}
+  .ledger-table .ledger-actions button{white-space:nowrap;writing-mode:horizontal-tb}
+}

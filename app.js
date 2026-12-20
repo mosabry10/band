@@ -884,15 +884,15 @@ function ledgerHtml(txs,personId,readOnly){
     :new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
   const shown=sorted.slice(0,state.ledgerLimit);
   if(!shown.length)return `<div class="card center muted">مفيش حركات في الفترة دي.</div>`;
-  return `<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>المبلغ</th><th>الرصيد بعدها</th>${readOnly?"":'<th class="no-print"></th>'}</tr></thead>
+  return `<div class="table-wrap ledger-wrap"><table class="ledger-table"><thead><tr><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>المبلغ</th><th>الرصيد بعدها</th>${readOnly?"":'<th class="no-print"></th>'}</tr></thead>
   <tbody>${shown.map(t=>`<tr>
-    <td class="num">${fmtDate(t.occurred_at)}</td>
-    <td class="${t.tx_type==="cash_in"?"income":"expense"}">${t.tx_type==="cash_in"?"نقدية مستلمة":"مصروف"}</td>
-    <td>${t.category_id&&catById(t.category_id)?esc(catById(t.category_id).name):"—"}</td>
-    <td>${esc(t.description)}${t.notes?`<br><small class="muted">${esc(t.notes)}</small>`:""}</td>
-    <td class="num ${t.tx_type==="cash_in"?"income":"expense"}">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</td>
-    <td class="num"><b>${fmt(balMap.get(t.id))}</b></td>
-    ${readOnly?"":`<td class="no-print"><button data-edit-tx="${t.id}">تعديل</button> <button class="danger" data-del-tx="${t.id}">حذف</button></td>`}
+    <td class="num ledger-date" data-label="التاريخ"><span class="ledger-value">${fmtDate(t.occurred_at)}</span></td>
+    <td class="ledger-type ${t.tx_type==="cash_in"?"income":"expense"}" data-label="النوع"><span class="ledger-value">${t.tx_type==="cash_in"?"نقدية مستلمة":"مصروف"}</span></td>
+    <td class="ledger-category" data-label="البند"><span class="ledger-value">${t.category_id&&catById(t.category_id)?esc(catById(t.category_id).name):"—"}</span></td>
+    <td class="ledger-desc" data-label="الوصف"><span class="ledger-value">${esc(t.description)}${t.notes?`<br><small class="muted">${esc(t.notes)}</small>`:""}</span></td>
+    <td class="num ledger-amount ${t.tx_type==="cash_in"?"income":"expense"}" data-label="المبلغ"><span class="ledger-value">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</span></td>
+    <td class="num ledger-balance" data-label="الرصيد بعدها"><span class="ledger-value"><b>${fmt(balMap.get(t.id))}</b></span></td>
+    ${readOnly?"":`<td class="no-print ledger-actions"><button data-edit-tx="${t.id}">تعديل</button><button class="danger" data-del-tx="${t.id}">حذف</button></td>`}
   </tr>`).join("")}</tbody></table></div>
   <p class="muted small center">عرض ${shown.length} من ${sorted.length} حركة</p>
   ${sorted.length>shown.length?`<div class="center"><button id="moreLedger">عرض المزيد</button></div>`:""}`;
