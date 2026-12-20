@@ -34,7 +34,8 @@
     </div>
     <form id="authForm">
       <label>الإيميل<input id="authEmail" type="email" required autocomplete="email" dir="ltr" placeholder="name@example.com"></label>
-      <label id="passwordLabel">كلمة السر<input id="authPassword" type="password" autocomplete="current-password" minlength="8" placeholder="٨ أحرف على الأقل"></label>
+      <label id="passwordLabel">كلمة السر<input id="authPassword" type="password" autocomplete="current-password" minlength="6" placeholder="اكتب اللي انت عاوزه: أرقام أو حروف أو رموز"></label>
+      <p class="muted small">كلمة السر تقدر تكون أرقام بس، أو حروف عربي أو إنجليزي، أو رموز، أو خليط منهم — ٦ رموز على الأقل، ومن غير أي شروط تانية.</p>
       <button id="authSubmit" class="primary big" type="submit">دخول</button>
       <p id="authMsg" class="msg" role="status"></p>
     </form>
@@ -45,7 +46,8 @@
   <section id="recoveryView" class="auth-card hidden">
     <h1>كلمة سر جديدة</h1>
     <form id="recoveryForm">
-      <label>كلمة السر الجديدة<input id="newPassword" type="password" required minlength="8" autocomplete="new-password"></label>
+      <label>كلمة السر الجديدة<input id="newPassword" type="password" required minlength="6" autocomplete="new-password" placeholder="اكتب اللي انت عاوزه: أرقام أو حروف أو رموز"></label>
+      <p class="muted small">٦ رموز على الأقل، وتقدر تكون أرقام أو حروف أو رموز أو خليط منهم.</p>
       <button class="primary big" type="submit">حفظ كلمة السر</button>
       <p id="recoveryMsg" class="msg"></p>
     </form>

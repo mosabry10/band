@@ -70,3 +70,7 @@ th{background:var(--brand);color:var(--brand-text)}
   .print-only th,.print-only td{border:1px solid #bbb;padding:7px}
 }
 @media(max-width:640px){.user-email{display:none}.auth-card{margin-top:2vh}th,td{padding:8px 6px;font-size:14px}}
+.badge-view{display:inline-block;background:var(--accent);color:#231a05;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:800;vertical-align:middle}
+.shared-card{border:2px dashed var(--accent)}
+.shared-note{border:2px dashed var(--accent);margin:12px 0;line-height:1.8}
+.share-row{padding:10px 0;border-bottom:1px solid var(--border)}

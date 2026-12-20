@@ -68,7 +68,7 @@ if(!window.supabase){document.getElementById("loading").textContent="تعذر ت
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const state={user:null,persons:[],categories:[],transactions:[],settings:{numerals:"latn",theme:"light"},
+const state={user:null,persons:[],categories:[],transactions:[],shares:[],shareReady:true,settings:{numerals:"latn",theme:"light"},
   view:{name:"home"},filter:{range:"all",from:"",to:"",type:"all",q:""},authTab:"login"};
 
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3500);}
@@ -115,7 +115,7 @@ function authErrorAr(err){
   if(/invalid login credentials/i.test(m))return "الإيميل أو كلمة السر غير صحيحة، أو لسه ما أكدتش إيميلك من رابط التأكيد.";
   if(/email not confirmed/i.test(m))return "لسه ما أكدتش إيميلك. افتح رابط التأكيد اللي وصلك في الإيميل الأول.";
   if(/already registered/i.test(m))return "الإيميل ده مسجل قبل كده. سجّل دخولك أو استعيد كلمة السر.";
-  if(/password/i.test(m)&&/least|short|weak/i.test(m))return "كلمة السر قصيرة؛ خليها ٨ أحرف على الأقل.";
+  if(/password/i.test(m)&&/least|short|weak/i.test(m)){const n=(m.match(/\d+/)||[])[0];return "كلمة السر قصيرة؛ خليها "+(n||"٦")+" رموز على الأقل. تقدر تكتب اللي انت عاوزه: أرقام أو حروف عربي أو إنجليزي أو رموز أو خليط منهم، من غير أي شروط تانية.";}
   if(/rate|too many/i.test(m))return "محاولات كتير في وقت قصير؛ استنى شوية وحاول تاني.";
   if(/failed to fetch|network/i.test(m))return "مش قادر أوصل للخادم؛ راجع اتصال النت وحاول تاني.";
   return "حصلت مشكلة: "+m;
@@ -124,7 +124,7 @@ $("recoveryForm").onsubmit=async e=>{e.preventDefault();
   const{error}=await sb.auth.updateUser({password:$("newPassword").value});
   if(error){$("recoveryMsg").textContent=authErrorAr(error);return;}
   toast("تم حفظ كلمة السر الجديدة");await boot();};
-$("logoutBtn").onclick=async()=>{await sb.auth.signOut();state.user=null;state.persons=[];state.categories=[];state.transactions=[];show("authView");};
+$("logoutBtn").onclick=async()=>{await sb.auth.signOut();state.user=null;state.persons=[];state.categories=[];state.transactions=[];state.shares=[];show("authView");};
 $("themeBtn").onclick=async()=>{state.settings.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme();await saveSettings();};
 $("numeralsBtn").onclick=async()=>{state.settings.numerals=state.settings.numerals==="arab"?"latn":"arab";applyTheme();await saveSettings();if(state.user)render();};
 async function saveSettings(){if(!state.user)return;
@@ -139,13 +139,18 @@ sb.auth.onAuthStateChange(async(event,session)=>{
 /* ----- تحميل البيانات (RLS يعزل كل مستخدم) ----- */
 async function loadAll(){
   show("mainView");$("content").innerHTML="<p class='muted'>جاري تحميل بياناتك…</p>";
-  const [p,c,t,s]=await Promise.all([
+  // ربط أي دعوات متابعة معلقة على إيميل المستخدم (لو ملف المشاركة لسه ما اتشغلش، البرنامج يكمل عادي)
+  const claim=await sb.rpc("claim_person_shares");
+  state.shareReady=!claim.error;
+  const [p,c,t,s,sh]=await Promise.all([
     sb.from("persons").select("*").order("created_at"),
     sb.from("categories").select("*").order("sort_order").order("created_at"),
     sb.from("transactions").select("*").order("occurred_at").order("seq"),
-    sb.from("user_settings").select("*").maybeSingle()]);
+    sb.from("user_settings").select("*").maybeSingle(),
+    state.shareReady?sb.from("person_shares").select("*").order("created_at"):Promise.resolve({data:[],error:null})]);
   for(const r of[p,c,t]) if(r.error){$("content").innerHTML="<p class='msg'>خطأ في التحميل: "+esc(r.error.message)+"</p>";return;}
   state.persons=p.data;state.categories=c.data;state.transactions=t.data;
+  state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
   if(s.data){state.settings={numerals:s.data.numerals,theme:s.data.theme};applyTheme();}
   state.view={name:"home"};render();
 }
@@ -153,10 +158,15 @@ const personById=id=>state.persons.find(p=>p.id===id);
 const catById=id=>state.categories.find(c=>c.id===id);
 const personTxs=pid=>state.transactions.filter(t=>t.person_id===pid);
 const personCats=pid=>state.categories.filter(c=>c.person_id===pid);
+const isOwnPerson=p=>!!p&&!!state.user&&p.owner_user_id===state.user.id;
+const isSharedPerson=p=>!!p&&!!state.user&&p.owner_user_id!==state.user.id;
+const ownPersons=()=>state.persons.filter(isOwnPerson);
+const sharedPersons=()=>state.persons.filter(isSharedPerson);
+const ownTxs=()=>state.transactions.filter(t=>state.user&&t.owner_user_id===state.user.id);
 
 function crumbs(){
   const v=state.view;let h=`<button data-nav="home">الرئيسية</button>`;
-  if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="person">${esc(p?p.name:"")}</button>`;}
+  if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="person">${esc(p?p.name:"")}</button>${isSharedPerson(p)?` <span class="badge-view">👁 متابعة فقط</span>`:""}`;}
   if(v.name==="category"&&v.categoryId){const c=catById(v.categoryId);h+=` ← ${esc(c?c.name:"")}`;}
   if(v.name==="reports")h+=` ← التقارير والنسخ الاحتياطي`;
   $("crumbs").innerHTML=h;
@@ -179,31 +189,41 @@ function render(){crumbs();
   else if(v.name==="category")renderCategory(v.personId,v.categoryId);
   else if(v.name==="reports")renderReports(v.personId);
 }
+function personCard(p,shared){
+  const t=computeTotals(personTxs(p.id));
+  return `<div class="card clickable ${shared?"shared-card":""}" data-person="${p.id}">
+    <div class="row spread"><strong>${esc(p.name)}</strong>
+      ${shared?`<span class="badge-view">👁 متابعة فقط</span>`:""}
+      <span class="num ${t.balance<0?"expense":"income"}"><b>${fmt(t.balance)}</b></span></div>
+    <p class="muted small">داخل <span class="num">${fmt(t.received)}</span> · مصروفات <span class="num">${fmt(t.expenses)}</span><br>
+    ${personCats(p.id).length} بند · ${personTxs(p.id).length} حركة${shared?"<br>تقدر تشوف كل حاجة لحظة بلحظة، من غير ما تعدّل أي حاجة.":""}</p></div>`;
+}
 function renderHome(){
-  const tot=computeTotals(state.transactions);
+  const mine=ownPersons(),following=sharedPersons();
+  const tot=computeTotals(ownTxs());
   $("content").innerHTML=`
-    <div class="row spread"><h2>حسابات الأشخاص</h2>
+    <div class="row spread"><h2>حساباتي</h2>
       <div class="row"><button class="accent" id="backupBtn">النسخة الاحتياطية والتقارير</button>
       <button class="primary" id="addPersonBtn">+ شخص جديد</button></div></div>
-    ${kpis(tot,`<div class="kpi"><div class="muted">عدد الأشخاص</div><div class="v num">${state.persons.length}</div></div>`)}
-    ${state.persons.length?`<div class="grid">${state.persons.map(p=>{
-      const t=computeTotals(personTxs(p.id));
-      return `<div class="card clickable" data-person="${p.id}">
-        <div class="row spread"><strong>${esc(p.name)}</strong><span class="num ${t.balance<0?"expense":"income"}"><b>${fmt(t.balance)}</b></span></div>
-        <p class="muted small">مستلم <span class="num">${fmt(t.received)}</span> · مصروفات <span class="num">${fmt(t.expenses)}</span><br>
-        ${personCats(p.id).length} بند · ${personTxs(p.id).length} حركة</p></div>`;}).join("")}</div>`
+    ${kpis(tot,`<div class="kpi"><div class="muted">عدد الأشخاص</div><div class="v num">${mine.length}</div></div>`)}
+    ${mine.length?`<div class="grid">${mine.map(p=>personCard(p,false)).join("")}</div>`
     :`<div class="card center"><p>لسه ما ضفتش أشخاص. ابدأ بإضافة أول شخص، وبعدين ضيف النقدية المستلمة والمصروفات على حسابه التراكمي.</p>
-      <button class="primary" id="addPersonBtn2">+ إضافة أول شخص</button></div>`}`;
+      <button class="primary" id="addPersonBtn2">+ إضافة أول شخص</button></div>`}
+    ${following.length?`<div class="row spread"><h2>👁 حسابات بتابعها</h2>
+      <button id="refreshShared">↻ تحديث</button></div>
+      <p class="muted small">دي حسابات اتشاركت معاك للمتابعة بس: تشوف الداخل والمصروف والمتبقي وكل حركة، ومش هتقدر تعدّل أو تضيف أو تحذف أي حاجة.</p>
+      <div class="grid">${following.map(p=>personCard(p,true)).join("")}</div>`:""}`;
   $("addPersonBtn").onclick=()=>personModal();
   const b2=$("addPersonBtn2");if(b2)b2.onclick=()=>personModal();
-  $("backupBtn").onclick=()=>{state.view={name:"reports",personId:state.persons[0]?state.persons[0].id:null};render();};
+  const rs=$("refreshShared");if(rs)rs.onclick=()=>loadAllKeepView();
+  $("backupBtn").onclick=()=>{state.view={name:"reports",personId:mine[0]?mine[0].id:null};render();};
   document.querySelectorAll("[data-person]").forEach(el=>el.onclick=()=>{state.view={name:"person",personId:el.dataset.person};render();});
 }
 function modal(html){$("modalBox").innerHTML=html;$("modal").classList.remove("hidden");}
 function closeModal(){$("modal").classList.add("hidden");$("modalBox").innerHTML="";}
 $("modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal();});
 
-function personModal(person){
+function personModal(person){if(person&&isSharedPerson(person)){toast("ده حساب متابعة فقط، مش هتقدر تعدّله");return;}
   modal(`<h3>${person?"تعديل شخص":"شخص جديد"}</h3><form id="pf">
     <label>الاسم<input id="pName" required value="${esc(person?person.name:"")}"></label>
     <label>ملاحظة<input id="pNote" value="${esc(person?person.note:"")}"></label>
@@ -224,12 +244,15 @@ function personModal(person){
 }
 async function loadAllKeepView(){
   const v=state.view;
-  const [p,c,t]=await Promise.all([
+  const claim=await sb.rpc("claim_person_shares");state.shareReady=!claim.error;
+  const [p,c,t,sh]=await Promise.all([
     sb.from("persons").select("*").order("created_at"),
     sb.from("categories").select("*").order("sort_order").order("created_at"),
-    sb.from("transactions").select("*").order("occurred_at").order("seq")]);
+    sb.from("transactions").select("*").order("occurred_at").order("seq"),
+    state.shareReady?sb.from("person_shares").select("*").order("created_at"):Promise.resolve({data:[],error:null})]);
   if(p.error||c.error||t.error){toast("خطأ في تحديث البيانات");return;}
   state.persons=p.data;state.categories=c.data;state.transactions=t.data;
+  state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
   state.view=(v.personId&&!personById(v.personId))?{name:"home"}:v;
   render();
 }
@@ -266,12 +289,12 @@ function bindFilters(rerender){
   $("fType").onchange=e=>{state.filter.type=e.target.value;rerender();};
   $("fQ").oninput=e=>{state.filter.q=e.target.value;clearTimeout(window._fq);window._fq=setTimeout(rerender,350);};
 }
-function ledgerHtml(txs,personId){
+function ledgerHtml(txs,personId,readOnly){
   const rows=withRunningBalance(personTxs(personId));
   const balMap=new Map(rows.map(t=>[t.id,t._balance]));
   const shown=[...txs].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
   if(!shown.length)return `<div class="card center muted">مفيش حركات في الفترة دي.</div>`;
-  return `<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>المبلغ</th><th>الرصيد بعدها</th><th class="no-print"></th></tr></thead>
+  return `<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>المبلغ</th><th>الرصيد بعدها</th>${readOnly?"":'<th class="no-print"></th>'}</tr></thead>
   <tbody>${shown.map(t=>`<tr>
     <td class="num">${fmtDate(t.occurred_at)}</td>
     <td class="${t.tx_type==="cash_in"?"income":"expense"}">${t.tx_type==="cash_in"?"نقدية مستلمة":"مصروف"}</td>
@@ -279,7 +302,7 @@ function ledgerHtml(txs,personId){
     <td>${esc(t.description)}${t.notes?`<br><small class="muted">${esc(t.notes)}</small>`:""}</td>
     <td class="num ${t.tx_type==="cash_in"?"income":"expense"}">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</td>
     <td class="num"><b>${fmt(balMap.get(t.id))}</b></td>
-    <td class="no-print"><button data-edit-tx="${t.id}">تعديل</button> <button class="danger" data-del-tx="${t.id}">حذف</button></td>
+    ${readOnly?"":`<td class="no-print"><button data-edit-tx="${t.id}">تعديل</button> <button class="danger" data-del-tx="${t.id}">حذف</button></td>`}
   </tr>`).join("")}</tbody></table></div>`;
 }
 function bindLedger(){
@@ -290,69 +313,129 @@ function bindLedger(){
     const{error}=await sb.from("transactions").delete().eq("id",b.dataset.delTx);
     if(error){toast(error.message);return;}toast("اتحذفت");await loadAllKeepView();});
 }
+function shareSectionHtml(p){
+  if(!state.shareReady)return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
+    <p class="muted small">ميزة المشاركة لسه مش مفعّلة على قاعدة البيانات. شغّل ملف <b>band-share-viewer.sql</b> في Supabase SQL Editor مرة واحدة، وبعدين حدّث الصفحة.</p></div>`;
+  const list=state.shares.filter(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id);
+  return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
+    <p class="muted small">ادعُ ${esc(p.name)} أو أي حد بإيميله، فيقدر يتابع حساب ${esc(p.name)} بس: يشوف الداخل والمصروفات والمتبقي وكل حركة أول بأول، ومش هيقدر يضيف أو يعدّل أو يحذف أي حاجة، ولا يشوف حساباتك التانية.</p>
+    <form id="shareForm" class="row">
+      <input id="shareEmail" type="email" required dir="ltr" placeholder="email@example.com" style="flex:1;min-width:220px;margin:0">
+      <button class="primary" type="submit">دعوة للمتابعة</button>
+      <button type="button" id="copyLinkBtn">نسخ رابط البرنامج</button>
+    </form>
+    <p class="msg" id="shareMsg"></p>
+    ${list.length?`<div>${list.map(sh=>`<div class="row spread share-row">
+      <span dir="ltr">${esc(sh.viewer_email)}</span>
+      <span class="badge-view">${sh.status==="active"?"بيتابع دلوقتي ✓":"في انتظار تسجيله بنفس الإيميل"}</span>
+      <button class="danger" data-revoke-share="${sh.id}">إلغاء المشاركة</button></div>`).join("")}</div>`
+    :`<p class="muted small">لسه ما شاركتش الحساب ده مع حد.</p>`}
+    <p class="muted small">المتابع يسجل حساب جديد أو يدخل بنفس الإيميل اللي دعوته بيه، وهيلاقي الحساب في «حسابات بتابعها». إلغاء المشاركة بيوقف متابعته فورًا.</p>
+  </div>`;
+}
+function bindShareSection(p){
+  const form=$("shareForm");if(!form)return;
+  $("copyLinkBtn").onclick=async()=>{
+    try{await navigator.clipboard.writeText(location.href.split("#")[0]);toast("اتنسخ رابط البرنامج؛ ابعته للمتابع");}
+    catch{toast("انسخ الرابط من شريط العنوان وابعه للمتابع");}};
+  form.onsubmit=async e=>{e.preventDefault();
+    const email=$("shareEmail").value.trim().toLowerCase(),msg=$("shareMsg");msg.className="msg";
+    if(email===(state.user.email||"").toLowerCase()){msg.textContent="ده إيميلك انت؛ اكتب إيميل المتابع.";return;}
+    msg.textContent="جاري إرسال الدعوة…";
+    const{data,error}=await sb.from("person_shares")
+      .insert({person_id:p.id,owner_user_id:state.user.id,viewer_email:email})
+      .select("status").single();
+    if(error){
+      msg.textContent=/duplicate|unique/i.test(error.message)
+        ?"الإيميل ده مدعو أصلًا لمتابعة الحساب ده."
+        :/SELF_SHARE/.test(error.message)?"ده إيميلك انت؛ اكتب إيميل المتابع."
+        :"ما تمتش الدعوة: "+error.message;return;}
+    toast(data&&data.status==="active"
+      ?"تمت الدعوة، والمتابع يقدر يشوف الحساب دلوقتي"
+      :"تمت الدعوة؛ أول ما يسجل بنفس الإيميل هيشوف الحساب");
+    await loadAllKeepView();};
+  document.querySelectorAll("[data-revoke-share]").forEach(b=>b.onclick=async()=>{
+    if(!confirm("إلغاء المشاركة؟ المتابع مش هيقدر يشوف الحساب ده تاني."))return;
+    const{error}=await sb.from("person_shares").delete().eq("id",b.dataset.revokeShare);
+    if(error){toast(error.message);return;}
+    toast("اتلغت المشاركة");await loadAllKeepView();});
+}
 function renderPerson(pid){
   const p=personById(pid);if(!p){state.view={name:"home"};render();return;}
+  const readOnly=isSharedPerson(p);
   const txs=personTxs(pid),tot=computeTotals(txs),cats=personCats(pid);
   const catTotal=cid=>txs.filter(t=>t.tx_type==="expense"&&t.category_id===cid).reduce((s,t)=>s+Number(t.amount_minor),0);
   const uncat=txs.filter(t=>t.tx_type==="expense"&&!t.category_id).reduce((s,t)=>s+Number(t.amount_minor),0);
   $("content").innerHTML=`
-    <div class="row spread"><h2>${esc(p.name)}</h2><div class="row">
+    <div class="row spread"><h2>${esc(p.name)} ${readOnly?`<span class="badge-view">👁 متابعة فقط</span>`:""}</h2><div class="row">
+      ${readOnly?`<button id="refreshBtn">↻ تحديث</button>`:`
       <button id="editPerson">تعديل الشخص</button>
       <button class="accent" id="scanBtn">📷 اسكان كشف</button>
       <button class="primary" id="addCash">+ نقدية مستلمة</button>
-      <button class="primary" id="addExpense">+ مصروف</button></div></div>
-    ${p.note?`<p class="muted">${esc(p.note)}</p>`:""}
+      <button class="primary" id="addExpense">+ مصروف</button>`}</div></div>
+    ${readOnly?`<div class="card shared-note">👁 انت بتتابع حساب <b>${esc(p.name)}</b> للقراءة فقط: الداخل والمصروفات والمتبقي وكل حركة قدامك أول بأول، ومش هتقدر تضيف أو تعدّل أو تحذف أي حاجة. دوس «تحديث» عشان تشوف أحدث الحركات.</div>`:""}
+    ${p.note&&!readOnly?`<p class="muted">${esc(p.note)}</p>`:""}
     ${kpis(tot)}
-    <div class="row spread"><h2>البنود</h2><button id="addCat">+ بند جديد</button></div>
+    ${readOnly?"":shareSectionHtml(p)}
+    <div class="row spread"><h2>البنود</h2>${readOnly?"":`<button id="addCat">+ بند جديد</button>`}</div>
     ${cats.length||uncat?`<div class="grid">${cats.map(c=>{const ct=catTotal(c.id);
       const pct=tot.expenses?Math.round(ct/tot.expenses*100):0;
       return `<div class="card clickable" data-cat="${c.id}">
         <div class="row spread"><strong>${esc(c.name)}</strong><span class="num"><b>${fmt(ct)}</b></span></div>
         <div class="bar" style="margin:10px 0"><i style="width:${pct}%"></i></div>
         <p class="muted small">${pct}% من المصروفات · ${txs.filter(t=>t.category_id===c.id).length} حركة</p>
-        <button data-scan-cat="${c.id}">📷 اسكان للبند ده</button></div>`;}).join("")}
+        ${readOnly?"":`<button data-scan-cat="${c.id}">📷 اسكان للبند ده</button>`}</div>`;}).join("")}
       ${uncat?`<div class="card"><strong>بدون بند</strong><p class="num"><b>${fmt(uncat)}</b></p></div>`:""}</div>`
-    :`<div class="card center muted">لسه مفيش بنود. ضيف بند زي «مواد بناء» أو «نقل» أو «أجور».</div>`}
+    :`<div class="card center muted">لسه مفيش بنود.${readOnly?"":` ضيف بند زي «مواد بناء» أو «نقل» أو «أجور».`}</div>`}
     <div class="row spread"><h2>دفتر الحركات</h2>
       <div class="row"><button id="csvBtn">تصدير Excel/CSV</button>
       <button id="printBtn">كشف للطباعة / PDF</button>
-      <button id="reportsBtn">التقارير والنسخة الاحتياطية</button></div></div>
+      ${readOnly?"":`<button id="reportsBtn">التقارير والنسخة الاحتياطية</button>`}</div></div>
     ${filtersHtml()}
-    <div id="ledger">${ledgerHtml(filterTxs(txs),pid)}</div>`;
-  $("editPerson").onclick=()=>personModal(p);
-  $("addCash").onclick=()=>txModal(pid,"cash_in");
-  $("addExpense").onclick=()=>txModal(pid,"expense");
-  $("addCat").onclick=()=>catModal(pid);
-  $("scanBtn").onclick=()=>scanModal(pid,null);
+    <div id="ledger">${ledgerHtml(filterTxs(txs),pid,readOnly)}</div>`;
+  if(readOnly){$("refreshBtn").onclick=()=>loadAllKeepView();}
+  else{
+    $("editPerson").onclick=()=>personModal(p);
+    $("addCash").onclick=()=>txModal(pid,"cash_in");
+    $("addExpense").onclick=()=>txModal(pid,"expense");
+    $("addCat").onclick=()=>catModal(pid);
+    $("scanBtn").onclick=()=>scanModal(pid,null);
+    $("reportsBtn").onclick=()=>{state.view={name:"reports",personId:pid};render();};
+    bindShareSection(p);
+  }
   document.querySelectorAll("[data-cat]").forEach(el=>el.onclick=e=>{
     if(e.target.closest("[data-scan-cat]"))return;
     state.view={name:"category",personId:pid,categoryId:el.dataset.cat};render();});
   document.querySelectorAll("[data-scan-cat]").forEach(b=>b.onclick=()=>scanModal(pid,b.dataset.scanCat));
   $("csvBtn").onclick=()=>exportCsv(pid,filterTxs(txs));
   $("printBtn").onclick=()=>printStatement(pid,filterTxs(txs));
-  $("reportsBtn").onclick=()=>{state.view={name:"reports",personId:pid};render();};
-  bindFilters(()=>renderPerson(pid));bindLedger();
+  bindFilters(()=>renderPerson(pid));if(!readOnly)bindLedger();
 }
 function renderCategory(pid,cid){
   const p=personById(pid),c=catById(cid);
   if(!p||!c){state.view={name:"home"};render();return;}
+  const readOnly=isSharedPerson(p);
   const txs=personTxs(pid).filter(t=>t.category_id===cid);
   const total=txs.reduce((s,t)=>s+Number(t.amount_minor),0);
   const tot=computeTotals(personTxs(pid));
   $("content").innerHTML=`
-    <div class="row spread"><h2>${esc(c.name)} — ${esc(p.name)}</h2><div class="row">
+    <div class="row spread"><h2>${esc(c.name)} — ${esc(p.name)} ${readOnly?`<span class="badge-view">👁 متابعة فقط</span>`:""}</h2><div class="row">
+      ${readOnly?`<button id="refreshBtn">↻ تحديث</button>`:`
       <button id="editCat">تعديل البند</button>
       <button class="accent" id="scanCat">📷 اسكان كشف للبند ده</button>
-      <button class="primary" id="addExpCat">+ مصروف على البند ده</button></div></div>
+      <button class="primary" id="addExpCat">+ مصروف على البند ده</button>`}</div></div>
     ${kpis(tot,`<div class="kpi gold-top"><div class="muted">إجمالي البند</div><div class="v num">${fmt(total)}</div></div>`)}
     ${filtersHtml()}
-    <div id="ledger">${ledgerHtml(filterTxs(txs),pid)}</div>`;
-  $("editCat").onclick=()=>catModal(pid,c);
-  $("scanCat").onclick=()=>scanModal(pid,cid);
-  $("addExpCat").onclick=()=>txModal(pid,"expense",null,cid);
-  bindFilters(()=>renderCategory(pid,cid));bindLedger();
+    <div id="ledger">${ledgerHtml(filterTxs(txs),pid,readOnly)}</div>`;
+  if(readOnly){$("refreshBtn").onclick=()=>loadAllKeepView();}
+  else{
+    $("editCat").onclick=()=>catModal(pid,c);
+    $("scanCat").onclick=()=>scanModal(pid,cid);
+    $("addExpCat").onclick=()=>txModal(pid,"expense",null,cid);
+  }
+  bindFilters(()=>renderCategory(pid,cid));if(!readOnly)bindLedger();
 }
-function catModal(pid,cat){
+function catModal(pid,cat){if(isSharedPerson(personById(pid))){toast("ده حساب متابعة فقط، مش هتقدر تعدّله");return;}
   modal(`<h3>${cat?"تعديل بند":"بند جديد"}</h3><form id="cf">
     <label>اسم البند<input id="cName" required value="${esc(cat?cat.name:"")}" placeholder="مواد بناء / نقل / أجور…"></label>
     <div class="row"><button class="primary" type="submit">حفظ</button>
@@ -371,7 +454,7 @@ function catModal(pid,cat){
     if(error){$("cMsg").textContent=error.message;return;}
     closeModal();state.view={name:"person",personId:pid};await loadAllKeepView();};
 }
-function txModal(pid,type,tx,pinnedCat){
+function txModal(pid,type,tx,pinnedCat){if(isSharedPerson(personById(pid))){toast("ده حساب متابعة فقط، مش هتقدر تعدّله");return;}
   const cats=personCats(pid);
   modal(`<h3>${tx?"تعديل حركة":type==="cash_in"?"نقدية مستلمة":"مصروف جديد"} — ${esc(personById(pid).name)}</h3>
   <form id="tf">
@@ -446,13 +529,13 @@ function printStatement(pid,txs){
   window.print();
 }
 function renderReports(pid){
-  const tot=computeTotals(state.transactions);
+  const tot=computeTotals(ownTxs());
   $("content").innerHTML=`
     <h2>التقارير والنسخة الاحتياطية</h2>
     ${kpis(tot)}
     <div class="grid">
       <div class="card"><h3>كشف حساب للطباعة / PDF</h3>
-        <label>الشخص<select id="rPerson">${state.persons.map(p=>`<option value="${p.id}" ${p.id===pid?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
+        <label>الشخص<select id="rPerson">${ownPersons().map(p=>`<option value="${p.id}" ${p.id===pid?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
         <div class="row"><button class="primary" id="rPrint">طباعة / حفظ PDF</button>
         <button id="rCsv">تصدير Excel/CSV</button></div></div>
       <div class="card"><h3>نسخة احتياطية JSON</h3>
@@ -470,13 +553,14 @@ function renderReports(pid){
 }
 async function buildBackup(){
   const{data:drafts}=await sb.from("scan_drafts").select("*").order("created_at");
+  const myPersons=ownPersons(),myCats=state.categories.filter(c=>c.owner_user_id===state.user.id),myTxs=ownTxs();
   const payload={
     meta:{app:"band",schemaVersion:2,scope:"user_account",ownerUserId:state.user.id,
       exportedAt:new Date().toISOString(),checksum:"",
-      counts:{persons:state.persons.length,categories:state.categories.length,
-        transactions:state.transactions.length,scanDrafts:(drafts||[]).length}},
+      counts:{persons:myPersons.length,categories:myCats.length,
+        transactions:myTxs.length,scanDrafts:(drafts||[]).length}},
     settings:{numerals:state.settings.numerals,theme:state.settings.theme,currency:"EGP",decimals:2},
-    persons:state.persons,categories:state.categories,transactions:state.transactions,
+    persons:myPersons,categories:myCats,transactions:myTxs,
     scanDrafts:drafts||[]};
   const forHash=JSON.parse(JSON.stringify(payload));delete forHash.meta.checksum;
   payload.meta.checksum=await sha256Hex(canonicalStringify(forHash));
@@ -565,7 +649,7 @@ function loadTesseract(){
     document.head.appendChild(s);});
   return tesseractLoading;
 }
-function scanModal(pid,pinnedCat){
+function scanModal(pid,pinnedCat){if(isSharedPerson(personById(pid))){toast("الاسكان لصاحب الحساب بس؛ انت بتتابع فقط");return;}
   const p=personById(pid),cats=personCats(pid);
   modal(`<h3>اسكان كشف — ${esc(p.name)}${pinnedCat&&catById(pinnedCat)?" · بند: "+esc(catById(pinnedCat).name):""}</h3>
     <p class="muted small">صوّر أو ارفع أكتر من صورة مرة واحدة (لحد ١٠). القراءة بتتم في متصفحك، والبنود هتظهر في جدول مراجعة تعدّل فيه قبل أي حفظ — مفيش حفظ تلقائي.</p>
