@@ -116,3 +116,33 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(src.includes("fetchPersons(userId)"),"persons query must not depend on mutable state.user");
   console.log("SESSION_RACE_REGRESSIONS_OK");
 }
+
+
+// Back-navigation regressions: internal history only, never sign-out.
+{
+  const home={name:"home"},person={name:"person",personId:"p1"},cat={name:"category",personId:"p1",categoryId:"c1"},reports={name:"reports",personId:"p1"};
+  let history=[];
+  history=m.pushNavHistory(history,home,person);
+  history=m.pushNavHistory(history,person,cat);
+  assert.deepStrictEqual(history,[home,person]);
+  let back=m.popNavHistory(history,cat,()=>true);
+  assert.deepStrictEqual(back.target,person);
+  back=m.popNavHistory(back.history,person,()=>true);
+  assert.deepStrictEqual(back.target,home);
+  assert.strictEqual(m.popNavHistory(back.history,home,()=>true).target,null);
+  // Breadcrumb home from a work page records that page, so Back on home
+  // returns to the work page instead of leaving the account.
+  history=m.pushNavHistory([],person,home);
+  assert.deepStrictEqual(m.popNavHistory(history,home,()=>true).target,person);
+  // Deleted/invalid targets are skipped.
+  history=[home,person,reports];
+  back=m.popNavHistory(history,cat,v=>v.name!=="reports");
+  assert.deepStrictEqual(back.target,person);
+  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  assert.ok(src.includes('id="backBtn"')&&src.includes('رجوع للصفحة السابقة'),"visible back button required");
+  assert.ok(src.includes('navigate({name:"person",personId:el.dataset.person})'),"person navigation must record history");
+  assert.ok(src.includes('navigate({name:"category",personId:pid,categoryId:el.dataset.cat})'),"category navigation must record history");
+  assert.ok(src.includes('navigate({name:"reports",personId:pid})'),"reports navigation must record history");
+  assert.ok(!/backBtn[\s\S]{0,200}signOut/.test(src),"back must never sign out");
+  console.log("BACK_NAVIGATION_OK");
+}

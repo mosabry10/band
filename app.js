@@ -95,6 +95,27 @@ function bootFailureAction({knownUserId=null,loadingUserId=null,generation=0,boo
   if(knownUserId||loadingUserId||generation!==bootGeneration)return "keep-session";
   return "show-auth";
 }
+function sameView(a,b){
+  return !!a&&!!b&&a.name===b.name&&(a.personId||null)===(b.personId||null)&&(a.categoryId||null)===(b.categoryId||null);
+}
+function pushNavHistory(history,current,next){
+  const out=Array.isArray(history)?history.slice():[];
+  if(current&&next&&!sameView(current,next)){
+    out.push({...current});
+    while(out.length>50)out.shift();
+  }
+  return out;
+}
+function popNavHistory(history,current,isValid){
+  const out=Array.isArray(history)?history.slice():[];
+  while(out.length){
+    const target=out.pop();
+    if(sameView(target,current))continue;
+    if(isValid&&!isValid(target))continue;
+    return{history:out,target};
+  }
+  return{history:out,target:null};
+}
 function unpackCoreData(core){
   // fetchCoreData returns {p,c,t,sh}; accept that object shape explicitly.
   if(Array.isArray(core))return{p:core[0],c:core[1],t:core[2],sh:core[3]};
@@ -186,7 +207,7 @@ function buildCsvRows(txs,categoryName,formatDate,openingMinor){
   lines.push(["الإجمالي","","","صافي الفترة","",""+minorToMajor(tot.balance).toFixed(2),minorToMajor((openingMinor||0)+tot.balance).toFixed(2)].map(csvCell).join(","));
   return lines;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory};}
 
 /* ---------- التطبيق ---------- */
 if(typeof document!=="undefined"){
@@ -195,7 +216,7 @@ const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const state={user:null,persons:[],categories:[],transactions:[],shares:[],shareReady:true,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
-  view:{name:"home"},filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login"};
+  view:{name:"home"},navHistory:[],filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login"};
 
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3500);}
 function fmt(m){return formatMoney(m,state.settings.numerals);}
@@ -261,7 +282,7 @@ $("recoveryForm").onsubmit=async e=>{e.preventDefault();if($("newPassword").valu
   if(error){$("recoveryMsg").textContent=authErrorAr(error);return;}
   toast("تم حفظ كلمة السر الجديدة");await boot();};
 $("logoutBtn").onclick=async()=>{state.authGeneration++;state.loadToken++;await sb.auth.signOut();state.user=null;state.persons=[];state.categories=[];state.transactions=[];state.shares=[];
-  state.view={name:"home"};state.filter={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};state.ledgerLimit=20;
+  state.view={name:"home"};state.navHistory=[];state.filter={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};state.ledgerLimit=20;
   $("content").innerHTML="";$("crumbs").innerHTML="";$("printArea").innerHTML="";closeModal();show("authView");};
 $("themeBtn").onclick=async()=>{state.settings.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme();await saveSettings();};
 $("numeralsBtn").onclick=async()=>{state.settings.numerals=state.settings.numerals==="arab"?"latn":"arab";applyTheme();await saveSettings();if(state.user)render();};
@@ -283,7 +304,7 @@ sb.auth.onAuthStateChange((event,session)=>{
   setTimeout(()=>{
     if(event==="PASSWORD_RECOVERY"||event==="SIGNED_OUT"){
       state.authGeneration++;state.loadToken=(state.loadToken||0)+1;state.persons=[];state.categories=[];state.transactions=[];state.shares=[];
-      state.view={name:"home"};state.filter={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};state.ledgerLimit=20;
+      state.view={name:"home"};state.navHistory=[];state.filter={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};state.ledgerLimit=20;
       $("content").innerHTML="";$("crumbs").innerHTML="";$("printArea").innerHTML="";closeModal();
       state.user=event==="PASSWORD_RECOVERY"?(session?session.user:null):null;loadingForUser=null;loadingPromise=null;
       show(event==="PASSWORD_RECOVERY"?"recoveryView":"authView");return;
@@ -370,7 +391,7 @@ async function loadAll(user){
     state.persons=p.data;state.categories=c.data;state.transactions=t.data;
     state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
     if(s.data){state.settings={numerals:s.data.numerals,theme:s.data.theme};applyTheme();try{localStorage.setItem("band-theme",state.settings.theme);}catch(e){}}
-    state.view={name:"home"};render();return true;
+    state.view={name:"home"};state.navHistory=[];render();return true;
   }catch(e){
     if(token!==state.loadToken)return false;
     // A data-load failure is not a session failure: stay signed in and retry.
@@ -389,14 +410,42 @@ const ownPersons=()=>state.persons.filter(isOwnPerson);
 const sharedPersons=()=>state.persons.filter(isSharedPerson);
 const ownTxs=()=>state.transactions.filter(t=>state.user&&t.owner_user_id===state.user.id);
 
+function isValidView(v){
+  if(!v||v.name==="home")return true;
+  if(v.personId&&!personById(v.personId))return false;
+  if(v.name==="category"&&(!v.categoryId||!catById(v.categoryId)))return false;
+  return ["person","category","reports"].includes(v.name);
+}
+function pruneNavHistory(){
+  state.navHistory=(state.navHistory||[]).filter(v=>isValidView(v)&&!sameView(v,state.view));
+}
+function navigate(view){
+  if(!view||sameView(state.view,view)){render();return;}
+  state.navHistory=pushNavHistory(state.navHistory,state.view,view);
+  state.view={...view};render();window.scrollTo({top:0,behavior:"auto"});
+}
+function replaceView(view){
+  state.view={...view};pruneNavHistory();render();
+}
+function goBack(){
+  const result=popNavHistory(state.navHistory,state.view,isValidView);
+  state.navHistory=result.history;
+  if(!result.target)return false;
+  state.view={...result.target};render();window.scrollTo({top:0,behavior:"auto"});return true;
+}
 function crumbs(){
-  const v=state.view;let h=`<button data-nav="home">الرئيسية</button>`;
+  const v=state.view;
+  pruneNavHistory();
+  const canBack=state.navHistory.length>0;
+  let h=`<button type="button" id="backBtn" class="back-btn" ${canBack?"":"disabled"} aria-label="رجوع للصفحة السابقة" title="${canBack?"رجوع للصفحة السابقة داخل بند":"مفيش صفحة سابقة للرجوع لها"}"><span aria-hidden="true">→</span> رجوع</button><span class="crumbs-path"><button data-nav="home">الرئيسية</button>`;
   if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="person">${esc(p?p.name:"")}</button>${isSharedPerson(p)?` <span class="badge-view">👁 متابعة فقط</span>`:""}`;}
   if(v.name==="category"&&v.categoryId){const c=catById(v.categoryId);h+=` ← ${esc(c?c.name:"")}`;}
   if(v.name==="reports")h+=` ← التقارير والنسخ الاحتياطي`;
+  h+=`</span>`;
   $("crumbs").innerHTML=h;
+  const back=$("backBtn");if(back)back.onclick=()=>goBack();
   $("crumbs").querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{
-    state.view=b.dataset.nav==="home"?{name:"home"}:{name:"person",personId:v.personId};render();});
+    navigate(b.dataset.nav==="home"?{name:"home"}:{name:"person",personId:v.personId});});
 }
 function kpis(tot,extra=""){
   const balCls=tot.balance>0?"income":tot.balance<0?"expense":"";
@@ -465,8 +514,8 @@ function renderHome(){
   $("addPersonBtn").onclick=()=>personModal();
   const b2=$("addPersonBtn2");if(b2)b2.onclick=()=>personModal();
   const rs=$("refreshShared");if(rs)rs.onclick=()=>loadAllKeepView();
-  $("backupBtn").onclick=()=>{state.view={name:"reports",personId:mine[0]?mine[0].id:null};render();};
-  document.querySelectorAll("[data-person]").forEach(el=>el.onclick=()=>{state.view={name:"person",personId:el.dataset.person};render();});
+  $("backupBtn").onclick=()=>navigate({name:"reports",personId:mine[0]?mine[0].id:null});
+  document.querySelectorAll("[data-person]").forEach(el=>el.onclick=()=>navigate({name:"person",personId:el.dataset.person}));
 }
 let lastFocus=null,scanObjectUrls=[];
 function modal(html){lastFocus=document.activeElement;document.body.style.overflow="hidden";$("app").inert=true;document.querySelector(".topbar").inert=true;$("modalBox").innerHTML=html;$("modal").classList.remove("hidden");
@@ -503,7 +552,7 @@ function personModal(person){if(person&&isSharedPerson(person)){toast("ده حس
     if(!confirm("هيتم حذف الشخص وكل بنوده وحركاته نهائيًا. متأكد؟"))return;
     const{error}=await sb.from("persons").delete().eq("id",person.id);
     if(error){$("pMsg").textContent=error.message;return;}
-    closeModal();state.view={name:"home"};await loadAllKeepView();};
+    closeModal();state.view={name:"home"};state.navHistory=[];await loadAllKeepView();};
 }
 async function loadAllKeepView(){
   const user=state.user;if(!user)return;
@@ -516,7 +565,7 @@ async function loadAllKeepView(){
   state.persons=p.data;state.categories=c.data;state.transactions=t.data;
   state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
   state.view=(v.personId&&!personById(v.personId))?{name:"home"}:v;
-  render();
+  pruneNavHistory();render();
 }
 
 function filterTxs(txs){
@@ -632,7 +681,7 @@ function bindShareSection(p){
     toast("اتلغت المشاركة");await loadAllKeepView();});
 }
 function renderPerson(pid){
-  const p=personById(pid);if(!p){state.view={name:"home"};render();return;}
+  const p=personById(pid);if(!p){replaceView({name:"home"});return;}
   const readOnly=isSharedPerson(p);
   const txs=personTxs(pid),tot=computeTotals(txs),cats=personCats(pid);
   const catTotal=cid=>txs.filter(t=>t.tx_type==="expense"&&t.category_id===cid).reduce((s,t)=>s+Number(t.amount_minor),0);
@@ -671,10 +720,10 @@ function renderPerson(pid){
     $("addExpense").onclick=()=>txModal(pid,"expense");
     $("addCat").onclick=()=>catModal(pid);
     $("scanBtn").onclick=()=>scanModal(pid,null);
-    $("reportsBtn").onclick=()=>{state.view={name:"reports",personId:pid};render();};
+    $("reportsBtn").onclick=()=>navigate({name:"reports",personId:pid});
     bindShareSection(p);
   }
-  document.querySelectorAll("[data-cat]").forEach(el=>{const open=()=>{state.view={name:"category",personId:pid,categoryId:el.dataset.cat};render();};
+  document.querySelectorAll("[data-cat]").forEach(el=>{const open=()=>navigate({name:"category",personId:pid,categoryId:el.dataset.cat});
     el.onclick=e=>{if(e.target.closest("[data-scan-cat]"))return;open();};
     el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}};});
   document.querySelectorAll("[data-scan-cat]").forEach(b=>{b.onclick=()=>scanModal(pid,b.dataset.scanCat);b.onkeydown=e=>e.stopPropagation();});
@@ -684,7 +733,7 @@ function renderPerson(pid){
 }
 function renderCategory(pid,cid){
   const p=personById(pid),c=catById(cid);
-  if(!p||!c){state.view={name:"home"};render();return;}
+  if(!p||!c){replaceView({name:"home"});return;}
   const readOnly=isSharedPerson(p);
   const txs=personTxs(pid).filter(t=>t.category_id===cid);
   const total=txs.reduce((s,t)=>s+Number(t.amount_minor),0);
@@ -723,7 +772,7 @@ function catModal(pid,cat){if(isSharedPerson(personById(pid))){toast("ده حس�
     if(!confirm("حذف البند؟ مصروفاته هتفضل موجودة وتبقى «بدون بند»."))return;
     const{error}=await sb.from("categories").delete().eq("id",cat.id);
     if(error){$("cMsg").textContent=error.message;return;}
-    closeModal();state.view={name:"person",personId:pid};await loadAllKeepView();};
+    closeModal();state.view={name:"person",personId:pid};pruneNavHistory();await loadAllKeepView();};
 }
 function txModal(pid,type,tx,pinnedCat){if(isSharedPerson(personById(pid))){toast("ده حساب متابعة فقط، مش هتقدر تعدّله");return;}
   const cats=personCats(pid);
