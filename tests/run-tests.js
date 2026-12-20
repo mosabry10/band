@@ -96,6 +96,23 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(p.data[0].id,"p1");assert.deepStrictEqual(c.data,[]);assert.deepStrictEqual(t.data,[]);assert.deepStrictEqual(sh.data,[]);
   const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
   assert.ok(!src.includes("const[p,c,t,sh]=await fetchCoreData()"),"core object must not be array-destructured");
-  assert.strictEqual((src.match(/unpackCoreData\(await fetchCoreData\(\)\)/g)||[]).length,2);
+  assert.strictEqual((src.match(/unpackCoreData\(await fetchCoreData\(user\)\)/g)||[]).length,2);
   console.log("CORE_DATA_LOAD_REGRESSIONS_OK");
+}
+
+
+// Session-race regressions: a slow boot getSession must not erase a session
+// already delivered by INITIAL_SESSION/SIGNED_IN or an explicit sign-in.
+{
+  assert.strictEqual(m.bootFailureAction({knownUserId:"u1",generation:1,bootGeneration:0}),"keep-session");
+  assert.strictEqual(m.bootFailureAction({loadingUserId:"u1",generation:0,bootGeneration:0}),"keep-session");
+  assert.strictEqual(m.bootFailureAction({generation:2,bootGeneration:1}),"keep-session");
+  assert.strictEqual(m.bootFailureAction({generation:0,bootGeneration:0}),"show-auth");
+  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  assert.ok(src.includes('event==="INITIAL_SESSION"'),"INITIAL_SESSION must start load");
+  assert.ok(src.includes('event==="TOKEN_REFRESHED"'),"token refresh must not clear session");
+  assert.ok(!src.includes('catch(e){state.user=null;show("authView");$("authMsg")'),"boot failure must not unconditionally clear user");
+  assert.ok(src.includes("fetchCoreData(user)"),"data load must be bound to the signed-in user");
+  assert.ok(src.includes("fetchPersons(userId)"),"persons query must not depend on mutable state.user");
+  console.log("SESSION_RACE_REGRESSIONS_OK");
 }

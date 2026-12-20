@@ -87,6 +87,14 @@ function withTimeout(promise,ms,message){
   let timer;const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message||"انتهت مهلة الاتصال")),ms);});
   return Promise.race([Promise.resolve(promise),timeout]).finally(()=>clearTimeout(timer));
 }
+function bootFailureAction({knownUserId=null,loadingUserId=null,generation=0,bootGeneration=0}={}){
+  // A slow/failed getSession must never erase a session already delivered by
+  // onAuthStateChange or by an explicit sign-in, nor overwrite a newer auth
+  // transition. Only a boot that is still current and knows no session may
+  // fall back to the auth form (without signing anything out).
+  if(knownUserId||loadingUserId||generation!==bootGeneration)return "keep-session";
+  return "show-auth";
+}
 function unpackCoreData(core){
   // fetchCoreData returns {p,c,t,sh}; accept that object shape explicitly.
   if(Array.isArray(core))return{p:core[0],c:core[1],t:core[2],sh:core[3]};
@@ -178,7 +186,7 @@ function buildCsvRows(txs,categoryName,formatDate,openingMinor){
   lines.push(["الإجمالي","","","صافي الفترة","",""+minorToMajor(tot.balance).toFixed(2),minorToMajor((openingMinor||0)+tot.balance).toFixed(2)].map(csvCell).join(","));
   return lines;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction};}
 
 /* ---------- التطبيق ---------- */
 if(typeof document!=="undefined"){
@@ -187,7 +195,7 @@ const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const state={user:null,persons:[],categories:[],transactions:[],shares:[],shareReady:true,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
-  view:{name:"home"},filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,loadToken:0,scanBatchCount:1,authTab:"login"};
+  view:{name:"home"},filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login"};
 
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3500);}
 function fmt(m){return formatMoney(m,state.settings.numerals);}
@@ -218,20 +226,20 @@ $("authForm").onsubmit=async e=>{e.preventDefault();
   msg.className="msg";msg.textContent="جاري التنفيذ…";
   try{
     if(state.authTab==="signup"){
-      const{data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split("#")[0]}});
+      const{data,error}=await withTimeout(sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split("#")[0]}}),20000,"انتهت مهلة إنشاء الحساب؛ راجع النت وحاول تاني.");
       if(error)throw error;
-      if(data.session){state.user=data.session.user;msg.textContent="تم إنشاء الحساب. جاري تحميل بياناتك…";await startLoad(state.user);msg.textContent="";}
+      if(data.session){state.authGeneration++;state.user=data.session.user;msg.textContent="تم إنشاء الحساب. جاري تحميل بياناتك…";await startLoad(state.user);msg.textContent="";}
       else{msg.className="msg ok";msg.textContent="تم إنشاء الحساب. افتح إيميلك ودوس رابط التأكيد، وبعدين سجّل دخولك من هنا.";}
     }else if(state.authTab==="reset"){
       const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split("#")[0]});
       if(error)throw error;
       msg.className="msg ok";msg.textContent="لو الإيميل مسجل، هيوصلك رابط لاستعادة كلمة السر. افتحه واكتب كلمة سر جديدة.";
     }else{
-      const{data,error}=await sb.auth.signInWithPassword({email,password});
+      const{data,error}=await withTimeout(sb.auth.signInWithPassword({email,password}),20000,"انتهت مهلة تسجيل الدخول؛ راجع النت وحاول تاني.");
       if(error)throw error;
       // Do not rely only on SIGNED_IN: it is ignored when the same user
       // was already in state after a failed boot load, leaving جاري التنفيذ.
-      if(data&&data.user)state.user=data.user;
+      if(data&&data.user){state.authGeneration++;state.user=data.user;}
       msg.textContent="تم الدخول. جاري تحميل بياناتك…";
       await startLoad(state.user);
       msg.textContent="";
@@ -252,7 +260,7 @@ $("recoveryForm").onsubmit=async e=>{e.preventDefault();if($("newPassword").valu
   const{error}=await sb.auth.updateUser({password:$("newPassword").value});
   if(error){$("recoveryMsg").textContent=authErrorAr(error);return;}
   toast("تم حفظ كلمة السر الجديدة");await boot();};
-$("logoutBtn").onclick=async()=>{await sb.auth.signOut();state.user=null;state.persons=[];state.categories=[];state.transactions=[];state.shares=[];
+$("logoutBtn").onclick=async()=>{state.authGeneration++;state.loadToken++;await sb.auth.signOut();state.user=null;state.persons=[];state.categories=[];state.transactions=[];state.shares=[];
   state.view={name:"home"};state.filter={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};state.ledgerLimit=20;
   $("content").innerHTML="";$("crumbs").innerHTML="";$("printArea").innerHTML="";closeModal();show("authView");};
 $("themeBtn").onclick=async()=>{state.settings.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme();await saveSettings();};
@@ -267,20 +275,30 @@ function startLoad(user){
   if(!user)return Promise.resolve(false);
   if(loadingPromise&&loadingForUser===user.id)return loadingPromise;
   state.user=user;loadingForUser=user.id;
-  loadingPromise=loadAll().finally(()=>{if(loadingForUser===user.id){loadingForUser=null;loadingPromise=null;}});
+  loadingPromise=loadAll(user).finally(()=>{if(loadingForUser===user.id){loadingForUser=null;loadingPromise=null;}});
   return loadingPromise;
 }
 sb.auth.onAuthStateChange((event,session)=>{
   // Never await Supabase calls inside this callback (supabase-js guidance).
   setTimeout(()=>{
     if(event==="PASSWORD_RECOVERY"||event==="SIGNED_OUT"){
-      state.loadToken=(state.loadToken||0)+1;state.persons=[];state.categories=[];state.transactions=[];state.shares=[];
+      state.authGeneration++;state.loadToken=(state.loadToken||0)+1;state.persons=[];state.categories=[];state.transactions=[];state.shares=[];
       state.view={name:"home"};state.filter={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};state.ledgerLimit=20;
       $("content").innerHTML="";$("crumbs").innerHTML="";$("printArea").innerHTML="";closeModal();
       state.user=event==="PASSWORD_RECOVERY"?(session?session.user:null):null;loadingForUser=null;loadingPromise=null;
       show(event==="PASSWORD_RECOVERY"?"recoveryView":"authView");return;
     }
-    if(event==="SIGNED_IN"&&session)startLoad(session.user);
+    if(session&&session.user&&(event==="INITIAL_SESSION"||event==="SIGNED_IN")){
+      // Record the session synchronously in state before any boot timeout can
+      // fire; startLoad de-duplicates INITIAL_SESSION/SIGNED_IN/boot races.
+      if(!state.user||state.user.id!==session.user.id)state.authGeneration++;
+      state.user=session.user;startLoad(session.user);return;
+    }
+    if(session&&session.user&&(event==="TOKEN_REFRESHED"||event==="USER_UPDATED")){
+      // Refreshing a token is not a new login and must not restart/clear data.
+      state.user=session.user;
+      if(!loadingPromise&&!state.persons.length&&!state.transactions.length)startLoad(session.user);
+    }
   },0);
 });
 
@@ -304,43 +322,50 @@ async function fetchAllPaged(makeQuery){
   }
   return{data:all,error:null};
 }
-async function fetchPersons(){
-  const own=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",state.user.id).order("created_at"));
+async function fetchPersons(userId){
+  const own=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at"));
   if(own.error)return own;
   // Shared persons come from a restricted view without note after hardening.
   let shared=await fetchAllPaged(()=>sb.from("shared_persons").select("id,owner_user_id,name,is_archived,created_at").order("created_at"));
   if(shared.error){
     // Pre-migration fallback: never request note for shared rows.
-    shared=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,is_archived,created_at").neq("owner_user_id",state.user.id).order("created_at"));
+    shared=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,is_archived,created_at").neq("owner_user_id",userId).order("created_at"));
   }
   if(shared.error)return shared;
   return{data:[...own.data,...shared.data.map(x=>({...x,note:""}))],error:null};
 }
-async function fetchCoreData(){
-  // Claim must never block the owner's own data if it is slow/fails.
-  try{
-    const controller=typeof AbortController!=="undefined"?new AbortController():null;
-    let query=sb.rpc("claim_person_shares");
-    if(controller&&query.abortSignal)query=query.abortSignal(controller.signal);
-    const timer=controller?setTimeout(()=>controller.abort(),6000):null;
-    try{const claim=await withTimeout(query,8000,"انتهت مهلة ربط دعوات المتابعة");state.shareReady=!claim.error;}
-    finally{if(timer)clearTimeout(timer);}
-  }catch(e){state.shareReady=false;}
-  const[p,c,t,sh]=await Promise.all([
-    fetchPersons(),
+async function fetchCoreData(user){
+  const userId=user&&user.id;
+  if(!userId)throw new Error("الجلسة غير متاحة لتحميل البيانات؛ سجل دخولك وحاول تاني.");
+  // Claim runs in parallel with the core queries and must never block the
+  // owner's own data if it is slow/fails. Shared rows are fetched after it
+  // settles so a newly claimed invitation is visible in the same load.
+  const claimPromise=(async()=>{
+    try{
+      const controller=typeof AbortController!=="undefined"?new AbortController():null;
+      let query=sb.rpc("claim_person_shares");
+      if(controller&&query.abortSignal)query=query.abortSignal(controller.signal);
+      const timer=controller?setTimeout(()=>controller.abort(),6000):null;
+      try{const claim=await withTimeout(query,8000,"انتهت مهلة ربط دعوات المتابعة");state.shareReady=!claim.error;}
+      finally{if(timer)clearTimeout(timer);}
+    }catch(e){state.shareReady=false;}
+  })();
+  const[c,t]=await Promise.all([
     fetchAllPaged(()=>sb.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at")),
-    fetchAllPaged(()=>sb.from("transactions").select("id,owner_user_id,person_id,category_id,draft_id,tx_type,amount_minor,description,notes,occurred_at,seq,source").order("occurred_at").order("seq")),
+    fetchAllPaged(()=>sb.from("transactions").select("id,owner_user_id,person_id,category_id,draft_id,tx_type,amount_minor,description,notes,occurred_at,seq,source").order("occurred_at").order("seq"))]);
+  await claimPromise;
+  const[p,sh]=await Promise.all([
+    fetchPersons(userId),
     state.shareReady?fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at")):Promise.resolve({data:[],error:null})]);
   return{p,c,t,sh};
 }
-async function loadAll(){
-  show("mainView");const token=++state.loadToken;$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
+async function loadAll(user){
+  state.user=user;show("mainView");const token=++state.loadToken;$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
   try{
-    const{p,c,t,sh}=unpackCoreData(await fetchCoreData());
-    let s={data:null};
-    try{s=await withTimeout(sb.from("user_settings").select("numerals,theme").maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات");}
-    catch(e){s={data:null};}
-    if(token!==state.loadToken)return false;
+    const settingsPromise=withTimeout(sb.from("user_settings").select("numerals,theme").eq("owner_user_id",user.id).maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات").catch(()=>({data:null}));
+    const{p,c,t,sh}=unpackCoreData(await fetchCoreData(user));
+    const s=await settingsPromise;
+    if(token!==state.loadToken||!state.user||state.user.id!==user.id)return false;
     for(const r of[p,c,t]) if(r.error)throw new Error(r.error.message);
     state.persons=p.data;state.categories=c.data;state.transactions=t.data;
     state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
@@ -350,7 +375,7 @@ async function loadAll(){
     if(token!==state.loadToken)return false;
     // A data-load failure is not a session failure: stay signed in and retry.
     $("content").innerHTML="<div class='card center'><p class='msg'>مش قادر أحمل بياناتك دلوقتي: "+esc(e&&e.message||e)+"</p><button class='primary' id='retryLoadBtn' type='button'>حاول تاني</button></div>";
-    const b=$("retryLoadBtn");if(b)b.onclick=()=>startLoad(state.user);
+    const b=$("retryLoadBtn");if(b)b.onclick=()=>startLoad(user);
     return false;
   }
 }
@@ -481,10 +506,13 @@ function personModal(person){if(person&&isSharedPerson(person)){toast("ده حس
     closeModal();state.view={name:"home"};await loadAllKeepView();};
 }
 async function loadAllKeepView(){
+  const user=state.user;if(!user)return;
   const v=state.view;const token=++state.loadToken;
-  const{p,c,t,sh}=unpackCoreData(await fetchCoreData());
-  if(token!==state.loadToken)return;
-  if(p.error||c.error||t.error){toast("خطأ في تحديث البيانات");return;}
+  let p,c,t,sh;
+  try{({p,c,t,sh}=unpackCoreData(await fetchCoreData(user)));}
+  catch(e){if(token===state.loadToken&&state.user&&state.user.id===user.id)toast("مش قادر أحدّث البيانات دلوقتي: "+(e&&e.message||e));return;}
+  if(token!==state.loadToken||!state.user||state.user.id!==user.id)return;
+  if(p.error||c.error||t.error){const bad=[p,c,t].find(r=>r.error);toast("مش قادر أحدّث البيانات دلوقتي: "+bad.error.message);return;}
   state.persons=p.data;state.categories=c.data;state.transactions=t.data;
   state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
   state.view=(v.personId&&!personById(v.personId))?{name:"home"}:v;
@@ -1046,12 +1074,29 @@ function reviewTable(pid,pinnedCat,cats,items,note){
 
 /* ----- بدء التشغيل ----- */
 async function boot(){
-  try{
-    const{data:{session},error}=await withTimeout(sb.auth.getSession(),10000,"انتهت مهلة التحقق من الجلسة");
-    if(error)throw error;
-    if(session)await startLoad(session.user);
-    else{state.user=null;show("authView");}
-  }catch(e){state.user=null;show("authView");$("authMsg").textContent="مش قادر أتحقق من الجلسة؛ راجع النت وسجل دخولك.";}
+  const bootGeneration=state.authGeneration;
+  let lastError=null;
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+      const{data:{session},error}=await withTimeout(sb.auth.getSession(),10000,"انتهت مهلة التحقق من الجلسة");
+      if(error)throw error;
+      if(session&&session.user){
+        if(!state.user||state.user.id!==session.user.id)state.authGeneration++;
+        state.user=session.user;await startLoad(session.user);return;
+      }
+      // No session from getSession is not proof of sign-out if an auth event
+      // or explicit sign-in already delivered one while this call was slow.
+      if(bootFailureAction({knownUserId:state.user&&state.user.id,loadingUserId:loadingForUser,generation:state.authGeneration,bootGeneration})==="keep-session")return;
+      state.user=null;show("authView");return;
+    }catch(e){
+      lastError=e;
+      if(bootFailureAction({knownUserId:state.user&&state.user.id,loadingUserId:loadingForUser,generation:state.authGeneration,bootGeneration})==="keep-session")return;
+    }
+  }
+  if(bootFailureAction({knownUserId:state.user&&state.user.id,loadingUserId:loadingForUser,generation:state.authGeneration,bootGeneration})==="keep-session")return;
+  // Fall back to the form only; do not sign out or erase a stored session.
+  show("authView");
+  $("authMsg").textContent="مش قادر أتحقق من الجلسة دلوقتي: "+(lastError&&lastError.message||lastError||"راجع النت")+" — راجع النت وسجل دخولك أو حدّث الصفحة.";
 }
 boot();
 }
