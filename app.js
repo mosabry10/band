@@ -440,7 +440,28 @@ function buildCsvRows(txs,categoryName,formatDate,openingMinor){
   lines.push(["الإجمالي","","","صافي الفترة","",""+minorToMajor(tot.balance).toFixed(2),minorToMajor((openingMinor||0)+tot.balance).toFixed(2)].map(csvCell).join(","));
   return lines;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS};}
+
+function normalizeSearchText(value){
+  return arabicToLatinDigits(String(value??"")).toLowerCase()
+    .replace(/[\u064b-\u065f\u0670\u0640]/g,"")
+    .replace(/[إأآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه")
+    .replace(/\s+/g," ").trim();
+}
+function txMatchesSearch(tx,query){
+  const q=normalizeSearchText(query);
+  if(!q)return true;
+  if(normalizeSearchText((tx.description||"")+" "+(tx.notes||"")).includes(q))return true;
+  const amount=parseAmountToMinor(q.replace(/ج\.?م/g,""));
+  if(amount!==null&&Number(tx.amount_minor)===amount)return true;
+  const d=new Date(tx.occurred_at);
+  if(!isNaN(d)){
+    const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");
+    const dates=[`${y}-${m}-${day}`,`${day}/${m}/${y}`,`${Number(day)}/${Number(m)}/${y}`,`${day}-${m}-${y}`,`${day}.${m}.${y}`];
+    if(dates.some(x=>x.includes(q.replace(/\s/g,""))))return true;
+  }
+  return false;
+}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch};}
 
 if(typeof document!=="undefined"){
 if(!window.supabase){document.getElementById("loading").textContent="تعذر تحميل مكتبة الاتصال؛ حدّث الصفحة وحاول تاني.";throw new Error("supabase-js missing");}
@@ -448,7 +469,7 @@ const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const state={user:null,persons:[],categories:[],transactions:[],shares:[],shareReady:true,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
-  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login"};
+  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login"};
 
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3500);}
 function fmt(m){return formatMoney(m,state.settings.numerals);}
@@ -853,29 +874,38 @@ function filterTxs(txs){
     const d=new Date(t.occurred_at);
     if(from&&d<from)return false; if(to&&d>=to)return false;
     if(f.type!=="all"&&t.tx_type!==f.type)return false;
-    if(f.q&&!(t.description||"").includes(f.q))return false;
+    if(f.q&&!txMatchesSearch(t,f.q))return false;
     return true;});
 }
-function filtersHtml(){
+function filtersHtml(categorySearch){
   const f=state.filter;const ranges=[["all","الكل"],["today","النهارده"],["yesterday","إمبارح"],["week","الأسبوع"],["month","الشهر"],["custom","فترة مخصصة"]];
+  const search=categorySearch===undefined
+    ?`<input id="fQ" value="${esc(f.q)}" aria-label="بحث في الوصف">`
+    :`<div class="search-box"><span aria-hidden="true">🔍</span><input id="catQ" type="search" value="${esc(categorySearch)}" placeholder="ابحث بالوصف أو المبلغ أو التاريخ" aria-label="بحث في حركات البند"><button type="button" id="catQClear" aria-label="مسح البحث" title="مسح البحث">✕</button></div>`;
   return `<div class="filters no-print">${ranges.map(([k,l])=>`<button class="chip ${f.range===k?"active":""}" data-range="${k}">${l}</button>`).join("")}
     ${f.range==="custom"?`<input type="date" id="fFrom" value="${f.from}"><input type="date" id="fTo" value="${f.to}">`:""}
     <select id="fType"><option value="all" ${f.type==="all"?"selected":""}>كل الحركات</option>
       <option value="cash_in" ${f.type==="cash_in"?"selected":""}>نقدية مستلمة</option>
       <option value="expense" ${f.type==="expense"?"selected":""}>مصروفات</option></select>
     <select id="fSort" aria-label="ترتيب الحركات"><option value="desc" ${f.sort==="desc"?"selected":""}>الأحدث أولًا</option><option value="asc" ${f.sort==="asc"?"selected":""}>الأقدم أولًا</option><option value="amount" ${f.sort==="amount"?"selected":""}>المبلغ الأكبر</option></select>
-    <input id="fQ" value="${esc(f.q)}" aria-label="بحث في الوصف"></div>`;
+    ${search}</div>`;
 }
-function bindFilters(rerender,updateLedger){
+function bindFilters(rerender,updateLedger,onCategorySearch){
   document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{state.filter.range=b.dataset.range;state.ledgerLimit=20;rerender();});
   const from=$("fFrom"),to=$("fTo");
   if(from)from.onchange=()=>{state.filter.from=from.value;rerender();};
   if(to)to.onchange=()=>{state.filter.to=to.value;rerender();};
   $("fType").onchange=e=>{state.filter.type=e.target.value;state.ledgerLimit=20;rerender();};
   $("fSort").onchange=e=>{state.filter.sort=e.target.value;state.ledgerLimit=20;rerender();};
-  $("fQ").oninput=e=>{state.filter.q=e.target.value;state.ledgerLimit=20;clearTimeout(window._fq);window._fq=setTimeout(updateLedger||rerender,350);};
+  const fq=$("fQ");
+  if(fq)fq.oninput=e=>{state.filter.q=e.target.value;state.ledgerLimit=20;clearTimeout(window._fq);window._fq=setTimeout(updateLedger||rerender,350);};
+  const catQ=$("catQ");
+  if(catQ&&onCategorySearch){
+    catQ.oninput=e=>{state.ledgerLimit=20;onCategorySearch(e.target.value);};
+    $("catQClear").onclick=()=>{catQ.value="";state.ledgerLimit=20;onCategorySearch("");catQ.focus();};
+  }
 }
-function ledgerHtml(txs,personId,readOnly){
+function ledgerHtml(txs,personId,readOnly,emptyText){
   const rows=withRunningBalance(personTxs(personId));
   const balMap=new Map(rows.map(t=>[t.id,t._balance]));
   const sorted=[...txs].sort((a,b)=>state.filter.sort==="asc"
@@ -883,7 +913,7 @@ function ledgerHtml(txs,personId,readOnly){
     :state.filter.sort==="amount"?Number(b.amount_minor)-Number(a.amount_minor)
     :new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
   const shown=sorted.slice(0,state.ledgerLimit);
-  if(!shown.length)return `<div class="card center muted">مفيش حركات في الفترة دي.</div>`;
+  if(!shown.length)return `<div class="card center muted">${esc(emptyText||"مفيش حركات في الفترة دي.")}</div>`;
   return `<div class="table-wrap ledger-wrap"><table class="ledger-table"><thead><tr><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>المبلغ</th><th>الرصيد بعدها</th>${readOnly?"":'<th class="no-print"></th>'}</tr></thead>
   <tbody>${shown.map(t=>`<tr>
     <td class="num ledger-date" data-label="التاريخ"><span class="ledger-value">${fmtDate(t.occurred_at)}</span></td>
@@ -1007,6 +1037,8 @@ function renderCategory(pid,cid){
   if(!p||!c){replaceView({name:"home"});return;}
   const readOnly=isSharedPerson(p);
   const txs=personTxs(pid).filter(t=>t.category_id===cid);
+  const searchWasFocused=document.activeElement&&document.activeElement.id==="catQ";
+  const searchSelection=searchWasFocused?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null;
   const total=txs.reduce((s,t)=>s+Number(t.amount_minor),0);
   const tot=computeTotals(personTxs(pid));
   $("content").innerHTML=`
@@ -1017,8 +1049,9 @@ function renderCategory(pid,cid){
       <button class="accent" id="bulkAmountsBtn">🧮 جمع مبالغ قديمة</button>
       <button class="primary" id="addExpCat">+ مصروف على البند ده</button>`}</div></div>
     ${kpis(tot,`<div class="kpi gold-top"><div class="muted">إجمالي البند</div><div class="v num">${fmt(total)}</div></div>`)}
-    ${filtersHtml()}
-    <div id="ledger">${ledgerHtml(filterTxs(txs),pid,readOnly)}</div>`;
+    ${filtersHtml(state.categorySearch[cid]||"")}
+    <div id="catSearchSummary" class="search-summary" aria-live="polite"></div>
+    <div id="ledger"></div>`;
   if(readOnly){$("refreshBtn").onclick=()=>loadAllKeepView();}
   else{
     $("editCat").onclick=()=>catModal(pid,c);
@@ -1026,7 +1059,17 @@ function renderCategory(pid,cid){
     $("bulkAmountsBtn").onclick=()=>bulkAmountsModal(pid,cid);
     $("addExpCat").onclick=()=>txModal(pid,"expense",null,cid);
   }
-  bindFilters(()=>renderCategory(pid,cid),()=>{$("ledger").innerHTML=ledgerHtml(filterTxs(txs),pid,readOnly);bindLedger();});bindLedger();
+  const updateCategoryLedger=()=>{
+    const q=state.categorySearch[cid]||"";
+    const visible=filterTxs(txs).filter(t=>txMatchesSearch(t,q));
+    const visibleTotal=visible.reduce((sum,t)=>sum+Number(t.amount_minor),0);
+    $("catSearchSummary").innerHTML=`النتائج: <b>${visible.length}</b> حركة · مجموع الظاهر: <b class="num">${fmt(visibleTotal)}</b>${q?" (للنتائج فقط)":""}`;
+    $("ledger").innerHTML=ledgerHtml(visible,pid,readOnly,q?"مفيش نتائج للبحث ده.":undefined);
+    bindLedger();
+  };
+  bindFilters(()=>renderCategory(pid,cid),updateCategoryLedger,value=>{state.categorySearch[cid]=value;updateCategoryLedger();});
+  updateCategoryLedger();
+  if(searchWasFocused){const input=$("catQ");input.focus();try{input.setSelectionRange(searchSelection[0],searchSelection[1]);}catch{}}
 }
 
 function bulkAmountsModal(pid,cid){
