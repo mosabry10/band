@@ -83,7 +83,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   await assert.rejects(m.withTimeout(new Promise(()=>{}),5,"timeout"),/timeout/);
   assert.strictEqual(await m.withTimeout(Promise.resolve(7),1000),7);
   const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
-  assert.ok(src.includes("await startLoad(state.user)"),"sign-in must explicitly load data");
+  assert.ok(src.includes("await beginFreshLogin(data&&data.user)"),"sign-in must explicitly start a fresh home load");
   assert.ok(src.includes("retryLoadBtn"),"load failure must offer retry without logging out");
   assert.ok(!src.includes('loadingForUser!==session.user.id&&(!state.user'),"same-user SIGNED_IN must not be ignored");
   console.log("LOGIN_LOAD_REGRESSIONS_OK");
@@ -145,4 +145,39 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(src.includes('navigate({name:"reports",personId:pid})'),"reports navigation must record history");
   assert.ok(!/backBtn[\s\S]{0,200}signOut/.test(src),"back must never sign out");
   console.log("BACK_NAVIGATION_OK");
+}
+
+// Navigation stack + fresh-login regressions (Mohamed: Back did nothing at
+// home, and logout/login returned to the previous work page).
+{
+  const home={name:"home"},person={name:"person",personId:"p1"},
+    cat={name:"category",personId:"p1",categoryId:"c1"},
+    reports={name:"reports",personId:"p1"};
+  let nav=m.createNavState(home);
+  nav=m.navigateNavState(nav,person);
+  nav=m.navigateNavState(nav,cat);
+  assert.deepStrictEqual(nav.target,cat);
+  nav=m.backNavState(nav,()=>true);assert.deepStrictEqual(nav.target,person);
+  nav=m.backNavState(nav,()=>true);assert.deepStrictEqual(nav.target,home);
+  // Back on home returns to the last work page, never a dead button.
+  assert.strictEqual(m.canGoBack(nav,()=>true),true);
+  nav=m.backNavState(nav,()=>true);assert.deepStrictEqual(nav.target,person);
+  nav=m.backNavState(nav,()=>true);assert.deepStrictEqual(nav.target,home);
+  // Reports branch: person -> reports -> back -> person.
+  nav=m.createNavState(home);
+  nav=m.navigateNavState(nav,person);
+  nav=m.navigateNavState(nav,reports);
+  nav=m.backNavState(nav,()=>true);assert.deepStrictEqual(nav.target,person);
+  // Breadcrumb home from a work page, then Back returns to that work page.
+  nav=m.navigateNavState(nav,home);
+  nav=m.backNavState(nav,()=>true);assert.deepStrictEqual(nav.target,person);
+  // Fresh home has no back target.
+  assert.strictEqual(m.canGoBack(m.createNavState(home),()=>true),false);
+  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  assert.ok(src.includes("function beginFreshLogin(user)"),"fresh login helper required");
+  assert.ok(src.includes("clearAccountState();"),"login/logout must clear navigation state");
+  assert.ok(src.includes('if(event==="SIGNED_OUT"&&state.sessionUserId)return;'),"stale sign-out must not hide a newer login");
+  assert.ok(src.includes("loadingGeneration===generation"),"stale pre-logout load must not be reused after login");
+  assert.ok(!src.includes("navHistory"),"old one-way history must be gone");
+  console.log("NAV_STACK_FRESH_LOGIN_OK");
 }

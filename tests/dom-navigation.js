@@ -1,0 +1,147 @@
+"use strict";
+/* DOM click test for Band navigation + fresh-login home + home buttons.
+   Stubs supabase-js; no production data or real credentials.
+   Run: NODE_PATH=<path-to-node_modules-with-jsdom> node tests/dom-navigation.js
+*/
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const { JSDOM } = require("jsdom");
+
+const root = path.join(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8")
+  .replace(/<script[^>]*><\/script>/g, "");
+const appJs = fs.readFileSync(path.join(root, "app.js"), "utf8");
+
+const stub = `
+window.supabase = { createClient() {
+  const user = { id: "u1", email: "test@example.com" };
+  let session = null, cb = null;
+  const rows = {
+    persons: [{id:"p1",owner_user_id:"u1",name:"الحج علي شندي",note:"",is_archived:false,created_at:"2026-12-20"}],
+    shared_persons: [],
+    categories: [{id:"c1",owner_user_id:"u1",person_id:"p1",name:"مواد بناء",color:null,sort_order:0,created_at:"2026-12-20"}],
+    transactions: [{id:"t1",owner_user_id:"u1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"cash_in",amount_minor:100000,description:"العهدة",notes:"",occurred_at:"2026-12-20T12:00:00",seq:1,source:"manual"}],
+    person_shares: [],
+    user_settings: [{numerals:"latn",theme:"dark"}],
+    scan_drafts: [],
+  };
+  function builder(table) {
+    const b = {
+      select(){return b;}, eq(){return b;}, neq(){return b;}, order(){return b;},
+      range(){return b;}, abortSignal(){return b;}, upsert(){return b;},
+      insert(){return b;}, update(){return b;}, delete(){return b;},
+      maybeSingle(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null});},
+      single(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null});},
+      then(res,rej){return Promise.resolve({data:rows[table]||[],error:null}).then(res,rej);},
+    };
+    return b;
+  }
+  return {
+    auth: {
+      onAuthStateChange(fn){ cb = fn; setTimeout(()=>fn("INITIAL_SESSION", session), 0);
+        return { data: { subscription: { unsubscribe(){} } } }; },
+      async getSession(){ return { data: { session }, error: null }; },
+      async signInWithPassword(){
+        session = { user };
+        setTimeout(()=>cb && cb("SIGNED_IN", session), 0);
+        return { data: { user, session }, error: null };
+      },
+      async signOut(){
+        session = null;
+        setTimeout(()=>cb && cb("SIGNED_OUT", null), 400); // deliberately late
+        return { error: null };
+      },
+    },
+    from(table){ return builder(table); },
+    rpc(){ const q = { abortSignal(){return q;},
+      then(res,rej){ return Promise.resolve({data:0,error:null}).then(res,rej); } };
+      return q; },
+  };
+}};`;
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitFor(fn, label, timeout = 5000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    if (fn()) return;
+    await sleep(20);
+  }
+  throw new Error("timeout waiting for " + label);
+}
+
+(async () => {
+  const dom = new JSDOM(html, {
+    url: "http://localhost/band/",
+    runScripts: "dangerously",
+    pretendToBeVisual: true,
+  });
+  const { window } = dom;
+  window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener() {} }));
+  window.scrollTo = () => {};
+  window.eval(stub);
+  window.eval(appJs);
+  const $ = id => window.document.getElementById(id);
+  const text = () => window.document.body.textContent;
+  const click = el => { assert.ok(el, "element to click exists"); el.click(); };
+
+  await waitFor(() => !$("authView").classList.contains("hidden"), "auth form");
+
+  async function login() {
+    $("authEmail").value = "test@example.com";
+    $("authPassword").value = "12345678";
+    $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+    await waitFor(() => text().includes("حساباتي"), "home after login");
+  }
+
+  // Simulated login opens home; back disabled; person card clearly openable.
+  await login();
+  assert.strictEqual($("backBtn").disabled, true, "back disabled on fresh home");
+  const card = window.document.querySelector("[data-person='p1']");
+  assert.ok(card, "person card exists");
+  assert.ok(card.textContent.includes("اضغط لفتح الحساب"), "person card shows open hint");
+
+  // Home buttons: add person modal opens/closes; backup/reports opens; back returns.
+  click($("addPersonBtn"));
+  await waitFor(() => !$("modal").classList.contains("hidden"), "add person modal");
+  click(window.document.querySelector("[data-close-modal]"));
+  await waitFor(() => $("modal").classList.contains("hidden"), "modal closed");
+  click($("backupBtn"));
+  await waitFor(() => text().includes("التقارير والنسخ الاحتياطي"), "reports from home");
+  click($("backBtn"));
+  await waitFor(() => text().includes("حساباتي"), "back home from reports");
+
+  // Person card click opens person; category; back step by step; home back to work.
+  click(window.document.querySelector("[data-person='p1']"));
+  await waitFor(() => text().includes("دفتر الحركات"), "person page");
+  click(window.document.querySelector("[data-cat='c1']"));
+  await waitFor(() => text().includes("مواد بناء — الحج علي شندي"), "category page");
+  click($("backBtn"));
+  await waitFor(() => text().includes("دفتر الحركات"), "back to person");
+  click($("backBtn"));
+  await waitFor(() => text().includes("حساباتي"), "back to home");
+  assert.strictEqual($("backBtn").disabled, false, "back on home returns to work page");
+  click($("backBtn"));
+  await waitFor(() => text().includes("دفتر الحركات"), "back from home to person");
+
+  // Person -> reports -> back -> person; breadcrumb home -> back -> person.
+  click($("reportsBtn"));
+  await waitFor(() => text().includes("التقارير والنسخ الاحتياطي"), "reports from person");
+  click($("backBtn"));
+  await waitFor(() => text().includes("دفتر الحركات"), "back to person from reports");
+  click(window.document.querySelector("[data-nav='home']"));
+  await waitFor(() => text().includes("حساباتي"), "breadcrumb home");
+  click($("backBtn"));
+  await waitFor(() => text().includes("دفتر الحركات"), "back to person from breadcrumb home");
+
+  // Logout then immediate login (before late SIGNED_OUT): lands on home.
+  click($("logoutBtn"));
+  await waitFor(() => !$("authView").classList.contains("hidden"), "auth after logout");
+  await login();
+  await sleep(700);
+  assert.ok(text().includes("حساباتي"), "still home after late SIGNED_OUT");
+  assert.strictEqual($("backBtn").disabled, true, "fresh login clears navigation");
+
+  console.log("DOM_NAVIGATION_OK");
+  window.close();
+})().catch(e => { console.error(e); process.exit(1); });

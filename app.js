@@ -98,6 +98,44 @@ function bootFailureAction({knownUserId=null,loadingUserId=null,generation=0,boo
 function sameView(a,b){
   return !!a&&!!b&&a.name===b.name&&(a.personId||null)===(b.personId||null)&&(a.categoryId||null)===(b.categoryId||null);
 }
+function createNavState(view={name:"home"}){
+  return{stack:[{...view}],index:0};
+}
+function navigateNavState(nav,next){
+  const stack=Array.isArray(nav&&nav.stack)&&nav.stack.length?nav.stack:[{name:"home"}];
+  let index=Math.min(Math.max(Number(nav&&nav.index)||0,0),stack.length-1);
+  if(!next||sameView(stack[index],next))return{stack:stack.map(v=>({...v})),index,target:{...stack[index]}};
+  const out=stack.slice(0,index+1).map(v=>({...v}));
+  out.push({...next});
+  while(out.length>50)out.shift();
+  index=out.length-1;
+  return{stack:out,index,target:{...out[index]}};
+}
+function backNavState(nav,isValid){
+  const stack=Array.isArray(nav&&nav.stack)&&nav.stack.length?nav.stack.map(v=>({...v})):[{name:"home"}];
+  let index=Math.min(Math.max(Number(nav&&nav.index)||0,0),stack.length-1);
+  const current=stack[index];
+  // Normal back: move one valid step toward home.
+  for(let i=index-1;i>=0;i--){
+    if(sameView(stack[i],current))continue;
+    if(isValid&&!isValid(stack[i]))continue;
+    return{stack,index:i,target:{...stack[i]}};
+  }
+  // At home after backing into it, Back returns to the last work page
+  // instead of becoming a dead disabled button.
+  if(index===0){
+    for(let i=1;i<stack.length;i++){
+      if(sameView(stack[i],current))continue;
+      if(isValid&&!isValid(stack[i]))continue;
+      return{stack,index:i,target:{...stack[i]}};
+    }
+  }
+  return{stack,index,target:null};
+}
+function canGoBack(nav,isValid){
+  return !!backNavState(nav,isValid).target;
+}
+// Backwards-compatible helpers for older tests/callers.
 function pushNavHistory(history,current,next){
   const out=Array.isArray(history)?history.slice():[];
   if(current&&next&&!sameView(current,next)){
@@ -207,7 +245,7 @@ function buildCsvRows(txs,categoryName,formatDate,openingMinor){
   lines.push(["الإجمالي","","","صافي الفترة","",""+minorToMajor(tot.balance).toFixed(2),minorToMajor((openingMinor||0)+tot.balance).toFixed(2)].map(csvCell).join(","));
   return lines;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack};}
 
 /* ---------- التطبيق ---------- */
 if(typeof document!=="undefined"){
@@ -216,7 +254,7 @@ const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const state={user:null,persons:[],categories:[],transactions:[],shares:[],shareReady:true,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
-  view:{name:"home"},navHistory:[],filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login"};
+  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login"};
 
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3500);}
 function fmt(m){return formatMoney(m,state.settings.numerals);}
@@ -241,6 +279,26 @@ document.querySelectorAll("[data-auth-tab]").forEach(b=>b.onclick=()=>{
   $("authPassword").required=state.authTab!=="reset";
   $("authSubmit").textContent=state.authTab==="login"?"دخول":state.authTab==="signup"?"إنشاء الحساب":"ابعت رابط الاستعادة";
   $("authMsg").textContent="";});
+function resetNavigation(){
+  const nav=createNavState({name:"home"});
+  state.view={name:"home"};state.navStack=nav.stack;state.navIndex=nav.index;
+}
+function clearAccountState(){
+  state.persons=[];state.categories=[];state.transactions=[];state.shares=[];
+  resetNavigation();
+  state.filter={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};state.ledgerLimit=20;
+  $("content").innerHTML="";$("crumbs").innerHTML="";$("printArea").innerHTML="";closeModal();
+}
+function beginFreshLogin(user){
+  // Every successful sign-in starts at حساباتي. Clear any previous work
+  // page/history and invalidate any load started before logout, so a stale
+  // promise can never restore the old person/category/reports view.
+  state.authGeneration++;state.loadToken++;
+  state.user=user;state.sessionUserId=user&&user.id;
+  loadingForUser=null;loadingPromise=null;loadingGeneration=null;
+  clearAccountState();
+  return startLoad(user);
+}
 $("authForm").onsubmit=async e=>{e.preventDefault();
   const email=$("authEmail").value.trim(),password=$("authPassword").value,msg=$("authMsg");
   if(state.authTab!=="reset"&&password.length<8){msg.textContent="كلمة السر لازم تكون ٨ رموز على الأقل؛ أرقام بس تنفع، أو حروف أو رموز أو خليط.";return;}
@@ -249,7 +307,7 @@ $("authForm").onsubmit=async e=>{e.preventDefault();
     if(state.authTab==="signup"){
       const{data,error}=await withTimeout(sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split("#")[0]}}),20000,"انتهت مهلة إنشاء الحساب؛ راجع النت وحاول تاني.");
       if(error)throw error;
-      if(data.session){state.authGeneration++;state.user=data.session.user;msg.textContent="تم إنشاء الحساب. جاري تحميل بياناتك…";await startLoad(state.user);msg.textContent="";}
+      if(data.session){msg.textContent="تم إنشاء الحساب. جاري تحميل بياناتك…";await beginFreshLogin(data.session.user);msg.textContent="";}
       else{msg.className="msg ok";msg.textContent="تم إنشاء الحساب. افتح إيميلك ودوس رابط التأكيد، وبعدين سجّل دخولك من هنا.";}
     }else if(state.authTab==="reset"){
       const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split("#")[0]});
@@ -260,9 +318,8 @@ $("authForm").onsubmit=async e=>{e.preventDefault();
       if(error)throw error;
       // Do not rely only on SIGNED_IN: it is ignored when the same user
       // was already in state after a failed boot load, leaving جاري التنفيذ.
-      if(data&&data.user){state.authGeneration++;state.user=data.user;}
       msg.textContent="تم الدخول. جاري تحميل بياناتك…";
-      await startLoad(state.user);
+      await beginFreshLogin(data&&data.user);
       msg.textContent="";
     }
   }catch(err){msg.textContent=authErrorAr(err);}
@@ -281,9 +338,15 @@ $("recoveryForm").onsubmit=async e=>{e.preventDefault();if($("newPassword").valu
   const{error}=await sb.auth.updateUser({password:$("newPassword").value});
   if(error){$("recoveryMsg").textContent=authErrorAr(error);return;}
   toast("تم حفظ كلمة السر الجديدة");await boot();};
-$("logoutBtn").onclick=async()=>{state.authGeneration++;state.loadToken++;await sb.auth.signOut();state.user=null;state.persons=[];state.categories=[];state.transactions=[];state.shares=[];
-  state.view={name:"home"};state.navHistory=[];state.filter={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};state.ledgerLimit=20;
-  $("content").innerHTML="";$("crumbs").innerHTML="";$("printArea").innerHTML="";closeModal();show("authView");};
+$("logoutBtn").onclick=async()=>{
+  state.authGeneration++;state.loadToken++;
+  state.user=null;state.sessionUserId=null;
+  loadingForUser=null;loadingPromise=null;loadingGeneration=null;
+  clearAccountState();show("authView");
+  await sb.auth.signOut();
+  // A late sign-out must not hide a newer login that already started.
+  if(!state.sessionUserId)show("authView");
+};
 $("themeBtn").onclick=async()=>{state.settings.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme();await saveSettings();};
 $("numeralsBtn").onclick=async()=>{state.settings.numerals=state.settings.numerals==="arab"?"latn":"arab";applyTheme();await saveSettings();if(state.user)render();};
 async function saveSettings(){try{localStorage.setItem("band-theme",state.settings.theme);}catch(e){}
@@ -291,29 +354,39 @@ async function saveSettings(){try{localStorage.setItem("band-theme",state.settin
   const{error}=await sb.from("user_settings").upsert({owner_user_id:state.user.id,numerals:state.settings.numerals,theme:state.settings.theme,currency:"EGP",decimals:2});
   if(error)toast("ما اتحفظتش الإعدادات على الحساب: "+error.message);}
 
-let loadingForUser=null,loadingPromise=null;
+let loadingForUser=null,loadingPromise=null,loadingGeneration=null;
 function startLoad(user){
   if(!user)return Promise.resolve(false);
-  if(loadingPromise&&loadingForUser===user.id)return loadingPromise;
-  state.user=user;loadingForUser=user.id;
-  loadingPromise=loadAll(user).finally(()=>{if(loadingForUser===user.id){loadingForUser=null;loadingPromise=null;}});
+  const generation=state.authGeneration;
+  if(loadingPromise&&loadingForUser===user.id&&loadingGeneration===generation)return loadingPromise;
+  state.user=user;state.sessionUserId=user.id;loadingForUser=user.id;loadingGeneration=generation;
+  const promise=loadAll(user,generation).finally(()=>{
+    if(loadingPromise===promise){loadingForUser=null;loadingPromise=null;loadingGeneration=null;}
+  });
+  loadingPromise=promise;
   return loadingPromise;
 }
 sb.auth.onAuthStateChange((event,session)=>{
   // Never await Supabase calls inside this callback (supabase-js guidance).
   setTimeout(()=>{
     if(event==="PASSWORD_RECOVERY"||event==="SIGNED_OUT"){
-      state.authGeneration++;state.loadToken=(state.loadToken||0)+1;state.persons=[];state.categories=[];state.transactions=[];state.shares=[];
-      state.view={name:"home"};state.navHistory=[];state.filter={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};state.ledgerLimit=20;
-      $("content").innerHTML="";$("crumbs").innerHTML="";$("printArea").innerHTML="";closeModal();
-      state.user=event==="PASSWORD_RECOVERY"?(session?session.user:null):null;loadingForUser=null;loadingPromise=null;
+      // Ignore a stale SIGNED_OUT delivered after a newer login began.
+      if(event==="SIGNED_OUT"&&state.sessionUserId)return;
+      state.authGeneration++;state.loadToken=(state.loadToken||0)+1;
+      state.user=event==="PASSWORD_RECOVERY"?(session?session.user:null):null;
+      state.sessionUserId=state.user?state.user.id:null;
+      loadingForUser=null;loadingPromise=null;loadingGeneration=null;
+      clearAccountState();
       show(event==="PASSWORD_RECOVERY"?"recoveryView":"authView");return;
     }
     if(session&&session.user&&(event==="INITIAL_SESSION"||event==="SIGNED_IN")){
-      // Record the session synchronously in state before any boot timeout can
-      // fire; startLoad de-duplicates INITIAL_SESSION/SIGNED_IN/boot races.
-      if(!state.user||state.user.id!==session.user.id)state.authGeneration++;
-      state.user=session.user;startLoad(session.user);return;
+      // INITIAL_SESSION is a fresh page entry and SIGNED_IN after logout is
+      // a fresh login: both open حساباتي. If the explicit form handler
+      // already began this exact login, sessionUserId matches and startLoad
+      // de-duplicates instead of resetting twice.
+      if(state.sessionUserId!==session.user.id)beginFreshLogin(session.user);
+      else{state.user=session.user;startLoad(session.user);}
+      return;
     }
     if(session&&session.user&&(event==="TOKEN_REFRESHED"||event==="USER_UPDATED")){
       // Refreshing a token is not a new login and must not restart/clear data.
@@ -380,20 +453,22 @@ async function fetchCoreData(user){
     state.shareReady?fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at")):Promise.resolve({data:[],error:null})]);
   return{p,c,t,sh};
 }
-async function loadAll(user){
-  state.user=user;show("mainView");const token=++state.loadToken;$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
+async function loadAll(user,generation=state.authGeneration){
+  state.user=user;state.sessionUserId=user.id;resetNavigation();show("mainView");crumbs();
+  const token=++state.loadToken;$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
   try{
     const settingsPromise=withTimeout(sb.from("user_settings").select("numerals,theme").eq("owner_user_id",user.id).maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات").catch(()=>({data:null}));
     const{p,c,t,sh}=unpackCoreData(await fetchCoreData(user));
     const s=await settingsPromise;
-    if(token!==state.loadToken||!state.user||state.user.id!==user.id)return false;
+    if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return false;
     for(const r of[p,c,t]) if(r.error)throw new Error(r.error.message);
     state.persons=p.data;state.categories=c.data;state.transactions=t.data;
     state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
     if(s.data){state.settings={numerals:s.data.numerals,theme:s.data.theme};applyTheme();try{localStorage.setItem("band-theme",state.settings.theme);}catch(e){}}
-    state.view={name:"home"};state.navHistory=[];render();return true;
+    resetNavigation();render();return true;
   }catch(e){
-    if(token!==state.loadToken)return false;
+    if(token!==state.loadToken||generation!==state.authGeneration)return false;
+    resetNavigation();crumbs();
     // A data-load failure is not a session failure: stay signed in and retry.
     $("content").innerHTML="<div class='card center'><p class='msg'>مش قادر أحمل بياناتك دلوقتي: "+esc(e&&e.message||e)+"</p><button class='primary' id='retryLoadBtn' type='button'>حاول تاني</button></div>";
     const b=$("retryLoadBtn");if(b)b.onclick=()=>startLoad(user);
@@ -416,27 +491,51 @@ function isValidView(v){
   if(v.name==="category"&&(!v.categoryId||!catById(v.categoryId)))return false;
   return ["person","category","reports"].includes(v.name);
 }
+function currentNav(){return{stack:state.navStack,index:state.navIndex};}
+function applyNav(nav){
+  state.navStack=nav.stack;state.navIndex=nav.index;
+  if(nav.target)state.view={...nav.target};
+}
 function pruneNavHistory(){
-  state.navHistory=(state.navHistory||[]).filter(v=>isValidView(v)&&!sameView(v,state.view));
+  // Drop deleted person/category entries while keeping the cursor on the
+  // current view. Home is always valid.
+  const stack=(state.navStack&&state.navStack.length?state.navStack:[state.view||{name:"home"}]);
+  let index=Math.min(Math.max(Number(state.navIndex)||0,0),stack.length-1);
+  const kept=[];
+  stack.forEach((v,i)=>{
+    if(i===index||isValidView(v))kept.push({...v});
+    else if(i<index)index--;
+  });
+  if(!kept.length){resetNavigation();return;}
+  state.navStack=kept;state.navIndex=Math.min(index,kept.length-1);
+  if(!isValidView(state.view)){
+    state.view={...kept[state.navIndex]};
+    if(!isValidView(state.view))resetNavigation();
+  }
 }
 function navigate(view){
-  if(!view||sameView(state.view,view)){render();return;}
-  state.navHistory=pushNavHistory(state.navHistory,state.view,view);
-  state.view={...view};render();window.scrollTo({top:0,behavior:"auto"});
+  if(!view)return;
+  if(sameView(state.view,view)){render();return;}
+  applyNav(navigateNavState(currentNav(),view));
+  render();window.scrollTo({top:0,behavior:"auto"});
 }
 function replaceView(view){
-  state.view={...view};pruneNavHistory();render();
+  const stack=(state.navStack&&state.navStack.length?state.navStack.slice():[{name:"home"}]);
+  let index=Math.min(Math.max(Number(state.navIndex)||0,0),stack.length-1);
+  stack[index]={...view};
+  state.navStack=stack;state.navIndex=index;state.view={...view};
+  pruneNavHistory();render();
 }
 function goBack(){
-  const result=popNavHistory(state.navHistory,state.view,isValidView);
-  state.navHistory=result.history;
+  pruneNavHistory();
+  const result=backNavState(currentNav(),isValidView);
   if(!result.target)return false;
-  state.view={...result.target};render();window.scrollTo({top:0,behavior:"auto"});return true;
+  applyNav(result);render();window.scrollTo({top:0,behavior:"auto"});return true;
 }
 function crumbs(){
   const v=state.view;
   pruneNavHistory();
-  const canBack=state.navHistory.length>0;
+  const canBack=canGoBack(currentNav(),isValidView);
   let h=`<button type="button" id="backBtn" class="back-btn" ${canBack?"":"disabled"} aria-label="رجوع للصفحة السابقة" title="${canBack?"رجوع للصفحة السابقة داخل بند":"مفيش صفحة سابقة للرجوع لها"}"><span aria-hidden="true">→</span> رجوع</button><span class="crumbs-path"><button data-nav="home">الرئيسية</button>`;
   if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="person">${esc(p?p.name:"")}</button>${isSharedPerson(p)?` <span class="badge-view">👁 متابعة فقط</span>`:""}`;}
   if(v.name==="category"&&v.categoryId){const c=catById(v.categoryId);h+=` ← ${esc(c?c.name:"")}`;}
@@ -465,12 +564,13 @@ function render(){crumbs();
 }
 function personCard(p,shared){
   const t=computeTotals(personTxs(p.id));
-  return `<button type="button" class="card clickable card-btn ${shared?"shared-card":""}" data-person="${p.id}" aria-label="فتح حساب ${esc(p.name)}">
+  return `<button type="button" class="card clickable card-btn ${shared?"shared-card":""}" data-person="${p.id}" aria-label="فتح حساب ${esc(p.name)}" title="اضغط لفتح حساب ${esc(p.name)}">
     <div class="row spread"><strong>${esc(p.name)}</strong>
       ${shared?`<span class="badge-view">👁 متابعة فقط</span>`:""}
       <span class="num ${t.balance<0?"expense":"income"}"><b>${t.balance<0?"عجز ":""}${fmt(Math.abs(t.balance))}</b></span></div>
     <p class="muted small">داخل <span class="num">${fmt(t.received)}</span> · مصروفات <span class="num">${fmt(t.expenses)}</span><br>
-    ${personCats(p.id).length} بند · ${personTxs(p.id).length} حركة${shared?"<br>تقدر تشوف كل حاجة لحظة بلحظة، من غير ما تعدّل أي حاجة.":""}</p></button>`;
+    ${personCats(p.id).length} بند · ${personTxs(p.id).length} حركة${shared?"<br>تقدر تشوف كل حاجة لحظة بلحظة، من غير ما تعدّل أي حاجة.":""}</p>
+    <span class="open-person-hint">اضغط لفتح الحساب ←</span></button>`;
 }
 function dashboardActivityHtml(){
   const txs=[...ownTxs()].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
@@ -552,19 +652,25 @@ function personModal(person){if(person&&isSharedPerson(person)){toast("ده حس
     if(!confirm("هيتم حذف الشخص وكل بنوده وحركاته نهائيًا. متأكد؟"))return;
     const{error}=await sb.from("persons").delete().eq("id",person.id);
     if(error){$("pMsg").textContent=error.message;return;}
-    closeModal();state.view={name:"home"};state.navHistory=[];await loadAllKeepView();};
+    closeModal();resetNavigation();await loadAllKeepView();};
 }
 async function loadAllKeepView(){
   const user=state.user;if(!user)return;
-  const v=state.view;const token=++state.loadToken;
+  // Never let a keep-view refresh invalidate the fresh-login load (that
+  // race could restore the previous work page after sign-in).
+  if(loadingPromise)await loadingPromise;
+  if(!state.user||state.user.id!==user.id)return;
+  const generation=state.authGeneration;
+  const token=++state.loadToken;
   let p,c,t,sh;
   try{({p,c,t,sh}=unpackCoreData(await fetchCoreData(user)));}
-  catch(e){if(token===state.loadToken&&state.user&&state.user.id===user.id)toast("مش قادر أحدّث البيانات دلوقتي: "+(e&&e.message||e));return;}
-  if(token!==state.loadToken||!state.user||state.user.id!==user.id)return;
+  catch(e){if(token===state.loadToken&&generation===state.authGeneration)toast("مش قادر أحدّث البيانات دلوقتي: "+(e&&e.message||e));return;}
+  if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return;
   if(p.error||c.error||t.error){const bad=[p,c,t].find(r=>r.error);toast("مش قادر أحدّث البيانات دلوقتي: "+bad.error.message);return;}
   state.persons=p.data;state.categories=c.data;state.transactions=t.data;
   state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
-  state.view=(v.personId&&!personById(v.personId))?{name:"home"}:v;
+  // Preserve wherever the user is now, not a stale captured view.
+  if(state.view.personId&&!personById(state.view.personId))resetNavigation();
   pruneNavHistory();render();
 }
 
@@ -772,7 +878,7 @@ function catModal(pid,cat){if(isSharedPerson(personById(pid))){toast("ده حس�
     if(!confirm("حذف البند؟ مصروفاته هتفضل موجودة وتبقى «بدون بند»."))return;
     const{error}=await sb.from("categories").delete().eq("id",cat.id);
     if(error){$("cMsg").textContent=error.message;return;}
-    closeModal();state.view={name:"person",personId:pid};pruneNavHistory();await loadAllKeepView();};
+    closeModal();replaceView({name:"person",personId:pid});await loadAllKeepView();};
 }
 function txModal(pid,type,tx,pinnedCat){if(isSharedPerson(personById(pid))){toast("ده حساب متابعة فقط، مش هتقدر تعدّله");return;}
   const cats=personCats(pid);
@@ -1130,8 +1236,9 @@ async function boot(){
       const{data:{session},error}=await withTimeout(sb.auth.getSession(),10000,"انتهت مهلة التحقق من الجلسة");
       if(error)throw error;
       if(session&&session.user){
-        if(!state.user||state.user.id!==session.user.id)state.authGeneration++;
-        state.user=session.user;await startLoad(session.user);return;
+        if(state.sessionUserId!==session.user.id)await beginFreshLogin(session.user);
+        else{state.user=session.user;await startLoad(session.user);}
+        return;
       }
       // No session from getSession is not proof of sign-out if an auth event
       // or explicit sign-in already delivered one while this call was slow.

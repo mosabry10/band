@@ -106,3 +106,7 @@ tr.duplicate{outline:2px solid var(--accent)}
 td,.card,.share-row{overflow-wrap:anywhere}
 .kpi .v{overflow-wrap:anywhere}
 @media print{thead{display:table-header-group}tr{break-inside:avoid}}
+
+.card-btn{position:relative;transition:border-color .15s,transform .15s,box-shadow .15s}
+.card-btn:hover,.card-btn:focus-visible{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 12px 34px rgba(0,0,0,.18)}
+.open-person-hint{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:8px 14px;border-radius:999px;background:var(--brand);color:var(--brand-text);font-weight:800}
