@@ -263,3 +263,15 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.deepStrictEqual(m.parseOcrText("8:00\n10 Saturday\n5"),[]);
   console.log("SCAN_GLUED_DATE_TINY_NOISE_OK");
 }
+{
+  assert.strictEqual(m.displayDateInput("2026-12-20"),"20/12/2026");
+  assert.strictEqual(m.parseDisplayDate("20/12/2026"),"2026-12-20");
+  assert.strictEqual(m.parseDisplayDate("٢٠/١٢/٢٠٢٦"),"2026-12-20");
+  assert.strictEqual(m.parseDisplayDate("31/02/2026"),null);
+  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  const css=require("fs").readFileSync(require("path").join(__dirname,"..","styles.css"),"utf8");
+  assert.ok(src.includes('class="rDate" dir="ltr"'),"review date must render day/month/year LTR");
+  assert.ok(css.includes(".review-card .rDel{white-space:nowrap;writing-mode:horizontal-tb"),"delete button must stay horizontal");
+  assert.ok(css.includes("grid-template-columns:minmax(0,1fr);width:100%"),"mobile review card must fit viewport");
+  console.log("SCAN_MOBILE_DATE_OK");
+}

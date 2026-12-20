@@ -165,11 +165,36 @@ async function waitFor(fn, label, timeout = 5000) {
     assert.strictEqual(card.querySelector(".rConf").checked, false, "OCR items start unchecked");
   }
   assert.ok(text().includes("استبعدنا 1 سطر"), "filtered line count is explained");
+  assert.ok($("rReadTotal").textContent.includes("150,000"), "read total includes every parsed amount");
+  assert.ok($("rReadCount").textContent.includes("2 بند"), "read count is explicit");
   assert.ok($("rTotal").textContent.includes("0"), "selected total starts at zero");
-  cards[0].querySelector(".rConf").checked = true;
-  cards[0].querySelector(".rConf").dispatchEvent(new window.Event("change", {bubbles:true}));
+  assert.ok($("rSelectedCount").textContent.includes("0 بند"), "selected count starts at zero");
+  assert.ok($("rZeroNote").textContent.includes("صفر لأن مفيش بند متعلم"), "zero total is explained");
+  assert.ok($("rCurrent").textContent.includes("9,000"), "current balance is shown");
+  assert.ok($("rAfter").textContent.includes("9,000"), "after balance equals current when nothing selected");
+
+  // Select-valid checks only the confident readable row, not garbled OCR.
+  click($("rSelectValid"));
+  assert.strictEqual(cards[0].querySelector(".rConf").checked, true);
+  assert.strictEqual(cards[1].querySelector(".rConf").checked, false);
   assert.ok($("rTotal").textContent.includes("120,000"), "selected total updates");
+  assert.ok($("rSelectedCount").textContent.includes("1 بند"), "selected count updates");
   assert.ok($("rAfter").textContent.includes("عجز"), "balance after save updates");
+
+  // Editing amount/date updates read + selected totals immediately.
+  setValue(cards[0].querySelector(".rAmount"), "9000");
+  setValue(cards[0].querySelector(".rDate"), "19/12/2026");
+  assert.ok($("rReadTotal").textContent.includes("39,000"), "read total updates after edit");
+  assert.ok($("rTotal").textContent.includes("9,000"), "selected total updates after edit");
+  assert.ok($("rAfter").textContent.includes("0.00"), "after balance updates after edit");
+
+  // Clear selection returns selected total to explained zero; delete updates read total.
+  click($("rClearSelection"));
+  assert.ok($("rTotal").textContent.includes("0"));
+  assert.ok($("rZeroNote").textContent.includes("مفيش بند متعلم"));
+  click(cards[1].querySelector(".rDel"));
+  assert.strictEqual(window.document.querySelectorAll(".review-card").length, 1);
+  assert.ok($("rReadTotal").textContent.includes("9,000"), "read total updates after delete");
 
   console.log("DOM_SCAN_REVIEW_OK");
   window.close();

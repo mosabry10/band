@@ -155,3 +155,33 @@ input.invalid{border-color:var(--expense);outline:2px solid color-mix(in srgb,va
   .review-summary{align-items:flex-start}
   .review-summary strong{font-size:18px}
 }
+
+
+/* إصلاح بطاقات مراجعة الاسكان على الآيفون: لا قص ولا تمرير أفقي */
+.modal-box{width:min(760px,100%);overflow-x:hidden}
+.review-list,.review-card,.review-field{min-width:0;max-width:100%}
+.review-card{grid-template-columns:repeat(2,minmax(0,1fr))}
+.review-card input,.review-card select{width:100%;max-width:100%}
+.review-card .rDel{white-space:nowrap;writing-mode:horizontal-tb;word-break:normal;overflow-wrap:normal;flex:0 0 auto}
+.review-card .rDate{direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:640px){
+  .modal{padding:6px}
+  .modal-box{width:100%;max-width:100%;padding:14px;overflow-x:hidden}
+  .review-card{grid-template-columns:minmax(0,1fr);width:100%}
+  .review-card-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  .review-card-head .conf{grid-column:1/-1;order:3}
+  .review-check{min-width:0}
+  .review-summary{width:100%}
+}
+
+.review-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.review-stat{display:grid;gap:3px;min-width:0}
+.review-stat span,.review-stat small{color:var(--muted)}
+.review-stat strong{font-size:20px;overflow-wrap:anywhere}
+.review-zero-note{grid-column:1/-1;margin:0;color:var(--accent);font-weight:700;line-height:1.7}
+.review-zero-note:empty{display:none}
+.review-summary-actions{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap}
+.review-summary-actions button{flex:1 1 150px;white-space:normal}
+@media(max-width:640px){.review-summary{grid-template-columns:minmax(0,1fr)}}
+
+.review-summary{position:static;margin:14px 0}

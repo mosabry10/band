@@ -50,6 +50,24 @@ function parseAmountToMinor(input){
 }
 function localDateInput(d=new Date()){const x=new Date(d);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");}
 function occurredAtForDate(date){return new Date(date+"T12:00:00").toISOString();}
+function displayDateInput(iso){
+  const m=String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m?`${m[3]}/${m[2]}/${m[1]}`:"";
+}
+function parseDisplayDate(value){
+  const text=arabicToLatinDigits(String(value||"")).trim();
+  let m=text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  let y,mo,da;
+  if(m){y=+m[1];mo=+m[2];da=+m[3];}
+  else{
+    m=text.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+    if(!m)return null;
+    da=+m[1];mo=+m[2];y=+m[3];
+  }
+  const d=new Date(Date.UTC(y,mo-1,da));
+  if(d.getUTCFullYear()!==y||d.getUTCMonth()!==mo-1||d.getUTCDate()!==da)return null;
+  return `${y}-${String(mo).padStart(2,"0")}-${String(da).padStart(2,"0")}`;
+}
 function weekStartSaturday(d=new Date()){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+1)%7));return x;}
 function csvCell(v){let s=String(v??"");if(/^-?\d+(\.\d+)?$/.test(s))return '"'+s+'"';if(/^\s*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
 function validateBackup(data){
@@ -380,7 +398,7 @@ function buildCsvRows(txs,categoryName,formatDate,openingMinor){
   lines.push(["الإجمالي","","","صافي الفترة","",""+minorToMajor(tot.balance).toFixed(2),minorToMajor((openingMinor||0)+tot.balance).toFixed(2)].map(csvCell).join(","));
   return lines;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS};}
 
 /* ---------- التطبيق ---------- */
 if(typeof document!=="undefined"){
@@ -1593,7 +1611,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
   const today=todayInput();
   const categoryOptions=selected=>`<option value="">بدون بند</option>`+
     cats.map(c=>`<option value="${c.id}" ${selected===c.id?"selected":""}>${esc(c.name)}</option>`).join("");
-  const cardHtml=it=>`<article class="review-card">
+  const cardHtml=it=>`<article class="review-card" data-confidence="${it.confidence||0}" data-quality="${it.descriptionQuality||0}">
       <div class="review-card-head">
         <label class="review-check"><input type="checkbox" class="rConf" ${it.confirmed!==false?"checked":""}> <span>حفظ البند ده</span></label>
         <span class="conf">${it.confidence?("ثقة القراءة "+Math.round(it.confidence*100)+"%"):"يدوي"}</span>
@@ -1615,23 +1633,30 @@ function reviewTable(pid,pinnedCat,cats,items,note){
         <select class="rCat">${categoryOptions(pinnedCat||it.categoryId)}</select>
       </label>
       <label class="review-field">التاريخ
-        <input type="date" class="rDate" value="${it.date||today}">
+        <input type="text" class="rDate" dir="ltr" lang="ar-EG" inputmode="numeric" autocomplete="off" placeholder="يوم/شهر/سنة" value="${displayDateInput(it.date||today)}">
       </label>
     </article>`;
   area.innerHTML=`${note?`<p class="muted small">${esc(note)}</p>`:""}
-    <div class="review-list" id="reviewBody">${items.map(cardHtml).join("")}</div>
-    <div class="review-summary">
-      <button type="button" id="rAdd">+ بند</button>
-      <strong>إجمالي المحدد: <span class="num" id="rTotal">0</span></strong>
-      <span class="muted small" id="rAfter"></span>
+    <div class="review-summary" aria-live="polite">
+      <div class="review-stat"><span>مجموع كل المقروء</span><strong class="num" id="rReadTotal">0</strong><small id="rReadCount"></small></div>
+      <div class="review-stat"><span>مجموع المحدد للحفظ</span><strong class="num" id="rTotal">0</strong><small id="rSelectedCount"></small></div>
+      <div class="review-stat"><span>الرصيد الحالي</span><strong class="num" id="rCurrent"></strong><small>قبل حفظ الاسكان</small></div>
+      <div class="review-stat"><span>الرصيد بعد حفظ المحدد</span><strong class="num" id="rAfter"></strong><small id="rAfterNote"></small></div>
+      <p class="review-zero-note" id="rZeroNote"></p>
+      <div class="review-summary-actions">
+        <button type="button" class="primary" id="rSelectValid">علّم الصحيح كله</button>
+        <button type="button" id="rClearSelection">شيل التعليم كله</button>
+        <button type="button" id="rAdd">+ بند</button>
+      </div>
     </div>
+    <div class="review-list" id="reviewBody">${items.map(cardHtml).join("")}</div>
     <div class="row" style="margin-top:12px">
       <button class="primary" id="rSave">تأكيد وحفظ المحدد</button>
       <span class="muted small">مش هيتحفظ أي بند إلا لما تعلّم عليه وتدوس تأكيد.</span></div>
     <p class="msg" id="rMsg"></p>`;
   const cards=()=>[...area.querySelectorAll("#reviewBody .review-card")];
   const recalc=()=>{
-    let total=0,net=0;const seen=new Map();
+    let readTotal=0,readCount=0,total=0,selectedCount=0,net=0;const seen=new Map();
     cards().forEach(card=>{
       card.classList.remove("duplicate");
       const amountEl=card.querySelector(".rAmount");
@@ -1639,22 +1664,51 @@ function reviewTable(pid,pinnedCat,cats,items,note){
       const parsedEl=card.querySelector(".rParsed");
       if(parsedEl)parsedEl.textContent=amountEl.value?("المبلغ = "+(parsed?fmt(parsed):"راجع الرقم")):"";
       amountEl.classList.toggle("invalid",!!amountEl.value&&!parsed);
+      if(parsed){readTotal+=parsed;readCount++;}
       if(card.querySelector(".rConf").checked&&parsed){
-        total+=parsed;net+=card.querySelector(".rType").value==="cash_in"?parsed:-parsed;
-        const key=[card.querySelector(".rDesc").value.trim(),parsed,card.querySelector(".rDate").value,card.querySelector(".rType").value].join("|");
+        total+=parsed;selectedCount++;
+        net+=card.querySelector(".rType").value==="cash_in"?parsed:-parsed;
+        const key=[card.querySelector(".rDesc").value.trim(),parsed,parseDisplayDate(card.querySelector(".rDate").value)||card.querySelector(".rDate").value,card.querySelector(".rType").value].join("|");
         if(seen.has(key)){card.classList.add("duplicate");seen.get(key).classList.add("duplicate");}
         else seen.set(key,card);
       }});
-    $("rTotal").textContent=fmt(total);
     const bal=computeTotals(personTxs(pid)).balance;
-    $("rAfter").textContent="الرصيد بعد الحفظ: "+(bal+net<0?"عجز ":"")+fmt(Math.abs(bal+net))+
-      (area.querySelector(".review-card.duplicate")?" · في بنود شبه مكررة معلّمة، راجعها":"");
+    const after=bal+net;
+    $("rReadTotal").textContent=fmt(readTotal);
+    $("rReadCount").textContent=readCount+" بند بمبلغ صحيح";
+    $("rTotal").textContent=fmt(total);
+    $("rSelectedCount").textContent=selectedCount+" بند محدد";
+    $("rCurrent").textContent=(bal<0?"عجز ":"")+fmt(Math.abs(bal));
+    $("rAfter").textContent=(after<0?"عجز ":"")+fmt(Math.abs(after));
+    $("rAfterNote").textContent=selectedCount
+      ?"بعد حفظ "+selectedCount+" بند محدد فقط"
+      :"نفس الرصيد الحالي لأن مفيش بند محدد";
+    $("rZeroNote").textContent=selectedCount
+      ?""
+      :"إجمالي المحدد صفر لأن مفيش بند متعلم عليه لسه. علّم على البنود الصح أو دوس «علّم الصحيح كله»، ومفيش حاجة هتتحفظ إلا لما تدوس تأكيد.";
+    if(area.querySelector(".review-card.duplicate"))
+      $("rZeroNote").textContent="في بنود شبه مكررة معلّمة، راجعها قبل الحفظ.";
     return total;};
   const bindDelete=card=>{
     card.querySelector(".rDel").onclick=()=>{card.remove();recalc();};
   };
   area.oninput=recalc;area.onchange=recalc;
   cards().forEach(bindDelete);recalc();
+  $("rSelectValid").onclick=()=>{
+    cards().forEach(card=>{
+      const amount=parseAmountToMinor(card.querySelector(".rAmount").value);
+      const date=parseDisplayDate(card.querySelector(".rDate").value);
+      const confidence=Number(card.dataset.confidence||0);
+      const quality=Number(card.dataset.quality||0);
+      const manual=!confidence;
+      card.querySelector(".rConf").checked=!!(amount&&date&&(manual||(confidence>=0.5&&quality>=0.35)));
+    });
+    recalc();
+  };
+  $("rClearSelection").onclick=()=>{
+    cards().forEach(card=>{card.querySelector(".rConf").checked=false;});
+    recalc();
+  };
   $("rAdd").onclick=()=>{
     const wrap=document.createElement("div");
     wrap.innerHTML=cardHtml({description:"",amountMinor:"",confirmed:true,categoryId:pinnedCat});
@@ -1670,13 +1724,15 @@ function reviewTable(pid,pinnedCat,cats,items,note){
     cards().forEach(card=>{
       const confirmed=card.querySelector(".rConf").checked;
       const minor=parseAmountToMinor(card.querySelector(".rAmount").value);
-      card.classList.toggle("invalid-card",confirmed&&!minor);
-      if(confirmed&&!minor)bad=true;
+      const reviewDate=parseDisplayDate(card.querySelector(".rDate").value);
+      card.classList.toggle("invalid-card",confirmed&&(!minor||!reviewDate));
+      card.querySelector(".rDate").classList.toggle("invalid",confirmed&&!reviewDate);
+      if(confirmed&&(!minor||!reviewDate))bad=true;
       reviewed.push({description:card.querySelector(".rDesc").value.trim()||"بند من كشف ممسوح",
         amountMinor:minor||0,categoryId:card.querySelector(".rType").value==="expense"?(card.querySelector(".rCat").value||null):null,
         txType:card.querySelector(".rType").value,
-        confirmed,date:card.querySelector(".rDate").value||today,occurredAt:occurredAtForDate(card.querySelector(".rDate").value||today)});});
-    if(bad){msg.textContent="راجع المبلغ في البطاقات المعلّمة بالأحمر الأول.";$("rSave").disabled=false;return;}
+        confirmed,date:reviewDate||today,occurredAt:occurredAtForDate(reviewDate||today)});});
+    if(bad){msg.textContent="راجع المبلغ والتاريخ في البطاقات المعلّمة بالأحمر الأول. التاريخ بصيغة يوم/شهر/سنة.";$("rSave").disabled=false;return;}
     if(!reviewed.some(r=>r.confirmed)){msg.textContent="علّم على بند واحد على الأقل للحفظ.";$("rSave").disabled=false;return;}
     const existing=new Set(personTxs(pid).map(t=>[t.description,t.amount_minor,localDateInput(new Date(t.occurred_at)),t.tx_type].join("|")));
     const dupes=reviewed.filter(r=>r.confirmed&&existing.has([r.description,r.amountMinor,r.date,r.txType].join("|")));
