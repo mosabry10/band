@@ -27,9 +27,19 @@ const colName=index=>{let n=index+1,s="";while(n){const r=(n-1)%26;s=String.from
 const cellRef=(col,row)=>colName(col)+(row+1);
 const sheetRef=name=>"'"+String(name).replace(/'/g,"''")+"'";
 function safeSheetName(value,fallback,used){
-  let name=String(value||fallback).replace(/[\[\]:*?/\\]/g," ").replace(/\s+/g," ").trim().slice(0,31).trim()||fallback;
+  const clean=v=>String(v||"")
+    .replace(/[\u0000-\u001f\u007f\[\]:*?/\\]/g," ")
+    .replace(/\s+/g," ").trim()
+    .replace(/^'+|'+$/g,"").trim()
+    .slice(0,31).replace(/^'+|'+$/g,"").trim();
+  let name=clean(value)||clean(fallback)||"Sheet";
+  if(name.toLowerCase()==="history")name="History 2";
   const base=name;let suffix=2;
-  while(used.has(name.toLowerCase())){const tail=" "+suffix++;name=(base.slice(0,31-tail.length).trim()+tail).slice(0,31);}
+  while(used.has(name.toLowerCase())){
+    const tail=" "+suffix++;
+    name=(base.slice(0,31-tail.length).replace(/^'+|'+$/g,"").trim()+tail).slice(0,31);
+    if(name.toLowerCase()==="history")name="History 2";
+  }
   used.add(name.toLowerCase());return name;
 }
 function displayDate(value){

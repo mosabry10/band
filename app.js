@@ -4,12 +4,18 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_DGHDcX7CTz79yyBL_eJGSQ_JdvTMDHi
 
 function arabicToLatinDigits(s){return String(s??"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d));}
 const MAX_MINOR=100000000000000;
-const MAX_OCR_MINOR=10000000000;
+const MAX_OCR_MINOR=1000000000;
+const LARGE_AMOUNT_MINOR=5000000000;
 function parseAmountToMinor(input){
   if(input===null||input===undefined)return null;
   let s=arabicToLatinDigits(String(input)).trim()
-    .replace(/جنيه|EGP/gi,"").replace(/[\s\u00a0]/g,"")
+    .replace(/(?:^|\s)(?:EGP|ج\s*\.\s*م|جنيه)(?=\s|$)/gi," ")
+    .replace(/[\u00a0\u202f]/g," ").trim()
     .replace(/٫/g,".").replace(/،/g,",");
+  if(/\s/.test(s)){
+    if(!/^\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?$/.test(s))return null;
+    s=s.replace(/ /g,"");
+  }
   if(!s||!/^[\d.,٬]+$/.test(s))return null;
   if(s.includes("٬")){
     if(!/^\d{1,3}(٬\d{3})+([.,]\d{1,2})?$/.test(s))return null;
@@ -218,6 +224,9 @@ function ocrDescriptionQuality(desc){
 }
 function cleanOcrDescription(desc){
   return String(desc||"")
+    .replace(/(?:الساعة|ساعة)\s*\d{1,2}(?::\d{2}){1,2}(?:\s*(?:ص|م|صباحًا|مساءً|am|pm))?/gi," ")
+    .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g," ")
+    .replace(/(?:^|\s)(?:EGP|ج\s*\.\s*م|جنيه)(?=\s|$)/gi," ")
     .replace(/[|[\]{}<>\\/_=+~^`]+/g," ")
     .replace(/\b[A-Za-z]\b/g," ")
     .replace(/\s+/g," ")
@@ -251,7 +260,7 @@ function parseOcrText(text,lineConfidences,meta){
         date=`${y}-${String(mo).padStart(2,"0")}-${String(da).padStart(2,"0")}`;
       else dm=null;
     }
-    const withoutDate=dm?norm.replace(dm[0]," "):norm;
+    const withoutDate=(dm?norm.replace(dm[0]," "):norm).replace(/(?:الساعة|ساعة)\s*\d{1,2}(?::\d{2}){1,2}/gi," ").replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g," ");
     if(referenceWords.test(norm)&&!/مبلغ|قيمة|إجمالي|amount|total/i.test(norm)){filtered++;return;}
     const totalWord=/(إجمالي|اجمالي|المجموع|مجموع|الرصيد|رصيد|total|balance)/i.test(norm);
     if(totalWord&&!date){
@@ -281,7 +290,7 @@ function parseOcrText(text,lineConfidences,meta){
     }
     const suspicious=chosen.minor>MAX_OCR_MINOR;
     if(suspicious){confidence=Math.min(confidence,0.3);warning=(warning?warning+" ":"")+"المبلغ كبير جدًا ومشكوك في صحته؛ فراجعه قبل تحديده.";}
-    let desc=cleanOcrDescription(norm.replace(chosen.raw,"").replace(dm?dm[0]:"","")
+    let desc=cleanOcrDescription(withoutDate.replace(chosen.raw,"").replace(dm?dm[0]:"","")
       .replace(/دائن|مدين|داخل|مصروف|مبلغ|قيمة|إجمالي|credit|debit|amount|total/gi,"")
       .replace(/[\d.,٬٫:：\-–—|/\\]+$/,""));
     const quality=ocrDescriptionQuality(desc);
@@ -383,13 +392,26 @@ function scoreOcrResult(result){
 
 const MAX_BULK_AMOUNTS=200;
 function splitPastedAmounts(text){
-  return String(text||"")
-    .replace(/[؛;+]/g,"\n")
-    .replace(/,\s+/g,"\n")
-    .replace(/،\s+/g,"\n")
-    .split(/[\s]+/)
-    .map(x=>x.trim())
-    .filter(Boolean);
+  const source=String(text||"");
+  const amountPattern=/[0-9٠-٩۰-۹]{1,3}(?:[ \u00a0\u202f][0-9٠-٩۰-۹]{3})+(?:[.,٫][0-9٠-٩۰-۹]{1,2})?(?:\s*(?:EGP|ج\s*\.\s*م|جنيه))?|[0-9٠-٩۰-۹]+(?:[.,٬٫،][0-9٠-٩۰-۹]+)*(?:\s*(?:EGP|ج\s*\.\s*م|جنيه))?/gi;
+  const out=[];let match;
+  while((match=amountPattern.exec(source))!==null){
+    const token=match[0].trim();
+    if(token)out.push(token);
+  }
+  return out;
+}
+function cleanAppUrl(href){
+  const url=new URL(String(href||"https://mosabry10.github.io/band/"));
+  url.search="";url.hash="";
+  return url.toString();
+}
+function restoreShareDecision(data,currentUserId){
+  const shares=data&&Array.isArray(data.personShares)?data.personShares:[];
+  const owner=data&&data.meta?data.meta.ownerUserId:null;
+  const otherOwner=!!owner&&owner!==currentUserId;
+  return {otherOwner,includeShares:!otherOwner,ignoredShares:otherOwner?shares.length:0,
+    emails:shares.map(sh=>String(sh.viewer_email||"").trim().toLowerCase()).filter(Boolean)};
 }
 function summarizeBulkAmounts(entries){
   const list=Array.isArray(entries)?entries:[];
@@ -507,18 +529,23 @@ function inviteMessage(accountName,email,link){
     return `Hello,\nI invite you to view the “${accountName}” account on Band through this link:\n${link}\nRegister with your personal email: ${email}\nOr log in if you already have an account, then confirm your email. You will be able to view cash received, expenses, the balance and new activity, for viewing only.\nIf you face any problem, please contact me.`;
   return `السلام عليكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإلكتروني الشخصي: ${email}\nأو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText,LARGE_AMOUNT_MINOR,cleanAppUrl,restoreShareDecision,cleanOcrDescription};}
 
 if(typeof document!=="undefined"){
 if(!window.supabase){document.getElementById("loading").textContent="تعذر تحميل مكتبة الاتصال؛ حدّث الصفحة وحاول مرة أخرى.";throw new Error("supabase-js missing");}
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uesc=s=>`<span data-no-translate>${esc(s)}</span>`;
 const state={user:null,persons:[],categories:[],transactions:[],shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
   view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",lastRefreshAt:null,refreshInFlight:false};
 
 function toast(msg){const t=$("toast");t.textContent=window.BandI18n?window.BandI18n.translateString(msg):msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3500);}
 function fmt(m){return formatMoney(m,state.settings.numerals,window.BandI18n&&window.BandI18n.lang);}
+function confirmLargeAmount(minor,label){
+  if(Number(minor)<LARGE_AMOUNT_MINOR)return true;
+  return confirm("تنبيه: "+(label||"المبلغ")+" كبير جدًا: "+fmt(minor)+"\nهل راجعت الرقم وتؤكد أنه صحيح وليس خطأ في عدد الأصفار؟");
+}
 function fmtDate(iso){const d=new Date(iso);const en=window.BandI18n&&window.BandI18n.lang==="en";return d.toLocaleDateString(en?"en-GB":state.settings.numerals==="arab"?"ar-EG":"en-GB",{year:"numeric",month:"2-digit",day:"2-digit"});}
 function todayInput(d=new Date()){return localDateInput(d);}
 function applyTheme(){const th=state.settings.theme==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):state.settings.theme;
@@ -526,10 +553,25 @@ function applyTheme(){const th=state.settings.theme==="system"?(matchMedia("(pre
   $("numeralsBtn").textContent=state.settings.numerals==="arab"?"123":"١٢٣";}
 applyTheme();
 const nativeConfirm=window.confirm.bind(window);window.confirm=msg=>nativeConfirm(window.BandI18n?window.BandI18n.translateString(msg):msg);
-document.addEventListener("submit",e=>{const f=e.target;if(f.dataset.busy){e.preventDefault();e.stopImmediatePropagation();return;}
-  f.dataset.busy="1";f.querySelectorAll("button[type=submit]").forEach(b=>b.disabled=true);
-  setTimeout(()=>{delete f.dataset.busy;f.querySelectorAll("button[type=submit]").forEach(b=>b.disabled=false);},15000);},true);
-
+document.addEventListener("submit",e=>{
+  const f=e.target;
+  if(f.dataset.busy){e.preventDefault();e.stopImmediatePropagation();return;}
+  const buttons=[...f.querySelectorAll("button[type=submit]")];
+  const wasDisabled=buttons.map(b=>b.disabled);
+  f.dataset.busy="1";buttons.forEach(b=>b.disabled=true);
+  const release=()=>{delete f.dataset.busy;buttons.forEach((b,i)=>{b.disabled=wasDisabled[i];});};
+  const original=f.onsubmit;
+  if(typeof original==="function"&&!original.__bandBusyWrapped){
+    const wrapped=async event=>{
+      try{return await original.call(f,event);}
+      finally{release();}
+    };
+    wrapped.__bandBusyWrapped=true;
+    f.onsubmit=wrapped;
+  }else if(typeof original!=="function"){
+    queueMicrotask(release);
+  }
+},true);
 function show(view){for(const v of["authView","recoveryView","mainView"])$(v).classList.toggle("hidden",v!==view);
   $("loading").classList.add("hidden");$("logoutBtn").classList.toggle("hidden",!state.user);
   $("userEmail").textContent=state.user?state.user.email:"";}
@@ -539,6 +581,8 @@ function setAuthTab(tab){
   document.querySelectorAll("[data-auth-tab]").forEach(x=>x.classList.toggle("active",x.dataset.authTab===tab));
   $("passwordLabel").style.display=tab==="reset"?"none":"block";
   $("authPassword").required=tab!=="reset";
+  if(tab==="signup"){$("authPassword").minLength=8;$("authPassword").autocomplete="new-password";}
+  else{$("authPassword").removeAttribute("minlength");$("authPassword").autocomplete="current-password";}
   $("authSubmit").textContent=tab==="login"?"تسجيل الدخول":tab==="signup"?"إنشاء الحساب":"إرسال رابط الاستعادة";
 }
 function applyInviteLanding(){
@@ -555,7 +599,7 @@ function applyInviteLanding(){
   setAuthTab("signup");
   let banner=$("inviteBanner");
   if(!banner){banner=document.createElement("div");banner.id="inviteBanner";banner.className="card shared-note";$("authForm").before(banner);}
-  banner.innerHTML=`👁 دعوة لمتابعة حساب <b>${esc(invite.account||"مشترك")}</b><br>سجّل ببريدك الإلكتروني الشخصي: <b dir="ltr">${esc(invite.email)}</b><br>هذا بريدك أنت، وليس بريد صاحب الحساب. إذا كان لديك حساب، فاضغط «تسجيل الدخول» وادخل ببريدك نفسه.`;
+  banner.innerHTML=`👁 دعوة لمتابعة حساب <b data-no-translate>${esc(invite.account||"مشترك")}</b><br>سجّل ببريدك الإلكتروني الشخصي: <b dir="ltr" data-no-translate>${esc(invite.email)}</b><br>هذا بريدك أنت، وليس بريد صاحب الحساب. إذا كان لديك حساب، فاضغط «تسجيل الدخول» وادخل ببريدك نفسه.`;
 }
 applyInviteLanding();
 function resetNavigation(){
@@ -577,16 +621,17 @@ function beginFreshLogin(user){
 }
 $("authForm").onsubmit=async e=>{e.preventDefault();
   const email=$("authEmail").value.trim(),password=$("authPassword").value,msg=$("authMsg");
-  if(state.authTab!=="reset"&&password.length<8){msg.textContent="يجب أن تكون كلمة المرور ٨ رموز على الأقل؛ ويمكن أن تتكون من أرقام فقط أو حروف أو رموز أو مزيج منها.";return;}
+  if(state.authTab==="login"&&!password){msg.textContent="اكتب كلمة المرور لتسجيل الدخول.";return;}
+  if(state.authTab==="signup"&&password.length<8){msg.textContent="يجب أن تكون كلمة المرور الجديدة ٨ رموز على الأقل؛ ويمكن أن تتكون من أرقام فقط أو حروف أو رموز أو مزيج منها.";return;}
   msg.className="msg";msg.textContent="جارٍ التنفيذ…";
   try{
     if(state.authTab==="signup"){
-      const{data,error}=await withTimeout(sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split("#")[0]}}),20000,"انتهت مهلة إنشاء الحساب؛ تحقق من الاتصال وحاول مرة أخرى.");
+      const{data,error}=await withTimeout(sb.auth.signUp({email,password,options:{emailRedirectTo:cleanAppUrl(location.href)}}),20000,"انتهت مهلة إنشاء الحساب؛ تحقق من الاتصال وحاول مرة أخرى.");
       if(error)throw error;
       if(data.session){msg.textContent="تم إنشاء الحساب. جارٍ تحميل بياناتك…";await beginFreshLogin(data.session.user);msg.textContent="";}
       else{msg.className="msg ok";msg.textContent="تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك من هنا.";}
     }else if(state.authTab==="reset"){
-      const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split("#")[0]});
+      const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:cleanAppUrl(location.href)});
       if(error)throw error;
       msg.className="msg ok";msg.textContent="إذا كان البريد مسجلًا، فسيصلك رابط لاستعادة كلمة المرور. افتحه واكتب كلمة مرور جديدة.";
     }else{
@@ -896,8 +941,8 @@ function crumbs(){
   pruneNavHistory();
   const showBack=v.name!=="home"&&canGoBack(currentNav(),isValidView);
   let h=`${showBack?`<button type="button" id="backBtn" class="back-btn" aria-label="رجوع للصفحة السابقة" title="رجوع للصفحة السابقة المستلم بند"><span aria-hidden="true">→</span> رجوع</button>`:""}<span class="crumbs-path"><button data-nav="home">الرئيسية</button>`;
-  if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="person">${esc(p?p.name:"")}</button>${isSharedPerson(p)?` <span class="badge-view">👁 متابعة فقط</span>`:""}`;}
-  if(v.name==="category"&&v.categoryId){const c=catById(v.categoryId);h+=` ← ${esc(c?c.name:"")}`;}
+  if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="person" data-no-translate>${esc(p?p.name:"")}</button>${isSharedPerson(p)?` <span class="badge-view">👁 متابعة فقط</span>`:""}`;}
+  if(v.name==="category"&&v.categoryId){const c=catById(v.categoryId);h+=` ← <span data-no-translate>${esc(c?c.name:"")}</span>`;}
   if(v.name==="reports")h+=` ← التقارير والنسخة الاحتياطية`;
   h+=`</span>`;
   $("crumbs").innerHTML=h;
@@ -923,8 +968,8 @@ function render(){crumbs();
 }
 function personCard(p,shared){
   const t=computeTotals(personTxs(p.id));
-  return `<button type="button" class="card clickable card-btn ${shared?"shared-card":""}" data-person="${p.id}" aria-label="فتح حساب ${esc(p.name)}" title="اضغط لفتح حساب ${esc(p.name)}">
-    <div class="row spread"><strong>${esc(p.name)}</strong>
+  return `<button type="button" class="card clickable card-btn ${shared?"shared-card":""}" data-person="${p.id}" aria-label="فتح حساب" title="اضغط لفتح الحساب">
+    <div class="row spread"><strong data-no-translate>${esc(p.name)}</strong>
       ${shared?`<span class="badge-view">👁 متابعة فقط</span>`:""}
       <span class="num ${t.balance<0?"expense":"income"}"><b>${t.balance<0?"عجز ":""}${fmt(Math.abs(t.balance))}</b></span></div>
     <p class="muted small">المستلم <span class="num">${fmt(t.received)}</span> · مصروفات <span class="num">${fmt(t.expenses)}</span><br>
@@ -949,7 +994,7 @@ function dashboardActivityHtml(sourceTxs){
         <small class="muted">${esc(m.label)}</small></div>`).join("")}</div>
       <p class="muted small"><span class="income">■</span> المستلم · <span class="expense">■</span> مصروفات</p></div>
     <div class="card"><h3>أحدث الحركات</h3>${txs.slice(0,5).map(t=>`<div class="row spread share-row">
-      <span>${esc(t.description)}<br><small class="muted">${esc(personById(t.person_id)?personById(t.person_id).name:"")} · ${fmtDate(t.occurred_at)}</small></span>
+      <span><span data-no-translate>${esc(t.description)}</span><br><small class="muted"><span data-no-translate>${esc(personById(t.person_id)?personById(t.person_id).name:"")}</span> · ${fmtDate(t.occurred_at)}</small></span>
       <b class="num ${t.tx_type==="cash_in"?"income":"expense"}">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</b></div>`).join("")}</div>
   </div>`;
 }
@@ -992,8 +1037,8 @@ document.addEventListener("keydown",e=>{if($("modal").classList.contains("hidden
 
 function personModal(person){if(person&&!canManagePerson(person)){denyReadOnly();return;}
   modal(`<h3>${person?"تعديل شخص":"شخص جديد"}</h3><form id="pf">
-    <label>الاسم<input id="pName" required value="${esc(person?person.name:"")}"></label>
-    <label>ملاحظة<input id="pNote" value="${esc(person?person.note:"")}"></label>
+    <label>الاسم<input id="pName" data-no-translate required value="${esc(person?person.name:"")}"></label>
+    <label>ملاحظة<input id="pNote" data-no-translate value="${esc(person?person.note:"")}"></label>
     <div class="row"><button class="primary" type="submit">حفظ</button>
     <button type="button" data-close-modal>إلغاء</button>
     ${person?`<button type="button" id="pArchive">${person.is_archived?"إلغاء الأرشفة":"أرشفة الشخص"}</button><button type="button" class="danger" id="pDelete">حذف الشخص وكل حركاته</button>`:""}</div>
@@ -1061,8 +1106,8 @@ function filterTxs(txs){
 function filtersHtml(categorySearch){
   const f=state.filter;const ranges=[["all","الكل"],["today","اليوم"],["yesterday","أمس"],["week","الأسبوع"],["month","الشهر"],["custom","فترة مخصصة"]];
   const search=categorySearch===undefined
-    ?`<input id="fQ" value="${esc(f.q)}" aria-label="بحث في الوصف">`
-    :`<div class="search-box"><span aria-hidden="true">🔍</span><input id="catQ" type="search" value="${esc(categorySearch)}" placeholder="ابحث بالوصف أو المبلغ أو التاريخ" aria-label="بحث في حركات البند"><button type="button" id="catQClear" aria-label="مسح البحث" title="مسح البحث">✕</button></div>`;
+    ?`<input id="fQ" data-no-translate value="${esc(f.q)}" aria-label="بحث في الوصف">`
+    :`<div class="search-box"><span aria-hidden="true">🔍</span><input id="catQ" data-no-translate type="search" value="${esc(categorySearch)}" placeholder="ابحث بالوصف أو المبلغ أو التاريخ" aria-label="بحث في حركات البند"><button type="button" id="catQClear" aria-label="مسح البحث" title="مسح البحث">✕</button></div>`;
   return `<div class="filters no-print">${ranges.map(([k,l])=>`<button class="chip ${f.range===k?"active":""}" data-range="${k}">${l}</button>`).join("")}
     ${f.range==="custom"?`<input type="date" id="fFrom" value="${f.from}"><input type="date" id="fTo" value="${f.to}">`:""}
     <select id="fType"><option value="all" ${f.type==="all"?"selected":""}>كل الحركات</option>
@@ -1099,8 +1144,8 @@ function ledgerHtml(txs,personId,readOnly,emptyText){
   <tbody>${shown.map(t=>`<tr>
     <td class="num ledger-date" data-label="التاريخ"><span class="ledger-value">${fmtDate(t.occurred_at)}</span></td>
     <td class="ledger-type ${t.tx_type==="cash_in"?"income":"expense"}" data-label="النوع"><span class="ledger-value">${t.tx_type==="cash_in"?"نقدية مستلمة":"مصروف"}</span></td>
-    <td class="ledger-category" data-label="البند"><span class="ledger-value">${t.category_id&&catById(t.category_id)?esc(catById(t.category_id).name):"—"}</span></td>
-    <td class="ledger-desc" data-label="الوصف"><span class="ledger-value">${esc(t.description)}${t.notes?`<br><small class="muted">${esc(t.notes)}</small>`:""}</span></td>
+    <td class="ledger-category" data-label="البند"><span class="ledger-value" data-no-translate>${t.category_id&&catById(t.category_id)?esc(catById(t.category_id).name):"—"}</span></td>
+    <td class="ledger-desc" data-label="الوصف"><span class="ledger-value"><span data-no-translate>${esc(t.description)}</span>${t.notes?`<br><small class="muted" data-no-translate>${esc(t.notes)}</small>`:""}</span></td>
     <td class="num ledger-amount ${t.tx_type==="cash_in"?"income":"expense"}" data-label="المبلغ"><span class="ledger-value">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</span></td>
     <td class="num ledger-balance" data-label="الرصيد بعد الحركة"><span class="ledger-value"><b>${fmt(balMap.get(t.id))}</b></span></td>
     ${readOnly?"":`<td class="no-print ledger-actions"><button data-edit-tx="${t.id}">تعديل</button><button class="danger" data-del-tx="${t.id}">حذف</button></td>`}
@@ -1125,9 +1170,9 @@ function inviteReadyHtml(p,email){
   const link=inviteLinkFor(location.href,email,p.name);
   const message=inviteMessage(p.name,email,link);
   return `<div class="invite-ready" data-invite-ready="${esc(email)}">
-    <p><b>الدعوة جاهزة للإرسال</b><br><span class="muted small">سيسجل المتابع ببريده الشخصي <span dir="ltr">${esc(email)}</span>، وليس ببريدك أنت.</span></p>
+    <p><b>الدعوة جاهزة للإرسال</b><br><span class="muted small">سيسجل المتابع ببريده الشخصي <span dir="ltr" data-no-translate>${esc(email)}</span>، وليس ببريدك أنت.</span></p>
     <label>رابط الدعوة<input readonly dir="ltr" value="${esc(link)}" data-invite-link></label>
-    <label>نص جاهز للإرسال<textarea readonly rows="5" data-invite-message>${esc(message)}</textarea></label>
+    <label>نص جاهز للإرسال<textarea readonly rows="5" data-invite-message data-no-translate>${esc(message)}</textarea></label>
     <div class="row">
       <button type="button" class="primary" data-copy-invite="${esc(email)}">نسخ رابط الدعوة</button>
       <button type="button" data-copy-invite-message="${esc(email)}">نسخ النص</button>
@@ -1143,7 +1188,7 @@ function inviteTokenReadyHtml(p){
   return `<div class="invite-ready" data-token-invite-ready>
     <p><b>رابط الدعوة جاهز للإرسال</b><br><span class="muted small">صالح لمدة ٧ أيام ولاستخدام واحد. سيسجل المتابع ببريده الشخصي.</span></p>
     <label>رابط الدعوة<input readonly dir="ltr" value="${esc(link)}" data-token-invite-link></label>
-    <label>نص جاهز للإرسال<textarea readonly rows="5" data-token-invite-message>${esc(message)}</textarea></label>
+    <label>نص جاهز للإرسال<textarea readonly rows="5" data-token-invite-message data-no-translate>${esc(message)}</textarea></label>
     <div class="row">
       <button type="button" class="primary" data-copy-token-invite>نسخ رابط الدعوة</button>
       <button type="button" data-copy-token-message>نسخ النص</button>
@@ -1162,7 +1207,7 @@ function accountViewersHtml(p,list,links){
   const pending=list.filter(sh=>sh.status!=="active");
   const shareRow=(sh,isActive)=>`<div class="share-row" data-account-viewer="${isActive?"active":"pending"}">
       <div class="row spread">
-        <span dir="ltr">${esc(sh.viewer_email)}</span>
+        <span dir="ltr" data-no-translate>${esc(sh.viewer_email)}</span>
         <span class="badge-view">${isActive?"يتابع الآن ✓":"دعوة معلقة"}</span>
       </div>
       <p class="muted small">${isActive?"لديه وصول للمتابعة فقط":"في انتظار تسجيله ببريده الشخصي"}</p>
@@ -1289,21 +1334,21 @@ function renderPerson(pid){
   const catTotal=cid=>txs.filter(t=>t.tx_type==="expense"&&t.category_id===cid).reduce((s,t)=>s+Number(t.amount_minor),0);
   const uncat=txs.filter(t=>t.tx_type==="expense"&&!t.category_id).reduce((s,t)=>s+Number(t.amount_minor),0);
   $("content").innerHTML=`
-    <div class="row spread"><h2>${esc(p.name)} ${readOnly?`<span class="badge-view">👁 متابعة فقط</span>`:""}</h2><div class="row">
+    <div class="row spread"><h2><span data-no-translate>${esc(p.name)}</span> ${readOnly?`<span class="badge-view">👁 متابعة فقط</span>`:""}</h2><div class="row">
       ${readOnly?`<button id="refreshBtn">↻ تحديث</button>`:`
       <button id="editPerson">تعديل الشخص</button>
       <button class="accent" id="scanBtn">📷 مسح كشف ضوئيًا</button>
       <button class="primary" id="addCash">+ نقدية مستلمة</button>
       <button class="primary" id="addExpense">+ مصروف</button>`}</div></div>
     ${readOnly?`<div class="card shared-note">👁 متابعة فقط · <span data-last-refresh>${lastRefreshText()}</span></div>`:""}
-    ${p.note&&!readOnly?`<p class="muted">${esc(p.note)}</p>`:""}
+    ${p.note&&!readOnly?`<p class="muted" data-no-translate>${esc(p.note)}</p>`:""}
     ${kpis(tot)}
     ${readOnly?"":shareSectionHtml(p)}
     <div class="row spread"><h2>البنود</h2>${readOnly?"":`<button id="addCat">+ بند جديد</button>`}</div>
     ${cats.length||uncat?`<div class="grid">${cats.map(c=>{const ct=catTotal(c.id);
       const pct=tot.expenses?Math.round(ct/tot.expenses*100):0;
-      return `<div class="card clickable" data-cat="${c.id}" role="button" tabindex="0" aria-label="فتح بند ${esc(c.name)}">
-        <div class="row spread"><strong>${esc(c.name)}</strong><span class="num"><b>${fmt(ct)}</b></span></div>
+      return `<div class="card clickable" data-cat="${c.id}" role="button" tabindex="0" aria-label="فتح بند">
+        <div class="row spread"><strong data-no-translate>${esc(c.name)}</strong><span class="num"><b>${fmt(ct)}</b></span></div>
         <div class="bar" style="margin:10px 0"><i style="width:${pct}%"></i></div>
         <p class="muted small">${pct}% من المصروفات · ${txs.filter(t=>t.category_id===c.id).length} حركة</p>
         ${readOnly?"":`<button data-scan-cat="${c.id}">📷 مسح ضوئي لهذا البند</button>`}</div>`;}).join("")}
@@ -1343,7 +1388,7 @@ function renderCategory(pid,cid){
   const total=txs.reduce((s,t)=>s+Number(t.amount_minor),0);
   const tot=computeTotals(personTxs(pid));
   $("content").innerHTML=`
-    <div class="row spread"><h2>${esc(c.name)} — ${esc(p.name)} ${readOnly?`<span class="badge-view">👁 متابعة فقط</span>`:""}</h2><div class="row">
+    <div class="row spread"><h2><span data-no-translate>${esc(c.name)}</span> — <span data-no-translate>${esc(p.name)}</span> ${readOnly?`<span class="badge-view">👁 متابعة فقط</span>`:""}</h2><div class="row">
       ${readOnly?`<button id="refreshBtn">↻ تحديث</button>`:`
       <button id="editCat">تعديل البند</button>
       <button class="accent" id="scanCat">📷 مسح كشف ضوئيًا لهذا البند</button>
@@ -1389,10 +1434,10 @@ function bulkAmountsModal(pid,cid){
   const categoryTotal=personTxs(pid).filter(t=>t.tx_type==="expense"&&t.category_id===cid)
     .reduce((sum,t)=>sum+Number(t.amount_minor),0);
   const balance=computeTotals(personTxs(pid)).balance;
-  modal(`<h3>🧮 جمع مبالغ قديمة — ${esc(c.name)}</h3>
+  modal(`<h3>🧮 جمع مبالغ قديمة — <span data-no-translate>${esc(c.name)}</span></h3>
   <form id="bulkForm">
     <div class="bulk-shared">
-      <label>وصف مشترك<input id="bulkDesc" value="مصروفات قديمة"></label>
+      <label>وصف مشترك<input id="bulkDesc" data-no-translate value="مصروفات قديمة"></label>
       <label>التاريخ المشترك<input id="bulkDate" type="date" required value="${todayInput()}"></label>
     </div>
     <label>لصق مبالغ مرة واحدة
@@ -1423,7 +1468,7 @@ function bulkAmountsModal(pid,cid){
       <label class="bulk-date-label"><span class="bulk-field-label">تاريخ المبلغ</span>
         <input class="bulk-row-date" type="date" required value="${esc(date)}"></label>
       <label class="bulk-desc-label"><span class="bulk-field-label">وصف اختياري لهذا المبلغ</span>
-        <input class="bulk-row-desc" autocomplete="off" value="${esc(description)}"></label>
+        <input class="bulk-row-desc" data-no-translate autocomplete="off" value="${esc(description)}"></label>
       <button type="button" class="danger bulk-delete" aria-label="حذف الصف" title="حذف الصف">حذف</button>
     </div>`;
   }
@@ -1446,7 +1491,7 @@ function bulkAmountsModal(pid,cid){
       dateInput.classList.toggle("invalid",dateInvalid);
       dateInput.setAttribute("aria-invalid",dateInvalid?"true":"false");
       row.classList.toggle("invalid-row",(!minor&&!!value)||dateInvalid);
-      parsed.textContent=value?(minor?"= "+fmt(minor):"تحقق من الرقم"):"";
+      parsed.textContent=value?(minor?"= "+fmt(minor)+(minor>=LARGE_AMOUNT_MINOR?" — مبلغ كبير جدًا، سيُطلب تأكيد":""):"تحقق من الرقم"):"";
       parsed.classList.toggle("warn",!!value&&!minor);
     });
     const total=summary.totalMinor||0;
@@ -1536,6 +1581,8 @@ function bulkAmountsModal(pid,cid){
     if(saving)return;
     const summary=update();
     if(!summary.valid){msgEl.textContent=msgEl.textContent||"اكتب مبلغًا صحيحًا واحدًا على الأقل قبل الحفظ.";return;}
+    const largest=Math.max(...summary.items.map(x=>x.amountMinor));
+    if(!confirmLargeAmount(Math.max(largest,summary.totalMinor),largest>=LARGE_AMOUNT_MINOR?"أكبر مبلغ":"مجموع المبالغ")){msgEl.textContent="أُلغي الحفظ لمراجعة المبلغ الكبير.";return;}
     saving=true;update();
     saveBtn.textContent="جارٍ الحفظ…";
     msgEl.className="msg";msgEl.textContent="جارٍ حفظ الحركات…";
@@ -1569,7 +1616,7 @@ function bulkAmountsModal(pid,cid){
 
 function catModal(pid,cat){if(!canManagePerson(personById(pid))){denyReadOnly();return;}
   modal(`<h3>${cat?"تعديل بند":"بند جديد"}</h3><form id="cf">
-    <label>اسم البند<input id="cName" required value="${esc(cat?cat.name:"")}"></label>
+    <label>اسم البند<input id="cName" data-no-translate required value="${esc(cat?cat.name:"")}"></label>
     <div class="row"><button class="primary" type="submit">حفظ</button>
     <button type="button" data-close-modal>إلغاء</button>
     ${cat?`<button type="button" class="danger" id="cDelete">حذف البند (تبقى المصروفات دون بند)</button>`:""}</div>
@@ -1588,17 +1635,17 @@ function catModal(pid,cat){if(!canManagePerson(personById(pid))){denyReadOnly();
 }
 function txModal(pid,type,tx,pinnedCat){if(!canManagePerson(personById(pid))){denyReadOnly();return;}
   const cats=personCats(pid);
-  modal(`<h3>${tx?"تعديل حركة":type==="cash_in"?"نقدية مستلمة":"مصروف جديد"} — ${esc(personById(pid).name)}</h3>
+  modal(`<h3>${tx?"تعديل حركة":type==="cash_in"?"نقدية مستلمة":"مصروف جديد"} — <span data-no-translate>${esc(personById(pid).name)}</span></h3>
   <form id="tf">
     <label>المبلغ (جنيه)<input id="tAmount" required inputmode="decimal"
       value="${tx?minorToMajor(tx.amount_minor):""}"><small class="muted" id="tAmountParsed"></small></label>
-    <label>الوصف<input id="tDesc" value="${esc(tx?tx.description:"")}"></label>
+    <label>الوصف<input id="tDesc" data-no-translate value="${esc(tx?tx.description:"")}"></label>
     ${type==="expense"?`<label>البند<select id="tCat">
       <option value="">بدون بند</option>
-      ${cats.map(c=>`<option value="${c.id}" ${(tx?tx.category_id:pinnedCat)===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}
+      ${cats.map(c=>`<option data-no-translate value="${c.id}" ${(tx?tx.category_id:pinnedCat)===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}
     </select></label>`:""}
     <label>التاريخ<input id="tDate" type="date" required value="${tx?todayInput(new Date(tx.occurred_at)):todayInput()}"></label>
-    <label>ملاحظة<input id="tNotes" value="${esc(tx?tx.notes:"")}"></label>
+    <label>ملاحظة<input id="tNotes" data-no-translate value="${esc(tx?tx.notes:"")}"></label>
     <div class="row"><button class="primary" type="submit">حفظ</button>
     ${type==="expense"&&!tx?`<button type="button" class="accent" id="tScan">📷 مسح كشف ضوئيًا بدل الإدخال</button>`:""}
     <button type="button" data-close-modal>إلغاء</button></div>
@@ -1609,6 +1656,7 @@ function txModal(pid,type,tx,pinnedCat){if(!canManagePerson(personById(pid))){de
   $("tf").onsubmit=async e=>{e.preventDefault();
     const minor=parseAmountToMinor($("tAmount").value);
     if(!minor){$("tMsg").textContent="تحقق من المبلغ أولًا؛ يجب أن يكون رقمًا أكبر من صفر.";return;}
+    if(!confirmLargeAmount(minor,"المبلغ")){$("tMsg").textContent="أُلغي الحفظ لمراجعة المبلغ الكبير.";return;}
     const row={person_id:pid,tx_type:type,amount_minor:minor,
       description:$("tDesc").value.trim()||(type==="cash_in"?"نقدية مستلمة":"مصروف"),
       notes:$("tNotes").value.trim(),
@@ -1627,7 +1675,7 @@ function download(name,content,type){
 async function exportExcel(pid,txs){
   const p=personById(pid);
   let logoBytes=null;
-  for(const src of ["logo.png?v=20261220-langinvite","favicon-192.png?v=20261220-langinvite"]){
+  for(const src of ["logo.png?v=20261221-defects1","favicon-192.png?v=20261221-defects1"]){
     try{
       const response=await fetch(src);
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}
@@ -1652,13 +1700,13 @@ function printStatement(pid,txs){
   const catRows=cats.map(c=>{
     const ct=txs.filter(t=>t.tx_type==="expense"&&t.category_id===c.id);
     const sum=ct.reduce((s,t)=>s+Number(t.amount_minor),0);
-    return `<tr><td>${esc(c.name)}</td><td>${ct.length}</td><td>${fmt(sum)}</td><td>${period.expenses?Math.round(sum/period.expenses*100):0}%</td></tr>`;}).join("");
+    return `<tr><td data-no-translate>${esc(c.name)}</td><td>${ct.length}</td><td>${fmt(sum)}</td><td>${period.expenses?Math.round(sum/period.expenses*100):0}%</td></tr>`;}).join("");
   $("printArea").innerHTML=`
     <div class="print-brand">
-      <img src="logo.png?v=20261220-langinvite" alt="بند Band">
+      <img src="logo.png?v=20261221-defects1" alt="بند Band">
       <div><div class="print-brand-name">بند <span>Band</span></div><h1>كشف حساب</h1></div>
     </div>
-    <p>الحساب: <b>${esc(p?p.name:"")}</b> · تاريخ الطباعة: ${fmtDate(new Date().toISOString())}</p>
+    <p>الحساب: <b data-no-translate>${esc(p?p.name:"")}</b> · تاريخ الطباعة: ${fmtDate(new Date().toISOString())}</p>
     <table><tr><th>مستلم الفترة</th><th>مصروفات الفترة</th><th>صافي الفترة</th><th>الرصيد الحالي الكلي</th><th>عدد البنود</th></tr>
     <tr><td>${fmt(period.received)}</td><td>${fmt(period.expenses)}</td><td>${period.balance<0?"عجز ":""}${fmt(Math.abs(period.balance))}</td><td><b>${tot.balance<0?"عجز ":""}${fmt(Math.abs(tot.balance))}</b></td><td>${cats.length}</td></tr></table>
     <h2>ملخص البنود</h2>
@@ -1667,11 +1715,11 @@ function printStatement(pid,txs){
     <table><tr><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>المبلغ</th><th>الرصيد بعد الحركة</th></tr>
     ${[...txs].sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)).map(t=>`<tr>
       <td>${fmtDate(t.occurred_at)}</td><td>${t.tx_type==="cash_in"?"نقدية مستلمة":"مصروف"}</td>
-      <td>${t.category_id&&catById(t.category_id)?esc(catById(t.category_id).name):"—"}</td>
-      <td>${esc(t.description)}</td>
+      <td data-no-translate>${t.category_id&&catById(t.category_id)?esc(catById(t.category_id).name):"—"}</td>
+      <td data-no-translate>${esc(t.description)}</td>
       <td>${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</td>
       <td>${fmt(bal.get(t.id))}</td></tr>`).join("")}</table>
-    <p class="print-footer">بند Band — كشف حساب ${esc(p?p.name:"")}</p>`;
+    <p class="print-footer">بند Band — كشف حساب <span data-no-translate>${esc(p?p.name:"")}</span></p>`;
   if(window.BandI18n)window.BandI18n.apply($("printArea"));
   window.print();
 }
@@ -1690,7 +1738,7 @@ function renderReports(pid){
     ${dashboardActivityHtml(selectedTxs)}
     <div class="grid">
       <div class="card"><h3>كشف حساب للطباعة / PDF</h3>
-        <label>الشخص<select id="rPerson">${accessible.map(p=>`<option value="${p.id}" ${selected&&p.id===selected.id?"selected":""}>${esc(p.name)}${isSharedPerson(p)?" — متابعة فقط":""}</option>`).join("")}</select></label>
+        <label>الشخص<select id="rPerson">${accessible.map(p=>`<option data-no-translate value="${p.id}" ${selected&&p.id===selected.id?"selected":""}>${esc(p.name)}${isSharedPerson(p)?" — 👁":""}</option>`).join("")}</select></label>
         <label>من تاريخ<input type="date" id="rFrom"></label>
         <label>إلى تاريخ<input type="date" id="rTo"></label>
         <div class="row"><button class="primary" id="rPrint">طباعة / حفظ PDF</button>
@@ -1753,17 +1801,28 @@ async function restoreBackup(file){
     if(actual!==given){msg.textContent="بصمة التحقق غير مطابقة؛ فالملف تالف أو تغيّر بعد تنزيله. تكشف البصمة التلف فقط ولا تثبت ملكية الملف. توقفت الاستعادة.";return;}
   }else if(data.meta.schemaVersion>=2){msg.textContent="نسخة v2/v3 بلا بصمة تحقق؛ توقفت الاستعادة حفاظًا على الأمان.";return;}
   const persons=valid.persons,cats=valid.categories,txs=valid.transactions;
-  const otherOwner=data.meta.ownerUserId&&data.meta.ownerUserId!==state.user.id;
+  const decision=restoreShareDecision(data,state.user.id);
+  const otherOwner=decision.otherOwner;
   const shares=valid.personShares||[];
+  const shareText=otherOwner
+    ?`\nهذه النسخة من حساب آخر؛ لذلك ستُتجاهل دعوات المتابعة (${decision.ignoredShares}) تمامًا ولن تُستعاد، حتى لا يُمنح أي بريد من ملف حساب آخر وصولًا إلى حسابك.`
+    :(shares.length?`\nدعوات المتابعة التي ستعود معلقة (${shares.length}):\n${decision.emails.join("\n")}\nلن يحصل أي منهم على وصول إلا بعد تسجيل الدخول ببريده المؤكد نفسه.`:"\nلا توجد دعوات متابعة في هذه النسخة.");
   const ok=confirm(`ملخص النسخة: ${persons.length} شخص، ${cats.length} بند، ${txs.length} حركة، ${shares.length} دعوة متابعة.`+
-    (otherOwner?"\nهذه النسخة من حساب آخر؛ وستُكتب في حسابك الحالي فقط.":"")+
+    shareText+
+    `\nبصمة SHA-256 في الملف تكشف تلف الملف أو تغيّره بعد تنزيله فقط؛ فهي بلا مفتاح سري ولا تثبت ملكية الملف ولا تمنع تجهيز ملف آخر ببصمة صحيحة.`+
     `\nقبل الاستعادة ستُنزّل نسخة احتياطية من حالتك الحالية تلقائيًا.`+
-    `\nستستبدل الاستعادة بيانات مساحتك الخاصة فقط، ولن تؤثر في الحسابات المشتركة معك للمتابعة. ستُلغى مشاركات المتابعة الحالية، وستعود دعوات النسخة v3 معلقة حتى يدخل المتابع ببريده نفسه؛ أما نسخ v1/v2 فلا تحتوي على دعوات، ولذلك يجب دعوة المتابعين من جديد. هل أنت متأكد؟`);
+    `\nستستبدل الاستعادة بيانات مساحتك الخاصة فقط، ولن تؤثر في الحسابات المشتركة معك للمتابعة. ستُلغى مشاركات المتابعة الحالية${otherOwner?" ولن تُستعاد دعوات الملف":""}؛ أما نسخ v1/v2 فلا تحتوي على دعوات، ولذلك يجب دعوة المتابعين من جديد. هل أنت متأكد؟`);
+  if(ok&&!otherOwner&&shares.length&&!confirm("تأكيد منفصل لدعوات المتابعة:\n"+decision.emails.join("\n")+"\nهل تؤكد استعادة هذه الدعوات معلقة؟")){msg.textContent="أُلغيت الاستعادة، وبقيت بياناتك كما هي.";return;}
+  const restorePayload=otherOwner?{...data,personShares:[],meta:{...data.meta,counts:data.meta.counts?{...data.meta.counts,personShares:0}:data.meta.counts}}:data;
+  if(otherOwner){
+    const copy=JSON.parse(JSON.stringify(restorePayload));delete copy.meta.checksum;
+    restorePayload.meta.checksum=await sha256Hex(canonicalStringify(copy));
+  }
   if(!ok){msg.textContent="أُلغيت الاستعادة، وبقيت بياناتك كما هي.";return;}
   msg.textContent="جارٍ تنزيل نسخة من حالتك الحالية قبل الاستعادة…";
   try{await exportBackup();}catch(e){msg.textContent="تعذر تنزيل نسخة من حالتك الحالية، فتوقفت الاستعادة وبقيت بياناتك كما هي.";return;}
   msg.textContent="جارٍ الاستعادة الآمنة…";
-  const{data:res,error}=await sb.rpc("restore_backup",{payload:data});
+  const{data:res,error}=await sb.rpc("restore_backup",{payload:restorePayload});
   if(error){
     msg.textContent=/restore_backup|function|schema cache|PGRST202/i.test(error.message||"")
       ?"الاستعادة الآمنة غير مفعّلة بعد في قاعدة البيانات. شغّل ملف band-audit-fixes.sql في Supabase SQL Editor مرة واحدة، ثم حاول مرة أخرى. بقيت بياناتك كما هي ولم يُحذف أي شيء."
@@ -1939,7 +1998,7 @@ async function recognizeStatementImage(file,onStatus){
 }
 function scanModal(pid,pinnedCat){if(!canManagePerson(personById(pid))){toast("المسح الضوئي لصاحب الحساب فقط؛ وأنت في وضع المتابعة فقط");return;}
   const p=personById(pid),cats=personCats(pid);
-  modal(`<h3>مسح كشف ضوئيًا — ${esc(p.name)}${pinnedCat&&catById(pinnedCat)?" · بند: "+esc(catById(pinnedCat).name):""}</h3>
+  modal(`<h3>مسح كشف ضوئيًا — <span data-no-translate>${esc(p.name)}</span>${pinnedCat&&catById(pinnedCat)?' · بند: <span data-no-translate>'+esc(catById(pinnedCat).name)+"</span>":""}</h3>
     <div class="row">
       <label class="file-btn">📷 صوّر الورقة الآن<input type="file" id="scanCamera" accept="image/*" capture="environment" class="hidden-file"></label>
       <label class="file-btn">🖼 اختر من الصور (حتى ١٠)<input type="file" id="scanFiles" accept="image/*" multiple class="hidden-file"></label>
@@ -1960,7 +2019,7 @@ function scanModal(pid,pinnedCat){if(!canManagePerson(personById(pid))){toast("�
     state.scanBatchCount=Math.max(1,files.length);
     scanObjectUrls.forEach(u=>URL.revokeObjectURL(u));scanObjectUrls=files.map(f=>URL.createObjectURL(f));
     $("scanImgs").innerHTML=files.map((f,i)=>`<figure><img src="${scanObjectUrls[i]}" alt="صورة كشف ${i+1}" loading="lazy">
-      <figcaption>${i+1}. ${esc(f.name)}</figcaption></figure>`).join("");
+      <figcaption data-no-translate>${i+1}. ${esc(f.name)}</figcaption></figure>`).join("");
     if(picked.length!==files.length)$("scanMsg").textContent="رُفضت بعض الصور لأنها ليست صورة أو أكبر من 15 ميغابايت، أو لأن العدد أكثر من 10 صور.";
     $("scanRead").disabled=!files.length;
     $("scanMsg").textContent=files.length?`تم اختيار ${files.length} صورة.`:"";};
@@ -2009,7 +2068,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
   const area=$("reviewArea");if(!area)return;
   const today=todayInput();
   const categoryOptions=selected=>`<option value="">بدون بند</option>`+
-    cats.map(c=>`<option value="${c.id}" ${selected===c.id?"selected":""}>${esc(c.name)}</option>`).join("");
+    cats.map(c=>`<option data-no-translate value="${c.id}" ${selected===c.id?"selected":""}>${esc(c.name)}</option>`).join("");
   const cardHtml=it=>`<article class="review-card" data-confidence="${it.confidence||0}" data-quality="${it.descriptionQuality||0}">
       <div class="review-card-head">
         <label class="review-check"><input type="checkbox" class="rConf" ${it.confirmed!==false?"checked":""}> <span>حفظ هذا البند</span></label>
@@ -2017,7 +2076,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
         <button type="button" class="danger rDel" aria-label="حذف البند">حذف</button>
       </div>
       <label class="review-field review-desc">الوصف
-        <input class="rDesc" value="${esc(it.description||"")}">
+        <input class="rDesc" data-no-translate value="${esc(it.description||"")}">
         ${it.warning?`<span class="warn small">${esc(it.warning)}</span>`:""}
       </label>
       <label class="review-field">المبلغ (جنيه)
@@ -2060,7 +2119,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
       const amountEl=card.querySelector(".rAmount");
       const parsed=parseAmountToMinor(amountEl.value);
       const parsedEl=card.querySelector(".rParsed");
-      if(parsedEl)parsedEl.textContent=amountEl.value?("المبلغ = "+(parsed?fmt(parsed):"تحقق من الرقم")):"";
+      if(parsedEl)parsedEl.textContent=amountEl.value?("المبلغ = "+(parsed?fmt(parsed)+(parsed>MAX_OCR_MINOR?" — مبلغ كبير جدًا ومشكوك فيه، راجعه قبل التحديد":""):"تحقق من الرقم")):"";
       amountEl.classList.toggle("invalid",!!amountEl.value&&!parsed);
       if(parsed){readTotal+=parsed;readCount++;}
       if(card.querySelector(".rConf").checked&&parsed){
@@ -2099,7 +2158,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
       const confidence=Number(card.dataset.confidence||0);
       const quality=Number(card.dataset.quality||0);
       const manual=!confidence;
-      card.querySelector(".rConf").checked=!!(amount&&date&&(manual||(confidence>=0.5&&quality>=0.35)));
+      card.querySelector(".rConf").checked=!!(amount&&amount<=MAX_OCR_MINOR&&date&&(manual||(confidence>=0.5&&quality>=0.35)));
     });
     recalc();
   };
@@ -2132,6 +2191,8 @@ function reviewTable(pid,pinnedCat,cats,items,note){
         confirmed,date:reviewDate||today,occurredAt:occurredAtForDate(reviewDate||today)});});
     if(bad){msg.textContent="تحقق أولًا من المبلغ والتاريخ في البطاقات المحددة بالأحمر. التاريخ بصيغة يوم/شهر/سنة.";$("rSave").disabled=false;return;}
     if(!reviewed.some(r=>r.confirmed)){msg.textContent="حدّد بندًا واحدًا على الأقل للحفظ.";$("rSave").disabled=false;return;}
+    const largestScan=Math.max(...reviewed.filter(r=>r.confirmed).map(r=>r.amountMinor));
+    if(largestScan>MAX_OCR_MINOR&&!confirm("تنبيه: يوجد بند ممسوح بمبلغ كبير جدًا ومشكوك فيه: "+fmt(largestScan)+"\nهل راجعت الرقم في الورقة وتؤكد أنه صحيح وليس خطأ قراءة أو أصفارًا زائدة؟")){msg.textContent="أُلغي الحفظ لمراجعة المبلغ الكبير.";$("rSave").disabled=false;return;}
     const existing=new Set(personTxs(pid).map(t=>[t.description,t.amount_minor,localDateInput(new Date(t.occurred_at)),t.tx_type].join("|")));
     const dupes=reviewed.filter(r=>r.confirmed&&existing.has([r.description,r.amountMinor,r.date,r.txType].join("|")));
     if(dupes.length&&!confirm("يوجد "+dupes.length+" بند يشبه حركة موجودة بالفعل بالوصف والمبلغ والتاريخ أنفسهم. هل تريد الحفظ رغم ذلك؟")){$("rSave").disabled=false;return;}

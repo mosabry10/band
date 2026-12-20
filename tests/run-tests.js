@@ -385,3 +385,41 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(enText.includes('name="Summary"') && enText.includes('name="Advance"') && enText.includes("Band — Account statement"));
   console.log("XLSX_MULTI_SHEET_OK");
 }
+
+
+// Defect-list regressions (2026-12-21).
+{
+  assert.strictEqual(m.parseAmountToMinor("12 50"),null);
+  assert.strictEqual(m.parseAmountToMinor("100 50"),null);
+  assert.strictEqual(m.parseAmountToMinor("1 234.56"),123456);
+  assert.strictEqual(m.parseAmountToMinor("1,234.56 ج.م"),123456);
+  assert.strictEqual(m.parseAmountToMinor("EGP 1,234.56"),123456);
+  assert.deepStrictEqual(m.splitPastedAmounts("12 50\n1 234.56 ج.م"),["12","50","1 234.56 ج.م"]);
+  const scan=m.parseOcrText("مواد 99999999 ج.م الساعة 8:00");
+  assert.strictEqual(scan[0].description,"مواد");
+  assert.strictEqual(scan[0].suspicious,true);
+  assert.ok(scan[0].warning.includes("كبير جدًا"));
+  assert.strictEqual(m.cleanAppUrl("https://mosabry10.github.io/band/?invite=link&token=SECRET#x"),"https://mosabry10.github.io/band/");
+  const backupData={meta:{ownerUserId:"other"},personShares:[{viewer_email:"Viewer@Example.com"}]};
+  assert.deepStrictEqual(m.restoreShareDecision(backupData,"me"),{otherOwner:true,includeShares:false,ignoredShares:1,emails:["viewer@example.com"]});
+  assert.strictEqual(m.restoreShareDecision({meta:{ownerUserId:"me"},personShares:backupData.personShares},"me").includeShares,true);
+  const {safeSheetName}=require("../xlsx.js");
+  const used=new Set();
+  assert.strictEqual(safeSheetName("'مواد'","بند",used),"مواد");
+  assert.strictEqual(safeSheetName("History","بند",used),"History 2");
+  assert.strictEqual(safeSheetName("history","بند",used),"History 2 2");
+  assert.strictEqual(safeSheetName("مواد:بناء/حديد","بند",used),"مواد بناء حديد");
+  assert.ok(safeSheetName("x".repeat(40),"بند",used).length<=31);
+  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  const html=require("fs").readFileSync(require("path").join(__dirname,"..","index.html"),"utf8");
+  const css=require("fs").readFileSync(require("path").join(__dirname,"..","styles.css"),"utf8");
+  assert.ok(!html.includes('id="authPassword" type="password" autocomplete="current-password" minlength'));
+  assert.ok(src.includes('state.authTab==="signup"&&password.length<8'));
+  assert.ok(src.includes("finally{release();}"),"submit button must reopen in finally");
+  assert.ok(!src.includes("15000);},true)"),"fixed 15s submit lock must be gone");
+  assert.ok(src.includes("emailRedirectTo:cleanAppUrl(location.href)"));
+  assert.ok(!css.includes(".kpi .v{overflow-wrap:anywhere}"));
+  assert.ok(css.includes(".kpi .v{font-size:clamp(")&&css.includes("word-break:normal"));
+  assert.ok((src.match(/data-no-translate/g)||[]).length>=30,"user data must be marked no-translate");
+  console.log("DEFECT_LIST_REGRESSIONS_OK");
+}

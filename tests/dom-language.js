@@ -22,10 +22,10 @@ const stub = `
 window.__rows = {
   persons: [{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",note:"",is_archived:false,created_at:"2026-12-20"}],
   shared_persons: [],
-  categories: [{id:"c1",owner_user_id:"owner1",person_id:"p1",name:"مواد بناء",color:null,sort_order:0,created_at:"2026-12-20"}],
+  categories: [{id:"c1",owner_user_id:"owner1",person_id:"p1",name:"بند الأجور",color:null,sort_order:0,created_at:"2026-12-20"}],
   transactions: [
     {id:"t1",owner_user_id:"owner1",person_id:"p1",category_id:null,draft_id:null,tx_type:"cash_in",amount_minor:1000000,description:"عهدة",notes:"",occurred_at:new Date().toISOString(),seq:1,source:"manual"},
-    {id:"t2",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:250000,description:"أسمنت",notes:"",occurred_at:new Date(Date.now()-864e5).toISOString(),seq:2,source:"manual"}
+    {id:"t2",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:250000,description:"مصروفات اليوم من السوق",notes:"",occurred_at:new Date(Date.now()-864e5).toISOString(),seq:2,source:"manual"}
   ],
   person_shares: [],
   person_invite_links: [],
@@ -57,8 +57,9 @@ window.supabase = { createClient() {
     auth: {
       onAuthStateChange(fn){ cb = fn; setTimeout(()=>fn("INITIAL_SESSION", session),0); return {data:{subscription:{unsubscribe(){}}}}; },
       async getSession(){ return {data:{session},error:null}; },
-      async signInWithPassword({email}){
-        if (email !== user.email) return {data:null,error:{message:"Invalid login credentials"}};
+      async signInWithPassword({email,password}){
+        window.__lastPassword = password;
+        if (email !== user.email || password !== "123456") return {data:null,error:{message:"Invalid login credentials"}};
         session = {user}; setTimeout(()=>cb && cb("SIGNED_IN",session),0);
         return {data:{user,session},error:null};
       },
@@ -107,8 +108,16 @@ window.supabase = { createClient() {
   assert.ok(document.body.textContent.includes("Password"));
   assert.strictEqual($("langBtn").textContent, "عربي");
 
+  document.querySelector("[data-auth-tab='signup']").click();
+  assert.strictEqual($("authPassword").minLength, 8, "signup keeps 8-character rule");
+  document.querySelector("[data-auth-tab='login']").click();
+  assert.strictEqual($("authPassword").hasAttribute("minlength"), false, "login must accept legacy 6/7-character passwords");
   $("authEmail").value = "owner@example.com";
-  $("authPassword").value = "12345678";
+  $("authPassword").value = "wrong6";
+  $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => $("authMsg").textContent.length > 0 && !$("authSubmit").disabled, "failed login re-enables submit immediately");
+  assert.strictEqual(window.__lastPassword, "wrong6", "legacy-length login request must be sent");
+  $("authPassword").value = "123456";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => document.body.textContent.includes("My accounts"), "English home");
   assert.ok(document.body.textContent.includes("Total received"));
@@ -128,6 +137,10 @@ window.supabase = { createClient() {
   assert.ok(document.body.textContent.includes("Scan statement"));
   assert.ok(document.body.textContent.includes("Cash received"));
   assert.ok(document.body.textContent.includes("الحج علي شندي"), "person name preserved");
+  assert.ok(document.body.textContent.includes("بند الأجور"), "category name preserved in English mode");
+  assert.ok(document.body.textContent.includes("مصروفات اليوم من السوق"), "transaction description preserved in English mode");
+  assert.ok(!document.body.textContent.includes("Expenses Today"), "user description must not be translated");
+  assert.ok(!document.body.textContent.includes("items الأجور"), "user category must not be partly translated");
 
   $("createInviteLink").click();
   await waitFor(() => document.querySelector("[data-token-invite-ready]"), "English token invite");

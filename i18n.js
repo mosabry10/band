@@ -242,7 +242,12 @@ const EN={
 "هذا حساب للمتابعة فقط، ولا يمكنك تعديله أو إدارته":"This is a view-only account; you cannot edit or manage it",
 "دفتر حركات البند":"Category transaction ledger","— متابعة فقط":"— View only",
 "نسخة احتياطية JSON لمساحتك الخاصة":"JSON backup of your private workspace","لا تشمل الحسابات التي تتابعها، ولا تؤثر الاستعادة فيها.":"Followed accounts are excluded, and restore does not affect them.",
-"ج.م":"EGP","جنيه":"EGP"
+"ج.م":"EGP","جنيه":"EGP",
+"اكتب كلمة المرور لتسجيل الدخول.":"Enter your password to log in.",
+"يجب أن تكون كلمة المرور الجديدة ٨ رموز على الأقل؛ ويمكن أن تتكون من أرقام فقط أو حروف أو رموز أو مزيج منها.":"The new password must be at least 8 characters; it may contain only digits, letters, symbols, or a mix.",
+"أُلغي الحفظ لمراجعة المبلغ الكبير.":"Saving was cancelled so you can review the large amount.",
+"مبلغ كبير جدًا، سيُطلب تأكيد":"very large amount; confirmation will be required",
+"مبلغ كبير جدًا ومشكوك فيه، راجعه قبل التحديد":"very large and suspicious amount; review it before selecting it",
 };
 const keys=Object.keys(EN).sort((a,b)=>b.length-a.length);
 let lang="ar";
@@ -259,6 +264,7 @@ function translateString(value){
 const originalText=new WeakMap(),originalAttrs=new WeakMap();
 function translateNode(node){
   if(node.nodeType===3){
+    if(node.parentElement&&node.parentElement.closest("[data-no-translate]"))return;
     if(!originalText.has(node))originalText.set(node,node.nodeValue);
     const original=originalText.get(node);
     const next=lang==="en"?translateString(original):original;
