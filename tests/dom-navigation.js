@@ -96,7 +96,7 @@ async function waitFor(fn, label, timeout = 5000) {
 
   // Simulated login opens home; back disabled; person card clearly openable.
   await login();
-  assert.strictEqual($("backBtn").disabled, true, "back disabled on fresh home");
+  assert.strictEqual($("backBtn"), null, "no back button on home");
   const card = window.document.querySelector("[data-person='p1']");
   assert.ok(card, "person card exists");
   assert.ok(card.textContent.includes("اضغط لفتح الحساب"), "person card shows open hint");
@@ -120,9 +120,9 @@ async function waitFor(fn, label, timeout = 5000) {
   await waitFor(() => text().includes("دفتر الحركات"), "back to person");
   click($("backBtn"));
   await waitFor(() => text().includes("حساباتي"), "back to home");
-  assert.strictEqual($("backBtn").disabled, false, "back on home returns to work page");
-  click($("backBtn"));
-  await waitFor(() => text().includes("دفتر الحركات"), "back from home to person");
+  assert.strictEqual($("backBtn"), null, "back button hidden on home");
+  click(window.document.querySelector("[data-person='p1']"));
+  await waitFor(() => text().includes("دفتر الحركات"), "reopen person from home");
 
   // Person -> reports -> back -> person; breadcrumb home -> back -> person.
   click($("reportsBtn"));
@@ -131,8 +131,9 @@ async function waitFor(fn, label, timeout = 5000) {
   await waitFor(() => text().includes("دفتر الحركات"), "back to person from reports");
   click(window.document.querySelector("[data-nav='home']"));
   await waitFor(() => text().includes("حساباتي"), "breadcrumb home");
-  click($("backBtn"));
-  await waitFor(() => text().includes("دفتر الحركات"), "back to person from breadcrumb home");
+  assert.strictEqual($("backBtn"), null, "no back button on breadcrumb home");
+  click(window.document.querySelector("[data-person='p1']"));
+  await waitFor(() => text().includes("دفتر الحركات"), "reopen person after breadcrumb home");
 
   // Logout then immediate login (before late SIGNED_OUT): lands on home.
   click($("logoutBtn"));
@@ -140,7 +141,7 @@ async function waitFor(fn, label, timeout = 5000) {
   await login();
   await sleep(700);
   assert.ok(text().includes("حساباتي"), "still home after late SIGNED_OUT");
-  assert.strictEqual($("backBtn").disabled, true, "fresh login clears navigation");
+  assert.strictEqual($("backBtn"), null, "fresh login home has no back button");
 
   console.log("DOM_NAVIGATION_OK");
   window.close();

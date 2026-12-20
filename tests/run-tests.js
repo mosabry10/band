@@ -181,3 +181,9 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(!src.includes("navHistory"),"old one-way history must be gone");
   console.log("NAV_STACK_FRESH_LOGIN_OK");
 }
+
+{
+  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  assert.ok(src.includes('const showBack=v.name!=="home"'),"back button must be hidden on home");
+  console.log("HOME_NO_BACK_OK");
+}

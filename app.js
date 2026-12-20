@@ -535,8 +535,10 @@ function goBack(){
 function crumbs(){
   const v=state.view;
   pruneNavHistory();
-  const canBack=canGoBack(currentNav(),isValidView);
-  let h=`<button type="button" id="backBtn" class="back-btn" ${canBack?"":"disabled"} aria-label="رجوع للصفحة السابقة" title="${canBack?"رجوع للصفحة السابقة داخل بند":"مفيش صفحة سابقة للرجوع لها"}"><span aria-hidden="true">→</span> رجوع</button><span class="crumbs-path"><button data-nav="home">الرئيسية</button>`;
+  // No Back button on the home page at all (Mohamed's explicit request):
+  // it appears only inside work pages (person/category/reports).
+  const showBack=v.name!=="home"&&canGoBack(currentNav(),isValidView);
+  let h=`${showBack?`<button type="button" id="backBtn" class="back-btn" aria-label="رجوع للصفحة السابقة" title="رجوع للصفحة السابقة داخل بند"><span aria-hidden="true">→</span> رجوع</button>`:""}<span class="crumbs-path"><button data-nav="home">الرئيسية</button>`;
   if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="person">${esc(p?p.name:"")}</button>${isSharedPerson(p)?` <span class="badge-view">👁 متابعة فقط</span>`:""}`;}
   if(v.name==="category"&&v.categoryId){const c=catById(v.categoryId);h+=` ← ${esc(c?c.name:"")}`;}
   if(v.name==="reports")h+=` ← التقارير والنسخ الاحتياطي`;
