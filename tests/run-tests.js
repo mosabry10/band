@@ -241,7 +241,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.deepStrictEqual(garbage.map(x=>x.amountMinor),[12000000,3000000,80000]);
   assert.ok(garbage.every(x=>x.confirmed===false));
   assert.ok(garbage.every(x=>x.description.includes("راجع الوصف")),garbage.map(x=>x.description).join("|"));
-  assert.ok(garbage.every(x=>x.warning.includes("الوصف ما اتقراش")));
+  assert.ok(garbage.every(x=>x.warning.includes("لم يُقرأ الوصف بوضوح")));
   assert.deepStrictEqual(m.parseOcrText("GWEYL gly : MEV 800",[12]),[],"very low confidence noise is filtered");
   const dated=m.parseOcrText("10/12 أسمنت 120000\n19/12/2026 نقل مواد 10,000\nإجمالي 130000");
   assert.strictEqual(dated.length,2,"statement total row must not double-count");
@@ -326,8 +326,55 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(grouped.items.reduce((sum,x)=>sum+x.amountMinor,0),16750000);
   assert.strictEqual(grouped.statedTotalMinor,16750000);
   const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
-  assert.ok(src.includes('📷 صوّر الورقة دلوقتي<input type="file" id="scanCamera" accept="image/*" capture="environment"'));
+  assert.ok(src.includes('📷 صوّر الورقة الآن<input type="file" id="scanCamera" accept="image/*" capture="environment"'));
   assert.ok(src.includes('id="scanFiles" accept="image/*" multiple'));
   assert.ok(!src.includes('id="scanFiles" accept="image/*" multiple capture'));
   console.log("SCAN_PRINTED_TABLE_CAMERA_OK");
+}
+
+
+{
+  const token = "A".repeat(43);
+  const link = m.inviteTokenLinkFor("https://mosabry10.github.io/band/?old=1", token);
+  const parsed = new URL(link);
+  assert.strictEqual(parsed.searchParams.get("invite"), "link");
+  assert.strictEqual(parsed.searchParams.get("token"), token);
+  assert.ok(!/email|amount|balance|account/.test(link));
+  assert.deepStrictEqual(m.parseInviteParams(parsed.search), {type:"link", token});
+  assert.ok(m.inviteLinkMessage("الحج علي", link).includes("بريدك الإلكتروني الشخصي"));
+  assert.strictEqual(m.formatMoney(123456, "latn", "en"), "1,234.56 EGP");
+  const enCsv = m.buildCsvRows([
+    {id:"e1",tx_type:"expense",amount_minor:10000,description:"مواد",category_id:"c1",occurred_at:"2026-01-02",seq:1}
+  ], ()=>"بناء", x=>x, 0, "en");
+  assert.ok(enCsv[0].includes('"Date"') && enCsv[0].includes('"Category"'));
+  assert.ok(enCsv[1].includes('"Expense"') && enCsv[1].includes("مواد"));
+  console.log("LANGUAGE_INVITE_LINK_OK");
+}
+
+{
+  const fs = require("fs");
+  const { buildBandXlsx } = require("../xlsx.js");
+  const bytes = buildBandXlsx({
+    personName: "الحج علي شندي", lang: "ar", logoBytes: fs.readFileSync("logo.png"),
+    printDate: "2026-12-20T12:00:00Z",
+    categories: [{id:"c1",name:"مواد/بناء"},{id:"c2",name:"العهدة"}],
+    transactions: [
+      {id:"x1",tx_type:"cash_in",category_id:null,amount_minor:1000000,description:"=عهدة",notes:"",occurred_at:"2026-12-01T12:00:00",seq:1},
+      {id:"x2",tx_type:"expense",category_id:"c1",amount_minor:250000,description:"أسمنت",notes:"",occurred_at:"2026-12-02T12:00:00",seq:2},
+      {id:"x3",tx_type:"expense",category_id:null,amount_minor:50000,description:"متنوع",notes:"",occurred_at:"2026-12-03T12:00:00",seq:3}
+    ]
+  });
+  const text = Buffer.from(bytes).toString("utf8");
+  assert.strictEqual(bytes[0], 0x50);
+  assert.ok(text.includes('name="ملخص"') && text.includes('name="العهدة"'));
+  assert.ok(text.includes('name="مواد بناء"') && text.includes('name="العهدة 2"') && text.includes('name="بدون بند"'));
+  assert.ok(text.includes("SUM(D5:D5)") && text.includes("SUM(E5:E5)") && text.includes("B4-B5"));
+  assert.ok(text.includes("xl/media/logo.png") && text.includes("بند Band — كشف حساب"));
+  assert.ok(text.includes("&apos;=عهدة"));
+  const enText = Buffer.from(buildBandXlsx({
+    personName:"Ali",lang:"en",categories:[{id:"c1",name:"Materials"}],
+    transactions:[{id:"e1",tx_type:"expense",category_id:"c1",amount_minor:10000,description:"Cement",occurred_at:"2026-12-02",seq:1}]
+  })).toString("utf8");
+  assert.ok(enText.includes('name="Summary"') && enText.includes('name="Advance"') && enText.includes("Band — Account statement"));
+  console.log("XLSX_MULTI_SHEET_OK");
 }

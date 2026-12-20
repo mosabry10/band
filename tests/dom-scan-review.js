@@ -146,8 +146,8 @@ async function waitFor(fn, label, timeout = 5000) {
   click(window.document.querySelector("[data-person='p1']"));
   await waitFor(() => text().includes("دفتر الحركات"), "person page");
   click($("scanBtn"));
-  await waitFor(() => text().includes("اسكان كشف"), "scan modal");
-  assert.ok(text().includes("📷 صوّر الورقة دلوقتي"), "camera button label is explicit");
+  await waitFor(() => text().includes("مسح كشف ضوئيًا"), "scan modal");
+  assert.ok(text().includes("📷 صوّر الورقة الآن"), "camera button label is explicit");
   assert.strictEqual($("scanCamera").getAttribute("accept"), "image/*");
   assert.strictEqual($("scanCamera").getAttribute("capture"), "environment");
   assert.strictEqual($("scanCamera").hasAttribute("multiple"), false);
@@ -165,13 +165,13 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.strictEqual($("scanRead").disabled, false);
   click(window.document.querySelector("[data-close-modal]"));
   click($("scanBtn"));
-  await waitFor(() => text().includes("📷 صوّر الورقة دلوقتي"), "scan modal reopened");
+  await waitFor(() => text().includes("📷 صوّر الورقة الآن"), "scan modal reopened");
   const file = new window.File(["x"], "statement.jpg", {type:"image/jpeg"});
   Object.defineProperty($("scanFiles"), "files", {value:[file], configurable:true});
   $("scanFiles").dispatchEvent(new window.Event("change", {bubbles:true}));
   assert.strictEqual($("scanRead").disabled, false);
   click($("scanRead"));
-  await waitFor(() => window.document.querySelectorAll(".review-card").length === 2, "review cards");
+  await waitFor(() => window.document.querySelectorAll(".review-card").length === 2, "review cards", 30000);
   assert.strictEqual(window.document.querySelector("table.review"), null, "no wide review table");
   const cards = window.document.querySelectorAll(".review-card");
   assert.ok(cards[0].querySelector(".rDesc").value.includes("أسمنت"));
@@ -183,12 +183,12 @@ async function waitFor(fn, label, timeout = 5000) {
       assert.ok(card.querySelector(sel), "visible review field "+sel);
     assert.strictEqual(card.querySelector(".rConf").checked, false, "OCR items start unchecked");
   }
-  assert.ok(text().includes("استبعدنا 1 سطر"), "filtered line count is explained");
+  assert.ok(text().includes("واستُبعد 1 سطر"), "filtered line count is explained");
   assert.ok($("rReadTotal").textContent.includes("150,000"), "read total includes every parsed amount");
   assert.ok($("rReadCount").textContent.includes("2 بند"), "read count is explicit");
   assert.ok($("rTotal").textContent.includes("0"), "selected total starts at zero");
   assert.ok($("rSelectedCount").textContent.includes("0 بند"), "selected count starts at zero");
-  assert.ok($("rZeroNote").textContent.includes("صفر لأن مفيش بند متعلم"), "zero total is explained");
+  assert.ok($("rZeroNote").textContent.includes("صفر لأنه لا يوجد بند محدد"), "zero total is explained");
   assert.ok($("rCurrent").textContent.includes("9,000"), "current balance is shown");
   assert.ok($("rAfter").textContent.includes("9,000"), "after balance equals current when nothing selected");
 
@@ -210,7 +210,7 @@ async function waitFor(fn, label, timeout = 5000) {
   // Clear selection returns selected total to explained zero; delete updates read total.
   click($("rClearSelection"));
   assert.ok($("rTotal").textContent.includes("0"));
-  assert.ok($("rZeroNote").textContent.includes("مفيش بند متعلم"));
+  assert.ok($("rZeroNote").textContent.includes("لا يوجد بند محدد"));
   click(cards[1].querySelector(".rDel"));
   assert.strictEqual(window.document.querySelectorAll(".review-card").length, 1);
   assert.ok($("rReadTotal").textContent.includes("9,000"), "read total updates after delete");

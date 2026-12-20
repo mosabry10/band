@@ -68,33 +68,33 @@ function weekStartSaturday(d=new Date()){const x=new Date(d);x.setHours(0,0,0,0)
 function csvCell(v){let s=String(v??"");if(/^-?\d+(\.\d+)?$/.test(s))return '"'+s+'"';if(/^\s*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
 function validateBackup(data){
   const err=m=>({ok:false,error:m});
-  if(!data||typeof data!=="object"||Array.isArray(data))return err("الملف ده مش نسخة احتياطية صالحة.");
-  if(!data.meta||data.meta.app!=="band"||![1,2,3].includes(data.meta.schemaVersion))return err("الملف ده مش نسخة احتياطية من بند (schema v1/v2/v3).");
+  if(!data||typeof data!=="object"||Array.isArray(data))return err("هذا الملف ليس نسخة احتياطية صالحة.");
+  if(!data.meta||data.meta.app!=="band"||![1,2,3].includes(data.meta.schemaVersion))return err("هذا الملف ليس نسخة احتياطية من بند (schema v1/v2/v3).");
   if(data.meta.schemaVersion>=2&&data.meta.scope!=="user_account")return err("نطاق النسخة غير مدعوم.");
-  for(const k of["persons","categories","transactions","scanDrafts","personShares"])if(data[k]!==undefined&&!Array.isArray(data[k]))return err("قسم "+k+" في النسخة تالف.");
+  for(const k of["persons","categories","transactions","scanDrafts","personShares"])if(data[k]!==undefined&&!Array.isArray(data[k]))return err("القسم "+k+" في النسخة تالف.");
   const persons=data.persons||[],cats=data.categories||[],txs=data.transactions||[],drafts=data.scanDrafts||[],shares=data.personShares||[];
   if(persons.length>5000||cats.length>20000||txs.length>100000||drafts.length>5000||shares.length>20000)return err("النسخة أكبر من الحد الآمن للاستعادة.");
-  const ids=new Set();for(const x of[...persons,...cats,...txs,...drafts,...shares]){if(!x||typeof x!=="object"||!x.id||ids.has(x.id))return err("في معرفات مفقودة أو مكررة في النسخة.");ids.add(x.id);}
+  const ids=new Set();for(const x of[...persons,...cats,...txs,...drafts,...shares]){if(!x||typeof x!=="object"||!x.id||ids.has(x.id))return err("توجد معرفات مفقودة أو مكررة في النسخة.");ids.add(x.id);}
   const pids=new Set(persons.map(x=>x.id)),catBy=new Map(cats.map(x=>[x.id,x])),draftBy=new Map(drafts.map(x=>[x.id,x]));
-  for(const x of persons)if(!String(x.name||"").trim())return err("في شخص من غير اسم في النسخة.");
-  for(const c of cats)if(!pids.has(c.person_id)||!String(c.name||"").trim())return err("في بند مرتبط بشخص غير موجود أو من غير اسم.");
-  for(const d of drafts){if(!pids.has(d.person_id))return err("في مسودة مرتبطة بشخص غير موجود.");
-    if(d.category_id&&(!catBy.has(d.category_id)||catBy.get(d.category_id).person_id!==d.person_id))return err("في مسودة مرتبطة ببند شخص تاني.");
-    if(d.items!==undefined&&!Array.isArray(d.items))return err("بنود مسودة في النسخة تالفة.");}
+  for(const x of persons)if(!String(x.name||"").trim())return err("يوجد شخص بلا اسم في النسخة.");
+  for(const c of cats)if(!pids.has(c.person_id)||!String(c.name||"").trim())return err("يوجد بند مرتبط بشخص غير موجود أو بلا اسم.");
+  for(const d of drafts){if(!pids.has(d.person_id))return err("توجد مسودة مرتبطة بشخص غير موجود.");
+    if(d.category_id&&(!catBy.has(d.category_id)||catBy.get(d.category_id).person_id!==d.person_id))return err("توجد مسودة مرتبطة ببند يخص شخصًا آخر.");
+    if(d.items!==undefined&&!Array.isArray(d.items))return err("بنود إحدى المسودات في النسخة تالفة.");}
   const shareKeys=new Set();
   for(const sh of shares){
     const email=String(sh.viewer_email||"").trim().toLowerCase();
-    if(!pids.has(sh.person_id)||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return err("في دعوة متابعة تالفة في النسخة.");
-    const key=sh.person_id+"|"+email;if(shareKeys.has(key))return err("في دعوة متابعة مكررة في النسخة.");shareKeys.add(key);
+    if(!pids.has(sh.person_id)||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return err("توجد دعوة متابعة تالفة في النسخة.");
+    const key=sh.person_id+"|"+email;if(shareKeys.has(key))return err("توجد دعوة متابعة مكررة في النسخة.");shareKeys.add(key);
   }
-  for(const t of txs){if(!pids.has(t.person_id))return err("في حركة مرتبطة بشخص غير موجود.");
-    if(!["cash_in","expense"].includes(t.tx_type))return err("في نوع حركة غير مدعوم في النسخة.");
-    if(!Number.isSafeInteger(t.amount_minor)||t.amount_minor<=0||t.amount_minor>MAX_MINOR)return err("في مبلغ غير صالح في النسخة.");
-    if(!t.occurred_at||isNaN(Date.parse(t.occurred_at)))return err("في تاريخ حركة غير صالح في النسخة.");
+  for(const t of txs){if(!pids.has(t.person_id))return err("توجد حركة مرتبطة بشخص غير موجود.");
+    if(!["cash_in","expense"].includes(t.tx_type))return err("يوجد نوع حركة غير مدعوم في النسخة.");
+    if(!Number.isSafeInteger(t.amount_minor)||t.amount_minor<=0||t.amount_minor>MAX_MINOR)return err("يوجد مبلغ غير صالح في النسخة.");
+    if(!t.occurred_at||isNaN(Date.parse(t.occurred_at)))return err("يوجد تاريخ حركة غير صالح في النسخة.");
     if(t.tx_type==="cash_in"&&t.category_id)return err("نقدية مستلمة مرتبطة ببند في النسخة.");
-    if(t.category_id&&(!catBy.has(t.category_id)||catBy.get(t.category_id).person_id!==t.person_id))return err("في حركة مرتبطة ببند شخص تاني.");
-    if(t.draft_id&&(!draftBy.has(t.draft_id)||draftBy.get(t.draft_id).person_id!==t.person_id))return err("في حركة مرتبطة بمسودة شخص تاني.");}
-  const c=data.meta.counts;if(c&&(c.persons!==persons.length||c.categories!==cats.length||c.transactions!==txs.length||(c.scanDrafts??drafts.length)!==drafts.length||(c.personShares??shares.length)!==shares.length))return err("عدد السجلات مش مطابق لملخص النسخة.");
+    if(t.category_id&&(!catBy.has(t.category_id)||catBy.get(t.category_id).person_id!==t.person_id))return err("توجد حركة مرتبطة ببند يخص شخصًا آخر.");
+    if(t.draft_id&&(!draftBy.has(t.draft_id)||draftBy.get(t.draft_id).person_id!==t.person_id))return err("توجد حركة مرتبطة بمسودة تخص شخصًا آخر.");}
+  const c=data.meta.counts;if(c&&(c.persons!==persons.length||c.categories!==cats.length||c.transactions!==txs.length||(c.scanDrafts??drafts.length)!==drafts.length||(c.personShares??shares.length)!==shares.length))return err("عدد السجلات لا يطابق ملخص النسخة.");
   return {ok:true,persons,categories:cats,transactions:txs,scanDrafts:drafts,personShares:shares};
 }
 function withTimeout(promise,ms,message){
@@ -161,16 +161,16 @@ function popNavHistory(history,current,isValid){
   return{history:out,target:null};
 }
 function unpackCoreData(core){
-  if(Array.isArray(core))return{p:core[0],c:core[1],t:core[2],sh:core[3]};
-  return{p:core&&core.p,c:core&&core.c,t:core&&core.t,sh:core&&core.sh};
+  if(Array.isArray(core))return{p:core[0],c:core[1],t:core[2],sh:core[3],links:core[4]};
+  return{p:core&&core.p,c:core&&core.c,t:core&&core.t,sh:core&&core.sh,links:core&&core.links};
 }
 function minorToMajor(m){return (Number(m||0)/100);}
-function formatMoney(minor,numerals){
+function formatMoney(minor,numerals,lang){
   const n=BigInt(Math.trunc(Number(minor||0))),neg=n<0n,a=neg?-n:n;
   let whole=(a/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,",");
   let s=(neg?"-":"")+whole+"."+String(a%100n).padStart(2,"0");
   if(numerals==="arab")s=s.replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]).replace(/,/g,"٬").replace(/\./g,"٫");
-  return s+" ج.م";
+  return s+(lang==="en"?" EGP":" ج.م");
 }
 function computeTotals(txs){
   let received=0n,expenses=0n;
@@ -276,11 +276,11 @@ function parseOcrText(text,lineConfidences,meta){
     else if(nums.length===1){chosen=nums[0];confidence=date?0.85:0.75;}
     else{
       const sorted=[...nums].sort((a,b)=>b.minor-a.minor);
-      chosen=sorted[0];confidence=0.45;warning="في أكتر من رقم في السطر؛ اخترنا الأكبر كاحتمال، راجع المبلغ.";
-      if(sorted[1]&&sorted[0].minor===sorted[1].minor)warning="في رقمين متساويين في السطر؛ راجع المبلغ والتاريخ.";
+      chosen=sorted[0];confidence=0.45;warning="يوجد أكثر من رقم في السطر؛ اخترنا الأكبر احتمالًا، فراجع المبلغ.";
+      if(sorted[1]&&sorted[0].minor===sorted[1].minor)warning="يوجد رقمان متساويان في السطر؛ فراجع المبلغ والتاريخ.";
     }
     const suspicious=chosen.minor>MAX_OCR_MINOR;
-    if(suspicious){confidence=Math.min(confidence,0.3);warning=(warning?warning+" ":"")+"المبلغ كبير جدًا ومشكوك فيه؛ راجعه قبل التعليم عليه.";}
+    if(suspicious){confidence=Math.min(confidence,0.3);warning=(warning?warning+" ":"")+"المبلغ كبير جدًا ومشكوك في صحته؛ فراجعه قبل تحديده.";}
     let desc=cleanOcrDescription(norm.replace(chosen.raw,"").replace(dm?dm[0]:"","")
       .replace(/دائن|مدين|داخل|مصروف|مبلغ|قيمة|إجمالي|credit|debit|amount|total/gi,"")
       .replace(/[\d.,٬٫:：\-–—|/\\]+$/,""));
@@ -291,11 +291,11 @@ function parseOcrText(text,lineConfidences,meta){
     if(quality<0.35){
       desc=isCash?"نقدية مستلمة من كشف ممسوح — راجع الوصف":"بند من كشف ممسوح — راجع الوصف";
       confidence=Math.min(confidence,0.38);
-      warning=(warning?warning+" ":"")+"الوصف ما اتقراش بوضوح؛ اكتبه بنفسك قبل التعليم على البند.";
+      warning=(warning?warning+" ":"")+"لم يُقرأ الوصف بوضوح؛ فاكتبه بنفسك قبل تحديد البند.";
     }
     if(ocrConfidence!==null){
       confidence=Math.min(confidence,0.25+0.75*(ocrConfidence/100));
-      if(ocrConfidence<55)warning=(warning?warning+" ":"")+"ثقة قراءة السطر ضعيفة؛ راجع الوصف والمبلغ والتاريخ.";
+      if(ocrConfidence<55)warning=(warning?warning+" ":"")+"ثقة قراءة السطر ضعيفة؛ فراجع الوصف والمبلغ والتاريخ.";
     }
     if(!desc)desc=isCash?"نقدية مستلمة من كشف ممسوح":"بند من كشف ممسوح";
     items.push({description:desc,amountMinor:chosen.minor,confirmed:false,date:date||undefined,
@@ -427,17 +427,18 @@ function buildBulkExpenseRows({personId,categoryId,date,description,items}={}){
     source:"manual"
   }));
 }
-function buildCsvRows(txs,categoryName,formatDate,openingMinor){
+function buildCsvRows(txs,categoryName,formatDate,openingMinor,lang){
+  const L=lang==="en"?{date:"Date",type:"Type",cat:"Category",desc:"Description",note:"Note",amount:"Amount",balance:"Balance after transaction",cash:"Cash received",expense:"Expense",total:"Total",received:"Received",expenses:"Expenses",net:"Net for period"}:{date:"التاريخ",type:"النوع",cat:"البند",desc:"الوصف",note:"ملاحظة",amount:"المبلغ",balance:"الرصيد بعد الحركة",cash:"نقدية مستلمة",expense:"مصروف",total:"الإجمالي",received:"المستلم",expenses:"مصروفات",net:"صافي الفترة"};
   const rows=withRunningBalance(txs,openingMinor),bal=new Map(rows.map(t=>[t.id,t._balance]));
   const sorted=[...txs].sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0));
   const tot=computeTotals(txs);
-  const lines=[["التاريخ","النوع","البند","الوصف","ملاحظة","المبلغ","الرصيد بعدها"].map(csvCell).join(",")];
-  for(const t of sorted)lines.push([formatDate(t.occurred_at),t.tx_type==="cash_in"?"نقدية مستلمة":"مصروف",
+  const lines=[[L.date,L.type,L.cat,L.desc,L.note,L.amount,L.balance].map(csvCell).join(",")];
+  for(const t of sorted)lines.push([formatDate(t.occurred_at),t.tx_type==="cash_in"?L.cash:L.expense,
     t.category_id?categoryName(t.category_id):"",t.description||"",t.notes||"",
     ((t.tx_type==="cash_in"?1:-1)*minorToMajor(t.amount_minor)).toFixed(2),minorToMajor(bal.get(t.id)).toFixed(2)].map(csvCell).join(","));
-  lines.push(["الإجمالي","","","داخل","",""+minorToMajor(tot.received).toFixed(2),""].map(csvCell).join(","));
-  lines.push(["الإجمالي","","","مصروفات","",""+(-minorToMajor(tot.expenses)).toFixed(2),""].map(csvCell).join(","));
-  lines.push(["الإجمالي","","","صافي الفترة","",""+minorToMajor(tot.balance).toFixed(2),minorToMajor((openingMinor||0)+tot.balance).toFixed(2)].map(csvCell).join(","));
+  lines.push([L.total,"","",L.received,"",""+minorToMajor(tot.received).toFixed(2),""].map(csvCell).join(","));
+  lines.push([L.total,"","",L.expenses,"",""+(-minorToMajor(tot.expenses)).toFixed(2),""].map(csvCell).join(","));
+  lines.push([L.total,"","",L.net,"",""+minorToMajor(tot.balance).toFixed(2),minorToMajor((openingMinor||0)+tot.balance).toFixed(2)].map(csvCell).join(","));
   return lines;
 }
 
@@ -473,32 +474,51 @@ function inviteLinkFor(baseUrl,email,accountName){
 }
 function parseInviteParams(search){
   const q=new URLSearchParams(String(search||""));
+  if(q.get("invite")==="link"){
+    const token=String(q.get("token")||"");
+    return /^[A-Za-z0-9_-]{43}$/.test(token)?{type:"link",token}:null;
+  }
   if(q.get("invite")!=="1")return null;
   const email=normalizeInviteEmail(q.get("email"));
   if(!isValidInviteEmail(email))return null;
-  return{email,account:String(q.get("account")||"").slice(0,80)};
+  return{type:"email",email,account:String(q.get("account")||"").slice(0,80)};
+}
+function inviteTokenLinkFor(baseUrl,token){
+  const url=new URL(baseUrl);
+  url.search="";url.hash="";
+  url.searchParams.set("invite","link");
+  url.searchParams.set("token",String(token||""));
+  return url.toString();
+}
+function inviteLinkMessage(accountName,link){
+  if(typeof window!=="undefined"&&window.BandI18n&&window.BandI18n.lang==="en")
+    return `Invitation to view account ${accountName} on Band\nOpen the link and register with your personal email, or log in if you already have an account. After confirming your email, you will be able to view this account only, and new activity will appear for you.\n${link}`;
+  return `دعوة لمتابعة حساب ${accountName} على بند Band\nافتح الرابط وسجّل ببريدك الإلكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب. بعد تأكيد البريد ستتمكن من متابعة هذا الحساب فقط، وسيظهر لديك كل جديد.\n${link}`;
 }
 function inviteMessage(accountName,email,link){
-  return `دعوة لمتابعة حساب ${accountName} على بند Band\nافتح الرابط وسجّل بإيميلك الشخصي ده: ${email}\nده إيميلك انت، مش إيميل صاحب الحساب. بعد تأكيد الإيميل هتشوف الحساب ده بس للمتابعة، وكل جديد هيظهر عندك.\n${link}`;
+  if(typeof window!=="undefined"&&window.BandI18n&&window.BandI18n.lang==="en")
+    return `Invitation to view account ${accountName} on Band\nOpen the link and register with your personal email: ${email}\nThis is your email, not the account owner's email. After confirming your email, you will be able to view this account only, and new activity will appear for you.\n${link}`;
+  return `دعوة لمتابعة حساب ${accountName} على بند Band\nافتح الرابط وسجّل ببريدك الإلكتروني الشخصي: ${email}\nهذا بريدك أنت، وليس بريد صاحب الحساب. بعد تأكيد البريد ستتمكن من متابعة هذا الحساب فقط، وسيظهر لديك كل جديد.\n${link}`;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage};}
 
 if(typeof document!=="undefined"){
-if(!window.supabase){document.getElementById("loading").textContent="تعذر تحميل مكتبة الاتصال؛ حدّث الصفحة وحاول تاني.";throw new Error("supabase-js missing");}
+if(!window.supabase){document.getElementById("loading").textContent="تعذر تحميل مكتبة الاتصال؛ حدّث الصفحة وحاول مرة أخرى.";throw new Error("supabase-js missing");}
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const state={user:null,persons:[],categories:[],transactions:[],shares:[],shareReady:true,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
-  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastRefreshAt:null,refreshInFlight:false};
+const state={user:null,persons:[],categories:[],transactions:[],shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
+  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",lastRefreshAt:null,refreshInFlight:false};
 
-function toast(msg){const t=$("toast");t.textContent=msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3500);}
-function fmt(m){return formatMoney(m,state.settings.numerals);}
-function fmtDate(iso){const d=new Date(iso);return d.toLocaleDateString(state.settings.numerals==="arab"?"ar-EG":"en-GB",{year:"numeric",month:"2-digit",day:"2-digit"});}
+function toast(msg){const t=$("toast");t.textContent=window.BandI18n?window.BandI18n.translateString(msg):msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3500);}
+function fmt(m){return formatMoney(m,state.settings.numerals,window.BandI18n&&window.BandI18n.lang);}
+function fmtDate(iso){const d=new Date(iso);const en=window.BandI18n&&window.BandI18n.lang==="en";return d.toLocaleDateString(en?"en-GB":state.settings.numerals==="arab"?"ar-EG":"en-GB",{year:"numeric",month:"2-digit",day:"2-digit"});}
 function todayInput(d=new Date()){return localDateInput(d);}
 function applyTheme(){const th=state.settings.theme==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):state.settings.theme;
   document.documentElement.dataset.theme=th;$("themeBtn").textContent=th==="dark"?"☀️":"🌙";
   $("numeralsBtn").textContent=state.settings.numerals==="arab"?"123":"١٢٣";}
 applyTheme();
+const nativeConfirm=window.confirm.bind(window);window.confirm=msg=>nativeConfirm(window.BandI18n?window.BandI18n.translateString(msg):msg);
 document.addEventListener("submit",e=>{const f=e.target;if(f.dataset.busy){e.preventDefault();e.stopImmediatePropagation();return;}
   f.dataset.busy="1";f.querySelectorAll("button[type=submit]").forEach(b=>b.disabled=true);
   setTimeout(()=>{delete f.dataset.busy;f.querySelectorAll("button[type=submit]").forEach(b=>b.disabled=false);},15000);},true);
@@ -512,15 +532,23 @@ function setAuthTab(tab){
   document.querySelectorAll("[data-auth-tab]").forEach(x=>x.classList.toggle("active",x.dataset.authTab===tab));
   $("passwordLabel").style.display=tab==="reset"?"none":"block";
   $("authPassword").required=tab!=="reset";
-  $("authSubmit").textContent=tab==="login"?"دخول":tab==="signup"?"إنشاء الحساب":"ابعت رابط الاستعادة";
+  $("authSubmit").textContent=tab==="login"?"تسجيل الدخول":tab==="signup"?"إنشاء الحساب":"إرسال رابط الاستعادة";
 }
 function applyInviteLanding(){
   const invite=state.pendingInvite;if(!invite)return;
+  if(invite.type==="link"){
+    try{localStorage.setItem("band-pending-invite-token",invite.token);}catch(e){}
+    setAuthTab("signup");
+    let banner=$("inviteBanner");
+    if(!banner){banner=document.createElement("div");banner.id="inviteBanner";banner.className="card shared-note";$("authForm").before(banner);}
+    banner.innerHTML=`👁 دعوة لمتابعة حساب<br>سجّل ببريدك الإلكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب. بعد تأكيد البريد ستتمكن من متابعة الحساب المشترك فقط.`;
+    return;
+  }
   $("authEmail").value=invite.email;
   setAuthTab("signup");
   let banner=$("inviteBanner");
   if(!banner){banner=document.createElement("div");banner.id="inviteBanner";banner.className="card shared-note";$("authForm").before(banner);}
-  banner.innerHTML=`👁 دعوة لمتابعة حساب <b>${esc(invite.account||"مشترك")}</b><br>سجّل بإيميلك الشخصي ده: <b dir="ltr">${esc(invite.email)}</b><br>ده إيميلك انت، مش إيميل صاحب الحساب. لو عندك حساب أصلًا، دوس «تسجيل الدخول» وادخل بنفس إيميلك.`;
+  banner.innerHTML=`👁 دعوة لمتابعة حساب <b>${esc(invite.account||"مشترك")}</b><br>سجّل ببريدك الإلكتروني الشخصي: <b dir="ltr">${esc(invite.email)}</b><br>هذا بريدك أنت، وليس بريد صاحب الحساب. إذا كان لديك حساب، فاضغط «تسجيل الدخول» وادخل ببريدك نفسه.`;
 }
 applyInviteLanding();
 function resetNavigation(){
@@ -528,7 +556,7 @@ function resetNavigation(){
   state.view={name:"home"};state.navStack=nav.stack;state.navIndex=nav.index;
 }
 function clearAccountState(){
-  state.persons=[];state.categories=[];state.transactions=[];state.shares=[];state.lastInvite=null;
+  state.persons=[];state.categories=[];state.transactions=[];state.shares=[];state.inviteLinks=[];state.lastInvite=null;state.lastInviteLink=null;
   resetNavigation();
   state.filter={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};state.ledgerLimit=20;
   $("content").innerHTML="";$("crumbs").innerHTML="";$("printArea").innerHTML="";closeModal();
@@ -542,22 +570,22 @@ function beginFreshLogin(user){
 }
 $("authForm").onsubmit=async e=>{e.preventDefault();
   const email=$("authEmail").value.trim(),password=$("authPassword").value,msg=$("authMsg");
-  if(state.authTab!=="reset"&&password.length<8){msg.textContent="كلمة السر لازم تكون ٨ رموز على الأقل؛ أرقام بس تنفع، أو حروف أو رموز أو خليط.";return;}
-  msg.className="msg";msg.textContent="جاري التنفيذ…";
+  if(state.authTab!=="reset"&&password.length<8){msg.textContent="يجب أن تكون كلمة المرور ٨ رموز على الأقل؛ ويمكن أن تتكون من أرقام فقط أو حروف أو رموز أو مزيج منها.";return;}
+  msg.className="msg";msg.textContent="جارٍ التنفيذ…";
   try{
     if(state.authTab==="signup"){
-      const{data,error}=await withTimeout(sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split("#")[0]}}),20000,"انتهت مهلة إنشاء الحساب؛ راجع النت وحاول تاني.");
+      const{data,error}=await withTimeout(sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split("#")[0]}}),20000,"انتهت مهلة إنشاء الحساب؛ تحقق من الاتصال وحاول مرة أخرى.");
       if(error)throw error;
-      if(data.session){msg.textContent="تم إنشاء الحساب. جاري تحميل بياناتك…";await beginFreshLogin(data.session.user);msg.textContent="";}
-      else{msg.className="msg ok";msg.textContent="تم إنشاء الحساب. افتح إيميلك ودوس رابط التأكيد، وبعدين سجّل دخولك من هنا.";}
+      if(data.session){msg.textContent="تم إنشاء الحساب. جارٍ تحميل بياناتك…";await beginFreshLogin(data.session.user);msg.textContent="";}
+      else{msg.className="msg ok";msg.textContent="تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك من هنا.";}
     }else if(state.authTab==="reset"){
       const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split("#")[0]});
       if(error)throw error;
-      msg.className="msg ok";msg.textContent="لو الإيميل مسجل، هيوصلك رابط لاستعادة كلمة السر. افتحه واكتب كلمة سر جديدة.";
+      msg.className="msg ok";msg.textContent="إذا كان البريد مسجلًا، فسيصلك رابط لاستعادة كلمة المرور. افتحه واكتب كلمة مرور جديدة.";
     }else{
-      const{data,error}=await withTimeout(sb.auth.signInWithPassword({email,password}),20000,"انتهت مهلة تسجيل الدخول؛ راجع النت وحاول تاني.");
+      const{data,error}=await withTimeout(sb.auth.signInWithPassword({email,password}),20000,"انتهت مهلة تسجيل الدخول؛ تحقق من الاتصال وحاول مرة أخرى.");
       if(error)throw error;
-      msg.textContent="تم الدخول. جاري تحميل بياناتك…";
+      msg.textContent="تم تسجيل الدخول. جارٍ تحميل بياناتك…";
       await beginFreshLogin(data&&data.user);
       msg.textContent="";
     }
@@ -565,18 +593,18 @@ $("authForm").onsubmit=async e=>{e.preventDefault();
 };
 function authErrorAr(err){
   const m=String(err&&err.message||err);
-  if(/invalid login credentials/i.test(m))return "الإيميل أو كلمة السر غير صحيحة، أو لسه ما أكدتش إيميلك من رابط التأكيد.";
-  if(/email not confirmed/i.test(m))return "لسه ما أكدتش إيميلك. افتح رابط التأكيد اللي وصلك في الإيميل الأول.";
-  if(/already registered/i.test(m))return "الإيميل ده مسجل قبل كده. سجّل دخولك أو استعيد كلمة السر.";
-  if(/password/i.test(m)&&/least|short|weak/i.test(m)){const n=(m.match(/\d+/)||[])[0];return "كلمة السر قصيرة؛ خليها "+(n||"٨")+" رموز على الأقل. تقدر تكتب اللي انت عاوزه: أرقام أو حروف عربي أو إنجليزي أو رموز أو خليط منهم، من غير أي شروط تانية.";}
-  if(/rate|too many/i.test(m))return "محاولات كتير في وقت قصير؛ استنى شوية وحاول تاني.";
-  if(/failed to fetch|network/i.test(m))return "مش قادر أوصل للخادم؛ راجع اتصال النت وحاول تاني.";
-  return "حصلت مشكلة: "+m;
+  if(/invalid login credentials/i.test(m))return "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد من رابط التأكيد.";
+  if(/email not confirmed/i.test(m))return "لم تؤكد بريدك الإلكتروني بعد. افتح رابط التأكيد الذي وصلك في البريد أولًا.";
+  if(/already registered/i.test(m))return "هذا البريد مسجل من قبل. سجّل دخولك أو استعد كلمة المرور.";
+  if(/password/i.test(m)&&/least|short|weak/i.test(m)){const n=(m.match(/\d+/)||[])[0];return "كلمة المرور قصيرة؛ اجعلها "+(n||"٨")+" رموز على الأقل. يمكنك كتابة ما تريد: أرقامًا أو حروفًا عربية أو إنجليزية أو رموزًا أو مزيجًا منها، دون أي شروط أخرى.";}
+  if(/rate|too many/i.test(m))return "محاولات كثيرة في وقت قصير؛ انتظر قليلًا وحاول مرة أخرى.";
+  if(/failed to fetch|network/i.test(m))return "تعذر الوصول إلى الخادم؛ تحقق من اتصال الإنترنت وحاول مرة أخرى.";
+  return "حدثت مشكلة: "+m;
 }
-$("recoveryForm").onsubmit=async e=>{e.preventDefault();if($("newPassword").value.length<8){$("recoveryMsg").textContent="كلمة السر لازم تكون ٨ رموز على الأقل؛ أرقام بس تنفع.";return;}
+$("recoveryForm").onsubmit=async e=>{e.preventDefault();if($("newPassword").value.length<8){$("recoveryMsg").textContent="يجب أن تكون كلمة المرور ٨ رموز على الأقل؛ ويمكن أن تتكون من أرقام فقط.";return;}
   const{error}=await sb.auth.updateUser({password:$("newPassword").value});
   if(error){$("recoveryMsg").textContent=authErrorAr(error);return;}
-  toast("تم حفظ كلمة السر الجديدة");await boot();};
+  toast("تم حفظ كلمة المرور الجديدة");await boot();};
 $("logoutBtn").onclick=async()=>{
   state.authGeneration++;state.loadToken++;
   state.user=null;state.sessionUserId=null;
@@ -585,12 +613,13 @@ $("logoutBtn").onclick=async()=>{
   await sb.auth.signOut();
   if(!state.sessionUserId)show("authView");
 };
+$("langBtn").onclick=()=>{const next=window.BandI18n.lang==="en"?"ar":"en";window.BandI18n.setLang(next);setAuthTab(state.authTab);applyInviteLanding();if(state.user)render();};
 $("themeBtn").onclick=async()=>{state.settings.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme();await saveSettings();};
 $("numeralsBtn").onclick=async()=>{state.settings.numerals=state.settings.numerals==="arab"?"latn":"arab";applyTheme();await saveSettings();if(state.user)render();};
 async function saveSettings(){try{localStorage.setItem("band-theme",state.settings.theme);}catch(e){}
   if(!state.user)return;
   const{error}=await sb.from("user_settings").upsert({owner_user_id:state.user.id,numerals:state.settings.numerals,theme:state.settings.theme,currency:"EGP",decimals:2});
-  if(error)toast("ما اتحفظتش الإعدادات على الحساب: "+error.message);}
+  if(error)toast("لم تُحفظ الإعدادات في الحساب: "+error.message);}
 
 let loadingForUser=null,loadingPromise=null,loadingGeneration=null;
 function startLoad(user){
@@ -636,9 +665,9 @@ async function fetchAllPaged(makeQuery){
       let query=makeQuery().range(from,from+pageSize-1);
       if(controller&&query.abortSignal)query=query.abortSignal(controller.signal);
       const timer=controller?setTimeout(()=>controller.abort(),12000):null;
-      try{({data,error}=await withTimeout(query,15000,"انتهت مهلة تحميل البيانات؛ راجع النت وحاول تاني."));}
+      try{({data,error}=await withTimeout(query,15000,"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى."));}
       finally{if(timer)clearTimeout(timer);}
-    }catch(e){return{data:null,error:{message:e&&e.name==="AbortError"?"انتهت مهلة تحميل البيانات؛ راجع النت وحاول تاني.":String(e&&e.message||e)}};}
+    }catch(e){return{data:null,error:{message:e&&e.name==="AbortError"?"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى.":String(e&&e.message||e)}};}
     if(error)return{data:null,error};
     all=all.concat(data||[]);
     if(!data||data.length<pageSize)break;
@@ -656,45 +685,76 @@ async function fetchPersons(userId){
   if(shared.error)return shared;
   return{data:[...own.data,...shared.data.map(x=>({...x,note:""}))],error:null};
 }
+async function rpcWithTimeout(name,args,timeout=8000){
+  const controller=typeof AbortController!=="undefined"?new AbortController():null;
+  let query=args?sb.rpc(name,args):sb.rpc(name);
+  if(controller&&query.abortSignal)query=query.abortSignal(controller.signal);
+  const timer=controller?setTimeout(()=>controller.abort(),Math.max(1000,timeout-2000)):null;
+  try{return await withTimeout(query,timeout,"انتهت مهلة ربط دعوات المتابعة");}
+  finally{if(timer)clearTimeout(timer);}
+}
 async function fetchCoreData(user){
   const userId=user&&user.id;
-  if(!userId)throw new Error("الجلسة غير متاحة لتحميل البيانات؛ سجل دخولك وحاول تاني.");
-  const claimPromise=(async()=>{
+  if(!userId)throw new Error("الجلسة غير متاحة لتحميل البيانات؛ سجّل دخولك وحاول مرة أخرى.");
+  try{
+    const claim=await rpcWithTimeout("claim_person_shares");
+    state.shareReady=!claim.error;
+  }catch(e){state.shareReady=false;}
+  let pendingToken=state.pendingInvite&&state.pendingInvite.type==="link"?state.pendingInvite.token:"";
+  if(!pendingToken){try{pendingToken=localStorage.getItem("band-pending-invite-token")||"";}catch(e){}}
+  if(/^[A-Za-z0-9_-]{43}$/.test(pendingToken)){
     try{
-      const controller=typeof AbortController!=="undefined"?new AbortController():null;
-      let query=sb.rpc("claim_person_shares");
-      if(controller&&query.abortSignal)query=query.abortSignal(controller.signal);
-      const timer=controller?setTimeout(()=>controller.abort(),6000):null;
-      try{const claim=await withTimeout(query,8000,"انتهت مهلة ربط دعوات المتابعة");state.shareReady=!claim.error;}
-      finally{if(timer)clearTimeout(timer);}
-    }catch(e){state.shareReady=false;}
-  })();
-  const[c,t]=await Promise.all([
-    fetchAllPaged(()=>sb.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at")),
-    fetchAllPaged(()=>sb.from("transactions").select("id,owner_user_id,person_id,category_id,draft_id,tx_type,amount_minor,description,notes,occurred_at,seq,source").order("occurred_at").order("seq"))]);
-  await claimPromise;
-  const[p,sh]=await Promise.all([
+      const claimed=await rpcWithTimeout("claim_person_invite_link",{p_token:pendingToken});
+      if(claimed.error)throw claimed.error;
+      const row=Array.isArray(claimed.data)?claimed.data[0]:claimed.data;
+      state.claimedInvitePersonId=row&&row.person_id||null;
+      state.inviteClaimError="";
+      state.inviteLinkReady=true;
+      try{localStorage.removeItem("band-pending-invite-token");}catch(e){}
+    }catch(e){
+      const message=String(e&&e.message||e);
+      if(/claim_person_invite_link|person_invite_links|schema cache|does not exist|not found/i.test(message)){
+        state.inviteLinkReady=false;
+        state.inviteClaimError="رابط الدعوة غير مفعّل بعد في قاعدة البيانات؛ شغّل ملف band-invite-links.sql مرة واحدة ثم افتح الرابط مرة أخرى.";
+      }else if(/EMAIL_NOT_CONFIRMED|email.*confirm/i.test(message)){
+        state.inviteClaimError="أكّد بريدك الإلكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.";
+      }else{
+        state.inviteClaimError=/INVITE_EXPIRED/.test(message)?"انتهت صلاحية رابط الدعوة؛ اطلب رابطًا جديدًا.":
+          /INVITE_REVOKED/.test(message)?"أُلغي رابط الدعوة؛ اطلب رابطًا جديدًا.":
+          /INVITE_USED/.test(message)?"استُخدم رابط الدعوة بالفعل؛ اطلب رابطًا جديدًا.":
+          /SELF_SHARE/.test(message)?"هذا رابط دعوة أنشأته أنت؛ أرسله إلى المتابع ليفتحه من حسابه.":
+          "رابط الدعوة غير صالح؛ اطلب رابطًا جديدًا.";
+        try{localStorage.removeItem("band-pending-invite-token");}catch(_){}
+      }
+    }
+  }
+  const[p,c,t,sh,links]=await Promise.all([
     fetchPersons(userId),
-    state.shareReady?fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at")):Promise.resolve({data:[],error:null})]);
-  return{p,c,t,sh};
+    fetchAllPaged(()=>sb.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at")),
+    fetchAllPaged(()=>sb.from("transactions").select("id,owner_user_id,person_id,category_id,draft_id,tx_type,amount_minor,description,notes,occurred_at,seq,source").order("occurred_at").order("seq")),
+    state.shareReady?fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at")):Promise.resolve({data:[],error:null}),
+    fetchAllPaged(()=>sb.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at"))]);
+  if(links.error)state.inviteLinkReady=false;else state.inviteLinkReady=true;
+  return{p,c,t,sh,links};
 }
 async function loadAll(user,generation=state.authGeneration){
   state.user=user;state.sessionUserId=user.id;resetNavigation();show("mainView");crumbs();
   const token=++state.loadToken;$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
   try{
     const settingsPromise=withTimeout(sb.from("user_settings").select("numerals,theme").eq("owner_user_id",user.id).maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات").catch(()=>({data:null}));
-    const{p,c,t,sh}=unpackCoreData(await fetchCoreData(user));
+    const{p,c,t,sh,links}=unpackCoreData(await fetchCoreData(user));
     const s=await settingsPromise;
     if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return false;
     for(const r of[p,c,t]) if(r.error)throw new Error(r.error.message);
     state.persons=p.data;state.categories=c.data;state.transactions=t.data;
     state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
+    state.inviteLinks=links&&!links.error?(links.data||[]):[];
     if(s.data){state.settings={numerals:s.data.numerals,theme:s.data.theme};applyTheme();try{localStorage.setItem("band-theme",state.settings.theme);}catch(e){}}
     resetNavigation();state.lastRefreshAt=new Date();render();handleInviteAfterLoad();return true;
   }catch(e){
     if(token!==state.loadToken||generation!==state.authGeneration)return false;
     resetNavigation();crumbs();
-    $("content").innerHTML="<div class='card center'><p class='msg'>مش قادر أحمل بياناتك دلوقتي: "+esc(e&&e.message||e)+"</p><button class='primary' id='retryLoadBtn' type='button'>حاول تاني</button></div>";
+    $("content").innerHTML="<div class='card center'><p class='msg'>تعذر تحميل بياناتك الآن: "+esc(e&&e.message||e)+"</p><button class='primary' id='retryLoadBtn' type='button'>حاول مرة أخرى</button></div>";
     const b=$("retryLoadBtn");if(b)b.onclick=()=>startLoad(user);
     return false;
   }
@@ -703,19 +763,30 @@ function handleInviteAfterLoad(){
   const invite=state.pendingInvite;
   if(!invite||state.inviteHandled||!state.user)return;
   state.inviteHandled=true;
+  if(invite.type==="link"){
+    if(state.inviteClaimError){toast(state.inviteClaimError);return;}
+    const target=sharedPersons().find(p=>p.id===state.claimedInvitePersonId)||(sharedPersons().length===1?sharedPersons()[0]:null);
+    if(target){
+      try{history.replaceState(null,"",location.pathname);}catch(e){}
+      state.pendingInvite=null;
+      navigate({name:"person",personId:target.id});
+      toast("هذه صفحة المتابعة الخاصة بك؛ ستتمكن من رؤية هذا الحساب فقط، وسيظهر هنا كل جديد.");
+    }else toast("لم تظهر الدعوة بعد؛ تأكد من تأكيد بريدك الشخصي واضغط «تحديث».");
+    return;
+  }
   const mine=normalizeInviteEmail(state.user.email);
-  if(mine!==invite.email){toast("الدعوة دي لإيميل المتابع الشخصي؛ سجّل خروج وادخل بنفس إيميل الدعوة.");return;}
+  if(mine!==invite.email){toast("هذه الدعوة مخصصة لبريد المتابع الشخصي؛ سجّل الخروج وادخل ببريد الدعوة نفسه.");return;}
   const shared=sharedPersons();
   const target=shared.find(p=>invite.account&&p.name===invite.account)||(shared.length===1?shared[0]:null);
   if(target){
     try{history.replaceState(null,"",location.pathname);}catch(e){}
     state.pendingInvite=null;
     navigate({name:"person",personId:target.id});
-    toast("دي صفحة المتابعة بتاعتك؛ هتشوف الحساب ده بس وكل جديد هيظهر هنا.");
+    toast("هذه صفحة المتابعة الخاصة بك؛ ستتمكن من رؤية هذا الحساب فقط، وسيظهر هنا كل جديد.");
   }else if(shared.length){
-    toast("الدعوة اتفعّلت؛ اختار الحساب من «حسابات بتابعها».");
+    toast("تم تفعيل الدعوة؛ اختر الحساب من «حسابات أتابعها».");
   }else{
-    toast("لسه الدعوة ما ظهرتش؛ تأكد إنك أكدت إيميلك الشخصي ودوس تحديث.");
+    toast("لم تظهر الدعوة بعد؛ تأكد من تأكيد بريدك الشخصي واضغط «تحديث».");
   }
 }
 function sharedRefreshDue(){
@@ -788,10 +859,10 @@ function crumbs(){
   const v=state.view;
   pruneNavHistory();
   const showBack=v.name!=="home"&&canGoBack(currentNav(),isValidView);
-  let h=`${showBack?`<button type="button" id="backBtn" class="back-btn" aria-label="رجوع للصفحة السابقة" title="رجوع للصفحة السابقة داخل بند"><span aria-hidden="true">→</span> رجوع</button>`:""}<span class="crumbs-path"><button data-nav="home">الرئيسية</button>`;
+  let h=`${showBack?`<button type="button" id="backBtn" class="back-btn" aria-label="رجوع للصفحة السابقة" title="رجوع للصفحة السابقة المستلم بند"><span aria-hidden="true">→</span> رجوع</button>`:""}<span class="crumbs-path"><button data-nav="home">الرئيسية</button>`;
   if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="person">${esc(p?p.name:"")}</button>${isSharedPerson(p)?` <span class="badge-view">👁 متابعة فقط</span>`:""}`;}
   if(v.name==="category"&&v.categoryId){const c=catById(v.categoryId);h+=` ← ${esc(c?c.name:"")}`;}
-  if(v.name==="reports")h+=` ← التقارير والنسخ الاحتياطي`;
+  if(v.name==="reports")h+=` ← التقارير والنسخة الاحتياطية`;
   h+=`</span>`;
   $("crumbs").innerHTML=h;
   const back=$("backBtn");if(back)back.onclick=()=>goBack();
@@ -820,8 +891,8 @@ function personCard(p,shared){
     <div class="row spread"><strong>${esc(p.name)}</strong>
       ${shared?`<span class="badge-view">👁 متابعة فقط</span>`:""}
       <span class="num ${t.balance<0?"expense":"income"}"><b>${t.balance<0?"عجز ":""}${fmt(Math.abs(t.balance))}</b></span></div>
-    <p class="muted small">داخل <span class="num">${fmt(t.received)}</span> · مصروفات <span class="num">${fmt(t.expenses)}</span><br>
-    ${personCats(p.id).length} بند · ${personTxs(p.id).length} حركة${shared?"<br>تقدر تشوف كل حاجة لحظة بلحظة، من غير ما تعدّل أي حاجة.":""}</p>
+    <p class="muted small">المستلم <span class="num">${fmt(t.received)}</span> · مصروفات <span class="num">${fmt(t.expenses)}</span><br>
+    ${personCats(p.id).length} بند · ${personTxs(p.id).length} حركة</p>
     <span class="open-person-hint">اضغط لفتح الحساب ←</span></button>`;
 }
 function dashboardActivityHtml(){
@@ -830,17 +901,17 @@ function dashboardActivityHtml(){
   const months=[];const now=new Date();
   for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);
     const inM=txs.filter(t=>{const x=new Date(t.occurred_at);return x.getFullYear()===d.getFullYear()&&x.getMonth()===d.getMonth();});
-    months.push({label:d.toLocaleDateString("ar-EG",{month:"short"}),
+    months.push({label:d.toLocaleDateString(window.BandI18n&&window.BandI18n.lang==="en"?"en-GB":"ar-EG",{month:"short"}),
       inc:inM.filter(t=>t.tx_type==="cash_in").reduce((a,t)=>a+Number(t.amount_minor),0),
       out:inM.filter(t=>t.tx_type==="expense").reduce((a,t)=>a+Number(t.amount_minor),0)});}
   const max=Math.max(1,...months.flatMap(m=>[m.inc,m.out]));
   return `<div class="grid" style="margin-top:14px">
-    <div class="card"><h3>نشاط آخر ٦ شهور</h3><div class="chart" role="img" aria-label="رسم الداخل والمصروفات آخر ستة شهور">
+    <div class="card"><h3>نشاط الأشهر الستة الأخيرة</h3><div class="chart" role="img" aria-label="مخطط المستلم والمصروفات في الأشهر الستة الأخيرة">
       ${months.map(m=>`<div class="chart-col"><div class="chart-bars">
-        <div class="chart-bar in" style="height:${Math.max(3,m.inc/max*88)}px" title="داخل ${fmt(m.inc)}"></div>
+        <div class="chart-bar in" style="height:${Math.max(3,m.inc/max*88)}px" title="المستلم ${fmt(m.inc)}"></div>
         <div class="chart-bar out" style="height:${Math.max(3,m.out/max*88)}px" title="مصروفات ${fmt(m.out)}"></div></div>
         <small class="muted">${esc(m.label)}</small></div>`).join("")}</div>
-      <p class="muted small"><span class="income">■</span> داخل · <span class="expense">■</span> مصروفات</p></div>
+      <p class="muted small"><span class="income">■</span> المستلم · <span class="expense">■</span> مصروفات</p></div>
     <div class="card"><h3>أحدث الحركات</h3>${txs.slice(0,5).map(t=>`<div class="row spread share-row">
       <span>${esc(t.description)}<br><small class="muted">${esc(personById(t.person_id)?personById(t.person_id).name:"")} · ${fmtDate(t.occurred_at)}</small></span>
       <b class="num ${t.tx_type==="cash_in"?"income":"expense"}">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</b></div>`).join("")}</div>
@@ -855,11 +926,11 @@ function renderHome(){
       <button class="primary" id="addPersonBtn">+ شخص جديد</button></div></div>
     ${kpis(tot,`<div class="kpi"><div class="muted">عدد الأشخاص</div><div class="v num">${mine.length}</div></div>`)}
     ${mine.length?`<div class="grid">${mine.map(p=>personCard(p,false)).join("")}</div>`
-    :`<div class="card center"><p>لسه ما ضفتش أشخاص. ابدأ بإضافة أول شخص، وبعدين ضيف النقدية المستلمة والمصروفات على حسابه التراكمي.</p>
+    :`<div class="card center"><p>لم تضف أي أشخاص بعد. ابدأ بإضافة أول شخص، ثم أضف النقدية المستلمة والمصروفات إلى حسابه التراكمي.</p>
       <button class="primary" id="addPersonBtn2">+ إضافة أول شخص</button></div>`}
     ${archived.length?`<h2>المؤرشفون</h2><div class="grid">${archived.map(p=>personCard(p,false)).join("")}</div>`:""}
     ${dashboardActivityHtml()}
-    ${following.length?`<div class="row spread"><h2>👁 حسابات بتابعها</h2>
+    ${following.length?`<div class="row spread"><h2>👁 حسابات أتابعها</h2>
       <span class="muted small" data-last-refresh>${lastRefreshText()}</span><button id="refreshShared">↻ تحديث</button></div>
       <div class="grid">${following.map(p=>personCard(p,true)).join("")}</div>`:""}`;
   $("addPersonBtn").onclick=()=>personModal();
@@ -882,7 +953,7 @@ document.addEventListener("keydown",e=>{if($("modal").classList.contains("hidden
     if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
     else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
 
-function personModal(person){if(person&&isSharedPerson(person)){toast("ده حساب متابعة فقط، مش هتقدر تعدّله");return;}
+function personModal(person){if(person&&isSharedPerson(person)){toast("هذا حساب للمتابعة فقط، ولا يمكنك تعديله");return;}
   modal(`<h3>${person?"تعديل شخص":"شخص جديد"}</h3><form id="pf">
     <label>الاسم<input id="pName" required value="${esc(person?person.name:"")}"></label>
     <label>ملاحظة<input id="pNote" value="${esc(person?person.note:"")}"></label>
@@ -898,31 +969,32 @@ function personModal(person){if(person&&isSharedPerson(person)){toast("ده حس
   const arc=$("pArchive");if(arc)arc.onclick=async()=>{
     const{error}=await sb.from("persons").update({is_archived:!person.is_archived}).eq("id",person.id);
     if(error){$("pMsg").textContent=error.message;return;}
-    closeModal();toast(person.is_archived?"رجع الشخص من الأرشيف":"اتأرشف الشخص");await loadAllKeepView();};
+    closeModal();toast(person.is_archived?"أُعيد الشخص من الأرشيف":"أُرشف الشخص");await loadAllKeepView();};
   const del=$("pDelete");if(del)del.onclick=async()=>{
-    if(!confirm("هيتم حذف الشخص وكل بنوده وحركاته نهائيًا. متأكد؟"))return;
+    if(!confirm("سيُحذف الشخص وجميع بنوده وحركاته نهائيًا. هل أنت متأكد؟"))return;
     const{error}=await sb.from("persons").delete().eq("id",person.id);
     if(error){$("pMsg").textContent=error.message;return;}
     closeModal();resetNavigation();await loadAllKeepView();};
 }
 async function loadAllKeepView(options={}){
   const user=state.user;if(!user)return;
-  const before=JSON.stringify([state.persons,state.categories,state.transactions,state.shares]);
+  const before=JSON.stringify([state.persons,state.categories,state.transactions,state.shares,state.inviteLinks]);
   if(loadingPromise)await loadingPromise;
   if(!state.user||state.user.id!==user.id)return;
   const generation=state.authGeneration;
   const token=++state.loadToken;
-  let p,c,t,sh;
-  try{({p,c,t,sh}=unpackCoreData(await fetchCoreData(user)));}
-  catch(e){if(token===state.loadToken&&generation===state.authGeneration)toast("مش قادر أحدّث البيانات دلوقتي: "+(e&&e.message||e));return;}
+  let p,c,t,sh,links;
+  try{({p,c,t,sh,links}=unpackCoreData(await fetchCoreData(user)));}
+  catch(e){if(token===state.loadToken&&generation===state.authGeneration)toast("تعذر تحديث البيانات الآن: "+(e&&e.message||e));return;}
   if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return;
-  if(p.error||c.error||t.error){const bad=[p,c,t].find(r=>r.error);toast("مش قادر أحدّث البيانات دلوقتي: "+bad.error.message);return;}
+  if(p.error||c.error||t.error){const bad=[p,c,t].find(r=>r.error);toast("تعذر تحديث البيانات الآن: "+bad.error.message);return;}
   state.persons=p.data;state.categories=c.data;state.transactions=t.data;
   state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
+  state.inviteLinks=links&&!links.error?(links.data||[]):[];
   state.lastRefreshAt=new Date();
   if(state.view.personId&&!personById(state.view.personId))resetNavigation();
   pruneNavHistory();
-  const after=JSON.stringify([state.persons,state.categories,state.transactions,state.shares]);
+  const after=JSON.stringify([state.persons,state.categories,state.transactions,state.shares,state.inviteLinks]);
   if(options.silent&&before===after){
     document.querySelectorAll("[data-last-refresh]").forEach(el=>el.textContent=lastRefreshText());
     return;
@@ -930,8 +1002,8 @@ async function loadAllKeepView(options={}){
   render();
 }
 function lastRefreshText(){
-  if(!state.lastRefreshAt)return "لسه ما اتحدّثش";
-  return "آخر تحديث "+state.lastRefreshAt.toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  if(!state.lastRefreshAt)return "لم يُحدّث بعد";
+  return "آخر تحديث "+state.lastRefreshAt.toLocaleTimeString(window.BandI18n&&window.BandI18n.lang==="en"?"en-GB":"ar-EG",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
 }
 
 function filterTxs(txs){
@@ -950,7 +1022,7 @@ function filterTxs(txs){
     return true;});
 }
 function filtersHtml(categorySearch){
-  const f=state.filter;const ranges=[["all","الكل"],["today","النهارده"],["yesterday","إمبارح"],["week","الأسبوع"],["month","الشهر"],["custom","فترة مخصصة"]];
+  const f=state.filter;const ranges=[["all","الكل"],["today","اليوم"],["yesterday","أمس"],["week","الأسبوع"],["month","الشهر"],["custom","فترة مخصصة"]];
   const search=categorySearch===undefined
     ?`<input id="fQ" value="${esc(f.q)}" aria-label="بحث في الوصف">`
     :`<div class="search-box"><span aria-hidden="true">🔍</span><input id="catQ" type="search" value="${esc(categorySearch)}" placeholder="ابحث بالوصف أو المبلغ أو التاريخ" aria-label="بحث في حركات البند"><button type="button" id="catQClear" aria-label="مسح البحث" title="مسح البحث">✕</button></div>`;
@@ -985,15 +1057,15 @@ function ledgerHtml(txs,personId,readOnly,emptyText){
     :state.filter.sort==="amount"?Number(b.amount_minor)-Number(a.amount_minor)
     :new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
   const shown=sorted.slice(0,state.ledgerLimit);
-  if(!shown.length)return `<div class="card center muted">${esc(emptyText||"مفيش حركات في الفترة دي.")}</div>`;
-  return `<div class="table-wrap ledger-wrap"><table class="ledger-table"><thead><tr><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>المبلغ</th><th>الرصيد بعدها</th>${readOnly?"":'<th class="no-print"></th>'}</tr></thead>
+  if(!shown.length)return `<div class="card center muted">${esc(emptyText||"لا توجد حركات في هذه الفترة.")}</div>`;
+  return `<div class="table-wrap ledger-wrap"><table class="ledger-table"><thead><tr><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>المبلغ</th><th>الرصيد بعد الحركة</th>${readOnly?"":'<th class="no-print"></th>'}</tr></thead>
   <tbody>${shown.map(t=>`<tr>
     <td class="num ledger-date" data-label="التاريخ"><span class="ledger-value">${fmtDate(t.occurred_at)}</span></td>
     <td class="ledger-type ${t.tx_type==="cash_in"?"income":"expense"}" data-label="النوع"><span class="ledger-value">${t.tx_type==="cash_in"?"نقدية مستلمة":"مصروف"}</span></td>
     <td class="ledger-category" data-label="البند"><span class="ledger-value">${t.category_id&&catById(t.category_id)?esc(catById(t.category_id).name):"—"}</span></td>
     <td class="ledger-desc" data-label="الوصف"><span class="ledger-value">${esc(t.description)}${t.notes?`<br><small class="muted">${esc(t.notes)}</small>`:""}</span></td>
     <td class="num ledger-amount ${t.tx_type==="cash_in"?"income":"expense"}" data-label="المبلغ"><span class="ledger-value">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</span></td>
-    <td class="num ledger-balance" data-label="الرصيد بعدها"><span class="ledger-value"><b>${fmt(balMap.get(t.id))}</b></span></td>
+    <td class="num ledger-balance" data-label="الرصيد بعد الحركة"><span class="ledger-value"><b>${fmt(balMap.get(t.id))}</b></span></td>
     ${readOnly?"":`<td class="no-print ledger-actions"><button data-edit-tx="${t.id}">تعديل</button><button class="danger" data-del-tx="${t.id}">حذف</button></td>`}
   </tr>`).join("")}</tbody></table></div>
   <p class="muted small center">عرض ${shown.length} من ${sorted.length} حركة</p>
@@ -1004,33 +1076,65 @@ function bindLedger(){
   document.querySelectorAll("[data-edit-tx]").forEach(b=>b.onclick=()=>{
     const t=state.transactions.find(x=>x.id===b.dataset.editTx);txModal(t.person_id,t.tx_type,t);});
   document.querySelectorAll("[data-del-tx]").forEach(b=>b.onclick=async()=>{
-    if(!confirm("حذف الحركة دي؟ الرصيد هيتعدل فورًا."))return;
+    if(!confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا."))return;
     const{error}=await sb.from("transactions").delete().eq("id",b.dataset.delTx);
-    if(error){toast(error.message);return;}toast("اتحذفت");await loadAllKeepView();});
+    if(error){toast(error.message);return;}toast("حُذفت");await loadAllKeepView();});
 }
 function inviteReadyHtml(p,email){
   const link=inviteLinkFor(location.href,email,p.name);
   const message=inviteMessage(p.name,email,link);
   return `<div class="invite-ready" data-invite-ready="${esc(email)}">
-    <p><b>الدعوة جاهزة للإرسال</b><br><span class="muted small">المتابع هيسجل بإيميله الشخصي <span dir="ltr">${esc(email)}</span>، مش بإيميلك انت.</span></p>
+    <p><b>الدعوة جاهزة للإرسال</b><br><span class="muted small">سيسجل المتابع ببريده الشخصي <span dir="ltr">${esc(email)}</span>، وليس ببريدك أنت.</span></p>
     <label>رابط الدعوة<input readonly dir="ltr" value="${esc(link)}" data-invite-link></label>
     <label>نص جاهز للإرسال<textarea readonly rows="5" data-invite-message>${esc(message)}</textarea></label>
     <div class="row">
       <button type="button" class="primary" data-copy-invite="${esc(email)}">نسخ رابط الدعوة</button>
       <button type="button" data-copy-invite-message="${esc(email)}">نسخ النص</button>
-      <a class="button-link accent" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(message)}">إرسال واتساب</a>
+      <a class="button-link accent" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(message)}">إرسال عبر واتساب</a>
     </div>
   </div>`;
 }
+function inviteTokenReadyHtml(p){
+  const ready=state.lastInviteLink;
+  if(!ready||ready.personId!==p.id)return "";
+  const link=inviteTokenLinkFor(location.href,ready.token);
+  const message=inviteLinkMessage(p.name,link);
+  return `<div class="invite-ready" data-token-invite-ready>
+    <p><b>رابط الدعوة جاهز للإرسال</b><br><span class="muted small">صالح لمدة ٧ أيام ولاستخدام واحد. سيسجل المتابع ببريده الشخصي.</span></p>
+    <label>رابط الدعوة<input readonly dir="ltr" value="${esc(link)}" data-token-invite-link></label>
+    <label>نص جاهز للإرسال<textarea readonly rows="5" data-token-invite-message>${esc(message)}</textarea></label>
+    <div class="row">
+      <button type="button" class="primary" data-copy-token-invite>نسخ رابط الدعوة</button>
+      <button type="button" data-copy-token-message>نسخ النص</button>
+      <a class="button-link accent" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(message)}">إرسال عبر واتساب</a>
+    </div>
+  </div>`;
+}
+function inviteLinkStatus(link){
+  if(link.revoked_at)return "أُلغي";
+  if(Number(link.used_count)>=Number(link.max_uses))return "استُخدم ✓";
+  if(new Date(link.expires_at)<=new Date())return "منتهي الصلاحية";
+  return "صالح حتى "+fmtDate(link.expires_at);
+}
 function shareSectionHtml(p){
   if(!state.shareReady)return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
-    <p class="muted small">ميزة المشاركة لسه مش مفعّلة على قاعدة البيانات. شغّل ملف <b>band-share-viewer.sql</b> في Supabase SQL Editor مرة واحدة، وبعدين حدّث الصفحة.</p></div>`;
+    <p class="muted small">ميزة المشاركة غير مفعّلة بعد في قاعدة البيانات. شغّل ملف <b>band-share-viewer.sql</b> في Supabase SQL Editor مرة واحدة، ثم حدّث الصفحة.</p></div>`;
   const list=state.shares.filter(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id);
+  const links=state.inviteLinks.filter(link=>link.person_id===p.id&&link.owner_user_id===state.user.id);
   const ready=state.lastInvite&&state.lastInvite.personId===p.id?state.lastInvite.email:"";
   return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
-    <p class="muted small">اكتب إيميل المتابع الشخصي. هو هيسجل بإيميله هو، مش بإيميلك انت، وهيشوف حساب ${esc(p.name)} بس.</p>
+    <h4>إنشاء رابط دعوة</h4>
+    ${state.inviteLinkReady?`<div class="row"><button class="primary" type="button" id="createInviteLink">إنشاء رابط دعوة</button></div>
+    <p class="msg" id="inviteLinkMsg"></p>
+    <div id="tokenInviteReady">${inviteTokenReadyHtml(p)}</div>
+    ${links.length?`<div>${links.map(link=>`<div class="share-row"><div class="row spread">
+      <span>رابط دعوة · ${esc(inviteLinkStatus(link))}</span>
+      ${!link.revoked_at&&Number(link.used_count)<Number(link.max_uses)&&new Date(link.expires_at)>new Date()?`<button class="danger" type="button" data-revoke-invite-link="${link.id}">إلغاء الرابط</button>`:""}
+    </div></div>`).join("")}</div>`:""}`
+    :`<p class="muted small">رابط الدعوة غير مفعّل بعد في قاعدة البيانات. شغّل ملف <b>band-invite-links.sql</b> في Supabase SQL Editor مرة واحدة، ثم حدّث الصفحة.</p>`}
+    <h4>دعوة ببريد المتابع</h4>
     <form id="shareForm" class="row">
-      <input id="shareEmail" type="email" required dir="ltr" placeholder="إيميل المتابع الشخصي" style="flex:1;min-width:220px;margin:0">
+      <input id="shareEmail" type="email" required dir="ltr" placeholder="بريد المتابع الشخصي" style="flex:1;min-width:220px;margin:0">
       <button class="primary" type="submit">دعوة للمتابعة</button>
     </form>
     <p class="msg" id="shareMsg"></p>
@@ -1038,54 +1142,86 @@ function shareSectionHtml(p){
     ${list.length?`<div>${list.map(sh=>`<div class="share-row">
       <div class="row spread">
         <span dir="ltr">${esc(sh.viewer_email)}</span>
-        <span class="badge-view">${sh.status==="active"?"بيتابع دلوقتي ✓":"في انتظار تسجيله بإيميله الشخصي"}</span>
+        <span class="badge-view">${sh.status==="active"?"يتابع الآن ✓":"في انتظار تسجيله ببريده الشخصي"}</span>
       </div>
       <div class="row">
         <button type="button" data-copy-invite="${esc(sh.viewer_email)}">نسخ رابط الدعوة</button>
-        <a class="button-link" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(inviteMessage(p.name,sh.viewer_email,inviteLinkFor(location.href,sh.viewer_email,p.name)))}">إرسال واتساب</a>
+        <a class="button-link" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(inviteMessage(p.name,sh.viewer_email,inviteLinkFor(location.href,sh.viewer_email,p.name)))}">إرسال عبر واتساب</a>
         <button class="danger" data-revoke-share="${sh.id}">إلغاء المشاركة</button>
       </div></div>`).join("")}</div>`
-    :`<p class="muted small">لسه ما شاركتش الحساب ده مع حد.</p>`}
+    :`<p class="muted small">لم تشارك هذا الحساب مع أي شخص بعد.</p>`}
   </div>`;
 }
 async function copyText(text,okMessage){
   try{await navigator.clipboard.writeText(text);toast(okMessage);return true;}
   catch(e){
+    if(typeof document==="undefined"||!document.body)return false;
     const ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";
     document.body.appendChild(ta);ta.select();
     let ok=false;try{ok=document.execCommand("copy");}catch(_){}
-    ta.remove();toast(ok?okMessage:"انسخ الرابط الظاهر يدويًا وابعه للمتابع");return ok;
+    ta.remove();toast(ok?okMessage:"انسخ الرابط الظاهر يدويًا وأرسله إلى المتابع");return ok;
   }
 }
 function bindShareSection(p){
+  const createLink=$("createInviteLink");
+  if(createLink)createLink.onclick=async()=>{
+    const msg=$("inviteLinkMsg");createLink.disabled=true;if(msg)msg.textContent="جارٍ إنشاء رابط الدعوة…";
+    try{
+      const{data,error}=await rpcWithTimeout("create_person_invite_link",{p_person_id:p.id});
+      if(error)throw error;
+      const row=Array.isArray(data)?data[0]:data;
+      if(!row||!row.token)throw new Error("لم يُنشأ رابط الدعوة");
+      state.lastInviteLink={personId:p.id,id:row.id,token:row.token,expiresAt:row.expires_at};
+      toast("تم إنشاء رابط الدعوة؛ انسخه أو أرسله عبر واتساب");
+      await loadAllKeepView();
+    }catch(e){
+      createLink.disabled=false;
+      if(msg)msg.textContent=/create_person_invite_link|person_invite_links|schema cache|does not exist|not found/i.test(String(e&&e.message||e))
+        ?"رابط الدعوة غير مفعّل بعد في قاعدة البيانات. شغّل ملف band-invite-links.sql مرة واحدة، ثم حدّث الصفحة."
+        :"لم يُنشأ رابط الدعوة: "+(e&&e.message||e);
+    }
+  };
+  document.querySelectorAll("[data-copy-token-invite]").forEach(b=>b.onclick=()=>{
+    if(state.lastInviteLink)copyText(inviteTokenLinkFor(location.href,state.lastInviteLink.token),"تم نسخ رابط الدعوة؛ أرسله إلى المتابع");
+  });
+  document.querySelectorAll("[data-copy-token-message]").forEach(b=>b.onclick=()=>{
+    if(state.lastInviteLink)copyText(inviteLinkMessage(p.name,inviteTokenLinkFor(location.href,state.lastInviteLink.token)),"تم نسخ نص الدعوة");
+  });
+  document.querySelectorAll("[data-revoke-invite-link]").forEach(b=>b.onclick=async()=>{
+    if(!confirm("هل تريد إلغاء رابط الدعوة؟ لن يتمكن من يفتحه من المتابعة."))return;
+    const{error}=await rpcWithTimeout("revoke_person_invite_link",{p_link_id:b.dataset.revokeInviteLink});
+    if(error){toast(error.message);return;}
+    if(state.lastInviteLink&&state.lastInviteLink.id===b.dataset.revokeInviteLink)state.lastInviteLink=null;
+    toast("أُلغي رابط الدعوة");await loadAllKeepView();
+  });
   const form=$("shareForm");if(!form)return;
   document.querySelectorAll("[data-copy-invite]").forEach(b=>b.onclick=()=>{
     const email=b.dataset.copyInvite;
-    copyText(inviteLinkFor(location.href,email,p.name),"اتنسخ رابط الدعوة؛ ابعته للمتابع");
+    copyText(inviteLinkFor(location.href,email,p.name),"تم نسخ رابط الدعوة؛ أرسله إلى المتابع");
   });
   document.querySelectorAll("[data-copy-invite-message]").forEach(b=>b.onclick=()=>{
     const email=b.dataset.copyInviteMessage;
-    copyText(inviteMessage(p.name,email,inviteLinkFor(location.href,email,p.name)),"اتنسخ نص الدعوة");
+    copyText(inviteMessage(p.name,email,inviteLinkFor(location.href,email,p.name)),"تم نسخ نص الدعوة");
   });
   form.onsubmit=async e=>{e.preventDefault();
     const email=normalizeInviteEmail($("shareEmail").value),msg=$("shareMsg");msg.className="msg";
-    if(!isValidInviteEmail(email)){msg.textContent="اكتب إيميل المتابع الشخصي صح.";return;}
-    if(email===normalizeInviteEmail(state.user.email)){msg.textContent="ده إيميلك انت؛ اكتب إيميل المتابع الشخصي، هو ملوش دعوة بإيميلك.";return;}
-    msg.textContent="جاري إرسال الدعوة…";
+    if(!isValidInviteEmail(email)){msg.textContent="اكتب بريد المتابع الشخصي بصورة صحيحة.";return;}
+    if(email===normalizeInviteEmail(state.user.email)){msg.textContent="هذا بريدك أنت؛ اكتب بريد المتابع الشخصي، فهو لا علاقة له ببريدك.";return;}
+    msg.textContent="جارٍ إرسال الدعوة…";
     const{data,error}=await sb.from("person_shares")
       .insert({person_id:p.id,owner_user_id:state.user.id,viewer_email:email})
       .select("status").single();
     if(error&&!/duplicate|unique/i.test(error.message)){
-      msg.textContent=/SELF_SHARE/.test(error.message)?"ده إيميلك انت؛ اكتب إيميل المتابع الشخصي.":"ما تمتش الدعوة: "+error.message;return;}
+      msg.textContent=/SELF_SHARE/.test(error.message)?"هذا بريدك أنت؛ اكتب بريد المتابع الشخصي.":"لم تتم الدعوة: "+error.message;return;}
     state.lastInvite={personId:p.id,email};
-    toast(error?"الإيميل ده مدعو أصلًا، ورابط الدعوة جاهز تحت":"تمت الدعوة، انسخ الرابط أو ابعته واتساب");
+    toast(error?"هذا البريد مدعو بالفعل، ورابط الدعوة جاهز في الأسفل":"تمت الدعوة؛ انسخ الرابط أو أرسله عبر واتساب");
     await loadAllKeepView();};
   document.querySelectorAll("[data-revoke-share]").forEach(b=>b.onclick=async()=>{
-    if(!confirm("إلغاء المشاركة؟ المتابع مش هيقدر يشوف الحساب ده تاني."))return;
+    if(!confirm("هل تريد إلغاء المشاركة؟ لن يتمكن المتابع من رؤية هذا الحساب مرة أخرى."))return;
     const{error}=await sb.from("person_shares").delete().eq("id",b.dataset.revokeShare);
     if(error){toast(error.message);return;}
     if(state.lastInvite&&state.lastInvite.personId===p.id)state.lastInvite=null;
-    toast("اتلغت المشاركة");await loadAllKeepView();});
+    toast("أُلغيت المشاركة");await loadAllKeepView();});
 }
 function renderPerson(pid){
   const p=personById(pid);if(!p){replaceView({name:"home"});return;}
@@ -1097,10 +1233,10 @@ function renderPerson(pid){
     <div class="row spread"><h2>${esc(p.name)} ${readOnly?`<span class="badge-view">👁 متابعة فقط</span>`:""}</h2><div class="row">
       ${readOnly?`<button id="refreshBtn">↻ تحديث</button>`:`
       <button id="editPerson">تعديل الشخص</button>
-      <button class="accent" id="scanBtn">📷 اسكان كشف</button>
+      <button class="accent" id="scanBtn">📷 مسح كشف ضوئيًا</button>
       <button class="primary" id="addCash">+ نقدية مستلمة</button>
       <button class="primary" id="addExpense">+ مصروف</button>`}</div></div>
-    ${readOnly?`<div class="card shared-note">👁 انت بتتابع حساب <b>${esc(p.name)}</b> للقراءة فقط: الداخل والمصروفات والمتبقي وكل حركة قدامك أول بأول، ومش هتقدر تضيف أو تعدّل أو تحذف أي حاجة. التحديث بيحصل تلقائيًا وانت فاتح الصفحة، أو دوس «تحديث». <span data-last-refresh>${lastRefreshText()}</span></div>`:""}
+    ${readOnly?`<div class="card shared-note">👁 متابعة فقط · <span data-last-refresh>${lastRefreshText()}</span></div>`:""}
     ${p.note&&!readOnly?`<p class="muted">${esc(p.note)}</p>`:""}
     ${kpis(tot)}
     ${readOnly?"":shareSectionHtml(p)}
@@ -1111,11 +1247,11 @@ function renderPerson(pid){
         <div class="row spread"><strong>${esc(c.name)}</strong><span class="num"><b>${fmt(ct)}</b></span></div>
         <div class="bar" style="margin:10px 0"><i style="width:${pct}%"></i></div>
         <p class="muted small">${pct}% من المصروفات · ${txs.filter(t=>t.category_id===c.id).length} حركة</p>
-        ${readOnly?"":`<button data-scan-cat="${c.id}">📷 اسكان للبند ده</button>`}</div>`;}).join("")}
+        ${readOnly?"":`<button data-scan-cat="${c.id}">📷 مسح ضوئي لهذا البند</button>`}</div>`;}).join("")}
       ${uncat?`<div class="card"><strong>بدون بند</strong><p class="num"><b>${fmt(uncat)}</b></p></div>`:""}</div>`
-    :`<div class="card center muted">لسه مفيش بنود.${readOnly?"":` ضيف بند زي «مواد بناء» أو «نقل» أو «أجور».`}</div>`}
+    :`<div class="card center muted">لا توجد بنود بعد.${readOnly?"":` أضف بندًا مثل «مواد بناء» أو «نقل» أو «أجور».`}</div>`}
     <div class="row spread"><h2>دفتر الحركات</h2>
-      <div class="row"><button id="csvBtn">تصدير Excel/CSV</button>
+      <div class="row"><button id="csvBtn">تصدير Excel</button>
       <button id="printBtn">كشف للطباعة / PDF</button>
       ${readOnly?"":`<button id="reportsBtn">التقارير والنسخة الاحتياطية</button>`}</div></div>
     ${filtersHtml()}
@@ -1134,7 +1270,7 @@ function renderPerson(pid){
     el.onclick=e=>{if(e.target.closest("[data-scan-cat]"))return;open();};
     el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}};});
   document.querySelectorAll("[data-scan-cat]").forEach(b=>{b.onclick=()=>scanModal(pid,b.dataset.scanCat);b.onkeydown=e=>e.stopPropagation();});
-  $("csvBtn").onclick=()=>exportCsv(pid,filterTxs(txs));
+  $("csvBtn").onclick=()=>exportExcel(pid,filterTxs(txs));
   $("printBtn").onclick=()=>printStatement(pid,filterTxs(txs));
   bindFilters(()=>renderPerson(pid),()=>{$("ledger").innerHTML=ledgerHtml(filterTxs(txs),pid,readOnly);bindLedger();});bindLedger();
 }
@@ -1151,10 +1287,10 @@ function renderCategory(pid,cid){
     <div class="row spread"><h2>${esc(c.name)} — ${esc(p.name)} ${readOnly?`<span class="badge-view">👁 متابعة فقط</span>`:""}</h2><div class="row">
       ${readOnly?`<button id="refreshBtn">↻ تحديث</button>`:`
       <button id="editCat">تعديل البند</button>
-      <button class="accent" id="scanCat">📷 اسكان كشف للبند ده</button>
+      <button class="accent" id="scanCat">📷 مسح كشف ضوئيًا لهذا البند</button>
       <button class="accent" id="bulkAmountsBtn">🧮 جمع مبالغ قديمة</button>
-      <button class="primary" id="addExpCat">+ مصروف على البند ده</button>`}</div></div>
-    ${readOnly?`<div class="card shared-note">👁 متابعة فقط، وكل جديد بيظهر تلقائيًا. <span data-last-refresh>${lastRefreshText()}</span></div>`:""}
+      <button class="primary" id="addExpCat">+ مصروف في هذا البند</button>`}</div></div>
+    ${readOnly?`<div class="card shared-note">👁 متابعة فقط · <span data-last-refresh>${lastRefreshText()}</span></div>`:""}
     ${kpis(tot,`<div class="kpi gold-top"><div class="muted">إجمالي البند</div><div class="v num">${fmt(total)}</div></div>`)}
     ${filtersHtml(state.categorySearch[cid]||"")}
     <div id="catSearchSummary" class="search-summary" aria-live="polite"></div>
@@ -1171,7 +1307,7 @@ function renderCategory(pid,cid){
     const visible=filterTxs(txs).filter(t=>txMatchesSearch(t,q));
     const visibleTotal=visible.reduce((sum,t)=>sum+Number(t.amount_minor),0);
     $("catSearchSummary").innerHTML=`النتائج: <b>${visible.length}</b> حركة · مجموع الظاهر: <b class="num">${fmt(visibleTotal)}</b>${q?" (للنتائج فقط)":""}`;
-    $("ledger").innerHTML=ledgerHtml(visible,pid,readOnly,q?"مفيش نتائج للبحث ده.":undefined);
+    $("ledger").innerHTML=ledgerHtml(visible,pid,readOnly,q?"لا توجد نتائج لهذا البحث.":undefined);
     bindLedger();
   };
   bindFilters(()=>renderCategory(pid,cid),updateCategoryLedger,value=>{state.categorySearch[cid]=value;updateCategoryLedger();});
@@ -1182,7 +1318,7 @@ function renderCategory(pid,cid){
 function bulkAmountsModal(pid,cid){
   const p=personById(pid),c=catById(cid);
   if(!p||!c)return;
-  if(isSharedPerson(p)){toast("ده حساب متابعة فقط، مش هتقدر تعدّله");return;}
+  if(isSharedPerson(p)){toast("هذا حساب للمتابعة فقط، ولا يمكنك تعديله");return;}
   const categoryTotal=personTxs(pid).filter(t=>t.tx_type==="expense"&&t.category_id===cid)
     .reduce((sum,t)=>sum+Number(t.amount_minor),0);
   const balance=computeTotals(personTxs(pid)).balance;
@@ -1196,12 +1332,12 @@ function bulkAmountsModal(pid,cid){
       <textarea id="bulkPaste" rows="3"></textarea>
     </label>
     <div class="row">
-      <button type="button" id="bulkPasteAdd">ضيف المبالغ الملصوقة</button>
+      <button type="button" id="bulkPasteAdd">إضافة المبالغ الملصقة</button>
     </div>
-    <div class="bulk-head" aria-hidden="true"><span>المبلغ (جنيه)</span><span>تاريخ المبلغ</span><span>وصف اختياري للمبلغ ده</span><span></span></div>
+    <div class="bulk-head" aria-hidden="true"><span>المبلغ (جنيه)</span><span>تاريخ المبلغ</span><span>وصف اختياري لهذا المبلغ</span><span></span></div>
     <div id="bulkRows"></div>
     <div class="row" style="margin-top:10px">
-      <button type="button" id="bulkAddRow">+ مبلغ تاني</button>
+      <button type="button" id="bulkAddRow">+ مبلغ آخر</button>
     </div>
     <div id="bulkPreview" class="bulk-preview" aria-live="polite"></div>
     <div class="row">
@@ -1219,7 +1355,7 @@ function bulkAmountsModal(pid,cid){
         <small class="bulk-parsed muted"></small></label>
       <label class="bulk-date-label"><span class="bulk-field-label">تاريخ المبلغ</span>
         <input class="bulk-row-date" type="date" required value="${esc(date)}"></label>
-      <label class="bulk-desc-label"><span class="bulk-field-label">وصف اختياري للمبلغ ده</span>
+      <label class="bulk-desc-label"><span class="bulk-field-label">وصف اختياري لهذا المبلغ</span>
         <input class="bulk-row-desc" autocomplete="off" value="${esc(description)}"></label>
       <button type="button" class="danger bulk-delete" aria-label="حذف الصف" title="حذف الصف">حذف</button>
     </div>`;
@@ -1243,7 +1379,7 @@ function bulkAmountsModal(pid,cid){
       dateInput.classList.toggle("invalid",dateInvalid);
       dateInput.setAttribute("aria-invalid",dateInvalid?"true":"false");
       row.classList.toggle("invalid-row",(!minor&&!!value)||dateInvalid);
-      parsed.textContent=value?(minor?"= "+fmt(minor):"راجع الرقم"):"";
+      parsed.textContent=value?(minor?"= "+fmt(minor):"تحقق من الرقم"):"";
       parsed.classList.toggle("warn",!!value&&!minor);
     });
     const total=summary.totalMinor||0;
@@ -1255,10 +1391,10 @@ function bulkAmountsModal(pid,cid){
       <div><span>مجموع المبالغ</span><b class="num expense">${fmt(total)}</b></div>
       <div><span>إجمالي البند بعد الحفظ</span><b class="num">${fmt(categoryAfter)}</b></div>
       <div><span>${balanceLabel}</span><b class="num ${balanceAfter<0?"expense":"income"}">${fmt(Math.abs(balanceAfter))}</b></div>`;
-    if(summary.invalidIndexes.length)msgEl.textContent="في مبلغ أو أكتر مش مقروء؛ راجع الصفوف اللي تحتها «راجع الرقم».";
-    else if(summary.invalidDateIndexes.length)msgEl.textContent="في تاريخ مبلغ مش صحيح؛ راجع الصفوف المعلّمة بالأحمر.";
+    if(summary.invalidIndexes.length)msgEl.textContent="يوجد مبلغ أو أكثر غير مقروء؛ فراجع الصفوف التي يظهر أسفلها «تحقق من الرقم».";
+    else if(summary.invalidDateIndexes.length)msgEl.textContent="يوجد تاريخ مبلغ غير صحيح؛ فراجع الصفوف المحددة بالأحمر.";
     else if(summary.tooMany)msgEl.textContent="الحد الأقصى "+MAX_BULK_AMOUNTS+" مبلغ في المرة الواحدة.";
-    else if(summary.totalTooLarge)msgEl.textContent="مجموع المبالغ أكبر من الحد الآمن؛ قسّمه على مرتين.";
+    else if(summary.totalTooLarge)msgEl.textContent="مجموع المبالغ أكبر من الحد الآمن؛ فقسمه على دفعتين.";
     else if(!saving)msgEl.textContent="";
     saveBtn.disabled=saving||!summary.valid;
     saveBtn.textContent=summary.count?`تأكيد حفظ ${summary.count} حركة بمجموع ${fmt(total)}`:"تأكيد حفظ المبالغ";
@@ -1318,7 +1454,7 @@ function bulkAmountsModal(pid,cid){
   $("bulkPasteAdd").onclick=()=>{
     if(saving)return;
     const tokens=splitPastedAmounts($("bulkPaste").value);
-    if(!tokens.length){msgEl.textContent="الصق المبالغ الأول في المربع اللي فوق.";return;}
+    if(!tokens.length){msgEl.textContent="الصق المبالغ أولًا في المربع أعلاه.";return;}
     const emptyRows=[...rowsEl.querySelectorAll(".bulk-row")]
       .filter(row=>!row.querySelector(".bulk-amount").value.trim());
     tokens.forEach((token,index)=>{
@@ -1334,8 +1470,8 @@ function bulkAmountsModal(pid,cid){
     const summary=update();
     if(!summary.valid){msgEl.textContent=msgEl.textContent||"اكتب مبلغًا صحيحًا واحدًا على الأقل قبل الحفظ.";return;}
     saving=true;update();
-    saveBtn.textContent="جاري الحفظ…";
-    msgEl.className="msg";msgEl.textContent="جاري حفظ الحركات…";
+    saveBtn.textContent="جارٍ الحفظ…";
+    msgEl.className="msg";msgEl.textContent="جارٍ حفظ الحركات…";
     [...$("bulkForm").querySelectorAll("input,textarea,button")].forEach(el=>el.disabled=true);
     const rows=buildBulkExpenseRows({
       personId:pid,categoryId:cid,date:$("bulkDate").value,
@@ -1351,25 +1487,25 @@ function bulkAmountsModal(pid,cid){
       saving=false;
       [...$("bulkForm").querySelectorAll("input,textarea,button")].forEach(el=>el.disabled=false);
       update();
-      msgEl.textContent="ما اتحفظش أي مبلغ؛ الحفظ الجماعي اترفض كله. السبب: "+(result.error.message||result.error);
+      msgEl.textContent="لم يُحفظ أي مبلغ؛ فقد رُفض الحفظ الجماعي بالكامل. السبب: "+(result.error.message||result.error);
       return;
     }
     const inserted=Array.isArray(result.data)?result.data.length:null;
     closeModal();
     toast(inserted===rows.length
-      ?`اتحفظت ${rows.length} حركة بمجموع ${fmt(summary.totalMinor)}`
-      :`اتبعت طلب حفظ ${rows.length} حركة؛ حدّث الصفحة وراجع السجل قبل أي إعادة`);
+      ?`حُفظت ${rows.length} حركة بمجموع ${fmt(summary.totalMinor)}`
+      :`أُرسل طلب حفظ ${rows.length} حركة؛ حدّث الصفحة وراجع السجل قبل أي إعادة`);
     await loadAllKeepView();
   };
   const first=rowsEl.querySelector(".bulk-amount");if(first)first.focus();
 }
 
-function catModal(pid,cat){if(isSharedPerson(personById(pid))){toast("ده حساب متابعة فقط، مش هتقدر تعدّله");return;}
+function catModal(pid,cat){if(isSharedPerson(personById(pid))){toast("هذا حساب للمتابعة فقط، ولا يمكنك تعديله");return;}
   modal(`<h3>${cat?"تعديل بند":"بند جديد"}</h3><form id="cf">
     <label>اسم البند<input id="cName" required value="${esc(cat?cat.name:"")}"></label>
     <div class="row"><button class="primary" type="submit">حفظ</button>
     <button type="button" data-close-modal>إلغاء</button>
-    ${cat?`<button type="button" class="danger" id="cDelete">حذف البند (المصروفات تفضل بدون بند)</button>`:""}</div>
+    ${cat?`<button type="button" class="danger" id="cDelete">حذف البند (تبقى المصروفات دون بند)</button>`:""}</div>
     <p class="msg" id="cMsg"></p></form>`);
   $("cf").onsubmit=async e=>{e.preventDefault();
     const row={name:$("cName").value.trim()};
@@ -1378,12 +1514,12 @@ function catModal(pid,cat){if(isSharedPerson(personById(pid))){toast("ده حس�
     const{error}=await q;if(error){$("cMsg").textContent=error.message;return;}
     closeModal();toast("تم الحفظ");await loadAllKeepView();};
   const del=$("cDelete");if(del)del.onclick=async()=>{
-    if(!confirm("حذف البند؟ مصروفاته هتفضل موجودة وتبقى «بدون بند»."))return;
+    if(!confirm("هل تريد حذف البند؟ ستبقى مصروفاته موجودة وتصبح «دون بند»."))return;
     const{error}=await sb.from("categories").delete().eq("id",cat.id);
     if(error){$("cMsg").textContent=error.message;return;}
     closeModal();replaceView({name:"person",personId:pid});await loadAllKeepView();};
 }
-function txModal(pid,type,tx,pinnedCat){if(isSharedPerson(personById(pid))){toast("ده حساب متابعة فقط، مش هتقدر تعدّله");return;}
+function txModal(pid,type,tx,pinnedCat){if(isSharedPerson(personById(pid))){toast("هذا حساب للمتابعة فقط، ولا يمكنك تعديله");return;}
   const cats=personCats(pid);
   modal(`<h3>${tx?"تعديل حركة":type==="cash_in"?"نقدية مستلمة":"مصروف جديد"} — ${esc(personById(pid).name)}</h3>
   <form id="tf">
@@ -1397,15 +1533,15 @@ function txModal(pid,type,tx,pinnedCat){if(isSharedPerson(personById(pid))){toas
     <label>التاريخ<input id="tDate" type="date" required value="${tx?todayInput(new Date(tx.occurred_at)):todayInput()}"></label>
     <label>ملاحظة<input id="tNotes" value="${esc(tx?tx.notes:"")}"></label>
     <div class="row"><button class="primary" type="submit">حفظ</button>
-    ${type==="expense"&&!tx?`<button type="button" class="accent" id="tScan">📷 اسكان كشف بدل الإدخال</button>`:""}
+    ${type==="expense"&&!tx?`<button type="button" class="accent" id="tScan">📷 مسح كشف ضوئيًا بدل الإدخال</button>`:""}
     <button type="button" data-close-modal>إلغاء</button></div>
     <p class="msg" id="tMsg"></p></form>`);
-  const showParsed=()=>{const m=parseAmountToMinor($("tAmount").value);$("tAmountParsed").textContent=$("tAmount").value?("المبلغ = "+(m?fmt(m):"راجع الرقم")):"";};
+  const showParsed=()=>{const m=parseAmountToMinor($("tAmount").value);$("tAmountParsed").textContent=$("tAmount").value?("المبلغ = "+(m?fmt(m):"تحقق من الرقم")):"";};
   $("tAmount").oninput=showParsed;showParsed();
   const scan=$("tScan");if(scan)scan.onclick=()=>scanModal(pid,pinnedCat||($("tCat").value||null));
   $("tf").onsubmit=async e=>{e.preventDefault();
     const minor=parseAmountToMinor($("tAmount").value);
-    if(!minor){$("tMsg").textContent="راجع المبلغ الأول؛ لازم يكون رقم أكبر من صفر.";return;}
+    if(!minor){$("tMsg").textContent="تحقق من المبلغ أولًا؛ يجب أن يكون رقمًا أكبر من صفر.";return;}
     const row={person_id:pid,tx_type:type,amount_minor:minor,
       description:$("tDesc").value.trim()||(type==="cash_in"?"نقدية مستلمة":"مصروف"),
       notes:$("tNotes").value.trim(),
@@ -1413,7 +1549,7 @@ function txModal(pid,type,tx,pinnedCat){if(isSharedPerson(personById(pid))){toas
       occurred_at:occurredAtForDate($("tDate").value)};
     const q=tx?sb.from("transactions").update(row).eq("id",tx.id):sb.from("transactions").insert(row);
     const{error}=await q;if(error){$("tMsg").textContent=error.message;return;}
-    closeModal();toast("تم الحفظ والرصيد اتحدّث");await loadAllKeepView();};
+    closeModal();toast("تم الحفظ وتحديث الرصيد");await loadAllKeepView();};
 }
 
 function download(name,content,type){
@@ -1421,15 +1557,26 @@ function download(name,content,type){
   a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
-function exportCsv(pid,txs){
+async function exportExcel(pid,txs){
   const p=personById(pid);
-  const exportedIds=new Set(txs.map(t=>t.id));
-  const firstAt=txs.length?Math.min(...txs.map(t=>new Date(t.occurred_at).getTime())):Infinity;
-  const opening=personTxs(pid).filter(t=>!exportedIds.has(t.id)&&new Date(t.occurred_at).getTime()<=firstAt)
-    .reduce((a,t)=>a+(t.tx_type==="cash_in"?t.amount_minor:-t.amount_minor),0);
-  const lines=buildCsvRows(txs,id=>catById(id)?catById(id).name:"",fmtDate,opening);
-  download("band-"+(p?p.name:"")+"-"+todayInput()+".csv","\uFEFF"+lines.join("\r\n"),"text/csv;charset=utf-8");
-  toast("نزل ملف Excel/CSV");
+  let logoBytes=null;
+  for(const src of ["logo.png?v=20261220-langinvite","favicon-192.png?v=20261220-langinvite"]){
+    try{
+      const response=await fetch(src);
+      if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}
+    }catch(e){}
+  }
+  const bytes=window.BandXlsx.buildBandXlsx({
+    personName:p?p.name:"",
+    categories:personCats(pid),
+    transactions:txs,
+    lang:window.BandI18n&&window.BandI18n.lang,
+    logoBytes,
+    printDate:new Date().toISOString()
+  });
+  const safeName=String(p?p.name:"band").replace(/[\/:*?"<>|]/g," ").trim()||"band";
+  download("band-"+safeName+"-"+todayInput()+".xlsx",bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  toast("تم تنزيل ملف Excel");
 }
 
 function printStatement(pid,txs){
@@ -1440,22 +1587,25 @@ function printStatement(pid,txs){
     const sum=ct.reduce((s,t)=>s+Number(t.amount_minor),0);
     return `<tr><td>${esc(c.name)}</td><td>${ct.length}</td><td>${fmt(sum)}</td><td>${period.expenses?Math.round(sum/period.expenses*100):0}%</td></tr>`;}).join("");
   $("printArea").innerHTML=`
-    <h1>بند — كشف حساب</h1>
+    <div class="print-brand">
+      <img src="logo.png?v=20261220-langinvite" alt="بند Band">
+      <div><div class="print-brand-name">بند <span>Band</span></div><h1>كشف حساب</h1></div>
+    </div>
     <p>الحساب: <b>${esc(p?p.name:"")}</b> · تاريخ الطباعة: ${fmtDate(new Date().toISOString())}</p>
-    <p>إجماليات الفترة المعروضة في الجدول تحت، والرصيد الحالي الكلي للحساب منفصل عشان الأرقام تبقى متسقة.</p>
     <table><tr><th>مستلم الفترة</th><th>مصروفات الفترة</th><th>صافي الفترة</th><th>الرصيد الحالي الكلي</th><th>عدد البنود</th></tr>
     <tr><td>${fmt(period.received)}</td><td>${fmt(period.expenses)}</td><td>${period.balance<0?"عجز ":""}${fmt(Math.abs(period.balance))}</td><td><b>${tot.balance<0?"عجز ":""}${fmt(Math.abs(tot.balance))}</b></td><td>${cats.length}</td></tr></table>
     <h2>ملخص البنود</h2>
-    <table><tr><th>البند</th><th>عدد الحركات</th><th>الإجمالي</th><th>النسبة</th></tr>${catRows||"<tr><td colspan=4>لا بنود</td></tr>"}</table>
+    <table><tr><th>البند</th><th>عدد الحركات</th><th>الإجمالي</th><th>النسبة</th></tr>${catRows||"<tr><td colspan=4>لا توجد بنود</td></tr>"}</table>
     <h2>دفتر الحركات</h2>
-    <table><tr><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>المبلغ</th><th>الرصيد بعدها</th></tr>
+    <table><tr><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>المبلغ</th><th>الرصيد بعد الحركة</th></tr>
     ${[...txs].sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)).map(t=>`<tr>
       <td>${fmtDate(t.occurred_at)}</td><td>${t.tx_type==="cash_in"?"نقدية مستلمة":"مصروف"}</td>
       <td>${t.category_id&&catById(t.category_id)?esc(catById(t.category_id).name):"—"}</td>
       <td>${esc(t.description)}</td>
       <td>${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</td>
       <td>${fmt(bal.get(t.id))}</td></tr>`).join("")}</table>
-    <p style="margin-top:18px;color:#555">بند Band — كشف حساب ${esc(p?p.name:"")}</p>`;
+    <p class="print-footer">بند Band — كشف حساب ${esc(p?p.name:"")}</p>`;
+  if(window.BandI18n)window.BandI18n.apply($("printArea"));
   window.print();
 }
 function renderReports(pid){
@@ -1469,7 +1619,7 @@ function renderReports(pid){
         <label>من تاريخ<input type="date" id="rFrom"></label>
         <label>إلى تاريخ<input type="date" id="rTo"></label>
         <div class="row"><button class="primary" id="rPrint">طباعة / حفظ PDF</button>
-        <button id="rCsv">تصدير Excel/CSV</button></div></div>
+        <button id="rCsv">تصدير Excel</button></div></div>
       <div class="card"><h3>نسخة احتياطية JSON</h3>
         <div class="row"><button class="primary" id="rBackup">تنزيل نسخة احتياطية</button></div>
         <label>استعادة نسخة<input type="file" id="rRestore" accept=".json,application/json"></label>
@@ -1480,8 +1630,8 @@ function renderReports(pid){
     if(from)rows=rows.filter(t=>localDateInput(new Date(t.occurred_at))>=from);
     if(to)rows=rows.filter(t=>localDateInput(new Date(t.occurred_at))<=to);return rows;};
   if(sel){$("rPrint").onclick=()=>printStatement(sel.value,reportTxs());
-         $("rCsv").onclick=()=>exportCsv(sel.value,reportTxs());}
-  $("rBackup").onclick=()=>exportBackup().catch(e=>toast("ما نزلتش النسخة الاحتياطية: "+(e.message||e),true));
+         $("rCsv").onclick=()=>exportExcel(sel.value,reportTxs());}
+  $("rBackup").onclick=()=>exportBackup().catch(e=>toast("لم تُنزّل النسخة الاحتياطية: "+(e.message||e),true));
   $("rRestore").onchange=e=>{if(e.target.files[0])restoreBackup(e.target.files[0]);};
 }
 async function buildBackup(){
@@ -1508,36 +1658,36 @@ async function buildBackup(){
 async function exportBackup(){
   const payload=await buildBackup();
   download("band-backup-"+todayInput()+".json",JSON.stringify(payload,null,2),"application/json");
-  toast("نزلت النسخة الاحتياطية");
+  toast("تم تنزيل النسخة الاحتياطية");
 }
 async function restoreBackup(file){
   const msg=$("rMsg");msg.className="msg";
-  if(file.size>25*1024*1024){msg.textContent="ملف النسخة أكبر من 25 ميجا؛ الاستعادة وقفت.";return;}
+  if(file.size>25*1024*1024){msg.textContent="ملف النسخة أكبر من 25 ميغابايت؛ توقفت الاستعادة.";return;}
   let data;
-  try{data=JSON.parse(await file.text());}catch{msg.textContent="الملف ده مش JSON صالح.";return;}
+  try{data=JSON.parse(await file.text());}catch{msg.textContent="هذا الملف ليس JSON صالحًا.";return;}
   const valid=validateBackup(data);
-  if(!valid.ok){msg.textContent=valid.error+" الاستعادة وقفت وبياناتك زي ما هي.";return;}
+  if(!valid.ok){msg.textContent=valid.error+" توقفت الاستعادة وبقيت بياناتك كما هي.";return;}
   if(data.meta.checksum){
     const copy=JSON.parse(JSON.stringify(data));const given=copy.meta.checksum;delete copy.meta.checksum;
     const actual=await sha256Hex(canonicalStringify(copy));
-    if(actual!==given){msg.textContent="بصمة التحقق مش مطابقة؛ الملف تالف أو اتغير بعد تنزيله. البصمة تكشف التلف فقط ولا تثبت ملكية الملف. الاستعادة وقفت.";return;}
-  }else if(data.meta.schemaVersion>=2){msg.textContent="نسخة v2/v3 من غير بصمة تحقق؛ الاستعادة وقفت للأمان.";return;}
+    if(actual!==given){msg.textContent="بصمة التحقق غير مطابقة؛ فالملف تالف أو تغيّر بعد تنزيله. تكشف البصمة التلف فقط ولا تثبت ملكية الملف. توقفت الاستعادة.";return;}
+  }else if(data.meta.schemaVersion>=2){msg.textContent="نسخة v2/v3 بلا بصمة تحقق؛ توقفت الاستعادة حفاظًا على الأمان.";return;}
   const persons=valid.persons,cats=valid.categories,txs=valid.transactions;
   const otherOwner=data.meta.ownerUserId&&data.meta.ownerUserId!==state.user.id;
   const shares=valid.personShares||[];
   const ok=confirm(`ملخص النسخة: ${persons.length} شخص، ${cats.length} بند، ${txs.length} حركة، ${shares.length} دعوة متابعة.`+
-    (otherOwner?"\nالنسخة دي من حساب تاني؛ هتتكتب في حسابك الحالي فقط.":"")+
-    `\nقبل الاستعادة هتنزل نسخة احتياطية من حالتك الحالية تلقائيًا.`+
-    `\nالاستعادة هتستبدل بيانات حسابك الحالي بالكامل في عملية واحدة آمنة. مشاركات المتابعة الحالية هتتلغي، ودعوات النسخة v3 هترجع معلقة لحد ما المتابع يدخل بنفس إيميله؛ نسخ v1/v2 بلا دعوات، فلازم تدعو المتابعين من جديد. متأكد؟`);
-  if(!ok){msg.textContent="اتلغت الاستعادة، وبياناتك زي ما هي.";return;}
-  msg.textContent="جاري تنزيل نسخة من حالتك الحالية قبل الاستعادة…";
-  try{await exportBackup();}catch(e){msg.textContent="ما قدرناش ننزل نسخة من حالتك الحالية، فالاستعادة وقفت وبياناتك زي ما هي.";return;}
-  msg.textContent="جاري الاستعادة الآمنة…";
+    (otherOwner?"\nهذه النسخة من حساب آخر؛ وستُكتب في حسابك الحالي فقط.":"")+
+    `\nقبل الاستعادة ستُنزّل نسخة احتياطية من حالتك الحالية تلقائيًا.`+
+    `\nستستبدل الاستعادة بيانات حسابك الحالي بالكامل في عملية واحدة آمنة. ستُلغى مشاركات المتابعة الحالية، وستعود دعوات النسخة v3 معلقة حتى يدخل المتابع ببريده نفسه؛ أما نسخ v1/v2 فلا تحتوي على دعوات، ولذلك يجب دعوة المتابعين من جديد. هل أنت متأكد؟`);
+  if(!ok){msg.textContent="أُلغيت الاستعادة، وبقيت بياناتك كما هي.";return;}
+  msg.textContent="جارٍ تنزيل نسخة من حالتك الحالية قبل الاستعادة…";
+  try{await exportBackup();}catch(e){msg.textContent="تعذر تنزيل نسخة من حالتك الحالية، فتوقفت الاستعادة وبقيت بياناتك كما هي.";return;}
+  msg.textContent="جارٍ الاستعادة الآمنة…";
   const{data:res,error}=await sb.rpc("restore_backup",{payload:data});
   if(error){
     msg.textContent=/restore_backup|function|schema cache|PGRST202/i.test(error.message||"")
-      ?"الاستعادة الآمنة لسه مش مفعّلة على قاعدة البيانات. شغّل ملف band-audit-fixes.sql في Supabase SQL Editor مرة واحدة، وبعدين حاول تاني. بياناتك زي ما هي وما اتحذفش حاجة."
-      :"وقفت الاستعادة وبياناتك زي ما هي: "+error.message;
+      ?"الاستعادة الآمنة غير مفعّلة بعد في قاعدة البيانات. شغّل ملف band-audit-fixes.sql في Supabase SQL Editor مرة واحدة، ثم حاول مرة أخرى. بقيت بياناتك كما هي ولم يُحذف أي شيء."
+      :"توقفت الاستعادة وبقيت بياناتك كما هي: "+error.message;
     return;
   }
   if(data.settings){state.settings={numerals:data.settings.numerals||"latn",theme:data.settings.theme||"light"};
@@ -1707,12 +1857,12 @@ async function recognizeStatementImage(file,onStatus){
   }
   return best;
 }
-function scanModal(pid,pinnedCat){if(isSharedPerson(personById(pid))){toast("الاسكان لصاحب الحساب بس؛ انت بتتابع فقط");return;}
+function scanModal(pid,pinnedCat){if(isSharedPerson(personById(pid))){toast("المسح الضوئي لصاحب الحساب فقط؛ وأنت في وضع المتابعة فقط");return;}
   const p=personById(pid),cats=personCats(pid);
-  modal(`<h3>اسكان كشف — ${esc(p.name)}${pinnedCat&&catById(pinnedCat)?" · بند: "+esc(catById(pinnedCat).name):""}</h3>
+  modal(`<h3>مسح كشف ضوئيًا — ${esc(p.name)}${pinnedCat&&catById(pinnedCat)?" · بند: "+esc(catById(pinnedCat).name):""}</h3>
     <div class="row">
-      <label class="file-btn">📷 صوّر الورقة دلوقتي<input type="file" id="scanCamera" accept="image/*" capture="environment" class="hidden-file"></label>
-      <label class="file-btn">🖼 اختر من الصور (لحد ١٠)<input type="file" id="scanFiles" accept="image/*" multiple class="hidden-file"></label>
+      <label class="file-btn">📷 صوّر الورقة الآن<input type="file" id="scanCamera" accept="image/*" capture="environment" class="hidden-file"></label>
+      <label class="file-btn">🖼 اختر من الصور (حتى ١٠)<input type="file" id="scanFiles" accept="image/*" multiple class="hidden-file"></label>
     </div>
     <div class="scan-imgs" id="scanImgs"></div>
     <div class="row"><button class="primary" id="scanRead" disabled>اقرأ الصور</button>
@@ -1731,24 +1881,24 @@ function scanModal(pid,pinnedCat){if(isSharedPerson(personById(pid))){toast("ا�
     scanObjectUrls.forEach(u=>URL.revokeObjectURL(u));scanObjectUrls=files.map(f=>URL.createObjectURL(f));
     $("scanImgs").innerHTML=files.map((f,i)=>`<figure><img src="${scanObjectUrls[i]}" alt="صورة كشف ${i+1}" loading="lazy">
       <figcaption>${i+1}. ${esc(f.name)}</figcaption></figure>`).join("");
-    if(picked.length!==files.length)$("scanMsg").textContent="في صور اترفضت لأنها مش صورة أو أكبر من 15 ميجا، أو أكتر من 10 صور.";
+    if(picked.length!==files.length)$("scanMsg").textContent="رُفضت بعض الصور لأنها ليست صورة أو أكبر من 15 ميغابايت، أو لأن العدد أكثر من 10 صور.";
     $("scanRead").disabled=!files.length;
-    $("scanMsg").textContent=files.length?`اخترت ${files.length} صورة.`:"";};
+    $("scanMsg").textContent=files.length?`تم اختيار ${files.length} صورة.`:"";};
   $("scanFiles").onchange=onPick;$("scanCamera").onchange=onPick;
   const showReview=(items,note)=>reviewTable(pid,pinnedCat,cats,items,note);
   $("scanManual").onclick=()=>showReview([{description:"",amountMinor:"",confirmed:true}],
-    "إدخال يدوي: اكتب البنود من الصور بنفسك، راجعها، وبعدين أكّد الحفظ.");
+    "إدخال يدوي: اكتب البنود من الصور بنفسك، وراجعها، ثم أكّد الحفظ.");
   $("scanRead").onclick=async()=>{
     if($("scanRead").disabled)return;$("scanRead").disabled=true;
     const msg=$("scanMsg");msg.className="msg";
     let all=[],filtered=0,failed=0;
     try{
-      msg.textContent="جاري تحميل محرك القراءة (أول مرة بس)…";
+      msg.textContent="جارٍ تحميل محرك القراءة (المرة الأولى فقط)…";
       await loadTesseract();
       for(let i=0;i<files.length;i++){
         try{
           const result=await recognizeStatementImage(files[i],(variant,attempt,total,progress)=>{
-            msg.textContent=`جاري قراءة الصورة ${i+1} من ${files.length} — ${variant.label}`+
+            msg.textContent=`جارٍ قراءة الصورة ${i+1} من ${files.length} — ${variant.label}`+
               (progress!==undefined?`… ${progress}%`:` (محاولة ${attempt+1} من ${total})…`);
           });
           all=all.concat(result.items);
@@ -1756,22 +1906,22 @@ function scanModal(pid,pinnedCat){if(isSharedPerson(personById(pid))){toast("ا�
         }catch(e){failed++;}
       }
     }catch(e){
-      msg.textContent="محرك القراءة ما اتحمّلش (اتصال؟). تقدر تدخل البنود يدويًا من الصور.";
+      msg.textContent="لم يُحمّل محرك القراءة. تحقق من الاتصال، أو أدخل البنود يدويًا من الصور.";
       showReview([{description:"",amountMinor:"",confirmed:true}],"إدخال يدوي من الصور.");
       $("scanRead").disabled=false;
       return;
     }
     $("scanRead").disabled=false;
     if(!all.length){
-      msg.textContent="ما لقيناش مبالغ واضحة في الصور بعد تجربة الاتجاهات والمعالجة. صوّر الورقة أقرب وبإضاءة أوضح، أو دخّل البنود يدويًا.";
+      msg.textContent="لم نجد مبالغ واضحة في الصور بعد تجربة الاتجاهات والمعالجة. صوّر الورقة من مسافة أقرب وبإضاءة أوضح، أو أدخل البنود يدويًا.";
       showReview([{description:"",amountMinor:"",confirmed:true}],"إدخال يدوي من الصور.");
       return;
     }
     msg.className="msg ok";
-    msg.textContent=`اتقرأ ${all.length} بند قابل للمراجعة`+
-      (filtered?`، واستبعدنا ${filtered} سطر مش واضح أو من غير مبلغ`:"")+
-      (failed?`، و${failed} صورة ما اتقرتش`:"")+
-      ". البنود مش متعلم عليها؛ راجع كل بطاقة وعلّم على اللي عاوز تحفظه بس.";
+    msg.textContent=`قُرئ ${all.length} بند قابل للمراجعة`+
+      (filtered?`، واستُبعد ${filtered} سطر غير واضح أو بلا مبلغ`:"")+
+      (failed?`، ولم تُقرأ ${failed} صورة`:"")+
+      ". البنود غير محددة؛ راجع كل بطاقة وحدّد ما تريد حفظه فقط.";
     showReview(all,"");
   };
 }
@@ -1782,7 +1932,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
     cats.map(c=>`<option value="${c.id}" ${selected===c.id?"selected":""}>${esc(c.name)}</option>`).join("");
   const cardHtml=it=>`<article class="review-card" data-confidence="${it.confidence||0}" data-quality="${it.descriptionQuality||0}">
       <div class="review-card-head">
-        <label class="review-check"><input type="checkbox" class="rConf" ${it.confirmed!==false?"checked":""}> <span>حفظ البند ده</span></label>
+        <label class="review-check"><input type="checkbox" class="rConf" ${it.confirmed!==false?"checked":""}> <span>حفظ هذا البند</span></label>
         <span class="conf">${it.confidence?("ثقة القراءة "+Math.round(it.confidence*100)+"%"):"يدوي"}</span>
         <button type="button" class="danger rDel" aria-label="حذف البند">حذف</button>
       </div>
@@ -1793,7 +1943,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
       <label class="review-field">المبلغ (جنيه)
         <input class="rAmount" inputmode="decimal" value="${it.amountMinor?minorToMajor(it.amountMinor):""}" placeholder="0">
         <small class="muted rParsed"></small>
-        ${it.suspicious?`<span class="warn small">مبلغ مشكوك فيه</span>`:""}
+        ${it.suspicious?`<span class="warn small">مبلغ مشكوك في صحته</span>`:""}
       </label>
       <label class="review-field">النوع
         <select class="rType"><option value="expense" ${it.txType!=="cash_in"?"selected":""}>مصروف</option><option value="cash_in" ${it.txType==="cash_in"?"selected":""}>نقدية مستلمة</option></select>
@@ -1809,12 +1959,12 @@ function reviewTable(pid,pinnedCat,cats,items,note){
     <div class="review-summary" aria-live="polite">
       <div class="review-stat"><span>مجموع كل المقروء</span><strong class="num" id="rReadTotal">0</strong><small id="rReadCount"></small></div>
       <div class="review-stat"><span>مجموع المحدد للحفظ</span><strong class="num" id="rTotal">0</strong><small id="rSelectedCount"></small></div>
-      <div class="review-stat"><span>الرصيد الحالي</span><strong class="num" id="rCurrent"></strong><small>قبل حفظ الاسكان</small></div>
+      <div class="review-stat"><span>الرصيد الحالي</span><strong class="num" id="rCurrent"></strong><small>قبل حفظ نتيجة المسح</small></div>
       <div class="review-stat"><span>الرصيد بعد حفظ المحدد</span><strong class="num" id="rAfter"></strong><small id="rAfterNote"></small></div>
       <p class="review-zero-note" id="rZeroNote"></p>
       <div class="review-summary-actions">
-        <button type="button" class="primary" id="rSelectValid">علّم الصحيح كله</button>
-        <button type="button" id="rClearSelection">شيل التعليم كله</button>
+        <button type="button" class="primary" id="rSelectValid">حدّد الصحيح كله</button>
+        <button type="button" id="rClearSelection">ألغِ التحديد كله</button>
         <button type="button" id="rAdd">+ بند</button>
       </div>
     </div>
@@ -1830,7 +1980,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
       const amountEl=card.querySelector(".rAmount");
       const parsed=parseAmountToMinor(amountEl.value);
       const parsedEl=card.querySelector(".rParsed");
-      if(parsedEl)parsedEl.textContent=amountEl.value?("المبلغ = "+(parsed?fmt(parsed):"راجع الرقم")):"";
+      if(parsedEl)parsedEl.textContent=amountEl.value?("المبلغ = "+(parsed?fmt(parsed):"تحقق من الرقم")):"";
       amountEl.classList.toggle("invalid",!!amountEl.value&&!parsed);
       if(parsed){readTotal+=parsed;readCount++;}
       if(card.querySelector(".rConf").checked&&parsed){
@@ -1850,12 +2000,12 @@ function reviewTable(pid,pinnedCat,cats,items,note){
     $("rAfter").textContent=(after<0?"عجز ":"")+fmt(Math.abs(after));
     $("rAfterNote").textContent=selectedCount
       ?"بعد حفظ "+selectedCount+" بند محدد فقط"
-      :"نفس الرصيد الحالي لأن مفيش بند محدد";
+      :"الرصيد الحالي نفسه لأنه لا يوجد بند محدد";
     $("rZeroNote").textContent=selectedCount
       ?""
-      :"إجمالي المحدد صفر لأن مفيش بند متعلم عليه لسه. علّم على البنود الصح أو دوس «علّم الصحيح كله»، ومفيش حاجة هتتحفظ إلا لما تدوس تأكيد.";
+      :"إجمالي المحدد صفر لأنه لا يوجد بند محدد بعد. حدّد البنود الصحيحة أو اضغط «حدّد الصحيح كله»، ولن يُحفظ أي شيء إلا بعد الضغط على «تأكيد».";
     if(area.querySelector(".review-card.duplicate"))
-      $("rZeroNote").textContent="في بنود شبه مكررة معلّمة، راجعها قبل الحفظ.";
+      $("rZeroNote").textContent="توجد بنود محددة شبه مكررة؛ فراجعها قبل الحفظ.";
     return total;};
   const bindDelete=card=>{
     card.querySelector(".rDel").onclick=()=>{card.remove();recalc();};
@@ -1900,16 +2050,16 @@ function reviewTable(pid,pinnedCat,cats,items,note){
         amountMinor:minor||0,categoryId:card.querySelector(".rType").value==="expense"?(card.querySelector(".rCat").value||null):null,
         txType:card.querySelector(".rType").value,
         confirmed,date:reviewDate||today,occurredAt:occurredAtForDate(reviewDate||today)});});
-    if(bad){msg.textContent="راجع المبلغ والتاريخ في البطاقات المعلّمة بالأحمر الأول. التاريخ بصيغة يوم/شهر/سنة.";$("rSave").disabled=false;return;}
-    if(!reviewed.some(r=>r.confirmed)){msg.textContent="علّم على بند واحد على الأقل للحفظ.";$("rSave").disabled=false;return;}
+    if(bad){msg.textContent="تحقق أولًا من المبلغ والتاريخ في البطاقات المحددة بالأحمر. التاريخ بصيغة يوم/شهر/سنة.";$("rSave").disabled=false;return;}
+    if(!reviewed.some(r=>r.confirmed)){msg.textContent="حدّد بندًا واحدًا على الأقل للحفظ.";$("rSave").disabled=false;return;}
     const existing=new Set(personTxs(pid).map(t=>[t.description,t.amount_minor,localDateInput(new Date(t.occurred_at)),t.tx_type].join("|")));
     const dupes=reviewed.filter(r=>r.confirmed&&existing.has([r.description,r.amountMinor,r.date,r.txType].join("|")));
-    if(dupes.length&&!confirm("في "+dupes.length+" بند شبه حركة موجودة أصلًا بنفس الوصف والمبلغ والتاريخ. تحفظ برضو؟")){$("rSave").disabled=false;return;}
-    msg.textContent="جاري الحفظ…";
+    if(dupes.length&&!confirm("يوجد "+dupes.length+" بند يشبه حركة موجودة بالفعل بالوصف والمبلغ والتاريخ أنفسهم. هل تريد الحفظ رغم ذلك؟")){$("rSave").disabled=false;return;}
+    msg.textContent="جارٍ الحفظ…";
     const{data:draft,error:dErr}=await sb.from("scan_drafts").insert({
       person_id:pid,category_id:pinnedCat||null,status:"draft",
       batch_count:state.scanBatchCount||1,items:reviewed}).select("id").single();
-    if(dErr){msg.textContent="ما اتحفظتش المسودة: "+dErr.message;$("rSave").disabled=false;return;}
+    if(dErr){msg.textContent="لم تُحفظ المسودة: "+dErr.message;$("rSave").disabled=false;return;}
     const fingerprint=await sha256Hex(canonicalStringify(reviewed.filter(r=>r.confirmed)));
     const{data,error}=await sb.rpc("confirm_scan_draft",{
       p_draft_id:draft.id,p_items:reviewed,
@@ -1920,11 +2070,11 @@ function reviewTable(pid,pinnedCat,cats,items,note){
       await sb.from("scan_drafts").update({status:"discarded"}).eq("id",draft.id);
       $("rSave").disabled=false;
       msg.textContent=/fingerprint|confirm_scan_draft|schema cache/i.test(error.message||"")
-      ?"تأكيد الاسكان الآمن لسه مش مفعّل على قاعدة البيانات. شغّل ملف band-audit-fixes.sql في Supabase SQL Editor مرة واحدة، وبعدين حاول تاني."
-      :"ما تمش الحفظ: "+error.message;return;}
+      ?"تأكيد المسح الضوئي الآمن غير مفعّل بعد في قاعدة البيانات. شغّل ملف band-audit-fixes.sql في Supabase SQL Editor مرة واحدة، ثم حاول مرة أخرى."
+      :"لم يتم الحفظ: "+error.message;return;}
     const res=Array.isArray(data)?data[0]:data;
     closeModal();
-    toast(`اتحفظ ${res?res.inserted_count:reviewed.filter(r=>r.confirmed).length} بند`);
+    toast(`حُفظ ${res?res.inserted_count:reviewed.filter(r=>r.confirmed).length} بند`);
     await loadAllKeepView();
   };
 }
@@ -1950,7 +2100,7 @@ async function boot(){
   }
   if(bootFailureAction({knownUserId:state.user&&state.user.id,loadingUserId:loadingForUser,generation:state.authGeneration,bootGeneration})==="keep-session")return;
   show("authView");
-  $("authMsg").textContent="مش قادر أتحقق من الجلسة دلوقتي: "+(lastError&&lastError.message||lastError||"راجع النت")+" — راجع النت وسجل دخولك أو حدّث الصفحة.";
+  $("authMsg").textContent="تعذر التحقق من الجلسة الآن: "+(lastError&&lastError.message||lastError||"تحقق من الاتصال")+" — تحقق من الاتصال وسجل دخولك أو حدّث الصفحة.";
 }
 boot();
 }

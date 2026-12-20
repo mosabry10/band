@@ -147,7 +147,7 @@ async function waitFor(fn, label, timeout = 5000) {
   setValue(rowDates[1], "");
   assert.strictEqual($("bulkSave").disabled, true, "invalid row date blocks save");
   assert.ok(rowDates[1].classList.contains("invalid"));
-  assert.ok(text().includes("تاريخ مبلغ مش صحيح"));
+  assert.ok(text().includes("تاريخ مبلغ غير صحيح"));
   setValue(rowDates[1], "2026-12-06");
   assert.strictEqual($("bulkSave").disabled, false, "fixing row date re-enables save");
 
@@ -161,7 +161,7 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.strictEqual(window.document.querySelectorAll(".bulk-row-date")[3].value, "2026-12-05");
   setValue(amounts[3], "abc");
   assert.strictEqual($("bulkSave").disabled, true, "invalid amount blocks save");
-  assert.ok(text().includes("راجع الرقم"));
+  assert.ok(text().includes("تحقق من الرقم"));
   click(window.document.querySelectorAll(".bulk-delete")[3]);
   assert.strictEqual($("bulkSave").disabled, false, "deleting invalid row re-enables save");
 

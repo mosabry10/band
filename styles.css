@@ -68,7 +68,12 @@ th{background:var(--brand);color:var(--brand-text)}
   body{background:#fff;color:#000}
   .no-print,#app{display:none!important}
   .print-only{display:block;font-family:Tahoma,Arial,sans-serif}
-  .print-only h1{color:#0F5C4D;border-bottom:3px solid #C88A2B;padding-bottom:8px}
+  .print-brand{display:flex;align-items:center;gap:16px;border-bottom:3px solid #C88A2B;padding-bottom:12px;margin-bottom:14px}
+  .print-brand img{width:76px;height:76px;object-fit:contain}
+  .print-brand-name{font-size:28px;font-weight:900;color:#0F5C4D;line-height:1.1}
+  .print-brand-name span{color:#C88A2B}
+  .print-only h1{color:#0F5C4D;font-size:22px;margin:2px 0 0}
+  .print-footer{margin-top:18px;color:#0F5C4D;border-top:2px solid #C88A2B;padding-top:8px;font-weight:700}
   .print-only table{border:1px solid #999}
   .print-only th{background:#0F5C4D;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .print-only th,.print-only td{border:1px solid #bbb;padding:7px}

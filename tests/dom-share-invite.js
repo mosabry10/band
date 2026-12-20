@@ -21,12 +21,15 @@ function makeStub(mode) {
   return `
 window.__copied = "";
 window.__claimCalls = 0;
+window.__tokenClaimCalls = 0;
+window.__revokedLinks = [];
 window.__rows = {
   persons: ${mode === "owner" ? `[{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",note:"",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
   shared_persons: ${mode === "viewer" ? `[{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
   categories: [{id:"c1",owner_user_id:"owner1",person_id:"p1",name:"المصروفات",color:null,sort_order:0,created_at:"2026-12-20"}],
   transactions: [{id:"t1",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:250000,description:"أسمنت",notes:"",occurred_at:"2026-12-20T12:00:00",seq:1,source:"manual"}],
   person_shares: [],
+  person_invite_links: [],
   user_settings: [{numerals:"latn",theme:"dark"}]
 };
 window.supabase = { createClient() {
@@ -63,17 +66,33 @@ window.supabase = { createClient() {
         return {data:{user,session},error:null};
       },
       async signUp({email}){
-        if (email !== user.email) return {data:null,error:{message:"unexpected email"}};
+        if (email !== user.email && email !== "another@example.com") return {data:null,error:{message:"unexpected email"}};
         session = {user}; setTimeout(()=>cb && cb("SIGNED_IN",session),0);
         return {data:{user,session},error:null};
       },
       async signOut(){ session = null; return {error:null}; }
     },
     from(table){ return builder(table); },
-    rpc(name){
+    rpc(name,args){
       const q = {abortSignal(){return q;}, then(res,rej){
+        let result = {data:1,error:null};
         if (name === "claim_person_shares") window.__claimCalls++;
-        return Promise.resolve({data:1,error:null}).then(res,rej);
+        if (name === "create_person_invite_link") {
+          const row = {id:"link1",person_id:args.p_person_id,owner_user_id:"owner1",expires_at:"2026-12-27T12:00:00",max_uses:1,used_count:0,revoked_at:null,last_used_at:null,created_at:"2026-12-20"};
+          window.__rows.person_invite_links.push(row);
+          result = {data:[{id:row.id,token:"A".repeat(43),expires_at:row.expires_at}],error:null};
+        }
+        if (name === "claim_person_invite_link") {
+          window.__tokenClaimCalls++;
+          result = {data:[{person_id:"p1",account_name:"الحج علي شندي"}],error:null};
+        }
+        if (name === "revoke_person_invite_link") {
+          window.__revokedLinks.push(args.p_link_id);
+          const row = window.__rows.person_invite_links.find(x=>x.id===args.p_link_id);
+          if (row) row.revoked_at = "2026-12-20T13:00:00";
+          result = {data:true,error:null};
+        }
+        return Promise.resolve(result).then(res,rej);
       }};
       return q;
     }
@@ -107,7 +126,20 @@ function openApp(url, mode) {
   await waitFor(() => od.body.textContent.includes("حساباتي"), "owner home");
   od.querySelector("[data-person='p1']").click();
   await waitFor(() => od.body.textContent.includes("مشاركة للمتابعة"), "share section");
-  assert.ok(od.body.textContent.includes("هيسجل بإيميله هو، مش بإيميلك انت"), "owner sees viewer uses own email");
+  assert.ok(od.body.textContent.includes("إنشاء رابط دعوة"), "owner sees token invite option");
+  assert.ok(od.body.textContent.includes("دعوة ببريد المتابع"), "owner sees email invite option");
+  o$("createInviteLink").click();
+  await waitFor(() => od.querySelector("[data-token-invite-ready]"), "token invite ready");
+  const tokenLink = od.querySelector("[data-token-invite-link]").value;
+  const tokenParsed = new URL(tokenLink);
+  assert.strictEqual(tokenParsed.searchParams.get("invite"), "link");
+  assert.strictEqual(tokenParsed.searchParams.get("token"), "A".repeat(43));
+  assert.ok(!/email|amount|balance|account|owner@example/.test(tokenLink), "token link has no email or financial data");
+  const tokenMessage = od.querySelector("[data-token-invite-message]").value;
+  assert.ok(tokenMessage.includes("بريدك الإلكتروني الشخصي") && tokenMessage.includes(tokenLink), "token message complete");
+  od.querySelector("[data-copy-token-invite]").click();
+  await waitFor(() => ow.__copied === tokenLink, "copy token invite link");
+  assert.ok(od.body.textContent.includes("صالح حتى"), "token expiry status shown");
   o$("shareEmail").value = "viewer@example.com";
   o$("shareForm").dispatchEvent(new ow.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => od.querySelector("[data-invite-ready='viewer@example.com']"), "invite ready panel");
@@ -120,11 +152,11 @@ function openApp(url, mode) {
   assert.ok(!/amount|balance|token|2500/i.test(link), "no financial data or token in invite link");
   const message = od.querySelector("[data-invite-message]").value;
   assert.ok(message.includes("الحج علي شندي") && message.includes("viewer@example.com") && message.includes(link), "ready message complete");
-  assert.ok(message.includes("إيميلك الشخصي") && message.includes("مش إيميل صاحب الحساب"), "message says viewer own email");
+  assert.ok(message.includes("بريدك الإلكتروني الشخصي") && message.includes("ليس بريد صاحب الحساب"), "message says viewer own email");
   assert.ok(!message.includes("owner@example.com"), "owner email absent from message");
   od.querySelector("[data-copy-invite='viewer@example.com']").click();
   await waitFor(() => ow.__copied === link, "copy invite link");
-  const wa = [...od.querySelectorAll("a")].find(a => a.textContent.includes("واتساب"));
+  const wa = [...od.querySelectorAll("a")].find(a => a.textContent.includes("واتساب") && decodeURIComponent(a.href).includes("viewer@example.com"));
   assert.ok(wa && decodeURIComponent(wa.href).includes("viewer@example.com"), "WhatsApp invite link");
   ownerDom.window.close();
 
@@ -133,8 +165,8 @@ function openApp(url, mode) {
   const v$ = id => vd.getElementById(id);
   await waitFor(() => !v$("authView").classList.contains("hidden"), "viewer auth");
   assert.strictEqual(v$("authEmail").value, "viewer@example.com", "invite fills viewer email");
-  assert.ok(vd.body.textContent.includes("سجّل بإيميلك الشخصي"), "viewer banner own email");
-  assert.ok(vd.body.textContent.includes("مش إيميل صاحب الحساب"), "viewer banner not owner email");
+  assert.ok(vd.body.textContent.includes("سجّل ببريدك الإلكتروني الشخصي"), "viewer banner own email");
+  assert.ok(vd.body.textContent.includes("ليس بريد صاحب الحساب"), "viewer banner not owner email");
   assert.ok(vd.querySelector("[data-auth-tab='signup']").classList.contains("active"), "signup tab active");
   v$("authPassword").value = "12345678";
   v$("authForm").dispatchEvent(new vw.Event("submit", { bubbles: true, cancelable: true }));
@@ -152,6 +184,23 @@ function openApp(url, mode) {
   await waitFor(() => vd.body.textContent.includes("حديد جديد"), "auto refresh on focus");
   assert.ok(vd.body.textContent.includes("آخر تحديث"), "last refresh shown");
   viewerDom.window.close();
+
+  const tokenViewerDom = openApp(tokenLink, "viewer");
+  const tw = tokenViewerDom.window, td = tw.document;
+  const t$ = id => td.getElementById(id);
+  await waitFor(() => !t$("authView").classList.contains("hidden"), "token viewer auth");
+  assert.strictEqual(t$("authEmail").value, "", "token invite does not prefill email");
+  assert.ok(td.body.textContent.includes("سجّل ببريدك الإلكتروني الشخصي"), "token viewer banner");
+  assert.ok(td.querySelector("[data-auth-tab='signup']").classList.contains("active"), "token signup tab active");
+  t$("authEmail").value = "another@example.com";
+  t$("authPassword").value = "12345678";
+  tw.__rows.shared_persons = [{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",is_archived:false,created_at:"2026-12-20"}];
+  t$("authForm").dispatchEvent(new tw.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => td.body.textContent.includes("دفتر الحركات") && td.body.textContent.includes("متابعة فقط"), "token viewer lands on shared person");
+  assert.ok(tw.__tokenClaimCalls > 0, "claim_person_invite_link called");
+  assert.strictEqual(t$("addExpense"), null, "token viewer cannot add expense");
+  assert.strictEqual(t$("shareForm"), null, "token viewer cannot share further");
+  tokenViewerDom.window.close();
 
   console.log("DOM_SHARE_INVITE_OK");
 })().catch(e => { console.error(e); process.exit(1); });

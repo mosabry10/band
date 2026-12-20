@@ -107,7 +107,7 @@ async function waitFor(fn, label, timeout = 5000) {
   click(window.document.querySelector("[data-close-modal]"));
   await waitFor(() => $("modal").classList.contains("hidden"), "modal closed");
   click($("backupBtn"));
-  await waitFor(() => text().includes("التقارير والنسخ الاحتياطي"), "reports from home");
+  await waitFor(() => text().includes("التقارير والنسخة الاحتياطية"), "reports from home");
   click($("backBtn"));
   await waitFor(() => text().includes("حساباتي"), "back home from reports");
 
@@ -126,7 +126,7 @@ async function waitFor(fn, label, timeout = 5000) {
 
   // Person -> reports -> back -> person; breadcrumb home -> back -> person.
   click($("reportsBtn"));
-  await waitFor(() => text().includes("التقارير والنسخ الاحتياطي"), "reports from person");
+  await waitFor(() => text().includes("التقارير والنسخة الاحتياطية"), "reports from person");
   click($("backBtn"));
   await waitFor(() => text().includes("دفتر الحركات"), "back to person from reports");
   click(window.document.querySelector("[data-nav='home']"));

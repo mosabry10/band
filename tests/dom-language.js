@@ -1,0 +1,153 @@
+"use strict";
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const { JSDOM } = require("jsdom");
+
+const root = path.join(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
+const i18nJs = fs.readFileSync(path.join(root, "i18n.js"), "utf8");
+const appJs = fs.readFileSync(path.join(root, "app.js"), "utf8");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitFor(fn, label, timeout = 5000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    if (fn()) return;
+    await sleep(20);
+  }
+  throw new Error("timeout waiting for " + label);
+}
+
+const stub = `
+window.__rows = {
+  persons: [{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",note:"",is_archived:false,created_at:"2026-12-20"}],
+  shared_persons: [],
+  categories: [{id:"c1",owner_user_id:"owner1",person_id:"p1",name:"مواد بناء",color:null,sort_order:0,created_at:"2026-12-20"}],
+  transactions: [
+    {id:"t1",owner_user_id:"owner1",person_id:"p1",category_id:null,draft_id:null,tx_type:"cash_in",amount_minor:1000000,description:"عهدة",notes:"",occurred_at:new Date().toISOString(),seq:1,source:"manual"},
+    {id:"t2",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:250000,description:"أسمنت",notes:"",occurred_at:new Date(Date.now()-864e5).toISOString(),seq:2,source:"manual"}
+  ],
+  person_shares: [],
+  person_invite_links: [],
+  user_settings: [{numerals:"latn",theme:"light"}]
+};
+window.supabase = { createClient() {
+  const user = {id:"owner1",email:"owner@example.com"};
+  let session = null, cb = null;
+  function builder(table) {
+    let inserted = null;
+    const b = {
+      select(){return b;}, eq(){return b;}, neq(){return b;}, order(){return b;},
+      range(){return b;}, abortSignal(){return b;}, upsert(){return b;},
+      insert(row){ inserted = row; return b; }, update(){return b;}, delete(){return b;},
+      maybeSingle(){return Promise.resolve({data:(window.__rows[table]||[])[0]||null,error:null});},
+      single(){
+        if (inserted) {
+          const row = {id:"s1",status:"pending",created_at:"2026-12-20",...inserted};
+          window.__rows[table].push(row);
+          return Promise.resolve({data:row,error:null});
+        }
+        return Promise.resolve({data:(window.__rows[table]||[])[0]||null,error:null});
+      },
+      then(res,rej){return Promise.resolve({data:window.__rows[table]||[],error:null}).then(res,rej);}
+    };
+    return b;
+  }
+  return {
+    auth: {
+      onAuthStateChange(fn){ cb = fn; setTimeout(()=>fn("INITIAL_SESSION", session),0); return {data:{subscription:{unsubscribe(){}}}}; },
+      async getSession(){ return {data:{session},error:null}; },
+      async signInWithPassword({email}){
+        if (email !== user.email) return {data:null,error:{message:"Invalid login credentials"}};
+        session = {user}; setTimeout(()=>cb && cb("SIGNED_IN",session),0);
+        return {data:{user,session},error:null};
+      },
+      async signUp(){ session = {user}; return {data:{user,session},error:null}; },
+      async signOut(){ session = null; return {error:null}; }
+    },
+    from(table){ return builder(table); },
+    rpc(name,args){
+      const q = {abortSignal(){return q;}, then(res,rej){
+        let result = {data:1,error:null};
+        if (name === "create_person_invite_link") {
+          const row = {id:"link1",person_id:args.p_person_id,owner_user_id:"owner1",expires_at:"2026-12-27T12:00:00",max_uses:1,used_count:0,revoked_at:null,last_used_at:null,created_at:"2026-12-20"};
+          window.__rows.person_invite_links.push(row);
+          result = {data:[{id:row.id,token:"B".repeat(43),expires_at:row.expires_at}],error:null};
+        }
+        return Promise.resolve(result).then(res,rej);
+      }};
+      return q;
+    }
+  };
+}};`;
+
+(async () => {
+  const dom = new JSDOM(html, { url: "https://mosabry10.github.io/band/", runScripts: "dangerously", pretendToBeVisual: true });
+  const { window } = dom;
+  const document = window.document;
+  const $ = id => document.getElementById(id);
+  window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener() {} }));
+  window.scrollTo = () => {};
+  window.eval(stub);
+  window.eval(i18nJs);
+  window.BandI18n.apply(document.body);
+  window.BandI18n.observe();
+  window.eval(appJs);
+
+  await waitFor(() => !$("authView").classList.contains("hidden"), "auth");
+  assert.strictEqual(document.documentElement.lang, "ar");
+  assert.strictEqual(document.documentElement.dir, "rtl");
+  assert.ok(document.body.textContent.includes("تسجيل الدخول"));
+
+  $("langBtn").click();
+  await waitFor(() => document.documentElement.dir === "ltr" && document.body.textContent.includes("Log in"), "English auth");
+  assert.strictEqual(document.documentElement.lang, "en");
+  assert.strictEqual(window.localStorage.getItem("band-lang"), "en");
+  assert.ok(document.body.textContent.includes("Email"));
+  assert.ok(document.body.textContent.includes("Password"));
+  assert.strictEqual($("langBtn").textContent, "عربي");
+
+  $("authEmail").value = "owner@example.com";
+  $("authPassword").value = "12345678";
+  $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => document.body.textContent.includes("My accounts"), "English home");
+  assert.ok(document.body.textContent.includes("Total received"));
+  assert.ok(document.body.textContent.includes("EGP"));
+
+  document.querySelector("[data-person='p1']").click();
+  await waitFor(() => document.body.textContent.includes("Share for viewing"), "English person");
+  assert.ok(document.body.textContent.includes("Today"));
+  assert.ok(document.body.textContent.includes("Yesterday"));
+  assert.ok(document.body.textContent.includes("Week"));
+  assert.ok(document.body.textContent.includes("Custom period"));
+  assert.ok(document.body.textContent.includes("Create invitation link"));
+  assert.ok(document.body.textContent.includes("Invite by viewer email"));
+  assert.ok(document.body.textContent.includes("Scan statement"));
+  assert.ok(document.body.textContent.includes("Cash received"));
+  assert.ok(document.body.textContent.includes("الحج علي شندي"), "person name preserved");
+
+  $("createInviteLink").click();
+  await waitFor(() => document.querySelector("[data-token-invite-ready]"), "English token invite");
+  assert.ok(document.body.textContent.includes("Invitation link ready to send"));
+  assert.ok(document.body.textContent.includes("Send via WhatsApp"));
+
+  document.querySelector("[data-cat='c1']").click();
+  await waitFor(() => document.body.textContent.includes("Add old amounts"), "English category");
+  assert.ok(document.body.textContent.includes("Category total"));
+  assert.ok(document.body.textContent.includes("Scan statement for this category"));
+
+  $("scanCat").click();
+  await waitFor(() => document.body.textContent.includes("Photograph the page now"), "English scan");
+  assert.ok(document.body.textContent.includes("Choose from photos"));
+  document.querySelector("[data-close-modal]").click();
+
+  $("langBtn").click();
+  await waitFor(() => document.documentElement.dir === "rtl" && document.body.textContent.includes("إجمالي البند"), "Arabic restored");
+  assert.strictEqual(document.documentElement.lang, "ar");
+  assert.strictEqual(window.localStorage.getItem("band-lang"), "ar");
+  assert.ok(document.body.textContent.includes("جمع مبالغ قديمة"));
+  assert.strictEqual($("langBtn").textContent, "English");
+
+  window.close();
+  console.log("DOM_LANGUAGE_OK");
+})().catch(e => { console.error(e); process.exit(1); });
