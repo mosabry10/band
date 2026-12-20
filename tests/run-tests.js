@@ -1,0 +1,79 @@
+"use strict";
+const assert=require("assert");
+const m=require("../app.js");
+
+// Amount parsing: comma/dot thousands vs decimal, Arabic digits/separators.
+for(const [input,expected] of [
+  ["12,50",1250],["12.50",1250],["1,250",125000],["1.500",150000],
+  ["1.5",150],["2500",250000],["٢٥٠٠",250000],["٣٫٥",350],
+  ["1,5",150],["12،50",1250],["1,250.50",125050],["1.250,50",125050],
+  ["1,250,000",125000000],["١٬٢٥٠",125000],["0.29",29],["1500 جنيه",150000]
+])assert.strictEqual(m.parseAmountToMinor(input),expected,input);
+for(const bad of ["abc","","0","-5","1,2345","1.2345","12,34,56","999999999999999999"])
+  assert.strictEqual(m.parseAmountToMinor(bad),null,bad);
+
+// Financial totals, negative balance, running balance, large history.
+assert.deepStrictEqual(
+  m.computeTotals([{tx_type:"cash_in",amount_minor:130000000},{tx_type:"expense",amount_minor:30000000}]),
+  {received:130000000,expenses:30000000,balance:100000000});
+assert.strictEqual(m.computeTotals([{tx_type:"expense",amount_minor:500}]).balance,-500);
+assert.strictEqual(m.withRunningBalance([
+  {id:2,tx_type:"expense",amount_minor:300,occurred_at:"2026-01-02",seq:2},
+  {id:1,tx_type:"cash_in",amount_minor:1000,occurred_at:"2026-01-01",seq:1}])[1]._balance,700);
+const large=Array.from({length:100000},(_,i)=>({tx_type:i%2?"expense":"cash_in",amount_minor:101,occurred_at:"2026-01-01",seq:i}));
+assert.deepStrictEqual(m.computeTotals(large),{received:5050000,expenses:5050000,balance:0});
+assert.strictEqual(m.formatMoney(-123456,"latn"),"-1,234.56 ج.م");
+assert.strictEqual(m.formatMoney(123456,"arab"),"١٬٢٣٤٫٥٦ ج.م");
+
+// Dates: local parts (00:30 Cairo is a new local day), Saturday week, noon occurred_at.
+assert.strictEqual(m.localDateInput(new Date(2026,0,2,0,30)),"2026-01-02");
+assert.strictEqual(m.localDateInput(m.weekStartSaturday(new Date(2026,11,20,12,0))),"2026-12-19"); // Sunday -> prior Saturday
+assert.strictEqual(new Date(m.occurredAtForDate("2026-12-20")).getHours(),12);
+
+// OCR: dates/phones/invoices ignored, amounts, unconfirmed by default, suspicious cap.
+assert.deepStrictEqual(m.parseOcrText("12/05/2026"),[]);
+assert.deepStrictEqual(m.parseOcrText("فاتورة رقم 10234"),[]);
+assert.deepStrictEqual(m.parseOcrText("٠١٠٢٣٤٥٦٧٨٩ محمد"),[]);
+let items=m.parseOcrText("اسمنت 25 كيس 4500");
+assert.strictEqual(items.length,1);assert.strictEqual(items[0].amountMinor,450000);assert.strictEqual(items[0].confirmed,false);
+items=m.parseOcrText("حديد 1,250.50");
+assert.strictEqual(items.length,1);assert.strictEqual(items[0].amountMinor,125050);
+items=m.parseOcrText("2026-12-02 أسمنت 12500\nنقدية مستلمة دائن 50000\nمواد 4500 9000");
+assert.strictEqual(items[0].date,"2026-12-02");assert.strictEqual(items[0].amountMinor,1250000);
+assert.strictEqual(items[1].txType,"cash_in");
+assert.ok(items[2].warning);
+items=m.parseOcrText("معدات 999,999,999");
+assert.strictEqual(items[0].suspicious,true);assert.ok(items[0].warning);
+
+// CSV quoting, formula injection, totals.
+assert.strictEqual(m.csvCell('=2+2'),'"\'=2+2"');
+assert.strictEqual(m.csvCell('a"b'),'"a""b"');
+assert.strictEqual(m.csvCell('@cmd'),'"\'@cmd"');
+const csv=m.buildCsvRows([
+  {id:"1",tx_type:"cash_in",amount_minor:100000,description:"=عهدة",occurred_at:"2026-01-01",seq:1},
+  {id:"2",tx_type:"expense",amount_minor:25050,description:"مواد",category_id:"c1",occurred_at:"2026-01-02",seq:2}
+],()=>"بناء",x=>x);
+assert.ok(csv[1].includes("'=عهدة"));assert.ok(csv.at(-1).includes("749.50"));
+
+// Backup validation v2/v3, shares, broken relations.
+let backup={meta:{app:"band",schemaVersion:3,scope:"user_account",
+  counts:{persons:1,categories:1,transactions:1,scanDrafts:0,personShares:1}},
+ persons:[{id:"p1",name:"الحج علي"}],categories:[{id:"c1",person_id:"p1",name:"مواد"}],
+ transactions:[{id:"t1",person_id:"p1",category_id:"c1",tx_type:"expense",amount_minor:100,occurred_at:"2026-01-01T12:00:00Z"}],
+ scanDrafts:[],personShares:[{id:"s1",person_id:"p1",viewer_email:"viewer@example.com"}]};
+assert.strictEqual(m.validateBackup(backup).ok,true);
+backup.transactions[0].category_id="missing";assert.strictEqual(m.validateBackup(backup).ok,false);
+backup.transactions[0].category_id="c1";backup.personShares[0].viewer_email="bad";
+assert.strictEqual(m.validateBackup(backup).ok,false);
+
+console.log("ALL_FRONTEND_TESTS_OK");
+// Final-audit regressions: CSV negatives stay numeric, opening balance, OCR long amounts
+{
+  const rows=m.buildCsvRows([{id:"x1",tx_type:"expense",amount_minor:15050,occurred_at:"2026-01-02T12:00:00",seq:2,description:"x",notes:"",category_id:null}],()=>"",d=>d.slice(0,10),100000);
+  assert.ok(rows[1].includes('"-150.50"')&&rows[1].includes('"849.50"'),rows.join("\n"));
+  assert.ok(!rows.join("\n").includes("'-150"),rows.join("\n"));
+  let it=m.parseOcrText("أسمنت 10000000");assert.strictEqual(it.length,1);assert.strictEqual(it[0].amountMinor,1000000000);
+  it=m.parseOcrText("فاتورة أسمنت 500");assert.strictEqual(it.length,1);assert.strictEqual(it[0].amountMinor,50000);
+  it=m.parseOcrText("موبايل 01001234567");assert.strictEqual(it.length,0);
+  console.log("FINAL_REGRESSIONS_OK");
+}

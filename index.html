@@ -3,20 +3,22 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; worker-src blob:; connect-src 'self' https://zasvqsltdanapsktvrrh.supabase.co https://cdn.jsdelivr.net; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>بند Band — المحاسبة والمصروفات</title>
 <meta name="description" content="بند Band — حسابات نقدية تراكمية ومصروفات وبنود واسكان كشوف، بحساب خاص لكل مستخدم.">
 <meta property="og:title" content="بند Band">
 <meta property="og:description" content="المحاسبة والمصروفات — حسابك الخاص، بياناتك معزولة.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F5C4D'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23C88A2B' font-family='sans-serif' font-weight='bold'%3Eب%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css">
+<script src="theme-init.js?v=20261220-final"></script>
+<link rel="stylesheet" href="styles.css?v=20261220-final">
 <script src="vendor/supabase.min.js"></script>
 </head>
 <body>
 <header class="topbar no-print">
   <div class="brand"><span class="logo">ب</span><div><strong>بند</strong><small>Band</small></div></div>
   <div class="top-actions">
-    <button id="numeralsBtn" class="ghost" type="button" title="تبديل الأرقام">١٢٣</button>
-    <button id="themeBtn" class="ghost" type="button" title="الوضع الليلي">🌙</button>
+    <button id="numeralsBtn" class="ghost" type="button" title="تبديل الأرقام" aria-label="تبديل الأرقام العربية والإنجليزية">١٢٣</button>
+    <button id="themeBtn" class="ghost" type="button" title="الوضع الليلي" aria-label="تبديل الوضع الليلي والنهاري">🌙</button>
     <span id="userEmail" class="user-email"></span>
     <button id="logoutBtn" class="ghost hidden" type="button">خروج</button>
   </div>
@@ -34,8 +36,8 @@
     </div>
     <form id="authForm">
       <label>الإيميل<input id="authEmail" type="email" required autocomplete="email" dir="ltr" placeholder="name@example.com"></label>
-      <label id="passwordLabel">كلمة السر<input id="authPassword" type="password" autocomplete="current-password" minlength="6" placeholder="اكتب اللي انت عاوزه: أرقام أو حروف أو رموز"></label>
-      <p class="muted small">كلمة السر تقدر تكون أرقام بس، أو حروف عربي أو إنجليزي، أو رموز، أو خليط منهم — ٦ رموز على الأقل، ومن غير أي شروط تانية.</p>
+      <label id="passwordLabel">كلمة السر<input id="authPassword" type="password" autocomplete="current-password" minlength="8" placeholder="٨ رموز على الأقل — أرقام بس تنفع"></label>
+      <p class="muted small">كلمة السر تقدر تكون أرقام بس، أو حروف عربي أو إنجليزي، أو رموز، أو خليط منهم — ٨ رموز على الأقل، ومن غير أي شروط تانية.</p>
       <button id="authSubmit" class="primary big" type="submit">دخول</button>
       <p id="authMsg" class="msg" role="status"></p>
     </form>
@@ -46,8 +48,8 @@
   <section id="recoveryView" class="auth-card hidden">
     <h1>كلمة سر جديدة</h1>
     <form id="recoveryForm">
-      <label>كلمة السر الجديدة<input id="newPassword" type="password" required minlength="6" autocomplete="new-password" placeholder="اكتب اللي انت عاوزه: أرقام أو حروف أو رموز"></label>
-      <p class="muted small">٦ رموز على الأقل، وتقدر تكون أرقام أو حروف أو رموز أو خليط منهم.</p>
+      <label>كلمة السر الجديدة<input id="newPassword" type="password" required minlength="8" autocomplete="new-password" placeholder="٨ رموز على الأقل — أرقام بس تنفع"></label>
+      <p class="muted small">٨ رموز على الأقل، وتقدر تكون أرقام أو حروف أو رموز أو خليط منهم.</p>
       <button class="primary big" type="submit">حفظ كلمة السر</button>
       <p id="recoveryMsg" class="msg"></p>
     </form>
@@ -59,13 +61,13 @@
     <div id="content"></div>
   </section>
 
-  <p id="loading" class="muted center">جاري التحميل…</p>
+  <div id="loading" class="skeleton-wrap" aria-label="جاري التحميل"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton short"></div></div>
 </main>
 
-<div id="modal" class="modal hidden no-print"><div class="modal-box" id="modalBox"></div></div>
-<div id="toast" class="toast hidden no-print"></div>
+<div id="modal" class="modal hidden no-print"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true" aria-label="نافذة"></div></div>
+<div id="toast" class="toast hidden no-print" role="status" aria-live="polite"></div>
 <section id="printArea" class="print-only"></section>
 
-<script src="app.js"></script>
+<script src="app.js?v=20261220-final"></script>
 </body>
 </html>
