@@ -9,8 +9,8 @@
 <meta property="og:title" content="بند Band">
 <meta property="og:description" content="المحاسبة والمصروفات — حسابك الخاص، بياناتك معزولة.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F5C4D'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23C88A2B' font-family='sans-serif' font-weight='bold'%3Eب%3C/text%3E%3C/svg%3E">
-<script src="theme-init.js?v=20261220-scanfix3"></script>
-<link rel="stylesheet" href="styles.css?v=20261220-scanfix3">
+<script src="theme-init.js?v=20261220-scanfix4"></script>
+<link rel="stylesheet" href="styles.css?v=20261220-scanfix4">
 <script src="vendor/supabase.min.js"></script>
 </head>
 <body>
@@ -25,37 +25,30 @@
 </header>
 
 <main id="app" class="wrap">
-  <!-- Auth -->
   <section id="authView" class="auth-card hidden">
     <h1>بند <span class="gold">Band</span></h1>
-    <p class="muted">حسابات نقدية تراكمية ومصروفات وبنود واسكان كشوف. كل مستخدم له حسابه الخاص وبياناته معزولة تمامًا.</p>
     <div class="tabs">
       <button type="button" data-auth-tab="login" class="tab active">تسجيل الدخول</button>
       <button type="button" data-auth-tab="signup" class="tab">حساب جديد</button>
       <button type="button" data-auth-tab="reset" class="tab">نسيت كلمة السر</button>
     </div>
     <form id="authForm">
-      <label>الإيميل<input id="authEmail" type="email" required autocomplete="email" dir="ltr" placeholder="name@example.com"></label>
-      <label id="passwordLabel">كلمة السر<input id="authPassword" type="password" autocomplete="current-password" minlength="8" placeholder="٨ رموز على الأقل — أرقام بس تنفع"></label>
-      <p class="muted small">كلمة السر تقدر تكون أرقام بس، أو حروف عربي أو إنجليزي، أو رموز، أو خليط منهم — ٨ رموز على الأقل، ومن غير أي شروط تانية.</p>
+      <label>الإيميل<input id="authEmail" type="email" required autocomplete="email" dir="ltr"></label>
+      <label id="passwordLabel">كلمة السر<input id="authPassword" type="password" autocomplete="current-password" minlength="8"></label>
       <button id="authSubmit" class="primary big" type="submit">دخول</button>
       <p id="authMsg" class="msg" role="status"></p>
     </form>
-    <p class="muted small">عند إنشاء حساب جديد هيوصلك إيميل تأكيد؛ افتح الرابط اللي فيه الأول وبعدين سجّل دخولك.</p>
   </section>
 
-  <!-- Recovery -->
   <section id="recoveryView" class="auth-card hidden">
     <h1>كلمة سر جديدة</h1>
     <form id="recoveryForm">
-      <label>كلمة السر الجديدة<input id="newPassword" type="password" required minlength="8" autocomplete="new-password" placeholder="٨ رموز على الأقل — أرقام بس تنفع"></label>
-      <p class="muted small">٨ رموز على الأقل، وتقدر تكون أرقام أو حروف أو رموز أو خليط منهم.</p>
+      <label>كلمة السر الجديدة<input id="newPassword" type="password" required minlength="8" autocomplete="new-password"></label>
       <button class="primary big" type="submit">حفظ كلمة السر</button>
       <p id="recoveryMsg" class="msg"></p>
     </form>
   </section>
 
-  <!-- Main -->
   <section id="mainView" class="hidden">
     <div id="crumbs" class="crumbs no-print"></div>
     <div id="content"></div>
@@ -68,6 +61,6 @@
 <div id="toast" class="toast hidden no-print" role="status" aria-live="polite"></div>
 <section id="printArea" class="print-only"></section>
 
-<script src="app.js?v=20261220-scanfix3"></script>
+<script src="app.js?v=20261220-scanfix4"></script>
 </body>
 </html>

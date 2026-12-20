@@ -1,20 +1,16 @@
 "use strict";
-/* بند Band — النسخة العامة متعددة المستخدمين
-   Supabase Auth + PostgreSQL RLS. المفتاح العام فقط؛ العزل على مستوى قاعدة البيانات. */
 const SUPABASE_URL = "https://zasvqsltdanapsktvrrh.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_DGHDcX7CTz79yyBL_eJGSQ_JdvTMDHi";
 
-/* ---------- أدوات نقية (قابلة للاختبار) ---------- */
 function arabicToLatinDigits(s){return String(s??"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d));}
-const MAX_MINOR=100000000000000; // 1e14 minor = 1e12 EGP, same cap as SQL
-const MAX_OCR_MINOR=10000000000; // 100,000,000 EGP; above this OCR is suspicious
+const MAX_MINOR=100000000000000;
+const MAX_OCR_MINOR=10000000000;
 function parseAmountToMinor(input){
   if(input===null||input===undefined)return null;
   let s=arabicToLatinDigits(String(input)).trim()
     .replace(/جنيه|EGP/gi,"").replace(/[\s\u00a0]/g,"")
     .replace(/٫/g,".").replace(/،/g,",");
   if(!s||!/^[\d.,٬]+$/.test(s))return null;
-  // Arabic thousands separator is unambiguous.
   if(s.includes("٬")){
     if(!/^\d{1,3}(٬\d{3})+([.,]\d{1,2})?$/.test(s))return null;
     s=s.replace(/٬/g,"");
@@ -38,9 +34,9 @@ function parseAmountToMinor(input){
       if(!validThousands(s,sep))return null;
       whole=parts.join("");
     }else if(/^\d{3}$/.test(parts[1])&&/^\d{1,3}$/.test(parts[0])){
-      whole=parts.join(""); // 1,250 and 1.500 are thousands
+      whole=parts.join("");
     }else if(/^\d{1,2}$/.test(parts[1])&&/^\d+$/.test(parts[0])){
-      whole=parts[0];frac=parts[1]; // 12,50 / 1,5 / 1.5 are decimals, never x100
+      whole=parts[0];frac=parts[1];
     }else return null;
   }else whole=s;
   if(!/^\d+$/.test(whole))return null;
@@ -106,10 +102,6 @@ function withTimeout(promise,ms,message){
   return Promise.race([Promise.resolve(promise),timeout]).finally(()=>clearTimeout(timer));
 }
 function bootFailureAction({knownUserId=null,loadingUserId=null,generation=0,bootGeneration=0}={}){
-  // A slow/failed getSession must never erase a session already delivered by
-  // onAuthStateChange or by an explicit sign-in, nor overwrite a newer auth
-  // transition. Only a boot that is still current and knows no session may
-  // fall back to the auth form (without signing anything out).
   if(knownUserId||loadingUserId||generation!==bootGeneration)return "keep-session";
   return "show-auth";
 }
@@ -133,14 +125,11 @@ function backNavState(nav,isValid){
   const stack=Array.isArray(nav&&nav.stack)&&nav.stack.length?nav.stack.map(v=>({...v})):[{name:"home"}];
   let index=Math.min(Math.max(Number(nav&&nav.index)||0,0),stack.length-1);
   const current=stack[index];
-  // Normal back: move one valid step toward home.
   for(let i=index-1;i>=0;i--){
     if(sameView(stack[i],current))continue;
     if(isValid&&!isValid(stack[i]))continue;
     return{stack,index:i,target:{...stack[i]}};
   }
-  // At home after backing into it, Back returns to the last work page
-  // instead of becoming a dead disabled button.
   if(index===0){
     for(let i=1;i<stack.length;i++){
       if(sameView(stack[i],current))continue;
@@ -153,7 +142,6 @@ function backNavState(nav,isValid){
 function canGoBack(nav,isValid){
   return !!backNavState(nav,isValid).target;
 }
-// Backwards-compatible helpers for older tests/callers.
 function pushNavHistory(history,current,next){
   const out=Array.isArray(history)?history.slice():[];
   if(current&&next&&!sameView(current,next)){
@@ -173,7 +161,6 @@ function popNavHistory(history,current,isValid){
   return{history:out,target:null};
 }
 function unpackCoreData(core){
-  // fetchCoreData returns {p,c,t,sh}; accept that object shape explicitly.
   if(Array.isArray(core))return{p:core[0],c:core[1],t:core[2],sh:core[3]};
   return{p:core&&core.p,c:core&&core.c,t:core&&core.t,sh:core&&core.sh};
 }
@@ -244,8 +231,8 @@ function normalizeOcrDigits(text){
     .replace(/\b[Oo](?=\d{2,})/g,"0")
     .replace(/\b[lI|](?=\d{2,})/g,"1");
 }
-function parseOcrText(text,lineConfidences){
-  const items=[];let filtered=0;
+function parseOcrText(text,lineConfidences,meta){
+  const items=[];let filtered=0,statedTotalMinor=null;
   const referenceWords=/((فاتورة|invoice)\s*(رقم|no\.?|#)|رقم\s*(الفاتورة|الهاتف|الموبايل|المرجع)|تليفون|موبايل|هاتف|مرجع\s*(رقم|#)|\b(tel|phone|serial|reference)\b)/i;
   const lines=String(text||"").split(/\r?\n/);
   lines.forEach((raw,lineIndex)=>{
@@ -253,9 +240,9 @@ function parseOcrText(text,lineConfidences){
     const ocrConfidence=Array.isArray(lineConfidences)&&Number.isFinite(lineConfidences[lineIndex])
       ?Math.max(0,Math.min(100,lineConfidences[lineIndex])):null;
     const norm=normalizeOcrDigits(line)
-      // OCR sometimes glues a table amount to the year: 1200002026.
+      .replace(/إجمالى|اجمالى/g,"إجمالي")
       .replace(/(\d{3,})(20\d{2})(?=\D|$)/g,"$1 $2");
-    let date=null,dm=norm.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/)||norm.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.]((?:20)?\d{2})\b/)||norm.match(/\b(\d{1,2})\/(\d{1,2})\b/);
+    let date=null,dm=norm.match(/\b(20\d{2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})\b/)||norm.match(/\b(\d{1,2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*((?:20)?\d{2})\b/)||norm.match(/\b(\d{2})(\d{2})\s*[-/.]\s*(20\d{2})\b/)||norm.match(/\b(\d{1,2})\s+(\d{1,2})\s+(20\d{2})\b/)||norm.match(/\b(\d{1,2})\/(\d{1,2})\b/);
     if(dm){
       let y=dm[1].length===4?+dm[1]:(dm[3]?+dm[3]:new Date().getFullYear());if(y<100)y+=2000;
       const mo=+dm[2],da=dm[1].length===4?+dm[3]:+dm[1];
@@ -265,15 +252,22 @@ function parseOcrText(text,lineConfidences){
       else dm=null;
     }
     const withoutDate=dm?norm.replace(dm[0]," "):norm;
-    if(referenceWords.test(line)&&!/مبلغ|قيمة|إجمالي|amount|total/i.test(line)){filtered++;return;}
-    // Statement totals/balances are not transactions; saving them double-counts.
-    if(/^\s*(إجمالي|اجمالي|المجموع|مجموع|الرصيد|رصيد|total|balance)(\s|:|：|$)/i.test(line)&&!date){filtered++;return;}
-    if(/^(الوصف|البيان|المبلغ|التاريخ|البند|النوع|description|amount|date|type)[\s|:：-]+/i.test(line)&&!/مصروف|نقدية|دائن|مدين|expense|credit|debit/i.test(line)){filtered++;return;}
+    if(referenceWords.test(norm)&&!/مبلغ|قيمة|إجمالي|amount|total/i.test(norm)){filtered++;return;}
+    const totalWord=/(إجمالي|اجمالي|المجموع|مجموع|الرصيد|رصيد|total|balance)/i.test(norm);
+    if(totalWord&&!date){
+      const totalNums=[...withoutDate.matchAll(/\d{1,3}(?:[.,٬]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,٫]\d{1,2})?/g)]
+        .map(m=>parseAmountToMinor(m[0])).filter(Boolean);
+      if(totalNums.length)statedTotalMinor=Math.max(...totalNums);
+      filtered++;return;
+    }
+    const headerWords=(norm.match(/الوصف|البيان|المبلغ|التاريخ|البند|النوع|description|amount|date|type/gi)||[]).length;
+    if((headerWords>=2||/كشف\s+مصروفات|اختبار\s*الاسكان/i.test(norm))&&!date){filtered++;return;}
+    if(/^(الوصف|البيان|المبلغ|التاريخ|البند|النوع|description|amount|date|type)[\s|:：-]+/i.test(norm)&&!/مصروف|نقدية|دائن|مدين|expense|credit|debit/i.test(norm)){filtered++;return;}
     const nums=[...withoutDate.matchAll(/\d{1,3}(?:[.,٬]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,٫]\d{1,2})?/g)]
       .map(m=>({raw:m[0],index:m.index,minor:parseAmountToMinor(m[0])}))
       .filter(n=>n.minor&&!/^(19|20)\d{2}$/.test(n.raw)&&!/^01\d{9}$/.test(n.raw));
     if(!nums.length){filtered++;return;}
-    const lower=line.toLowerCase();
+    const lower=norm.toLowerCase();
     const isCash=/دائن|داخل|استلم|نقدية مستلمة|credit|cash in/.test(lower);
     const isExpense=/مدين|مصروف|صرف|debit|expense/.test(lower);
     let chosen=null,confidence=0.55,warning="";
@@ -285,18 +279,14 @@ function parseOcrText(text,lineConfidences){
       chosen=sorted[0];confidence=0.45;warning="في أكتر من رقم في السطر؛ اخترنا الأكبر كاحتمال، راجع المبلغ.";
       if(sorted[1]&&sorted[0].minor===sorted[1].minor)warning="في رقمين متساويين في السطر؛ راجع المبلغ والتاريخ.";
     }
-    // Agenda hours, page numbers and stray pen marks often OCR as 1..9.
-    // They are not expenses unless the line clearly labels an amount.
-    if(chosen.minor<=1000&&!labeled&&!(date&&ocrDescriptionQuality(line)>0.55)){filtered++;return;}
     const suspicious=chosen.minor>MAX_OCR_MINOR;
     if(suspicious){confidence=Math.min(confidence,0.3);warning=(warning?warning+" ":"")+"المبلغ كبير جدًا ومشكوك فيه؛ راجعه قبل التعليم عليه.";}
-    let desc=cleanOcrDescription(line.replace(chosen.raw,"").replace(dm?dm[0]:"","")
+    let desc=cleanOcrDescription(norm.replace(chosen.raw,"").replace(dm?dm[0]:"","")
       .replace(/دائن|مدين|داخل|مصروف|مبلغ|قيمة|إجمالي|credit|debit|amount|total/gi,"")
       .replace(/[\d.,٬٫:：\-–—|/\\]+$/,""));
     const quality=ocrDescriptionQuality(desc);
-    // A line whose words and OCR confidence are both poor is noise, not a
-    // transaction. If the amount is clear but only the words are garbled,
-    // keep the amount unchecked with a clean placeholder and a warning.
+    if(chosen.minor<=1000&&!labeled&&!(date&&quality>0.55)){filtered++;return;}
+    if(chosen.minor<10000&&!labeled&&quality<0.45&&(ocrConfidence===null||ocrConfidence<60||!date)){filtered++;return;}
     if(ocrConfidence!==null&&ocrConfidence<28&&quality<0.35){filtered++;return;}
     if(quality<0.35){
       desc=isCash?"نقدية مستلمة من كشف ممسوح — راجع الوصف":"بند من كشف ممسوح — راجع الوصف";
@@ -312,38 +302,87 @@ function parseOcrText(text,lineConfidences){
       txType:isCash&&!isExpense?"cash_in":"expense",confidence,warning,suspicious,
       ocrConfidence,descriptionQuality:quality});
   });
+  if(items.length>=3){
+    const total=items.reduce((sum,it)=>sum+it.amountMinor,0);
+    const duplicateIndex=items.findIndex(it=>
+      (statedTotalMinor&&it.amountMinor===statedTotalMinor&&total-it.amountMinor===statedTotalMinor)||
+      (it.amountMinor===total-it.amountMinor&&((it.descriptionQuality||0)<0.5||!it.date)));
+    if(duplicateIndex>=0){items.splice(duplicateIndex,1);filtered++;}
+  }
+  if(meta){meta.statedTotalMinor=statedTotalMinor;meta.filteredCount=filtered;}
   return items;
+}
+function ocrWordRows(data){
+  const sourceWords=[];
+  if(data&&Array.isArray(data.words))sourceWords.push(...data.words);
+  if(data&&Array.isArray(data.lines))for(const line of data.lines)
+    if(line&&Array.isArray(line.words))sourceWords.push(...line.words);
+  const seen=new Set(),words=[];
+  for(const word of sourceWords){
+    const text=String(word&&word.text||"").trim(),bbox=word&&word.bbox;
+    if(!text||!bbox||![bbox.x0,bbox.y0,bbox.x1,bbox.y1].every(Number.isFinite))continue;
+    const key=[text,bbox.x0,bbox.y0,bbox.x1,bbox.y1].join("|");
+    if(seen.has(key))continue;
+    seen.add(key);
+    words.push({text,confidence:Number.isFinite(word.confidence)?word.confidence:null,
+      x0:bbox.x0,x1:bbox.x1,centerY:(bbox.y0+bbox.y1)/2,height:Math.max(1,bbox.y1-bbox.y0)});
+  }
+  words.sort((a,b)=>a.centerY-b.centerY||b.x0-a.x0);
+  const rows=[];
+  for(const word of words){
+    let row=rows.find(r=>Math.abs(word.centerY-r.centerY)<=Math.max(12,0.55*Math.max(word.height,r.height)));
+    if(!row){row={words:[],centerY:word.centerY,height:word.height};rows.push(row);}
+    row.words.push(word);
+    row.centerY=row.words.reduce((sum,w)=>sum+w.centerY,0)/row.words.length;
+    row.height=Math.max(row.height,word.height);
+  }
+  return rows.sort((a,b)=>a.centerY-b.centerY).map(row=>{
+    const ordered=[...row.words].sort((a,b)=>b.x0-a.x0);
+    const confidences=ordered.map(w=>w.confidence).filter(Number.isFinite);
+    return {text:ordered.map(w=>w.text).join(" "),
+      confidence:confidences.length?confidences.reduce((a,b)=>a+b,0)/confidences.length:null};
+  });
 }
 function parseOcrData(data){
   const lines=data&&Array.isArray(data.lines)?data.lines:[];
+  const confidence=data&&Number.isFinite(data.confidence)?data.confidence:null;
+  const candidates=[];
+  const addCandidate=(rows,text)=>{
+    if(!rows.length)return;
+    const meta={};
+    const items=parseOcrText(rows.map(r=>r.text).join("\n"),rows.map(r=>r.confidence),meta);
+    candidates.push({items,filteredCount:Math.max(meta.filteredCount||0,rows.length-items.length),
+      confidence,text,statedTotalMinor:meta.statedTotalMinor||null});
+  };
   if(lines.length){
-    const text=lines.map(l=>String(l.text||"").trim()).join("\n");
-    const confidences=lines.map(l=>{
-      if(Number.isFinite(l.confidence))return l.confidence;
-      const words=Array.isArray(l.words)?l.words.filter(w=>Number.isFinite(w.confidence)):[];
-      return words.length?words.reduce((a,w)=>a+w.confidence,0)/words.length:null;
-    });
-    const items=parseOcrText(text,confidences);
-    return {items,filteredCount:Math.max(0,lines.filter(l=>String(l.text||"").trim()).length-items.length),confidence:Number.isFinite(data.confidence)?data.confidence:null,text};
+    const rows=lines.map(line=>({text:String(line.text||"").trim(),
+      confidence:Number.isFinite(line.confidence)?line.confidence:null})).filter(r=>r.text);
+    addCandidate(rows,rows.map(r=>r.text).join("\n"));
   }
-  const items=parseOcrText(data&&data.text);
-  return {items,filteredCount:Math.max(0,String(data&&data.text||"").split(/\r?\n/).filter(x=>x.trim()).length-items.length),confidence:data&&Number.isFinite(data.confidence)?data.confidence:null,text:data&&data.text||""};
+  const wordRows=ocrWordRows(data);
+  if(wordRows.length)addCandidate(wordRows,wordRows.map(r=>r.text).join("\n"));
+  if(!candidates.length&&data&&data.text)
+    addCandidate(String(data.text).split(/\r?\n/).map(text=>({text:text.trim(),confidence:null})).filter(r=>r.text),data.text);
+  if(!candidates.length)return {items:[],filteredCount:0,confidence,text:data&&data.text||""};
+  candidates.sort((a,b)=>scoreOcrResult(b)-scoreOcrResult(a));
+  return candidates[0];
 }
 function scoreOcrResult(result){
   const items=result&&Array.isArray(result.items)?result.items:[];
   const itemScore=items.reduce((sum,it)=>{
-    const plausible=it.amountMinor>=10000?2.2:(it.amountMinor>=1000?0.2:-1.8);
+    const plausible=it.amountMinor>=10000?2.2:(it.amountMinor>=1000?0.2:-3);
     const readable=(it.descriptionQuality||0)>=0.45?1.5:-1.2;
-    return sum+plausible+readable+(it.descriptionQuality||0)*4+(it.confidence||0)*2-(it.warning?0.9:0);
+    const dated=it.date?1.2:-0.3;
+    return sum+plausible+readable+dated+(it.descriptionQuality||0)*4+(it.confidence||0)*2-(it.warning?0.9:0);
   },0);
-  return itemScore+((result&&result.confidence)||0)/20-((result&&result.filteredCount)||0)*0.35;
+  const stated=result&&result.statedTotalMinor;
+  const total=items.reduce((sum,it)=>sum+it.amountMinor,0);
+  const totalScore=stated&&total===stated?8:0;
+  return itemScore+totalScore+((result&&result.confidence)||0)/20-((result&&result.filteredCount)||0)*0.35;
 }
 
 const MAX_BULK_AMOUNTS=200;
 function splitPastedAmounts(text){
-  // Separators: lines, spaces/tabs, semicolons, plus signs, and commas
-  // followed by whitespace. A comma inside one token stays part of that
-  // amount, so 1,250 and 12,50 keep the existing parser's meaning.
   return String(text||"")
     .replace(/[؛;+]/g,"\n")
     .replace(/,\s+/g,"\n")
@@ -400,7 +439,6 @@ function buildCsvRows(txs,categoryName,formatDate,openingMinor){
 }
 if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS};}
 
-/* ---------- التطبيق ---------- */
 if(typeof document!=="undefined"){
 if(!window.supabase){document.getElementById("loading").textContent="تعذر تحميل مكتبة الاتصال؛ حدّث الصفحة وحاول تاني.";throw new Error("supabase-js missing");}
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
@@ -421,7 +459,6 @@ document.addEventListener("submit",e=>{const f=e.target;if(f.dataset.busy){e.pre
   f.dataset.busy="1";f.querySelectorAll("button[type=submit]").forEach(b=>b.disabled=true);
   setTimeout(()=>{delete f.dataset.busy;f.querySelectorAll("button[type=submit]").forEach(b=>b.disabled=false);},15000);},true);
 
-/* ----- Auth ----- */
 function show(view){for(const v of["authView","recoveryView","mainView"])$(v).classList.toggle("hidden",v!==view);
   $("loading").classList.add("hidden");$("logoutBtn").classList.toggle("hidden",!state.user);
   $("userEmail").textContent=state.user?state.user.email:"";}
@@ -443,9 +480,6 @@ function clearAccountState(){
   $("content").innerHTML="";$("crumbs").innerHTML="";$("printArea").innerHTML="";closeModal();
 }
 function beginFreshLogin(user){
-  // Every successful sign-in starts at حساباتي. Clear any previous work
-  // page/history and invalidate any load started before logout, so a stale
-  // promise can never restore the old person/category/reports view.
   state.authGeneration++;state.loadToken++;
   state.user=user;state.sessionUserId=user&&user.id;
   loadingForUser=null;loadingPromise=null;loadingGeneration=null;
@@ -469,8 +503,6 @@ $("authForm").onsubmit=async e=>{e.preventDefault();
     }else{
       const{data,error}=await withTimeout(sb.auth.signInWithPassword({email,password}),20000,"انتهت مهلة تسجيل الدخول؛ راجع النت وحاول تاني.");
       if(error)throw error;
-      // Do not rely only on SIGNED_IN: it is ignored when the same user
-      // was already in state after a failed boot load, leaving جاري التنفيذ.
       msg.textContent="تم الدخول. جاري تحميل بياناتك…";
       await beginFreshLogin(data&&data.user);
       msg.textContent="";
@@ -497,7 +529,6 @@ $("logoutBtn").onclick=async()=>{
   loadingForUser=null;loadingPromise=null;loadingGeneration=null;
   clearAccountState();show("authView");
   await sb.auth.signOut();
-  // A late sign-out must not hide a newer login that already started.
   if(!state.sessionUserId)show("authView");
 };
 $("themeBtn").onclick=async()=>{state.settings.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme();await saveSettings();};
@@ -520,10 +551,8 @@ function startLoad(user){
   return loadingPromise;
 }
 sb.auth.onAuthStateChange((event,session)=>{
-  // Never await Supabase calls inside this callback (supabase-js guidance).
   setTimeout(()=>{
     if(event==="PASSWORD_RECOVERY"||event==="SIGNED_OUT"){
-      // Ignore a stale SIGNED_OUT delivered after a newer login began.
       if(event==="SIGNED_OUT"&&state.sessionUserId)return;
       state.authGeneration++;state.loadToken=(state.loadToken||0)+1;
       state.user=event==="PASSWORD_RECOVERY"?(session?session.user:null):null;
@@ -533,23 +562,17 @@ sb.auth.onAuthStateChange((event,session)=>{
       show(event==="PASSWORD_RECOVERY"?"recoveryView":"authView");return;
     }
     if(session&&session.user&&(event==="INITIAL_SESSION"||event==="SIGNED_IN")){
-      // INITIAL_SESSION is a fresh page entry and SIGNED_IN after logout is
-      // a fresh login: both open حساباتي. If the explicit form handler
-      // already began this exact login, sessionUserId matches and startLoad
-      // de-duplicates instead of resetting twice.
       if(state.sessionUserId!==session.user.id)beginFreshLogin(session.user);
       else{state.user=session.user;startLoad(session.user);}
       return;
     }
     if(session&&session.user&&(event==="TOKEN_REFRESHED"||event==="USER_UPDATED")){
-      // Refreshing a token is not a new login and must not restart/clear data.
       state.user=session.user;
       if(!loadingPromise&&!state.persons.length&&!state.transactions.length)startLoad(session.user);
     }
   },0);
 });
 
-/* ----- تحميل البيانات (RLS يعزل كل مستخدم) ----- */
 async function fetchAllPaged(makeQuery){
   const pageSize=1000;let from=0,all=[];
   for(;;){
@@ -572,10 +595,8 @@ async function fetchAllPaged(makeQuery){
 async function fetchPersons(userId){
   const own=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at"));
   if(own.error)return own;
-  // Shared persons come from a restricted view without note after hardening.
   let shared=await fetchAllPaged(()=>sb.from("shared_persons").select("id,owner_user_id,name,is_archived,created_at").order("created_at"));
   if(shared.error){
-    // Pre-migration fallback: never request note for shared rows.
     shared=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,is_archived,created_at").neq("owner_user_id",userId).order("created_at"));
   }
   if(shared.error)return shared;
@@ -584,9 +605,6 @@ async function fetchPersons(userId){
 async function fetchCoreData(user){
   const userId=user&&user.id;
   if(!userId)throw new Error("الجلسة غير متاحة لتحميل البيانات؛ سجل دخولك وحاول تاني.");
-  // Claim runs in parallel with the core queries and must never block the
-  // owner's own data if it is slow/fails. Shared rows are fetched after it
-  // settles so a newly claimed invitation is visible in the same load.
   const claimPromise=(async()=>{
     try{
       const controller=typeof AbortController!=="undefined"?new AbortController():null;
@@ -622,7 +640,6 @@ async function loadAll(user,generation=state.authGeneration){
   }catch(e){
     if(token!==state.loadToken||generation!==state.authGeneration)return false;
     resetNavigation();crumbs();
-    // A data-load failure is not a session failure: stay signed in and retry.
     $("content").innerHTML="<div class='card center'><p class='msg'>مش قادر أحمل بياناتك دلوقتي: "+esc(e&&e.message||e)+"</p><button class='primary' id='retryLoadBtn' type='button'>حاول تاني</button></div>";
     const b=$("retryLoadBtn");if(b)b.onclick=()=>startLoad(user);
     return false;
@@ -650,8 +667,6 @@ function applyNav(nav){
   if(nav.target)state.view={...nav.target};
 }
 function pruneNavHistory(){
-  // Drop deleted person/category entries while keeping the cursor on the
-  // current view. Home is always valid.
   const stack=(state.navStack&&state.navStack.length?state.navStack:[state.view||{name:"home"}]);
   let index=Math.min(Math.max(Number(state.navIndex)||0,0),stack.length-1);
   const kept=[];
@@ -688,8 +703,6 @@ function goBack(){
 function crumbs(){
   const v=state.view;
   pruneNavHistory();
-  // No Back button on the home page at all (Mohamed's explicit request):
-  // it appears only inside work pages (person/category/reports).
   const showBack=v.name!=="home"&&canGoBack(currentNav(),isValidView);
   let h=`${showBack?`<button type="button" id="backBtn" class="back-btn" aria-label="رجوع للصفحة السابقة" title="رجوع للصفحة السابقة داخل بند"><span aria-hidden="true">→</span> رجوع</button>`:""}<span class="crumbs-path"><button data-nav="home">الرئيسية</button>`;
   if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="person">${esc(p?p.name:"")}</button>${isSharedPerson(p)?` <span class="badge-view">👁 متابعة فقط</span>`:""}`;}
@@ -764,7 +777,6 @@ function renderHome(){
     ${dashboardActivityHtml()}
     ${following.length?`<div class="row spread"><h2>👁 حسابات بتابعها</h2>
       <button id="refreshShared">↻ تحديث</button></div>
-      <p class="muted small">دي حسابات اتشاركت معاك للمتابعة بس: تشوف الداخل والمصروف والمتبقي وكل حركة، ومش هتقدر تعدّل أو تضيف أو تحذف أي حاجة.</p>
       <div class="grid">${following.map(p=>personCard(p,true)).join("")}</div>`:""}`;
   $("addPersonBtn").onclick=()=>personModal();
   const b2=$("addPersonBtn2");if(b2)b2.onclick=()=>personModal();
@@ -811,8 +823,6 @@ function personModal(person){if(person&&isSharedPerson(person)){toast("ده حس
 }
 async function loadAllKeepView(){
   const user=state.user;if(!user)return;
-  // Never let a keep-view refresh invalidate the fresh-login load (that
-  // race could restore the previous work page after sign-in).
   if(loadingPromise)await loadingPromise;
   if(!state.user||state.user.id!==user.id)return;
   const generation=state.authGeneration;
@@ -824,7 +834,6 @@ async function loadAllKeepView(){
   if(p.error||c.error||t.error){const bad=[p,c,t].find(r=>r.error);toast("مش قادر أحدّث البيانات دلوقتي: "+bad.error.message);return;}
   state.persons=p.data;state.categories=c.data;state.transactions=t.data;
   state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
-  // Preserve wherever the user is now, not a stale captured view.
   if(state.view.personId&&!personById(state.view.personId))resetNavigation();
   pruneNavHistory();render();
 }
@@ -852,7 +861,7 @@ function filtersHtml(){
       <option value="cash_in" ${f.type==="cash_in"?"selected":""}>نقدية مستلمة</option>
       <option value="expense" ${f.type==="expense"?"selected":""}>مصروفات</option></select>
     <select id="fSort" aria-label="ترتيب الحركات"><option value="desc" ${f.sort==="desc"?"selected":""}>الأحدث أولًا</option><option value="asc" ${f.sort==="asc"?"selected":""}>الأقدم أولًا</option><option value="amount" ${f.sort==="amount"?"selected":""}>المبلغ الأكبر</option></select>
-    <input id="fQ" placeholder="بحث في الوصف…" value="${esc(f.q)}" aria-label="بحث في الوصف"></div>`;
+    <input id="fQ" value="${esc(f.q)}" aria-label="بحث في الوصف"></div>`;
 }
 function bindFilters(rerender,updateLedger){
   document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{state.filter.range=b.dataset.range;state.ledgerLimit=20;rerender();});
@@ -899,9 +908,8 @@ function shareSectionHtml(p){
     <p class="muted small">ميزة المشاركة لسه مش مفعّلة على قاعدة البيانات. شغّل ملف <b>band-share-viewer.sql</b> في Supabase SQL Editor مرة واحدة، وبعدين حدّث الصفحة.</p></div>`;
   const list=state.shares.filter(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id);
   return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
-    <p class="muted small">ادعُ ${esc(p.name)} أو أي حد بإيميله، فيقدر يتابع حساب ${esc(p.name)} بس: يشوف الداخل والمصروفات والمتبقي وكل حركة أول بأول، ومش هيقدر يضيف أو يعدّل أو يحذف أي حاجة، ولا يشوف حساباتك التانية.</p>
     <form id="shareForm" class="row">
-      <input id="shareEmail" type="email" required dir="ltr" placeholder="email@example.com" style="flex:1;min-width:220px;margin:0">
+      <input id="shareEmail" type="email" required dir="ltr" style="flex:1;min-width:220px;margin:0">
       <button class="primary" type="submit">دعوة للمتابعة</button>
       <button type="button" id="copyLinkBtn">نسخ رابط البرنامج</button>
     </form>
@@ -911,7 +919,6 @@ function shareSectionHtml(p){
       <span class="badge-view">${sh.status==="active"?"بيتابع دلوقتي ✓":"في انتظار تسجيله بنفس الإيميل"}</span>
       <button class="danger" data-revoke-share="${sh.id}">إلغاء المشاركة</button></div>`).join("")}</div>`
     :`<p class="muted small">لسه ما شاركتش الحساب ده مع حد.</p>`}
-    <p class="muted small">المتابع يسجل حساب جديد أو يدخل بنفس الإيميل اللي دعوته بيه، وهيلاقي الحساب في «حسابات بتابعها». إلغاء المشاركة بيوقف متابعته فورًا.</p>
   </div>`;
 }
 function bindShareSection(p){
@@ -1027,24 +1034,21 @@ function bulkAmountsModal(pid,cid){
     .reduce((sum,t)=>sum+Number(t.amount_minor),0);
   const balance=computeTotals(personTxs(pid)).balance;
   modal(`<h3>🧮 جمع مبالغ قديمة — ${esc(c.name)}</h3>
-  <p class="muted small">اكتب كل مبلغ صرفته قبل كده في صف لوحده، والبرنامج هيجمعهم. مش هيتحفظ أي حاجة إلا لما تدوس تأكيد الحفظ، وكل مبلغ هيتسجل حركة مصروف مستقلة تقدر تعدّلها أو تحذفها بعد كده.</p>
   <form id="bulkForm">
     <div class="bulk-shared">
-      <label>وصف مشترك<input id="bulkDesc" value="مصروفات قديمة" placeholder="مصروفات قديمة"></label>
+      <label>وصف مشترك<input id="bulkDesc" value="مصروفات قديمة"></label>
       <label>التاريخ المشترك<input id="bulkDate" type="date" required value="${todayInput()}"></label>
     </div>
     <label>لصق مبالغ مرة واحدة
-      <textarea id="bulkPaste" rows="3" placeholder="مثال: 1500 ثم سطر جديد ٢٥٠٫٥٠ ثم مسافة 1,250"></textarea>
+      <textarea id="bulkPaste" rows="3"></textarea>
     </label>
     <div class="row">
       <button type="button" id="bulkPasteAdd">ضيف المبالغ الملصوقة</button>
-      <span class="muted small">ينفع الفصل بسطر أو مسافة أو فاصلة وبعدها مسافة أو +</span>
     </div>
     <div class="bulk-head" aria-hidden="true"><span>المبلغ (جنيه)</span><span>وصف اختياري للمبلغ ده</span><span></span></div>
     <div id="bulkRows"></div>
     <div class="row" style="margin-top:10px">
       <button type="button" id="bulkAddRow">+ مبلغ تاني</button>
-      <span class="muted small">دوس Enter وانت في أي مبلغ عشان يضيف صف جديد.</span>
     </div>
     <div id="bulkPreview" class="bulk-preview" aria-live="polite"></div>
     <div class="row">
@@ -1061,7 +1065,7 @@ function bulkAmountsModal(pid,cid){
         <input class="bulk-amount" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(amount)}">
         <small class="bulk-parsed muted"></small></label>
       <label class="bulk-desc-label"><span class="sr-only">وصف اختياري</span>
-        <input class="bulk-row-desc" autocomplete="off" placeholder="اختياري" value="${esc(description)}"></label>
+        <input class="bulk-row-desc" autocomplete="off" value="${esc(description)}"></label>
       <button type="button" class="danger bulk-delete" aria-label="حذف الصف" title="حذف الصف">حذف</button>
     </div>`;
   }
@@ -1191,7 +1195,7 @@ function bulkAmountsModal(pid,cid){
 
 function catModal(pid,cat){if(isSharedPerson(personById(pid))){toast("ده حساب متابعة فقط، مش هتقدر تعدّله");return;}
   modal(`<h3>${cat?"تعديل بند":"بند جديد"}</h3><form id="cf">
-    <label>اسم البند<input id="cName" required value="${esc(cat?cat.name:"")}" placeholder="مواد بناء / نقل / أجور…"></label>
+    <label>اسم البند<input id="cName" required value="${esc(cat?cat.name:"")}"></label>
     <div class="row"><button class="primary" type="submit">حفظ</button>
     <button type="button" data-close-modal>إلغاء</button>
     ${cat?`<button type="button" class="danger" id="cDelete">حذف البند (المصروفات تفضل بدون بند)</button>`:""}</div>
@@ -1212,9 +1216,9 @@ function txModal(pid,type,tx,pinnedCat){if(isSharedPerson(personById(pid))){toas
   const cats=personCats(pid);
   modal(`<h3>${tx?"تعديل حركة":type==="cash_in"?"نقدية مستلمة":"مصروف جديد"} — ${esc(personById(pid).name)}</h3>
   <form id="tf">
-    <label>المبلغ (جنيه)<input id="tAmount" required inputmode="decimal" placeholder="2500"
+    <label>المبلغ (جنيه)<input id="tAmount" required inputmode="decimal"
       value="${tx?minorToMajor(tx.amount_minor):""}"><small class="muted" id="tAmountParsed"></small></label>
-    <label>الوصف<input id="tDesc" value="${esc(tx?tx.description:"")}" placeholder="${type==="cash_in"?"دفعة نقدية":"أسمنت ومونة"}"></label>
+    <label>الوصف<input id="tDesc" value="${esc(tx?tx.description:"")}"></label>
     ${type==="expense"?`<label>البند<select id="tCat">
       <option value="">بدون بند</option>
       ${cats.map(c=>`<option value="${c.id}" ${(tx?tx.category_id:pinnedCat)===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}
@@ -1241,7 +1245,6 @@ function txModal(pid,type,tx,pinnedCat){if(isSharedPerson(personById(pid))){toas
     closeModal();toast("تم الحفظ والرصيد اتحدّث");await loadAllKeepView();};
 }
 
-/* ----- تقارير وتصدير وطباعة ----- */
 function download(name,content,type){
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();
@@ -1297,10 +1300,8 @@ function renderReports(pid){
         <div class="row"><button class="primary" id="rPrint">طباعة / حفظ PDF</button>
         <button id="rCsv">تصدير Excel/CSV</button></div></div>
       <div class="card"><h3>نسخة احتياطية JSON</h3>
-        <p class="muted small">نسخة كاملة من بيانات حسابك الحالي فقط (أشخاص وبنود وحركات ودعوات متابعة)، بصيغة schema v3. بصمة التحقق تكشف تلف الملف فقط، ولا تثبت ملكيته ولا تمنع تعديله عمدًا.</p>
         <div class="row"><button class="primary" id="rBackup">تنزيل نسخة احتياطية</button></div>
         <label>استعادة نسخة<input type="file" id="rRestore" accept=".json,application/json"></label>
-        <p class="muted small">قبل الاستعادة هتنزل نسخة من حالتك الحالية تلقائيًا. الاستعادة تتحقق من الملف وتعرض ملخصه، ولا تستبدل بياناتك إلا بعد تأكيدك، وتكتب في حسابك الحالي فقط. دعوات المتابعة في نسخة v3 ترجع معلقة لحد ما المتابع يدخل بنفس إيميله.</p>
         <p class="msg" id="rMsg"></p></div>
     </div>`;
   const sel=$("rPerson");if(sel&&!sel.options.length){$("rPrint").disabled=true;$("rCsv").disabled=true;}
@@ -1374,7 +1375,6 @@ async function restoreBackup(file){
   toast("تمت الاستعادة");await loadAllKeepView();
 }
 
-/* ----- الاسكان: صور متعددة + OCR في المتصفح + مراجعة قبل الحفظ ----- */
 let tesseractLoading=null,tesseractWorkerPromise=null,ocrProgressHandler=null;
 function loadTesseract(){
   if(window.Tesseract)return Promise.resolve(window.Tesseract);
@@ -1439,8 +1439,6 @@ function enhanceOcrCanvas(source,mode){
     stretched[p]=Math.max(0,Math.min(255,Math.round((gray[p]-lo)*255/(hi-lo))));
   let out=stretched;
   if(mode==="threshold"){
-    // Local mean threshold (integral image) keeps handwriting under shadows
-    // and agenda ruling from turning into one black block.
     const integral=new Float64Array((w+1)*(h+1));
     for(let y=0;y<h;y++){
       let row=0;
@@ -1458,7 +1456,6 @@ function enhanceOcrCanvas(source,mode){
       out[y*w+x]=stretched[y*w+x]<mean-14?0:255;
     }
   }else{
-    // Mild unsharp mask: enough for pen strokes, not enough to create noise.
     out=new Uint8ClampedArray(stretched);
     for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
       const p=y*w+x;
@@ -1476,7 +1473,6 @@ async function prepareOcrVariant(file,{rotation=0,mode="gray",maxSide=2400}={}){
   if(!iw||!ih)throw new Error("الصورة غير مقروءة");
   const sideways=rotation===90||rotation===270;
   const rw=sideways?ih:iw,rh=sideways?iw:ih;
-  // Keep enough pixels for handwriting; upscale small photos, cap huge ones.
   let scale=Math.min(maxSide/Math.max(rw,rh),2.2);
   if(Math.max(rw,rh)<1700)scale=Math.min(2.2,1700/Math.max(rw,rh));
   const border=28;
@@ -1518,9 +1514,10 @@ async function recognizeOcrVariant(file,variant,onProgress){
 async function recognizeStatementImage(file,onStatus){
   const attempts=[
     {rotation:0,mode:"gray",psm:6,maxSide:2400,label:"الاتجاه الحالي"},
+    {rotation:0,mode:"gray",psm:4,maxSide:2400,label:"الاتجاه الحالي"},
+    {rotation:0,mode:"threshold",psm:4,maxSide:2400,label:"تباين أقوى"},
     {rotation:90,mode:"gray",psm:6,maxSide:2200,label:"تدوير ٩٠°"},
     {rotation:270,mode:"gray",psm:6,maxSide:2200,label:"تدوير ٢٧٠°"},
-    {rotation:0,mode:"threshold",psm:4,maxSide:2400,label:"تباين أقوى"},
     {rotation:180,mode:"gray",psm:6,maxSide:2200,label:"تدوير ١٨٠°"}
   ];
   let best=null;
@@ -1533,19 +1530,17 @@ async function recognizeStatementImage(file,onStatus){
     });
     if(!best||result.score>best.score)best=result;
     const goodItems=best.items.filter(it=>(it.descriptionQuality||0)>=0.45&&(it.confidence||0)>=0.55).length;
-    // A clear upright statement needs one pass. A sideways/weak one keeps
-    // trying rotations and the stronger-contrast pass, then keeps the best.
-    if(i===0&&best.items.length>=2&&goodItems>=2&&(best.confidence||0)>=68)break;
-    if(i>=2&&best.items.length>=3&&goodItems>=2&&(best.confidence||0)>=62)break;
+    const cleanBest=best.items.length>=2&&goodItems===best.items.length&&best.items.every(it=>!it.warning);
+    if(i>=1&&cleanBest&&(best.confidence||0)>=68)break;
+    if(i>=4&&best.items.length>=3&&goodItems>=2&&(best.confidence||0)>=62)break;
   }
   return best;
 }
 function scanModal(pid,pinnedCat){if(isSharedPerson(personById(pid))){toast("الاسكان لصاحب الحساب بس؛ انت بتتابع فقط");return;}
   const p=personById(pid),cats=personCats(pid);
   modal(`<h3>اسكان كشف — ${esc(p.name)}${pinnedCat&&catById(pinnedCat)?" · بند: "+esc(catById(pinnedCat).name):""}</h3>
-    <p class="muted small">صوّر أو ارفع أكتر من صورة مرة واحدة (لحد ١٠). القراءة بتتم في متصفحك، ولو الصورة جانبية هنجرّب تدويرها تلقائيًا. البنود هتظهر في بطاقات مراجعة تعدّل فيها الوصف والمبلغ والتاريخ والبند قبل أي حفظ — مفيش حفظ تلقائي.</p>
     <div class="row">
-      <label class="file-btn">📷 صوّر كشف<input type="file" id="scanCamera" accept="image/*" capture="environment" class="hidden-file"></label>
+      <label class="file-btn">📷 صوّر الورقة دلوقتي<input type="file" id="scanCamera" accept="image/*" capture="environment" class="hidden-file"></label>
       <label class="file-btn">🖼 اختر من الصور (لحد ١٠)<input type="file" id="scanFiles" accept="image/*" multiple class="hidden-file"></label>
     </div>
     <div class="scan-imgs" id="scanImgs"></div>
@@ -1556,7 +1551,10 @@ function scanModal(pid,pinnedCat){if(isSharedPerson(personById(pid))){toast("ا�
     <div id="reviewArea"></div>`);
   let files=[];
   const onPick=e=>{
-    const picked=e.target.id==="scanCamera"?[...files,...e.target.files]:[...e.target.files];
+    const incoming=[...e.target.files];
+    e.target.value="";
+    const picked=[...files,...incoming].filter((f,index,all)=>
+      all.findIndex(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified)===index);
     files=picked.filter(f=>f.type.startsWith("image/")&&f.size<=15*1024*1024).slice(0,10);
     state.scanBatchCount=Math.max(1,files.length);
     scanObjectUrls.forEach(u=>URL.revokeObjectURL(u));scanObjectUrls=files.map(f=>URL.createObjectURL(f));
@@ -1618,7 +1616,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
         <button type="button" class="danger rDel" aria-label="حذف البند">حذف</button>
       </div>
       <label class="review-field review-desc">الوصف
-        <input class="rDesc" value="${esc(it.description||"")}" placeholder="اكتب وصف البند">
+        <input class="rDesc" value="${esc(it.description||"")}">
         ${it.warning?`<span class="warn small">${esc(it.warning)}</span>`:""}
       </label>
       <label class="review-field">المبلغ (جنيه)
@@ -1651,8 +1649,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
     </div>
     <div class="review-list" id="reviewBody">${items.map(cardHtml).join("")}</div>
     <div class="row" style="margin-top:12px">
-      <button class="primary" id="rSave">تأكيد وحفظ المحدد</button>
-      <span class="muted small">مش هيتحفظ أي بند إلا لما تعلّم عليه وتدوس تأكيد.</span></div>
+      <button class="primary" id="rSave">تأكيد وحفظ المحدد</button></div>
     <p class="msg" id="rMsg"></p>`;
   const cards=()=>[...area.querySelectorAll("#reviewBody .review-card")];
   const recalc=()=>{
@@ -1761,7 +1758,6 @@ function reviewTable(pid,pinnedCat,cats,items,note){
   };
 }
 
-/* ----- بدء التشغيل ----- */
 async function boot(){
   const bootGeneration=state.authGeneration;
   let lastError=null;
@@ -1774,8 +1770,6 @@ async function boot(){
         else{state.user=session.user;await startLoad(session.user);}
         return;
       }
-      // No session from getSession is not proof of sign-out if an auth event
-      // or explicit sign-in already delivered one while this call was slow.
       if(bootFailureAction({knownUserId:state.user&&state.user.id,loadingUserId:loadingForUser,generation:state.authGeneration,bootGeneration})==="keep-session")return;
       state.user=null;show("authView");return;
     }catch(e){
@@ -1784,7 +1778,6 @@ async function boot(){
     }
   }
   if(bootFailureAction({knownUserId:state.user&&state.user.id,loadingUserId:loadingForUser,generation:state.authGeneration,bootGeneration})==="keep-session")return;
-  // Fall back to the form only; do not sign out or erase a stored session.
   show("authView");
   $("authMsg").textContent="مش قادر أتحقق من الجلسة دلوقتي: "+(lastError&&lastError.message||lastError||"راجع النت")+" — راجع النت وسجل دخولك أو حدّث الصفحة.";
 }

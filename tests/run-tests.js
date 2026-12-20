@@ -275,3 +275,50 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(css.includes("grid-template-columns:minmax(0,1fr);width:100%"),"mobile review card must fit viewport");
   console.log("SCAN_MOBILE_DATE_OK");
 }
+{
+  const printed=m.parseOcrText([
+    "كشف مصروفات تجريبي",
+    "بند Band - اختبار الاسكان",
+    "التاريخ الوصف المبلغ",
+    "10/12/2026 أسمنت120000",
+    "1112/2026 نقل مواد30000",
+    "12/12/2026 عمال10000",
+    "13/12/2026 حديد5000",
+    "14/12/2026 رمل2500",
+    "الإجمالى: 167500جنيه",
+    "27"
+  ].join("\n"),[90,92,80,96,84,96,97,96,92,38]);
+  assert.deepStrictEqual(printed.map(x=>[x.description,x.amountMinor,x.date]),[
+    ["أسمنت",12000000,"2026-12-10"],
+    ["نقل مواد",3000000,"2026-12-11"],
+    ["عمال",1000000,"2026-12-12"],
+    ["حديد",500000,"2026-12-13"],
+    ["رمل",250000,"2026-12-14"]
+  ]);
+  assert.strictEqual(printed.reduce((sum,x)=>sum+x.amountMinor,0),16750000);
+  const words=[];
+  const rows=[
+    ["10/12/2026","أسمنت","120000"],
+    ["11/12/2026","نقل مواد","30000"],
+    ["12/12/2026","عمال","10000"],
+    ["13/12/2026","حديد","5000"],
+    ["14/12/2026","رمل","2500"]
+  ];
+  rows.forEach((row,i)=>{
+    const y=100+i*100;
+    words.push({text:row[0],confidence:95,bbox:{x0:1100,y0:y,x1:1400,y1:y+40}});
+    words.push({text:row[1],confidence:95,bbox:{x0:650,y0:y,x1:950,y1:y+40}});
+    words.push({text:row[2],confidence:95,bbox:{x0:150,y0:y,x1:450,y1:y+40}});
+  });
+  words.push({text:"الإجمالى:",confidence:92,bbox:{x0:850,y0:650,x1:1100,y1:690}});
+  words.push({text:"167500",confidence:93,bbox:{x0:600,y0:650,x1:820,y1:690}});
+  const grouped=m.parseOcrData({confidence:92,words,lines:[{text:"سطر ملخبط 27",confidence:38}]});
+  assert.strictEqual(grouped.items.length,5);
+  assert.strictEqual(grouped.items.reduce((sum,x)=>sum+x.amountMinor,0),16750000);
+  assert.strictEqual(grouped.statedTotalMinor,16750000);
+  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  assert.ok(src.includes('📷 صوّر الورقة دلوقتي<input type="file" id="scanCamera" accept="image/*" capture="environment"'));
+  assert.ok(src.includes('id="scanFiles" accept="image/*" multiple'));
+  assert.ok(!src.includes('id="scanFiles" accept="image/*" multiple capture'));
+  console.log("SCAN_PRINTED_TABLE_CAMERA_OK");
+}
