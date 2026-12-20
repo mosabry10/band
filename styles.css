@@ -135,3 +135,23 @@ input.invalid{border-color:var(--expense);outline:2px solid color-mix(in srgb,va
   .bulk-desc-label{grid-column:1/-1}
   .bulk-preview{grid-template-columns:1fr 1fr}
 }
+
+/* مراجعة الاسكان: بطاقات كاملة على الموبايل بدل جدول عريض مخفي الأعمدة */
+.review-list{display:grid;gap:14px;margin-top:14px}
+.review-card{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--bg)}
+.review-card-head{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.review-check{display:inline-flex;align-items:center;gap:8px;margin:0;font-weight:800}
+.review-check input{width:24px;height:24px;margin:0;accent-color:var(--brand)}
+.review-card-head .conf{margin-inline-start:auto}
+.review-field{margin:0;min-width:0}
+.review-field input,.review-field select{margin-top:5px;min-width:0}
+.review-desc{grid-column:1/-1}
+.review-card.duplicate{outline:2px solid var(--accent)}
+.review-card.invalid-card{outline:2px solid var(--expense)}
+.review-summary{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px;padding:13px;border:2px solid var(--accent);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+@media(max-width:640px){
+  .review-card{grid-template-columns:1fr;padding:14px}
+  .review-card-head .conf{margin-inline-start:0}
+  .review-summary{align-items:flex-start}
+  .review-summary strong{font-size:18px}
+}

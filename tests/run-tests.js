@@ -223,3 +223,43 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(src.includes("if(saving)return;"),"bulk double-submit guard required");
   console.log("BULK_AMOUNTS_OK");
 }
+
+// Scan regressions from Mohamed's real iPhone statement: sideways handwriting
+// produced gibberish descriptions and a wide table hid amount/date/category.
+{
+  const garbage=m.parseOcrText("ودع و الوب | N 120000\nEd a SITE TE 30000\nGWEYL gly : MEV 800",[31,42,38]);
+  assert.strictEqual(garbage.length,3);
+  assert.deepStrictEqual(garbage.map(x=>x.amountMinor),[12000000,3000000,80000]);
+  assert.ok(garbage.every(x=>x.confirmed===false));
+  assert.ok(garbage.every(x=>x.description.includes("راجع الوصف")),garbage.map(x=>x.description).join("|"));
+  assert.ok(garbage.every(x=>x.warning.includes("الوصف ما اتقراش")));
+  assert.deepStrictEqual(m.parseOcrText("GWEYL gly : MEV 800",[12]),[],"very low confidence noise is filtered");
+  const dated=m.parseOcrText("10/12 أسمنت 120000\n19/12/2026 نقل مواد 10,000\nإجمالي 130000");
+  assert.strictEqual(dated.length,2,"statement total row must not double-count");
+  assert.strictEqual(dated[1].date,"2026-12-19");
+  const data=m.parseOcrData({confidence:74,lines:[
+    {text:"أسمنت 120000",confidence:88},
+    {text:"ودع و الوب | N 30000",confidence:35},
+    {text:"سطر من غير مبلغ",confidence:20}
+  ]});
+  assert.strictEqual(data.items.length,2);
+  assert.strictEqual(data.filteredCount,1);
+  assert.ok(data.items[0].confidence>data.items[1].confidence);
+  assert.ok(m.scoreOcrResult(data)>m.scoreOcrResult({items:garbage,confidence:35,filteredCount:4}));
+  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  const css=require("fs").readFileSync(require("path").join(__dirname,"..","styles.css"),"utf8");
+  for(const needle of ["imageOrientation:\"from-image\"","rotation:90","rotation:270","rotation:180",
+    "mode:\"threshold\"","tessedit_pageseg_mode","preserve_interword_spaces","user_defined_dpi",
+    "createWorker(\"ara+eng\"","review-card","إجمالي المحدد"])
+    assert.ok(src.includes(needle),"scan fix missing "+needle);
+  assert.ok(!src.includes('class="review"><thead>'),"wide review table must be gone");
+  assert.ok(css.includes(".review-card{grid-template-columns:1fr"),"mobile review cards must be one column");
+  console.log("SCAN_ORIENTATION_REVIEW_OK");
+}
+{
+  const glued=m.parseOcrText("أسمنت 1200002026-12-12");
+  assert.strictEqual(glued[0].amountMinor,12000000);
+  assert.strictEqual(glued[0].date,"2026-12-12");
+  assert.deepStrictEqual(m.parseOcrText("8:00\n10 Saturday\n5"),[]);
+  console.log("SCAN_GLUED_DATE_TINY_NOISE_OK");
+}

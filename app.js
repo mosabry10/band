@@ -188,27 +188,73 @@ async function sha256Hex(text){
   const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
 }
-function parseOcrText(text){
-  const items=[];
+const OCR_KNOWN_WORDS=new Set(("اسمنت أسمنت حديد رمل زلط نقل عمال أجور أجر مواد بناء كهرباء سباكة دهان خشب ألومنيوم سيراميك بلاط مصنعية عهدة نقدية مصروف مصروفات شراء دفع إيجار ايجار بنزين صيانة معدات أدوات طوب جبس محارة نجارة حدادة زجاج رخام جرانيت تكييف إنارة أسلاك مواسير خلاطات أحواض أبواب شبابيك راتب رواتب طعام أكل شرب مياه غاز تليفون انترنت وقود زيت قطع غيار شحن توصيل عمولة رسوم ضريبة تأمين علاج دواء مدرسة جامعة كتب ملابس cement steel sand transport labor labour materials material electric plumbing paint wood ceramic tiles cash expense payment rent fuel maintenance equipment tools brick gypsum glass marble salary food water gas phone internet shipping commission tax insurance").split(/\s+/));
+function ocrDescriptionQuality(desc){
+  const text=String(desc||"").trim();
+  if(!text)return 0;
+  const tokens=text.split(/\s+/).filter(Boolean);
+  const letters=(text.match(/[A-Za-z\u0600-\u06FF]/g)||[]).length;
+  const symbols=(text.match(/[^\w\s\u0600-\u06FF.,٬٫/-]/g)||[]).length;
+  if(!letters)return 0;
+  let score=0.25;
+  const known=tokens.filter(t=>OCR_KNOWN_WORDS.has(t.toLowerCase().replace(/[^\w\u0600-\u06FF]/g,""))).length;
+  if(known)score+=0.45;
+  const arabicTokens=tokens.filter(t=>(t.match(/[\u0600-\u06FF]/g)||[]).length>=3);
+  if(arabicTokens.length)score+=Math.min(0.25,arabicTokens.length*0.08);
+  const latinTokens=tokens.filter(t=>/^[A-Za-z]{3,}$/.test(t));
+  const readableLatin=latinTokens.filter(t=>/[aeiouy]/i.test(t)&&!/^[A-Z]{4,}$/.test(t));
+  if(readableLatin.length)score+=Math.min(0.2,readableLatin.length*0.08);
+  const single=tokens.filter(t=>/^[A-Za-z\u0600-\u06FF]$/.test(t)).length;
+  score-=single*0.12;
+  score-=Math.min(0.35,symbols*0.08);
+  if(/^[A-Z\s|[\]{}()<>\\/_=+-]+$/.test(text))score-=0.35;
+  if(tokens.length>=3&&known===0&&arabicTokens.length===0&&readableLatin.length===0)score-=0.25;
+  return Math.max(0,Math.min(1,score));
+}
+function cleanOcrDescription(desc){
+  return String(desc||"")
+    .replace(/[|[\]{}<>\\/_=+~^`]+/g," ")
+    .replace(/\b[A-Za-z]\b/g," ")
+    .replace(/\s+/g," ")
+    .replace(/^[\s\-–—|:：.،,]+|[\s\-–—|:：.،,]+$/g,"")
+    .trim();
+}
+function normalizeOcrDigits(text){
+  return arabicToLatinDigits(text)
+    .replace(/(\d)[OoQ](?=\d)/g,"$10")
+    .replace(/(\d)[lI|](?=\d)/g,"$11")
+    .replace(/\b[Oo](?=\d{2,})/g,"0")
+    .replace(/\b[lI|](?=\d{2,})/g,"1");
+}
+function parseOcrText(text,lineConfidences){
+  const items=[];let filtered=0;
   const referenceWords=/((فاتورة|invoice)\s*(رقم|no\.?|#)|رقم\s*(الفاتورة|الهاتف|الموبايل|المرجع)|تليفون|موبايل|هاتف|مرجع\s*(رقم|#)|\b(tel|phone|serial|reference)\b)/i;
-  for(const raw of String(text||"").split(/\r?\n/)){
-    const line=raw.trim();if(!line)continue;
-    const norm=arabicToLatinDigits(line);
-    let date=null,dm=norm.match(/\b(20\d{2})[-/](\d{1,2})[-/](\d{1,2})\b/)||norm.match(/\b(\d{1,2})[-/](\d{1,2})[-/](20\d{2})\b/);
+  const lines=String(text||"").split(/\r?\n/);
+  lines.forEach((raw,lineIndex)=>{
+    const line=raw.trim();if(!line)return;
+    const ocrConfidence=Array.isArray(lineConfidences)&&Number.isFinite(lineConfidences[lineIndex])
+      ?Math.max(0,Math.min(100,lineConfidences[lineIndex])):null;
+    const norm=normalizeOcrDigits(line)
+      // OCR sometimes glues a table amount to the year: 1200002026.
+      .replace(/(\d{3,})(20\d{2})(?=\D|$)/g,"$1 $2");
+    let date=null,dm=norm.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/)||norm.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.]((?:20)?\d{2})\b/)||norm.match(/\b(\d{1,2})\/(\d{1,2})\b/);
     if(dm){
-      const y=dm[1].length===4?+dm[1]:+dm[3],mo=dm[1].length===4?+dm[2]:+dm[2],da=dm[1].length===4?+dm[3]:+dm[1];
+      let y=dm[1].length===4?+dm[1]:(dm[3]?+dm[3]:new Date().getFullYear());if(y<100)y+=2000;
+      const mo=+dm[2],da=dm[1].length===4?+dm[3]:+dm[1];
       const d=new Date(Date.UTC(y,mo-1,da));
       if(d.getUTCFullYear()===y&&d.getUTCMonth()===mo-1&&d.getUTCDate()===da)
         date=`${y}-${String(mo).padStart(2,"0")}-${String(da).padStart(2,"0")}`;
       else dm=null;
     }
     const withoutDate=dm?norm.replace(dm[0]," "):norm;
-    // A date/header/reference/phone line is not a transaction by itself.
-    if(referenceWords.test(line)&&!/مبلغ|قيمة|إجمالي|amount|total/i.test(line))continue;
+    if(referenceWords.test(line)&&!/مبلغ|قيمة|إجمالي|amount|total/i.test(line)){filtered++;return;}
+    // Statement totals/balances are not transactions; saving them double-counts.
+    if(/^\s*(إجمالي|اجمالي|المجموع|مجموع|الرصيد|رصيد|total|balance)(\s|:|：|$)/i.test(line)&&!date){filtered++;return;}
+    if(/^(الوصف|البيان|المبلغ|التاريخ|البند|النوع|description|amount|date|type)[\s|:：-]+/i.test(line)&&!/مصروف|نقدية|دائن|مدين|expense|credit|debit/i.test(line)){filtered++;return;}
     const nums=[...withoutDate.matchAll(/\d{1,3}(?:[.,٬]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,٫]\d{1,2})?/g)]
       .map(m=>({raw:m[0],index:m.index,minor:parseAmountToMinor(m[0])}))
       .filter(n=>n.minor&&!/^(19|20)\d{2}$/.test(n.raw)&&!/^01\d{9}$/.test(n.raw));
-    if(!nums.length)continue;
+    if(!nums.length){filtered++;return;}
     const lower=line.toLowerCase();
     const isCash=/دائن|داخل|استلم|نقدية مستلمة|credit|cash in/.test(lower);
     const isExpense=/مدين|مصروف|صرف|debit|expense/.test(lower);
@@ -221,16 +267,58 @@ function parseOcrText(text){
       chosen=sorted[0];confidence=0.45;warning="في أكتر من رقم في السطر؛ اخترنا الأكبر كاحتمال، راجع المبلغ.";
       if(sorted[1]&&sorted[0].minor===sorted[1].minor)warning="في رقمين متساويين في السطر؛ راجع المبلغ والتاريخ.";
     }
+    // Agenda hours, page numbers and stray pen marks often OCR as 1..9.
+    // They are not expenses unless the line clearly labels an amount.
+    if(chosen.minor<=1000&&!labeled&&!(date&&ocrDescriptionQuality(line)>0.55)){filtered++;return;}
     const suspicious=chosen.minor>MAX_OCR_MINOR;
     if(suspicious){confidence=Math.min(confidence,0.3);warning=(warning?warning+" ":"")+"المبلغ كبير جدًا ومشكوك فيه؛ راجعه قبل التعليم عليه.";}
-    let desc=line.replace(chosen.raw,"").replace(dm?dm[0]:"","")
+    let desc=cleanOcrDescription(line.replace(chosen.raw,"").replace(dm?dm[0]:"","")
       .replace(/دائن|مدين|داخل|مصروف|مبلغ|قيمة|إجمالي|credit|debit|amount|total/gi,"")
-      .replace(/[\d.,٬٫:：\-–—|/\\]+$/,"").replace(/^[\s\-–—|:：.]+/,"").trim();
+      .replace(/[\d.,٬٫:：\-–—|/\\]+$/,""));
+    const quality=ocrDescriptionQuality(desc);
+    // A line whose words and OCR confidence are both poor is noise, not a
+    // transaction. If the amount is clear but only the words are garbled,
+    // keep the amount unchecked with a clean placeholder and a warning.
+    if(ocrConfidence!==null&&ocrConfidence<28&&quality<0.35){filtered++;return;}
+    if(quality<0.35){
+      desc=isCash?"نقدية مستلمة من كشف ممسوح — راجع الوصف":"بند من كشف ممسوح — راجع الوصف";
+      confidence=Math.min(confidence,0.38);
+      warning=(warning?warning+" ":"")+"الوصف ما اتقراش بوضوح؛ اكتبه بنفسك قبل التعليم على البند.";
+    }
+    if(ocrConfidence!==null){
+      confidence=Math.min(confidence,0.25+0.75*(ocrConfidence/100));
+      if(ocrConfidence<55)warning=(warning?warning+" ":"")+"ثقة قراءة السطر ضعيفة؛ راجع الوصف والمبلغ والتاريخ.";
+    }
     if(!desc)desc=isCash?"نقدية مستلمة من كشف ممسوح":"بند من كشف ممسوح";
     items.push({description:desc,amountMinor:chosen.minor,confirmed:false,date:date||undefined,
-      txType:isCash&&!isExpense?"cash_in":"expense",confidence,warning,suspicious});
-  }
+      txType:isCash&&!isExpense?"cash_in":"expense",confidence,warning,suspicious,
+      ocrConfidence,descriptionQuality:quality});
+  });
   return items;
+}
+function parseOcrData(data){
+  const lines=data&&Array.isArray(data.lines)?data.lines:[];
+  if(lines.length){
+    const text=lines.map(l=>String(l.text||"").trim()).join("\n");
+    const confidences=lines.map(l=>{
+      if(Number.isFinite(l.confidence))return l.confidence;
+      const words=Array.isArray(l.words)?l.words.filter(w=>Number.isFinite(w.confidence)):[];
+      return words.length?words.reduce((a,w)=>a+w.confidence,0)/words.length:null;
+    });
+    const items=parseOcrText(text,confidences);
+    return {items,filteredCount:Math.max(0,lines.filter(l=>String(l.text||"").trim()).length-items.length),confidence:Number.isFinite(data.confidence)?data.confidence:null,text};
+  }
+  const items=parseOcrText(data&&data.text);
+  return {items,filteredCount:Math.max(0,String(data&&data.text||"").split(/\r?\n/).filter(x=>x.trim()).length-items.length),confidence:data&&Number.isFinite(data.confidence)?data.confidence:null,text:data&&data.text||""};
+}
+function scoreOcrResult(result){
+  const items=result&&Array.isArray(result.items)?result.items:[];
+  const itemScore=items.reduce((sum,it)=>{
+    const plausible=it.amountMinor>=10000?2.2:(it.amountMinor>=1000?0.2:-1.8);
+    const readable=(it.descriptionQuality||0)>=0.45?1.5:-1.2;
+    return sum+plausible+readable+(it.descriptionQuality||0)*4+(it.confidence||0)*2-(it.warning?0.9:0);
+  },0);
+  return itemScore+((result&&result.confidence)||0)/20-((result&&result.filteredCount)||0)*0.35;
 }
 
 const MAX_BULK_AMOUNTS=200;
@@ -292,7 +380,7 @@ function buildCsvRows(txs,categoryName,formatDate,openingMinor){
   lines.push(["الإجمالي","","","صافي الفترة","",""+minorToMajor(tot.balance).toFixed(2),minorToMajor((openingMinor||0)+tot.balance).toFixed(2)].map(csvCell).join(","));
   return lines;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS};}
 
 /* ---------- التطبيق ---------- */
 if(typeof document!=="undefined"){
@@ -1269,7 +1357,7 @@ async function restoreBackup(file){
 }
 
 /* ----- الاسكان: صور متعددة + OCR في المتصفح + مراجعة قبل الحفظ ----- */
-let tesseractLoading=null;
+let tesseractLoading=null,tesseractWorkerPromise=null,ocrProgressHandler=null;
 function loadTesseract(){
   if(window.Tesseract)return Promise.resolve(window.Tesseract);
   if(!tesseractLoading)tesseractLoading=new Promise((resolve,reject)=>{
@@ -1279,23 +1367,165 @@ function loadTesseract(){
     document.head.appendChild(s);});
   return tesseractLoading;
 }
-async function downscaleImage(file){
+async function getOcrWorker(){
+  const T=await loadTesseract();
+  if(!T.createWorker)return null;
+  if(!tesseractWorkerPromise)tesseractWorkerPromise=(async()=>{
+    const worker=await T.createWorker("ara+eng",1,{
+      logger:m=>{if(ocrProgressHandler)ocrProgressHandler(m);}
+    });
+    await worker.setParameters({
+      tessedit_pageseg_mode:"6",
+      preserve_interword_spaces:"1",
+      user_defined_dpi:"300"
+    });
+    return worker;
+  })().catch(e=>{tesseractWorkerPromise=null;throw e;});
+  return tesseractWorkerPromise;
+}
+async function decodeOcrImage(file){
+  if(window.createImageBitmap){
+    try{return await createImageBitmap(file,{imageOrientation:"from-image"});}catch{}
+    try{return await createImageBitmap(file);}catch{}
+  }
   const url=URL.createObjectURL(file);
   try{
-    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;});
-    const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
-    if(scale>=1&&file.size<=2*1024*1024)return file;
-    const canvas=document.createElement("canvas");
-    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
-    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-    canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
-    return await new Promise(res=>canvas.toBlob(b=>res(b||file),"image/jpeg",0.85));
-  }catch{return file;}finally{URL.revokeObjectURL(url);}
+    return await new Promise((res,rej)=>{
+      const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src=url;
+    });
+  }finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+}
+function canvasBlob(canvas,type="image/jpeg",quality=0.92){
+  return new Promise(res=>canvas.toBlob(b=>res(b),type,quality));
+}
+function enhanceOcrCanvas(source,mode){
+  const w=source.width,h=source.height;
+  const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);ctx.drawImage(source,0,0);
+  const img=ctx.getImageData(0,0,w,h),d=img.data;
+  const gray=new Uint8ClampedArray(w*h);
+  const hist=new Uint32Array(256);
+  for(let i=0,p=0;i<d.length;i+=4,p++){
+    const g=Math.round(d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114);
+    gray[p]=g;hist[g]++;
+  }
+  const percentile=q=>{
+    const target=w*h*q;let seen=0;
+    for(let i=0;i<256;i++){seen+=hist[i];if(seen>=target)return i;}
+    return 255;
+  };
+  const lo=percentile(0.01),hi=Math.max(lo+20,percentile(0.99));
+  const stretched=new Uint8ClampedArray(w*h);
+  for(let p=0;p<gray.length;p++)
+    stretched[p]=Math.max(0,Math.min(255,Math.round((gray[p]-lo)*255/(hi-lo))));
+  let out=stretched;
+  if(mode==="threshold"){
+    // Local mean threshold (integral image) keeps handwriting under shadows
+    // and agenda ruling from turning into one black block.
+    const integral=new Float64Array((w+1)*(h+1));
+    for(let y=0;y<h;y++){
+      let row=0;
+      for(let x=0;x<w;x++){
+        row+=stretched[y*w+x];
+        integral[(y+1)*(w+1)+x+1]=integral[y*(w+1)+x+1]+row;
+      }
+    }
+    out=new Uint8ClampedArray(w*h);
+    const r=Math.max(12,Math.round(Math.min(w,h)/45));
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const x1=Math.max(0,x-r),x2=Math.min(w,x+r+1),y1=Math.max(0,y-r),y2=Math.min(h,y+r+1);
+      const sum=integral[y2*(w+1)+x2]-integral[y1*(w+1)+x2]-integral[y2*(w+1)+x1]+integral[y1*(w+1)+x1];
+      const mean=sum/((x2-x1)*(y2-y1));
+      out[y*w+x]=stretched[y*w+x]<mean-14?0:255;
+    }
+  }else{
+    // Mild unsharp mask: enough for pen strokes, not enough to create noise.
+    out=new Uint8ClampedArray(stretched);
+    for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+      const p=y*w+x;
+      const blur=(stretched[p-w]+stretched[p+w]+stretched[p-1]+stretched[p+1])/4;
+      out[p]=Math.max(0,Math.min(255,Math.round(stretched[p]+(stretched[p]-blur)*0.65)));
+    }
+  }
+  for(let i=0,p=0;i<d.length;i+=4,p++){d[i]=d[i+1]=d[i+2]=out[p];d[i+3]=255;}
+  ctx.putImageData(img,0,0);
+  return canvas;
+}
+async function prepareOcrVariant(file,{rotation=0,mode="gray",maxSide=2400}={}){
+  const img=await decodeOcrImage(file);
+  const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
+  if(!iw||!ih)throw new Error("الصورة غير مقروءة");
+  const sideways=rotation===90||rotation===270;
+  const rw=sideways?ih:iw,rh=sideways?iw:ih;
+  // Keep enough pixels for handwriting; upscale small photos, cap huge ones.
+  let scale=Math.min(maxSide/Math.max(rw,rh),2.2);
+  if(Math.max(rw,rh)<1700)scale=Math.min(2.2,1700/Math.max(rw,rh));
+  const border=28;
+  const base=document.createElement("canvas");
+  base.width=Math.max(1,Math.round(rw*scale))+border*2;
+  base.height=Math.max(1,Math.round(rh*scale))+border*2;
+  const ctx=base.getContext("2d");
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,base.width,base.height);
+  ctx.translate(base.width/2,base.height/2);
+  ctx.rotate(rotation*Math.PI/180);
+  ctx.drawImage(img,-iw*scale/2,-ih*scale/2,iw*scale,ih*scale);
+  if(img.close)img.close();
+  const enhanced=enhanceOcrCanvas(base,mode);
+  return await canvasBlob(enhanced,"image/jpeg",0.92)||file;
+}
+async function recognizeOcrVariant(file,variant,onProgress){
+  const image=await prepareOcrVariant(file,variant);
+  const worker=await getOcrWorker();
+  let data;
+  if(worker){
+    await worker.setParameters({
+      tessedit_pageseg_mode:String(variant.psm||6),
+      preserve_interword_spaces:"1",
+      user_defined_dpi:"300"
+    });
+    ocrProgressHandler=onProgress;
+    try{({data}=await worker.recognize(image));}
+    finally{ocrProgressHandler=null;}
+  }else{
+    const T=await loadTesseract();
+    ({data}=await T.recognize(image,"ara+eng",{logger:onProgress}));
+  }
+  const result=parseOcrData(data);
+  result.rotation=variant.rotation||0;
+  result.mode=variant.mode||"gray";
+  result.score=scoreOcrResult(result);
+  return result;
+}
+async function recognizeStatementImage(file,onStatus){
+  const attempts=[
+    {rotation:0,mode:"gray",psm:6,maxSide:2400,label:"الاتجاه الحالي"},
+    {rotation:90,mode:"gray",psm:6,maxSide:2200,label:"تدوير ٩٠°"},
+    {rotation:270,mode:"gray",psm:6,maxSide:2200,label:"تدوير ٢٧٠°"},
+    {rotation:0,mode:"threshold",psm:4,maxSide:2400,label:"تباين أقوى"},
+    {rotation:180,mode:"gray",psm:6,maxSide:2200,label:"تدوير ١٨٠°"}
+  ];
+  let best=null;
+  for(let i=0;i<attempts.length;i++){
+    const variant=attempts[i];
+    if(onStatus)onStatus(variant,i,attempts.length);
+    const result=await recognizeOcrVariant(file,variant,m=>{
+      if(onStatus&&m.status==="recognizing text")
+        onStatus(variant,i,attempts.length,Math.round((m.progress||0)*100));
+    });
+    if(!best||result.score>best.score)best=result;
+    const goodItems=best.items.filter(it=>(it.descriptionQuality||0)>=0.45&&(it.confidence||0)>=0.55).length;
+    // A clear upright statement needs one pass. A sideways/weak one keeps
+    // trying rotations and the stronger-contrast pass, then keeps the best.
+    if(i===0&&best.items.length>=2&&goodItems>=2&&(best.confidence||0)>=68)break;
+    if(i>=2&&best.items.length>=3&&goodItems>=2&&(best.confidence||0)>=62)break;
+  }
+  return best;
 }
 function scanModal(pid,pinnedCat){if(isSharedPerson(personById(pid))){toast("الاسكان لصاحب الحساب بس؛ انت بتتابع فقط");return;}
   const p=personById(pid),cats=personCats(pid);
   modal(`<h3>اسكان كشف — ${esc(p.name)}${pinnedCat&&catById(pinnedCat)?" · بند: "+esc(catById(pinnedCat).name):""}</h3>
-    <p class="muted small">صوّر أو ارفع أكتر من صورة مرة واحدة (لحد ١٠). القراءة بتتم في متصفحك، والبنود هتظهر في جدول مراجعة تعدّل فيه قبل أي حفظ — مفيش حفظ تلقائي.</p>
+    <p class="muted small">صوّر أو ارفع أكتر من صورة مرة واحدة (لحد ١٠). القراءة بتتم في متصفحك، ولو الصورة جانبية هنجرّب تدويرها تلقائيًا. البنود هتظهر في بطاقات مراجعة تعدّل فيها الوصف والمبلغ والتاريخ والبند قبل أي حفظ — مفيش حفظ تلقائي.</p>
     <div class="row">
       <label class="file-btn">📷 صوّر كشف<input type="file" id="scanCamera" accept="image/*" capture="environment" class="hidden-file"></label>
       <label class="file-btn">🖼 اختر من الصور (لحد ١٠)<input type="file" id="scanFiles" accept="image/*" multiple class="hidden-file"></label>
@@ -1324,107 +1554,134 @@ function scanModal(pid,pinnedCat){if(isSharedPerson(personById(pid))){toast("ا�
   $("scanRead").onclick=async()=>{
     if($("scanRead").disabled)return;$("scanRead").disabled=true;
     const msg=$("scanMsg");msg.className="msg";
-    let all=[];
+    let all=[],filtered=0,failed=0;
     try{
       msg.textContent="جاري تحميل محرك القراءة (أول مرة بس)…";
-      const T=await loadTesseract();
+      await loadTesseract();
       for(let i=0;i<files.length;i++){
-        msg.textContent=`جاري قراءة الصورة ${i+1} من ${files.length}…`;
         try{
-          const prepared=await downscaleImage(files[i]);
-          const{data}=await T.recognize(prepared,"ara+eng",{logger:m=>{
-            if(m.status==="recognizing text")msg.textContent=`جاري قراءة الصورة ${i+1} من ${files.length}… ${Math.round((m.progress||0)*100)}%`;}});
-          all=all.concat(parseOcrText(data.text));
-        }catch(e){msg.textContent=`الصورة ${i+1} ما اتقرتش؛ كمّلنا بباقي الصور، وتقدر تضيف بنودها يدويًا في الجدول.`;}
+          const result=await recognizeStatementImage(files[i],(variant,attempt,total,progress)=>{
+            msg.textContent=`جاري قراءة الصورة ${i+1} من ${files.length} — ${variant.label}`+
+              (progress!==undefined?`… ${progress}%`:` (محاولة ${attempt+1} من ${total})…`);
+          });
+          all=all.concat(result.items);
+          filtered+=result.filteredCount||0;
+        }catch(e){failed++;}
       }
     }catch(e){
-      msg.textContent="محرك القراءة ما اتحمّلش (اتصال؟). تقدر تدخل البنود يدويًا من الصور في الجدول.";
+      msg.textContent="محرك القراءة ما اتحمّلش (اتصال؟). تقدر تدخل البنود يدويًا من الصور.";
       showReview([{description:"",amountMinor:"",confirmed:true}],"إدخال يدوي من الصور.");
-      return;
-    }
-    if(!all.length){
-      msg.textContent="ما لقيناش مبالغ واضحة في الصور. راجع الصور أو دخّل البنود يدويًا في الجدول.";
-      showReview([{description:"",amountMinor:"",confirmed:true}],"إدخال يدوي من الصور.");
+      $("scanRead").disabled=false;
       return;
     }
     $("scanRead").disabled=false;
-    msg.className="msg ok";msg.textContent=`اتقرأ ${all.length} بند. البنود مش متعلم عليها؛ علّم على اللي عاوز تحفظه بعد مراجعته.`;
+    if(!all.length){
+      msg.textContent="ما لقيناش مبالغ واضحة في الصور بعد تجربة الاتجاهات والمعالجة. صوّر الورقة أقرب وبإضاءة أوضح، أو دخّل البنود يدويًا.";
+      showReview([{description:"",amountMinor:"",confirmed:true}],"إدخال يدوي من الصور.");
+      return;
+    }
+    msg.className="msg ok";
+    msg.textContent=`اتقرأ ${all.length} بند قابل للمراجعة`+
+      (filtered?`، واستبعدنا ${filtered} سطر مش واضح أو من غير مبلغ`:"")+
+      (failed?`، و${failed} صورة ما اتقرتش`:"")+
+      ". البنود مش متعلم عليها؛ راجع كل بطاقة وعلّم على اللي عاوز تحفظه بس.";
     showReview(all,"");
   };
 }
 function reviewTable(pid,pinnedCat,cats,items,note){
   const area=$("reviewArea");if(!area)return;
   const today=todayInput();
+  const categoryOptions=selected=>`<option value="">بدون بند</option>`+
+    cats.map(c=>`<option value="${c.id}" ${selected===c.id?"selected":""}>${esc(c.name)}</option>`).join("");
+  const cardHtml=it=>`<article class="review-card">
+      <div class="review-card-head">
+        <label class="review-check"><input type="checkbox" class="rConf" ${it.confirmed!==false?"checked":""}> <span>حفظ البند ده</span></label>
+        <span class="conf">${it.confidence?("ثقة القراءة "+Math.round(it.confidence*100)+"%"):"يدوي"}</span>
+        <button type="button" class="danger rDel" aria-label="حذف البند">حذف</button>
+      </div>
+      <label class="review-field review-desc">الوصف
+        <input class="rDesc" value="${esc(it.description||"")}" placeholder="اكتب وصف البند">
+        ${it.warning?`<span class="warn small">${esc(it.warning)}</span>`:""}
+      </label>
+      <label class="review-field">المبلغ (جنيه)
+        <input class="rAmount" inputmode="decimal" value="${it.amountMinor?minorToMajor(it.amountMinor):""}" placeholder="0">
+        <small class="muted rParsed"></small>
+        ${it.suspicious?`<span class="warn small">مبلغ مشكوك فيه</span>`:""}
+      </label>
+      <label class="review-field">النوع
+        <select class="rType"><option value="expense" ${it.txType!=="cash_in"?"selected":""}>مصروف</option><option value="cash_in" ${it.txType==="cash_in"?"selected":""}>نقدية مستلمة</option></select>
+      </label>
+      <label class="review-field">البند
+        <select class="rCat">${categoryOptions(pinnedCat||it.categoryId)}</select>
+      </label>
+      <label class="review-field">التاريخ
+        <input type="date" class="rDate" value="${it.date||today}">
+      </label>
+    </article>`;
   area.innerHTML=`${note?`<p class="muted small">${esc(note)}</p>`:""}
-    <div class="table-wrap"><table class="review"><thead><tr>
-      <th>حفظ؟</th><th>الوصف</th><th>النوع</th><th>المبلغ (جنيه)</th><th>البند</th><th>التاريخ</th><th>ثقة القراءة</th><th></th></tr></thead>
-    <tbody id="reviewBody">${items.map(it=>`<tr>
-      <td><input type="checkbox" class="rConf" ${it.confirmed!==false?"checked":""}></td>
-      <td><input class="rDesc" value="${esc(it.description||"")}">${it.warning?`<div class="warn small">${esc(it.warning)}</div>`:""}</td>
-      <td><select class="rType"><option value="expense" ${it.txType!=="cash_in"?"selected":""}>مصروف</option><option value="cash_in" ${it.txType==="cash_in"?"selected":""}>نقدية مستلمة</option></select></td>
-      <td><input class="rAmount" inputmode="decimal" value="${it.amountMinor?minorToMajor(it.amountMinor):""}"><small class="muted rParsed"></small>${it.suspicious?`<div class="warn small">مبلغ مشكوك فيه</div>`:""}</td>
-      <td><select class="rCat"><option value="">بدون بند</option>
-        ${cats.map(c=>`<option value="${c.id}" ${(pinnedCat||it.categoryId)===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select></td>
-      <td><input type="date" class="rDate" value="${it.date||today}"></td>
-      <td class="conf">${it.confidence?Math.round(it.confidence*100)+"%":"يدوي"}</td>
-      <td><button type="button" class="danger rDel">حذف</button></td></tr>`).join("")}</tbody></table></div>
-    <div class="row" style="margin-top:12px">
+    <div class="review-list" id="reviewBody">${items.map(cardHtml).join("")}</div>
+    <div class="review-summary">
       <button type="button" id="rAdd">+ بند</button>
-      <strong>إجمالي المؤكد: <span class="num" id="rTotal">0</span></strong>
-      <span class="muted small" id="rAfter"></span></div>
+      <strong>إجمالي المحدد: <span class="num" id="rTotal">0</span></strong>
+      <span class="muted small" id="rAfter"></span>
+    </div>
     <div class="row" style="margin-top:12px">
-      <button class="primary" id="rSave">تأكيد وحفظ المصروفات</button>
-      <span class="muted small">مش هيتحفظ أي بند إلا لما تدوس تأكيد.</span></div>
+      <button class="primary" id="rSave">تأكيد وحفظ المحدد</button>
+      <span class="muted small">مش هيتحفظ أي بند إلا لما تعلّم عليه وتدوس تأكيد.</span></div>
     <p class="msg" id="rMsg"></p>`;
+  const cards=()=>[...area.querySelectorAll("#reviewBody .review-card")];
   const recalc=()=>{
     let total=0,net=0;const seen=new Map();
-    area.querySelectorAll("#reviewBody tr").forEach(tr=>{
-      tr.classList.remove("duplicate");
-      const parsed=parseAmountToMinor(tr.querySelector(".rAmount").value);
-      const parsedEl=tr.querySelector(".rParsed");
-      if(parsedEl)parsedEl.textContent=tr.querySelector(".rAmount").value?("المبلغ = "+(parsed?fmt(parsed):"راجع الرقم")):"";
-      if(tr.querySelector(".rConf").checked){
-        const m=parseAmountToMinor(tr.querySelector(".rAmount").value);
-        if(m){total+=m;net+=tr.querySelector(".rType").value==="cash_in"?m:-m;
-          const key=[tr.querySelector(".rDesc").value.trim(),m,tr.querySelector(".rDate").value,tr.querySelector(".rType").value].join("|");
-          if(seen.has(key)){tr.classList.add("duplicate");seen.get(key).classList.add("duplicate");}
-          else seen.set(key,tr);}}});
+    cards().forEach(card=>{
+      card.classList.remove("duplicate");
+      const amountEl=card.querySelector(".rAmount");
+      const parsed=parseAmountToMinor(amountEl.value);
+      const parsedEl=card.querySelector(".rParsed");
+      if(parsedEl)parsedEl.textContent=amountEl.value?("المبلغ = "+(parsed?fmt(parsed):"راجع الرقم")):"";
+      amountEl.classList.toggle("invalid",!!amountEl.value&&!parsed);
+      if(card.querySelector(".rConf").checked&&parsed){
+        total+=parsed;net+=card.querySelector(".rType").value==="cash_in"?parsed:-parsed;
+        const key=[card.querySelector(".rDesc").value.trim(),parsed,card.querySelector(".rDate").value,card.querySelector(".rType").value].join("|");
+        if(seen.has(key)){card.classList.add("duplicate");seen.get(key).classList.add("duplicate");}
+        else seen.set(key,card);
+      }});
     $("rTotal").textContent=fmt(total);
     const bal=computeTotals(personTxs(pid)).balance;
     $("rAfter").textContent="الرصيد بعد الحفظ: "+(bal+net<0?"عجز ":"")+fmt(Math.abs(bal+net))+
-      (area.querySelector("tr.duplicate")?" · في بنود شبه مكررة معلّمة، راجعها":"");
+      (area.querySelector(".review-card.duplicate")?" · في بنود شبه مكررة معلّمة، راجعها":"");
     return total;};
-  area.oninput=recalc;area.onchange=recalc;recalc();
-  area.querySelectorAll(".rDel").forEach(b=>b.onclick=()=>{b.closest("tr").remove();recalc();});
+  const bindDelete=card=>{
+    card.querySelector(".rDel").onclick=()=>{card.remove();recalc();};
+  };
+  area.oninput=recalc;area.onchange=recalc;
+  cards().forEach(bindDelete);recalc();
   $("rAdd").onclick=()=>{
-    const tr=document.createElement("tr");
-    tr.innerHTML=`<td><input type="checkbox" class="rConf" checked></td>
-      <td><input class="rDesc"></td><td><select class="rType"><option value="expense">مصروف</option><option value="cash_in">نقدية مستلمة</option></select></td><td><input class="rAmount" inputmode="decimal"><small class="muted rParsed"></small></td>
-      <td><select class="rCat"><option value="">بدون بند</option>
-        ${cats.map(c=>`<option value="${c.id}" ${pinnedCat===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select></td>
-      <td><input type="date" class="rDate" value="${today}"></td><td class="conf">يدوي</td>
-      <td><button type="button" class="danger rDel">حذف</button></td>`;
-    $("reviewBody").appendChild(tr);
-    tr.querySelector(".rDel").onclick=()=>{tr.remove();recalc();};};
+    const wrap=document.createElement("div");
+    wrap.innerHTML=cardHtml({description:"",amountMinor:"",confirmed:true,categoryId:pinnedCat});
+    const card=wrap.firstElementChild;
+    $("reviewBody").appendChild(card);
+    bindDelete(card);recalc();
+    card.querySelector(".rDesc").focus();
+  };
   $("rSave").onclick=async()=>{
     if($("rSave").disabled)return;$("rSave").disabled=true;
     const msg=$("rMsg");msg.className="msg";
     const reviewed=[];let bad=false;
-    area.querySelectorAll("#reviewBody tr").forEach(tr=>{
-      const confirmed=tr.querySelector(".rConf").checked;
-      const minor=parseAmountToMinor(tr.querySelector(".rAmount").value);
-      if(confirmed&&!minor){bad=true;tr.style.outline="2px solid var(--expense)";}
-      reviewed.push({description:tr.querySelector(".rDesc").value.trim()||"بند من كشف ممسوح",
-        amountMinor:minor||0,categoryId:tr.querySelector(".rType").value==="expense"?(tr.querySelector(".rCat").value||null):null,
-        txType:tr.querySelector(".rType").value,
-        confirmed,date:tr.querySelector(".rDate").value||today,occurredAt:occurredAtForDate(tr.querySelector(".rDate").value||today)});});
-    if(bad){msg.textContent="راجع المبلغ في البنود المعلّمة بالأحمر الأول.";$("rSave").disabled=false;return;}
+    cards().forEach(card=>{
+      const confirmed=card.querySelector(".rConf").checked;
+      const minor=parseAmountToMinor(card.querySelector(".rAmount").value);
+      card.classList.toggle("invalid-card",confirmed&&!minor);
+      if(confirmed&&!minor)bad=true;
+      reviewed.push({description:card.querySelector(".rDesc").value.trim()||"بند من كشف ممسوح",
+        amountMinor:minor||0,categoryId:card.querySelector(".rType").value==="expense"?(card.querySelector(".rCat").value||null):null,
+        txType:card.querySelector(".rType").value,
+        confirmed,date:card.querySelector(".rDate").value||today,occurredAt:occurredAtForDate(card.querySelector(".rDate").value||today)});});
+    if(bad){msg.textContent="راجع المبلغ في البطاقات المعلّمة بالأحمر الأول.";$("rSave").disabled=false;return;}
     if(!reviewed.some(r=>r.confirmed)){msg.textContent="علّم على بند واحد على الأقل للحفظ.";$("rSave").disabled=false;return;}
     const existing=new Set(personTxs(pid).map(t=>[t.description,t.amount_minor,localDateInput(new Date(t.occurred_at)),t.tx_type].join("|")));
     const dupes=reviewed.filter(r=>r.confirmed&&existing.has([r.description,r.amountMinor,r.date,r.txType].join("|")));
     if(dupes.length&&!confirm("في "+dupes.length+" بند شبه حركة موجودة أصلًا بنفس الوصف والمبلغ والتاريخ. تحفظ برضو؟")){$("rSave").disabled=false;return;}
     msg.textContent="جاري الحفظ…";
-    // 1) إنشاء مسودة 2) تأكيدها عبر RPC (تحقق ملكية + منع تأكيد مكرر)
     const{data:draft,error:dErr}=await sb.from("scan_drafts").insert({
       person_id:pid,category_id:pinnedCat||null,status:"draft",
       batch_count:state.scanBatchCount||1,items:reviewed}).select("id").single();
@@ -1436,7 +1693,6 @@ function reviewTable(pid,pinnedCat,cats,items,note){
       p_occurred_at:new Date().toISOString(),
       p_content_fingerprint:fingerprint});
     if(error){
-      // Do not leave an orphan draft behind after a failed confirmation.
       await sb.from("scan_drafts").update({status:"discarded"}).eq("id",draft.id);
       $("rSave").disabled=false;
       msg.textContent=/fingerprint|confirm_scan_draft|schema cache/i.test(error.message||"")
