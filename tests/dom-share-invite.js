@@ -1,0 +1,157 @@
+"use strict";
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const { JSDOM } = require("jsdom");
+
+const root = path.join(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
+const appJs = fs.readFileSync(path.join(root, "app.js"), "utf8");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitFor(fn, label, timeout = 5000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    if (fn()) return;
+    await sleep(20);
+  }
+  throw new Error("timeout waiting for " + label);
+}
+
+function makeStub(mode) {
+  return `
+window.__copied = "";
+window.__claimCalls = 0;
+window.__rows = {
+  persons: ${mode === "owner" ? `[{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",note:"",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
+  shared_persons: ${mode === "viewer" ? `[{id:"p1",owner_user_id:"owner1",name:"الحج علي شندي",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
+  categories: [{id:"c1",owner_user_id:"owner1",person_id:"p1",name:"المصروفات",color:null,sort_order:0,created_at:"2026-12-20"}],
+  transactions: [{id:"t1",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:250000,description:"أسمنت",notes:"",occurred_at:"2026-12-20T12:00:00",seq:1,source:"manual"}],
+  person_shares: [],
+  user_settings: [{numerals:"latn",theme:"dark"}]
+};
+window.supabase = { createClient() {
+  const user = ${mode === "owner"
+    ? `{id:"owner1",email:"owner@example.com"}`
+    : `{id:"viewer1",email:"viewer@example.com"}`};
+  let session = null, cb = null;
+  function builder(table) {
+    let inserted = null;
+    const b = {
+      select(){return b;}, eq(){return b;}, neq(){return b;}, order(){return b;},
+      range(){return b;}, abortSignal(){return b;}, upsert(){return b;},
+      insert(row){ inserted = row; return b; }, update(){return b;}, delete(){return b;},
+      maybeSingle(){return Promise.resolve({data:(window.__rows[table]||[])[0]||null,error:null});},
+      single(){
+        if (inserted) {
+          const row = {id:"s1",status:"pending",created_at:"2026-12-20",...inserted};
+          window.__rows[table].push(row);
+          return Promise.resolve({data:row,error:null});
+        }
+        return Promise.resolve({data:(window.__rows[table]||[])[0]||null,error:null});
+      },
+      then(res,rej){return Promise.resolve({data:window.__rows[table]||[],error:null}).then(res,rej);}
+    };
+    return b;
+  }
+  return {
+    auth: {
+      onAuthStateChange(fn){ cb = fn; setTimeout(()=>fn("INITIAL_SESSION", session),0); return {data:{subscription:{unsubscribe(){}}}}; },
+      async getSession(){ return {data:{session},error:null}; },
+      async signInWithPassword({email}){
+        if (email !== user.email) return {data:null,error:{message:"Invalid login credentials"}};
+        session = {user}; setTimeout(()=>cb && cb("SIGNED_IN",session),0);
+        return {data:{user,session},error:null};
+      },
+      async signUp({email}){
+        if (email !== user.email) return {data:null,error:{message:"unexpected email"}};
+        session = {user}; setTimeout(()=>cb && cb("SIGNED_IN",session),0);
+        return {data:{user,session},error:null};
+      },
+      async signOut(){ session = null; return {error:null}; }
+    },
+    from(table){ return builder(table); },
+    rpc(name){
+      const q = {abortSignal(){return q;}, then(res,rej){
+        if (name === "claim_person_shares") window.__claimCalls++;
+        return Promise.resolve({data:1,error:null}).then(res,rej);
+      }};
+      return q;
+    }
+  };
+}};`;
+}
+
+function openApp(url, mode) {
+  const dom = new JSDOM(html, { url, runScripts: "dangerously", pretendToBeVisual: true });
+  const { window } = dom;
+  window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener() {} }));
+  window.scrollTo = () => {};
+  Object.defineProperty(window.navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async text => { window.__copied = text; } }
+  });
+  window.__BAND_SHARED_REFRESH_MS__ = 60;
+  window.eval(makeStub(mode));
+  window.eval(appJs);
+  return dom;
+}
+
+(async () => {
+  const ownerDom = openApp("https://mosabry10.github.io/band/", "owner");
+  const ow = ownerDom.window, od = ow.document;
+  const o$ = id => od.getElementById(id);
+  await waitFor(() => !o$("authView").classList.contains("hidden"), "owner auth");
+  o$("authEmail").value = "owner@example.com";
+  o$("authPassword").value = "12345678";
+  o$("authForm").dispatchEvent(new ow.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => od.body.textContent.includes("حساباتي"), "owner home");
+  od.querySelector("[data-person='p1']").click();
+  await waitFor(() => od.body.textContent.includes("مشاركة للمتابعة"), "share section");
+  assert.ok(od.body.textContent.includes("هيسجل بإيميله هو، مش بإيميلك انت"), "owner sees viewer uses own email");
+  o$("shareEmail").value = "viewer@example.com";
+  o$("shareForm").dispatchEvent(new ow.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => od.querySelector("[data-invite-ready='viewer@example.com']"), "invite ready panel");
+  const link = od.querySelector("[data-invite-link]").value;
+  const parsed = new URL(link);
+  assert.strictEqual(parsed.searchParams.get("invite"), "1");
+  assert.strictEqual(parsed.searchParams.get("email"), "viewer@example.com");
+  assert.strictEqual(parsed.searchParams.get("account"), "الحج علي شندي");
+  assert.ok(!link.includes("owner@example.com"), "owner email absent from invite link");
+  assert.ok(!/amount|balance|token|2500/i.test(link), "no financial data or token in invite link");
+  const message = od.querySelector("[data-invite-message]").value;
+  assert.ok(message.includes("الحج علي شندي") && message.includes("viewer@example.com") && message.includes(link), "ready message complete");
+  assert.ok(message.includes("إيميلك الشخصي") && message.includes("مش إيميل صاحب الحساب"), "message says viewer own email");
+  assert.ok(!message.includes("owner@example.com"), "owner email absent from message");
+  od.querySelector("[data-copy-invite='viewer@example.com']").click();
+  await waitFor(() => ow.__copied === link, "copy invite link");
+  const wa = [...od.querySelectorAll("a")].find(a => a.textContent.includes("واتساب"));
+  assert.ok(wa && decodeURIComponent(wa.href).includes("viewer@example.com"), "WhatsApp invite link");
+  ownerDom.window.close();
+
+  const viewerDom = openApp(link, "viewer");
+  const vw = viewerDom.window, vd = vw.document;
+  const v$ = id => vd.getElementById(id);
+  await waitFor(() => !v$("authView").classList.contains("hidden"), "viewer auth");
+  assert.strictEqual(v$("authEmail").value, "viewer@example.com", "invite fills viewer email");
+  assert.ok(vd.body.textContent.includes("سجّل بإيميلك الشخصي"), "viewer banner own email");
+  assert.ok(vd.body.textContent.includes("مش إيميل صاحب الحساب"), "viewer banner not owner email");
+  assert.ok(vd.querySelector("[data-auth-tab='signup']").classList.contains("active"), "signup tab active");
+  v$("authPassword").value = "12345678";
+  v$("authForm").dispatchEvent(new vw.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => vd.body.textContent.includes("دفتر الحركات") && vd.body.textContent.includes("متابعة فقط"), "viewer lands on shared person");
+  assert.ok(vw.__claimCalls > 0, "claim_person_shares called");
+  assert.ok(vd.body.textContent.includes("الحج علي شندي"), "shared account visible");
+  assert.ok(!vd.body.textContent.includes("حساباتي"), "viewer does not land on owner home");
+  assert.strictEqual(v$("addExpense"), null, "viewer cannot add expense");
+  assert.strictEqual(v$("shareForm"), null, "viewer cannot share further");
+  assert.ok(v$("refreshBtn"), "viewer refresh button");
+  assert.ok(vd.body.textContent.includes("أسمنت"), "initial shared movement");
+
+  vw.__rows.transactions.push({id:"t2",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:100000,description:"حديد جديد",notes:"",occurred_at:"2026-12-20T13:00:00",seq:2,source:"manual"});
+  vw.dispatchEvent(new vw.Event("focus"));
+  await waitFor(() => vd.body.textContent.includes("حديد جديد"), "auto refresh on focus");
+  assert.ok(vd.body.textContent.includes("آخر تحديث"), "last refresh shown");
+  viewerDom.window.close();
+
+  console.log("DOM_SHARE_INVITE_OK");
+})().catch(e => { console.error(e); process.exit(1); });

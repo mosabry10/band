@@ -461,7 +461,27 @@ function txMatchesSearch(tx,query){
   }
   return false;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch};}
+function normalizeInviteEmail(email){return String(email||"").trim().toLowerCase();}
+function isValidInviteEmail(email){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeInviteEmail(email));}
+function inviteLinkFor(baseUrl,email,accountName){
+  const url=new URL(baseUrl);
+  url.search="";url.hash="";
+  url.searchParams.set("invite","1");
+  url.searchParams.set("email",normalizeInviteEmail(email));
+  if(accountName)url.searchParams.set("account",String(accountName).slice(0,80));
+  return url.toString();
+}
+function parseInviteParams(search){
+  const q=new URLSearchParams(String(search||""));
+  if(q.get("invite")!=="1")return null;
+  const email=normalizeInviteEmail(q.get("email"));
+  if(!isValidInviteEmail(email))return null;
+  return{email,account:String(q.get("account")||"").slice(0,80)};
+}
+function inviteMessage(accountName,email,link){
+  return `دعوة لمتابعة حساب ${accountName} على بند Band\nافتح الرابط وسجّل بإيميلك الشخصي ده: ${email}\nده إيميلك انت، مش إيميل صاحب الحساب. بعد تأكيد الإيميل هتشوف الحساب ده بس للمتابعة، وكل جديد هيظهر عندك.\n${link}`;
+}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage};}
 
 if(typeof document!=="undefined"){
 if(!window.supabase){document.getElementById("loading").textContent="تعذر تحميل مكتبة الاتصال؛ حدّث الصفحة وحاول تاني.";throw new Error("supabase-js missing");}
@@ -469,7 +489,7 @@ const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const state={user:null,persons:[],categories:[],transactions:[],shares:[],shareReady:true,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
-  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login"};
+  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastRefreshAt:null,refreshInFlight:false};
 
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3500);}
 function fmt(m){return formatMoney(m,state.settings.numerals);}
@@ -486,19 +506,29 @@ document.addEventListener("submit",e=>{const f=e.target;if(f.dataset.busy){e.pre
 function show(view){for(const v of["authView","recoveryView","mainView"])$(v).classList.toggle("hidden",v!==view);
   $("loading").classList.add("hidden");$("logoutBtn").classList.toggle("hidden",!state.user);
   $("userEmail").textContent=state.user?state.user.email:"";}
-document.querySelectorAll("[data-auth-tab]").forEach(b=>b.onclick=()=>{
-  state.authTab=b.dataset.authTab;
-  document.querySelectorAll("[data-auth-tab]").forEach(x=>x.classList.toggle("active",x===b));
-  $("passwordLabel").style.display=state.authTab==="reset"?"none":"block";
-  $("authPassword").required=state.authTab!=="reset";
-  $("authSubmit").textContent=state.authTab==="login"?"دخول":state.authTab==="signup"?"إنشاء الحساب":"ابعت رابط الاستعادة";
-  $("authMsg").textContent="";});
+document.querySelectorAll("[data-auth-tab]").forEach(b=>b.onclick=()=>{setAuthTab(b.dataset.authTab);$("authMsg").textContent="";});
+function setAuthTab(tab){
+  state.authTab=tab;
+  document.querySelectorAll("[data-auth-tab]").forEach(x=>x.classList.toggle("active",x.dataset.authTab===tab));
+  $("passwordLabel").style.display=tab==="reset"?"none":"block";
+  $("authPassword").required=tab!=="reset";
+  $("authSubmit").textContent=tab==="login"?"دخول":tab==="signup"?"إنشاء الحساب":"ابعت رابط الاستعادة";
+}
+function applyInviteLanding(){
+  const invite=state.pendingInvite;if(!invite)return;
+  $("authEmail").value=invite.email;
+  setAuthTab("signup");
+  let banner=$("inviteBanner");
+  if(!banner){banner=document.createElement("div");banner.id="inviteBanner";banner.className="card shared-note";$("authForm").before(banner);}
+  banner.innerHTML=`👁 دعوة لمتابعة حساب <b>${esc(invite.account||"مشترك")}</b><br>سجّل بإيميلك الشخصي ده: <b dir="ltr">${esc(invite.email)}</b><br>ده إيميلك انت، مش إيميل صاحب الحساب. لو عندك حساب أصلًا، دوس «تسجيل الدخول» وادخل بنفس إيميلك.`;
+}
+applyInviteLanding();
 function resetNavigation(){
   const nav=createNavState({name:"home"});
   state.view={name:"home"};state.navStack=nav.stack;state.navIndex=nav.index;
 }
 function clearAccountState(){
-  state.persons=[];state.categories=[];state.transactions=[];state.shares=[];
+  state.persons=[];state.categories=[];state.transactions=[];state.shares=[];state.lastInvite=null;
   resetNavigation();
   state.filter={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};state.ledgerLimit=20;
   $("content").innerHTML="";$("crumbs").innerHTML="";$("printArea").innerHTML="";closeModal();
@@ -587,7 +617,7 @@ sb.auth.onAuthStateChange((event,session)=>{
     }
     if(session&&session.user&&(event==="INITIAL_SESSION"||event==="SIGNED_IN")){
       if(state.sessionUserId!==session.user.id)beginFreshLogin(session.user);
-      else{state.user=session.user;startLoad(session.user);}
+      else{state.user=session.user;if(!state.lastRefreshAt)startLoad(session.user);}
       return;
     }
     if(session&&session.user&&(event==="TOKEN_REFRESHED"||event==="USER_UPDATED")){
@@ -660,7 +690,7 @@ async function loadAll(user,generation=state.authGeneration){
     state.persons=p.data;state.categories=c.data;state.transactions=t.data;
     state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
     if(s.data){state.settings={numerals:s.data.numerals,theme:s.data.theme};applyTheme();try{localStorage.setItem("band-theme",state.settings.theme);}catch(e){}}
-    resetNavigation();render();return true;
+    resetNavigation();state.lastRefreshAt=new Date();render();handleInviteAfterLoad();return true;
   }catch(e){
     if(token!==state.loadToken||generation!==state.authGeneration)return false;
     resetNavigation();crumbs();
@@ -669,6 +699,36 @@ async function loadAll(user,generation=state.authGeneration){
     return false;
   }
 }
+function handleInviteAfterLoad(){
+  const invite=state.pendingInvite;
+  if(!invite||state.inviteHandled||!state.user)return;
+  state.inviteHandled=true;
+  const mine=normalizeInviteEmail(state.user.email);
+  if(mine!==invite.email){toast("الدعوة دي لإيميل المتابع الشخصي؛ سجّل خروج وادخل بنفس إيميل الدعوة.");return;}
+  const shared=sharedPersons();
+  const target=shared.find(p=>invite.account&&p.name===invite.account)||(shared.length===1?shared[0]:null);
+  if(target){
+    try{history.replaceState(null,"",location.pathname);}catch(e){}
+    state.pendingInvite=null;
+    navigate({name:"person",personId:target.id});
+    toast("دي صفحة المتابعة بتاعتك؛ هتشوف الحساب ده بس وكل جديد هيظهر هنا.");
+  }else if(shared.length){
+    toast("الدعوة اتفعّلت؛ اختار الحساب من «حسابات بتابعها».");
+  }else{
+    toast("لسه الدعوة ما ظهرتش؛ تأكد إنك أكدت إيميلك الشخصي ودوس تحديث.");
+  }
+}
+function sharedRefreshDue(){
+  return !!state.user&&sharedPersons().length>0&&document.visibilityState!=="hidden"&&$("modal").classList.contains("hidden")&&!state.refreshInFlight&&!loadingPromise&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+}
+async function refreshSharedSilently(){
+  if(!sharedRefreshDue())return;
+  state.refreshInFlight=true;
+  try{await loadAllKeepView({silent:true});}finally{state.refreshInFlight=false;}
+}
+setInterval(refreshSharedSilently,Number(window.__BAND_SHARED_REFRESH_MS__||30000));
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshSharedSilently();});
+window.addEventListener("focus",refreshSharedSilently);
 const personById=id=>state.persons.find(p=>p.id===id);
 const catById=id=>state.categories.find(c=>c.id===id);
 const personTxs=pid=>state.transactions.filter(t=>t.person_id===pid);
@@ -800,7 +860,7 @@ function renderHome(){
     ${archived.length?`<h2>المؤرشفون</h2><div class="grid">${archived.map(p=>personCard(p,false)).join("")}</div>`:""}
     ${dashboardActivityHtml()}
     ${following.length?`<div class="row spread"><h2>👁 حسابات بتابعها</h2>
-      <button id="refreshShared">↻ تحديث</button></div>
+      <span class="muted small" data-last-refresh>${lastRefreshText()}</span><button id="refreshShared">↻ تحديث</button></div>
       <div class="grid">${following.map(p=>personCard(p,true)).join("")}</div>`:""}`;
   $("addPersonBtn").onclick=()=>personModal();
   const b2=$("addPersonBtn2");if(b2)b2.onclick=()=>personModal();
@@ -845,8 +905,9 @@ function personModal(person){if(person&&isSharedPerson(person)){toast("ده حس
     if(error){$("pMsg").textContent=error.message;return;}
     closeModal();resetNavigation();await loadAllKeepView();};
 }
-async function loadAllKeepView(){
+async function loadAllKeepView(options={}){
   const user=state.user;if(!user)return;
+  const before=JSON.stringify([state.persons,state.categories,state.transactions,state.shares]);
   if(loadingPromise)await loadingPromise;
   if(!state.user||state.user.id!==user.id)return;
   const generation=state.authGeneration;
@@ -858,8 +919,19 @@ async function loadAllKeepView(){
   if(p.error||c.error||t.error){const bad=[p,c,t].find(r=>r.error);toast("مش قادر أحدّث البيانات دلوقتي: "+bad.error.message);return;}
   state.persons=p.data;state.categories=c.data;state.transactions=t.data;
   state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
+  state.lastRefreshAt=new Date();
   if(state.view.personId&&!personById(state.view.personId))resetNavigation();
-  pruneNavHistory();render();
+  pruneNavHistory();
+  const after=JSON.stringify([state.persons,state.categories,state.transactions,state.shares]);
+  if(options.silent&&before===after){
+    document.querySelectorAll("[data-last-refresh]").forEach(el=>el.textContent=lastRefreshText());
+    return;
+  }
+  render();
+}
+function lastRefreshText(){
+  if(!state.lastRefreshAt)return "لسه ما اتحدّثش";
+  return "آخر تحديث "+state.lastRefreshAt.toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
 }
 
 function filterTxs(txs){
@@ -936,49 +1008,83 @@ function bindLedger(){
     const{error}=await sb.from("transactions").delete().eq("id",b.dataset.delTx);
     if(error){toast(error.message);return;}toast("اتحذفت");await loadAllKeepView();});
 }
+function inviteReadyHtml(p,email){
+  const link=inviteLinkFor(location.href,email,p.name);
+  const message=inviteMessage(p.name,email,link);
+  return `<div class="invite-ready" data-invite-ready="${esc(email)}">
+    <p><b>الدعوة جاهزة للإرسال</b><br><span class="muted small">المتابع هيسجل بإيميله الشخصي <span dir="ltr">${esc(email)}</span>، مش بإيميلك انت.</span></p>
+    <label>رابط الدعوة<input readonly dir="ltr" value="${esc(link)}" data-invite-link></label>
+    <label>نص جاهز للإرسال<textarea readonly rows="5" data-invite-message>${esc(message)}</textarea></label>
+    <div class="row">
+      <button type="button" class="primary" data-copy-invite="${esc(email)}">نسخ رابط الدعوة</button>
+      <button type="button" data-copy-invite-message="${esc(email)}">نسخ النص</button>
+      <a class="button-link accent" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(message)}">إرسال واتساب</a>
+    </div>
+  </div>`;
+}
 function shareSectionHtml(p){
   if(!state.shareReady)return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
     <p class="muted small">ميزة المشاركة لسه مش مفعّلة على قاعدة البيانات. شغّل ملف <b>band-share-viewer.sql</b> في Supabase SQL Editor مرة واحدة، وبعدين حدّث الصفحة.</p></div>`;
   const list=state.shares.filter(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id);
+  const ready=state.lastInvite&&state.lastInvite.personId===p.id?state.lastInvite.email:"";
   return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
+    <p class="muted small">اكتب إيميل المتابع الشخصي. هو هيسجل بإيميله هو، مش بإيميلك انت، وهيشوف حساب ${esc(p.name)} بس.</p>
     <form id="shareForm" class="row">
-      <input id="shareEmail" type="email" required dir="ltr" style="flex:1;min-width:220px;margin:0">
+      <input id="shareEmail" type="email" required dir="ltr" placeholder="إيميل المتابع الشخصي" style="flex:1;min-width:220px;margin:0">
       <button class="primary" type="submit">دعوة للمتابعة</button>
-      <button type="button" id="copyLinkBtn">نسخ رابط البرنامج</button>
     </form>
     <p class="msg" id="shareMsg"></p>
-    ${list.length?`<div>${list.map(sh=>`<div class="row spread share-row">
-      <span dir="ltr">${esc(sh.viewer_email)}</span>
-      <span class="badge-view">${sh.status==="active"?"بيتابع دلوقتي ✓":"في انتظار تسجيله بنفس الإيميل"}</span>
-      <button class="danger" data-revoke-share="${sh.id}">إلغاء المشاركة</button></div>`).join("")}</div>`
+    <div id="inviteReady">${ready?inviteReadyHtml(p,ready):""}</div>
+    ${list.length?`<div>${list.map(sh=>`<div class="share-row">
+      <div class="row spread">
+        <span dir="ltr">${esc(sh.viewer_email)}</span>
+        <span class="badge-view">${sh.status==="active"?"بيتابع دلوقتي ✓":"في انتظار تسجيله بإيميله الشخصي"}</span>
+      </div>
+      <div class="row">
+        <button type="button" data-copy-invite="${esc(sh.viewer_email)}">نسخ رابط الدعوة</button>
+        <a class="button-link" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(inviteMessage(p.name,sh.viewer_email,inviteLinkFor(location.href,sh.viewer_email,p.name)))}">إرسال واتساب</a>
+        <button class="danger" data-revoke-share="${sh.id}">إلغاء المشاركة</button>
+      </div></div>`).join("")}</div>`
     :`<p class="muted small">لسه ما شاركتش الحساب ده مع حد.</p>`}
   </div>`;
 }
+async function copyText(text,okMessage){
+  try{await navigator.clipboard.writeText(text);toast(okMessage);return true;}
+  catch(e){
+    const ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";
+    document.body.appendChild(ta);ta.select();
+    let ok=false;try{ok=document.execCommand("copy");}catch(_){}
+    ta.remove();toast(ok?okMessage:"انسخ الرابط الظاهر يدويًا وابعه للمتابع");return ok;
+  }
+}
 function bindShareSection(p){
   const form=$("shareForm");if(!form)return;
-  $("copyLinkBtn").onclick=async()=>{
-    try{await navigator.clipboard.writeText(location.href.split("#")[0]);toast("اتنسخ رابط البرنامج؛ ابعته للمتابع");}
-    catch{toast("انسخ الرابط من شريط العنوان وابعه للمتابع");}};
+  document.querySelectorAll("[data-copy-invite]").forEach(b=>b.onclick=()=>{
+    const email=b.dataset.copyInvite;
+    copyText(inviteLinkFor(location.href,email,p.name),"اتنسخ رابط الدعوة؛ ابعته للمتابع");
+  });
+  document.querySelectorAll("[data-copy-invite-message]").forEach(b=>b.onclick=()=>{
+    const email=b.dataset.copyInviteMessage;
+    copyText(inviteMessage(p.name,email,inviteLinkFor(location.href,email,p.name)),"اتنسخ نص الدعوة");
+  });
   form.onsubmit=async e=>{e.preventDefault();
-    const email=$("shareEmail").value.trim().toLowerCase(),msg=$("shareMsg");msg.className="msg";
-    if(email===(state.user.email||"").toLowerCase()){msg.textContent="ده إيميلك انت؛ اكتب إيميل المتابع.";return;}
+    const email=normalizeInviteEmail($("shareEmail").value),msg=$("shareMsg");msg.className="msg";
+    if(!isValidInviteEmail(email)){msg.textContent="اكتب إيميل المتابع الشخصي صح.";return;}
+    if(email===normalizeInviteEmail(state.user.email)){msg.textContent="ده إيميلك انت؛ اكتب إيميل المتابع الشخصي، هو ملوش دعوة بإيميلك.";return;}
     msg.textContent="جاري إرسال الدعوة…";
     const{data,error}=await sb.from("person_shares")
       .insert({person_id:p.id,owner_user_id:state.user.id,viewer_email:email})
       .select("status").single();
-    if(error){
-      msg.textContent=/duplicate|unique/i.test(error.message)
-        ?"الإيميل ده مدعو أصلًا لمتابعة الحساب ده."
-        :/SELF_SHARE/.test(error.message)?"ده إيميلك انت؛ اكتب إيميل المتابع."
-        :"ما تمتش الدعوة: "+error.message;return;}
-    toast(data&&data.status==="active"
-      ?"تمت الدعوة، والمتابع يقدر يشوف الحساب دلوقتي"
-      :"تمت الدعوة؛ أول ما يسجل بنفس الإيميل هيشوف الحساب");
+    if(error&&!/duplicate|unique/i.test(error.message)){
+      msg.textContent=/SELF_SHARE/.test(error.message)?"ده إيميلك انت؛ اكتب إيميل المتابع الشخصي.":"ما تمتش الدعوة: "+error.message;return;}
+    state.lastInvite={personId:p.id,email};
+    toast(error?"الإيميل ده مدعو أصلًا، ورابط الدعوة جاهز تحت":"تمت الدعوة، انسخ الرابط أو ابعته واتساب");
     await loadAllKeepView();};
   document.querySelectorAll("[data-revoke-share]").forEach(b=>b.onclick=async()=>{
     if(!confirm("إلغاء المشاركة؟ المتابع مش هيقدر يشوف الحساب ده تاني."))return;
     const{error}=await sb.from("person_shares").delete().eq("id",b.dataset.revokeShare);
     if(error){toast(error.message);return;}
+    if(state.lastInvite&&state.lastInvite.personId===p.id)state.lastInvite=null;
     toast("اتلغت المشاركة");await loadAllKeepView();});
 }
 function renderPerson(pid){
@@ -994,7 +1100,7 @@ function renderPerson(pid){
       <button class="accent" id="scanBtn">📷 اسكان كشف</button>
       <button class="primary" id="addCash">+ نقدية مستلمة</button>
       <button class="primary" id="addExpense">+ مصروف</button>`}</div></div>
-    ${readOnly?`<div class="card shared-note">👁 انت بتتابع حساب <b>${esc(p.name)}</b> للقراءة فقط: الداخل والمصروفات والمتبقي وكل حركة قدامك أول بأول، ومش هتقدر تضيف أو تعدّل أو تحذف أي حاجة. دوس «تحديث» عشان تشوف أحدث الحركات.</div>`:""}
+    ${readOnly?`<div class="card shared-note">👁 انت بتتابع حساب <b>${esc(p.name)}</b> للقراءة فقط: الداخل والمصروفات والمتبقي وكل حركة قدامك أول بأول، ومش هتقدر تضيف أو تعدّل أو تحذف أي حاجة. التحديث بيحصل تلقائيًا وانت فاتح الصفحة، أو دوس «تحديث». <span data-last-refresh>${lastRefreshText()}</span></div>`:""}
     ${p.note&&!readOnly?`<p class="muted">${esc(p.note)}</p>`:""}
     ${kpis(tot)}
     ${readOnly?"":shareSectionHtml(p)}
@@ -1048,6 +1154,7 @@ function renderCategory(pid,cid){
       <button class="accent" id="scanCat">📷 اسكان كشف للبند ده</button>
       <button class="accent" id="bulkAmountsBtn">🧮 جمع مبالغ قديمة</button>
       <button class="primary" id="addExpCat">+ مصروف على البند ده</button>`}</div></div>
+    ${readOnly?`<div class="card shared-note">👁 متابعة فقط، وكل جديد بيظهر تلقائيًا. <span data-last-refresh>${lastRefreshText()}</span></div>`:""}
     ${kpis(tot,`<div class="kpi gold-top"><div class="muted">إجمالي البند</div><div class="v num">${fmt(total)}</div></div>`)}
     ${filtersHtml(state.categorySearch[cid]||"")}
     <div id="catSearchSummary" class="search-summary" aria-live="polite"></div>
