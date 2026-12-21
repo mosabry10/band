@@ -1,9 +1,10 @@
-      'average_rating',(select round(avg(rating)::numeric,2) from public.band_feedback where rating is not null)),
     'page_stats', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.total desc) from (
       select page,count(*) as total,count(*) filter(where created_at>=now()-interval '7 days') as last_7d,
         count(distinct user_id) as users from public.band_page_events group by page) x),'[]'::jsonb),
     'settings', (select to_jsonb(s)-'beta_join_code' from public.band_settings s where id=true),
     'beta_join_code_set', exists(select 1 from public.band_settings where id=true and beta_join_code is not null),
+    'beta_join_code', case when exists(select 1 from public.band_admins where user_id=auth.uid() and role='owner') then (select beta_join_code from public.band_settings where id=true) else null end,
+    'my_role', (select role from public.band_admins where user_id=auth.uid()),
     'assistants', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.email) from (
       select u.email,a.role from public.band_admins a join auth.users u on u.id=a.user_id order by u.email) x),'[]'::jsonb),
     'feature_flags', coalesce((select jsonb_agg(to_jsonb(f)) from public.band_feature_flags f),'[]'::jsonb),
@@ -57,4 +58,3 @@ begin
   )
   on conflict (user_id) do update set
     disabled_at = excluded.disabled_at,
-    disabled_by = excluded.disabled_by,

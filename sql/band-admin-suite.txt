@@ -352,7 +352,7 @@ begin
       from public.band_support_tickets t join auth.users u on u.id=t.user_id
       order by t.updated_at desc limit 100) x),'[]'::jsonb),
     'feedback', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.created_at desc) from (
-      select u.email as user_email,f.rating,f.category,f.body,f.created_at
+      select f.id,u.email as user_email,f.rating,f.category,f.body,f.created_at
       from public.band_feedback f left join auth.users u on u.id=f.user_id
       order by f.created_at desc limit 100) x),'[]'::jsonb),
     'feedback_summary', jsonb_build_object(
@@ -363,6 +363,8 @@ begin
         count(distinct user_id) as users from public.band_page_events group by page) x),'[]'::jsonb),
     'settings', (select to_jsonb(s)-'beta_join_code' from public.band_settings s where id=true),
     'beta_join_code_set', exists(select 1 from public.band_settings where id=true and beta_join_code is not null),
+    'beta_join_code', case when exists(select 1 from public.band_admins where user_id=auth.uid() and role='owner') then (select beta_join_code from public.band_settings where id=true) else null end,
+    'my_role', (select role from public.band_admins where user_id=auth.uid()),
     'assistants', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.email) from (
       select u.email,a.role from public.band_admins a join auth.users u on u.id=a.user_id order by u.email) x),'[]'::jsonb),
     'feature_flags', coalesce((select jsonb_agg(to_jsonb(f)) from public.band_feature_flags f),'[]'::jsonb),

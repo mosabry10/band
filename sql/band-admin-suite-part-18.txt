@@ -1,3 +1,4 @@
+  end loop;
 end $$;
 
 create or replace function public.band_capture_trash()
@@ -57,4 +58,3 @@ grant execute on function public.reply_band_support_ticket(uuid,text) to authent
 create or replace function public.set_band_support_status(p_ticket_id uuid,p_status text)
 returns boolean language plpgsql security definer set search_path=public,auth as $$
 declare v_uid uuid:=auth.uid(); v_owner uuid;
-begin

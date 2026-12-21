@@ -1,3 +1,4 @@
+  delete from public.band_login_events where user_id = p_user_id;
   delete from public.band_client_errors where user_id = p_user_id;
   delete from public.band_tool_events where user_id = p_user_id;
   delete from public.band_user_limits where user_id = p_user_id;
@@ -57,4 +58,3 @@ grant execute on function public.band_admin_save_announcement(uuid, text, text, 
 
 create or replace function public.band_admin_delete_announcement(p_id uuid)
 returns boolean
-language plpgsql

@@ -1,3 +1,4 @@
+revoke all on function public.report_band_client_error(text, text, text, text, text) from public, anon, authenticated;
 grant execute on function public.report_band_client_error(text, text, text, text, text) to authenticated;
 
 create table if not exists public.band_user_profiles (
@@ -57,4 +58,3 @@ values ('free','مجانية',null,null),('pro','احترافية (مستقبل�
 on conflict(code) do nothing;
 alter table public.band_user_profiles enable row level security;
 alter table public.band_admin_audit_log enable row level security;
-alter table public.band_plans enable row level security;

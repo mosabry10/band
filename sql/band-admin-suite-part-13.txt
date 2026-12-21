@@ -1,3 +1,4 @@
+alter table public.band_plans enable row level security;
 alter table public.band_user_limits enable row level security;
 alter table public.band_signup_sources enable row level security;
 alter table public.band_tool_events enable row level security;
@@ -57,4 +58,3 @@ end; $$;
 drop trigger if exists band_invoice_limit on public.invoices;
 create trigger band_invoice_limit before insert on public.invoices
 for each row execute function public.band_enforce_invoice_limit();
-

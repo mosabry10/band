@@ -57,3 +57,4 @@ $$;
 revoke all on function public.band_user_is_disabled(uuid) from public, anon; grant execute on function public.band_user_is_disabled(uuid) to authenticated;
 
 -- A disabled user is blocked at the database too, not only in the UI.
+-- Restrictive policies are added beside the existing permissive RLS policies.

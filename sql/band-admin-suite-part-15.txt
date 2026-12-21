@@ -1,3 +1,4 @@
+end; $$;
 revoke all on function public.band_admin_set_user_limits(uuid,text,integer,integer) from public, anon, authenticated;
 grant execute on function public.band_admin_set_user_limits(uuid,text,integer,integer) to authenticated;
 
@@ -57,4 +58,3 @@ create table if not exists public.band_settings (
   maintenance_ends_at timestamptz,
   subscriptions_enabled boolean not null default false,
   beta_join_code text,
-  updated_by uuid references auth.users(id) on delete set null,

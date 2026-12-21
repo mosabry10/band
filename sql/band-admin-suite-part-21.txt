@@ -1,3 +1,4 @@
+  elsif v_row.table_name='categories' then
     insert into public.categories select * from jsonb_populate_record(null::public.categories,v_row.row_data)
     on conflict(id) do nothing;
   elsif v_row.table_name='transactions' then
@@ -57,4 +58,3 @@ revoke all on function public.band_admin_set_maintenance(boolean,text,timestampt
 grant execute on function public.band_admin_set_maintenance(boolean,text,timestamptz,timestamptz) to authenticated;
 
 create or replace function public.band_admin_set_subscriptions_enabled(p_enabled boolean)
-returns boolean language plpgsql security definer set search_path=public,auth as $$

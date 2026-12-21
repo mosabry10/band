@@ -1,3 +1,4 @@
+);
 create table if not exists public.band_beta_users (
   user_id uuid primary key references auth.users(id) on delete cascade,
   added_by uuid references auth.users(id) on delete set null,
@@ -57,4 +58,3 @@ do $$ declare t text; begin
       execute format('drop policy if exists band_not_disabled on public.%I',t);
       execute format('create policy band_not_disabled on public.%I as restrictive for all to authenticated using (not public.band_user_is_disabled(auth.uid()) and (not public.band_maintenance_active() or public.band_is_admin(auth.uid()))) with check (not public.band_user_is_disabled(auth.uid()) and (not public.band_maintenance_active() or public.band_is_admin(auth.uid())))',t);
     end if;
-  end loop;

@@ -1,4 +1,3 @@
-        order by e.created_at desc limit 100
       ) x
     ), '[]'::jsonb),
     'open_errors', (select count(*) from public.band_client_errors where status = 'open'),
@@ -53,8 +52,9 @@
       from public.band_support_tickets t join auth.users u on u.id=t.user_id
       order by t.updated_at desc limit 100) x),'[]'::jsonb),
     'feedback', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.created_at desc) from (
-      select u.email as user_email,f.rating,f.category,f.body,f.created_at
+      select f.id,u.email as user_email,f.rating,f.category,f.body,f.created_at
       from public.band_feedback f left join auth.users u on u.id=f.user_id
       order by f.created_at desc limit 100) x),'[]'::jsonb),
     'feedback_summary', jsonb_build_object(
       'count',(select count(*) from public.band_feedback),
+      'average_rating',(select round(avg(rating)::numeric,2) from public.band_feedback where rating is not null)),

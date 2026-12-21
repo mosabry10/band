@@ -1,4 +1,3 @@
--- Restrictive policies are added beside the existing permissive RLS policies.
 do $$
 declare
   t text;
@@ -58,3 +57,4 @@ returns table (
 language plpgsql
 stable
 security definer
+set search_path = public, auth

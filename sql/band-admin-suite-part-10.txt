@@ -1,3 +1,4 @@
+as $$
 declare
   v_uid uuid := auth.uid();
 begin
@@ -57,4 +58,3 @@ begin
    where lower(code)=lower(trim(coalesce(p_source_code,''))) and is_active;
   insert into public.band_user_profiles(user_id,device_label,browser_name,os_name,last_device_at,signup_source_code,updated_at)
   values(v_uid,left(nullif(trim(p_device_label),''),80),left(nullif(trim(p_browser_name),''),40),
-         left(nullif(trim(p_os_name),''),40),now(),v_source,now())

@@ -1,3 +1,4 @@
+    disabled_by = excluded.disabled_by,
     updated_at = now();
   update auth.users
   set banned_until = case when p_disabled then 'infinity'::timestamptz else null end
@@ -57,4 +58,3 @@ begin
   delete from public.categories where owner_user_id = p_user_id;
   delete from public.persons where owner_user_id = p_user_id;
   delete from public.user_settings where owner_user_id = p_user_id;
-  delete from public.band_login_events where user_id = p_user_id;

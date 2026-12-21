@@ -1,3 +1,4 @@
+         left(nullif(trim(p_os_name),''),40),now(),v_source,now())
   on conflict(user_id) do update set
     device_label=coalesce(excluded.device_label,public.band_user_profiles.device_label),
     browser_name=coalesce(excluded.browser_name,public.band_user_profiles.browser_name),
@@ -57,4 +58,3 @@ begin
   return true;
 end;
 $$;
-revoke all on function public.report_band_client_error(text, text, text, text, text) from public, anon, authenticated;

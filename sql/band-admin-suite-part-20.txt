@@ -1,3 +1,4 @@
+  insert into public.band_user_backups(user_id,label,data,size_bytes)
   values(v_uid,left(coalesce(nullif(trim(p_label),''),'نسخة احتياطية'),80),p_data,v_size) returning id into v_id;
   delete from public.band_user_backups where user_id=v_uid and id not in (
     select id from public.band_user_backups where user_id=v_uid order by created_at desc limit 5);
@@ -57,4 +58,3 @@ begin
   if v_row.table_name='persons' then
     insert into public.persons select * from jsonb_populate_record(null::public.persons,v_row.row_data)
     on conflict(id) do nothing;
-  elsif v_row.table_name='categories' then

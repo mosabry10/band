@@ -1,3 +1,4 @@
+returns boolean language plpgsql security definer set search_path=public,auth as $$
 declare v_admin uuid:=public.band_assert_admin('owner');
 begin
   update public.band_settings set subscriptions_enabled=coalesce(p_enabled,false),updated_by=v_admin,updated_at=now() where id=true;
@@ -57,4 +58,3 @@ begin
   else delete from public.band_beta_users where user_id=v_target; end if;
   perform public.band_admin_log(v_admin,'set_beta_user',v_target,lower(trim(p_email)),jsonb_build_object('enabled',p_enabled));
   return true;
-end; $$;

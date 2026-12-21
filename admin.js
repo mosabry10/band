@@ -14,8 +14,34 @@ let chartMode = "both";
 let supportFilter = "all";
 let errorsFilter = "all";
 let betaLinkValue = "";
+let adminRole = "owner";
 const adminLocale = () => window.BandAdminI18n ? window.BandAdminI18n.locale : "ar-EG";
 const tr = value => window.BandAdminI18n ? window.BandAdminI18n.translateString(value) : value;
+const roleRank = role => ({viewer_stats:1,user_manager:2,owner:3}[role] || 0);
+const canAdmin = role => roleRank(adminRole) >= roleRank(role);
+function adminError(error, fallback) {
+  const message = String(error && error.message || error || "");
+  if (/BAND_ADMIN_ONLY|42501|permission denied/i.test(message)) return "صلاحيتك الحالية لا تسمح بتنفيذ الإجراء ده. اطلب من المالك يرفع صلاحيتك.";
+  if (/BAND_USER_NOT_FOUND/i.test(message)) return "المستخدم ده مش مسجل في بند أو بريده مكتوب غلط.";
+  if (/BAND_PLAN_NOT_FOUND/i.test(message)) return "الباقة دي مش موجودة؛ اختر كود باقة موجودة في قسم الباقات.";
+  if (/BAND_ADMIN_PROTECTED/i.test(message)) return "الحساب ده محمي ولا يمكن إيقافه أو حذفه أو إزالة صلاحيته هنا.";
+  if (/INVALID|22023|check constraint/i.test(message)) return "في قيمة غير صحيحة؛ راجع الحقول وحاول مرة أخرى.";
+  return fallback;
+}
+function applyAdminRole(suite) {
+  const mine = (suite.assistants || []).find(a => currentUser && String(a.email||"").toLowerCase() === String(currentUser.email||"").toLowerCase());
+  adminRole = suite.my_role || (mine && mine.role) || "owner";
+  const labels = {owner:"صلاحيتك: مالك كامل — تقدر تشوف وتتحكم في كل أقسام اللوحة.",user_manager:"صلاحيتك: مدير مستخدمين — تقدر تدير المستخدمين والاشتراكات والدعم والإشعارات والأخطاء، لكن الصيانة والباقات والمساعدين والبيتا للمالك فقط.",viewer_stats:"صلاحيتك: مشاهد إحصاءات فقط — تقدر تشوف وتنزّل التقارير، وأزرار التغيير مقفولة."};
+  if (el("adminRoleNote")) el("adminRoleNote").textContent = labels[adminRole] || labels.viewer_stats;
+  const ownerOnly = ["planForm","sourceForm","maintenanceForm","assistantForm","flagForm","betaForm","betaCodeForm"];
+  ownerOnly.forEach(id => { const form = el(id); if (form) form.querySelectorAll("input,select,textarea,button").forEach(x => { x.disabled = !canAdmin("owner"); }); });
+  if (el("saveSubscriptionsBtn")) el("saveSubscriptionsBtn").disabled = !canAdmin("owner");
+  if (el("subscriptionsEnabled")) el("subscriptionsEnabled").disabled = !canAdmin("owner");
+  document.querySelectorAll("[data-plan-toggle],[data-source-toggle],[data-assistant-remove],[data-flag-toggle],[data-beta-remove]").forEach(x => { x.disabled = !canAdmin("owner"); });
+  document.querySelectorAll("[data-user-action],[data-announcement-toggle],[data-announcement-delete],[data-error-toggle],[data-error-delete],[data-support-send],[data-support-status]").forEach(x => { x.disabled = !canAdmin("user_manager"); });
+  if (el("announcementForm")) el("announcementForm").querySelectorAll("input,textarea,button").forEach(x => { x.disabled = !canAdmin("user_manager"); });
+  if (el("deleteResolvedErrorsBtn")) el("deleteResolvedErrorsBtn").disabled = !canAdmin("user_manager");
+}
 
 function cardHelp(text) {
   return `<small class="admin-card-help">${text}</small>`;
@@ -271,10 +297,10 @@ function renderAdminExtras(suite) {
     <div class="kpi"><div class="muted">آخر فحص</div><div class="v num">${statDate(h.checked_at)}</div>${cardHelp("وقت آخر مرة اللوحة فحصت الحالة دي.")}<div class="admin-controls"><button type="button" data-refresh-admin>فحص الآن</button></div></div>
   </div>`;
   const toolNames={invoices:"الفواتير",scan:"المسح",excel:"Excel",print:"الطباعة",search:"البحث"};
-  el("toolStats").innerHTML = (suite.tool_stats||[]).length
-    ? `<div class="table-wrap admin-table-wrap"><table class="admin-tools-table"><thead><tr><th>الأداة</th><th>الإجمالي</th><th>٧ أيام</th><th>٣٠ يومًا</th><th>مستخدمون</th></tr></thead><tbody>${
-      suite.tool_stats.map(t=>`<tr><td>${toolNames[t.tool]||esc(t.tool)}</td><td class="num">${statValue(t.total)}</td><td class="num">${statValue(t.last_7d)}</td><td class="num">${statValue(t.last_30d)}</td><td class="num">${statValue(t.users)}</td></tr>`).join("")}</tbody></table></div>`
-    : '<p class="muted">لا توجد أحداث استخدام أدوات بعد؛ يبدأ العد بعد تشغيل SQL واستخدام الأدوات.</p>';
+  const toolRows = Object.keys(toolNames).map(tool => (suite.tool_stats||[]).find(t=>t.tool===tool) || {tool,total:0,last_7d:0,last_30d:0,users:0});
+  el("toolStats").innerHTML = `<div class="table-wrap admin-table-wrap"><table class="admin-tools-table"><thead><tr><th>الأداة</th><th>الإجمالي</th><th>٧ أيام</th><th>٣٠ يومًا</th><th>مستخدمون</th></tr></thead><tbody>${
+      toolRows.map(t=>`<tr><td>${toolNames[t.tool]||esc(t.tool)}</td><td class="num">${statValue(t.total)}</td><td class="num">${statValue(t.last_7d)}</td><td class="num">${statValue(t.last_30d)}</td><td class="num">${statValue(t.users)}</td></tr>`).join("")}</tbody></table></div>` +
+      ((suite.tool_stats||[]).length ? "" : '<p class="muted">لا توجد أحداث استخدام أدوات بعد؛ يبدأ العد بعد استخدام الأدوات.</p>');
   el("governorateStats").innerHTML = (suite.governorates||[]).length
     ? suite.governorates.map(g=>`<div class="row spread"><span data-no-translate>${esc(g.governorate)}</span><b class="num">${statValue(g.users)}</b></div>`).join("")
     : '<p class="muted">لم يكتب أي مستخدم محافظته بعد.</p>';
@@ -312,11 +338,11 @@ function renderAdminExtras(suite) {
     </div>`).join("") : '<p class="muted">لا توجد طلبات دعم في هذا الاختيار.</p>';
   const fs = suite.feedback_summary || {};
   el("feedbackList").innerHTML = `<p>عدد التقييمات والاقتراحات: <b class="num">${statValue(fs.count)}</b> · متوسط النجوم: <b class="num">${fs.average_rating==null?"—":statValue(fs.average_rating)}</b></p>${cardHelp("العدد كل التقييمات والاقتراحات، والمتوسط من النجوم فقط.")}` +
-    ((suite.feedback||[]).length ? suite.feedback.map(f=>`<div class="card" style="margin-top:8px"><b>${f.rating?"⭐".repeat(f.rating):`<span data-no-translate>${esc(f.category)}</span>`}</b> <span dir="ltr" data-no-translate>${esc(f.user_email||"")}</span><p data-no-translate>${esc(f.body||"")}</p><small class="muted num">${statDate(f.created_at)}</small>${cardHelp("ده رأي المستخدم كما بعته؛ تقدر تنزله مع كل التقييمات من زر CSV.")}</div>`).join("") : '<p class="muted">لا توجد تقييمات بعد.</p>');
+    ((suite.feedback||[]).length ? suite.feedback.map(f=>`<div class="card" style="margin-top:8px"><b>${f.rating?"⭐".repeat(f.rating):`<span data-no-translate>${esc(f.category)}</span>`}</b> <span dir="ltr" data-no-translate>${esc(f.user_email||"")}</span><p data-no-translate>${esc(f.body||"")}</p><small class="muted num">${statDate(f.created_at)}</small>${cardHelp("ده رأي المستخدم كما بعته؛ تقدر تنزله مع كل التقييمات من زر CSV، أو تحذفه من السجل.")}${f.id?`<div class="admin-item-actions"><button type="button" class="danger" data-feedback-delete="${esc(f.id)}">حذف التقييم</button></div>`:""}</div>`).join("") : '<p class="muted">لا توجد تقييمات بعد.</p>');
   const pageNames={home:"الرئيسية",person:"حساب شخص",category:"بند",reports:"التقارير",invoices:"الفواتير",support:"الدعم"};
-  el("pageStats").innerHTML = (suite.page_stats||[]).length
-    ? suite.page_stats.map(p=>`<div class="admin-item"><div class="row spread"><span>${pageNames[p.page]||esc(p.page)}</span><span class="num">الإجمالي ${statValue(p.total)} · ٧ أيام ${statValue(p.last_7d)} · مستخدمون ${statValue(p.users)}</span></div>${cardHelp("الإجمالي كل مرات الفتح، و٧ أيام الفتح الحديث، ومستخدمون عدد الناس المختلفة.")}</div>`).join("")
-    : '<p class="muted">لا توجد إحصاءات صفحات بعد.</p>';
+  const pageRows = Object.keys(pageNames).map(page => (suite.page_stats||[]).find(p=>p.page===page) || {page,total:0,last_7d:0,users:0});
+  el("pageStats").innerHTML = pageRows.map(p=>`<div class="admin-item"><div class="row spread"><span>${pageNames[p.page]||esc(p.page)}</span><span class="num">الإجمالي ${statValue(p.total)} · ٧ أيام ${statValue(p.last_7d)} · مستخدمون ${statValue(p.users)}</span></div>${cardHelp("الإجمالي كل مرات الفتح، و٧ أيام الفتح الحديث، ومستخدمون عدد الناس المختلفة.")}</div>`).join("") +
+    ((suite.page_stats||[]).length ? "" : '<p class="muted">لا توجد إحصاءات صفحات بعد.</p>');
   const settings = suite.settings || {};
   el("maintenanceEnabled").checked = !!settings.maintenance_enabled;
   el("maintenanceMessage").value = settings.maintenance_message || "";
@@ -331,8 +357,16 @@ function renderAdminExtras(suite) {
   el("betaUsersList").innerHTML = (suite.beta_users||[]).length
     ? suite.beta_users.map(u=>`<div class="admin-item"><div class="row spread"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>${cardHelp("المستخدم ده يقدر يشوف الميزات التجريبية المفعّلة للمجموعة.")}<div class="admin-item-actions"><button type="button" data-beta-remove="${esc(u.email)}">إزالة من التجربة</button></div></div>`).join("")
     : '<p class="muted">لا يوجد مستخدمون تجريبيون بعد.</p>';
+  if (suite.beta_join_code) {
+    betaLinkValue = location.origin + location.pathname.replace(/admin\.html$/,"") + "?beta=" + encodeURIComponent(suite.beta_join_code);
+    el("betaJoinCode").value = suite.beta_join_code;
+    el("betaLink").textContent = betaLinkValue;
+  } else if (suite.beta_join_code_set) {
+    el("betaLink").textContent = "في كود رابط تجريبي محفوظ، لكنه مخفي لحمايته. اكتب كودًا جديدًا واحفظه لو عاوز رابطًا جديدًا يلغي القديم.";
+  }
+  const auditNames={disable_user:"إيقاف مستخدم",enable_user:"تفعيل مستخدم",delete_user:"حذف مستخدم",save_announcement:"حفظ إشعار",delete_announcement:"حذف إشعار",set_error_status:"تغيير حالة خطأ",delete_error:"حذف خطأ",save_plan:"حفظ باقة",save_plan_pricing:"حفظ سعر باقة",set_user_limits:"تغيير حدود مستخدم",save_signup_source:"حفظ مصدر تسجيل",download_admin_backup:"تنزيل نسخة إدارية",reply_support:"رد على الدعم",set_support_status:"تغيير حالة الدعم",delete_feedback:"حذف تقييم",set_assistant_role:"تغيير صلاحية مساعد",set_maintenance:"تغيير الصيانة",set_subscriptions_enabled:"تغيير حدود الاشتراكات",set_subscription:"تغيير اشتراك مستخدم",save_feature_flag:"حفظ ميزة تجريبية",set_beta_user:"تغيير مستخدم تجريبي",set_beta_join_code:"تغيير كود رابط التجربة"};
   el("auditLog").innerHTML = (suite.audit_log||[]).length
-    ? suite.audit_log.map(a=>`<div class="admin-item"><div class="row spread"><span><span data-no-translate>${esc(a.action)}</span> · <span dir="ltr" data-no-translate>${esc(a.admin_email||"")}</span>${a.target_email?` ← <span dir="ltr" data-no-translate>${esc(a.target_email)}</span>`:""}</span><span class="num">${statDate(a.created_at)}</span></div>${cardHelp("إجراء إداري اتسجل بوقته وصاحبه، والمستخدم المتأثر لو موجود.")}</div>`).join("")
+    ? suite.audit_log.map(a=>`<div class="admin-item"><div class="row spread"><span><span>${esc(auditNames[a.action]||a.action)}</span> · <span dir="ltr" data-no-translate>${esc(a.admin_email||"")}</span>${a.target_email?` ← <span dir="ltr" data-no-translate>${esc(a.target_email)}</span>`:""}</span><span class="num">${statDate(a.created_at)}</span></div>${cardHelp("إجراء إداري اتسجل بوقته وصاحبه، والمستخدم المتأثر لو موجود.")}</div>`).join("")
     : '<p class="muted">لا توجد إجراءات إدارية مسجلة بعد.</p>';
 }
 async function loadSuite() {
@@ -345,6 +379,7 @@ async function loadSuite() {
     renderAnnouncements(adminSuite.announcements || []);
     renderErrors(adminSuite.errors || [], adminSuite.open_errors || 0);
     renderAdminExtras(adminSuite);
+    applyAdminRole(adminSuite);
     el("suiteMsg").textContent = "";
     return true;
   } catch (error) {
@@ -488,6 +523,9 @@ el("usersRows").onclick = async event => {
       const status = prompt(tr("الحالة: free / trial / active / past_due / cancelled / expired"), "active"); if (status === null) return;
       const days = prompt(tr("مدة الاشتراك بالأيام من اليوم (فارغ = بلا تاريخ انتهاء):"), "30"); if (days === null) return;
       const note = prompt(tr("ملاحظة دفع يدوية (اختيارية):"), ""); if (note === null) return;
+      if (!["free","trial","active","past_due","cancelled","expired"].includes(status.trim())) { el("usersMsg").textContent = "حالة الاشتراك غير صحيحة؛ اختر واحدة من الحالات المكتوبة."; return; }
+      if (days.trim() !== "" && (!Number.isInteger(Number(days)) || Number(days) < 1)) { el("usersMsg").textContent = "مدة الاشتراك لازم تكون عدد أيام صحيح أكبر من صفر أو فارغة."; return; }
+      if (plan.trim() && adminSuite && !(adminSuite.plans||[]).some(p=>p.code===plan.trim().toLowerCase())) { el("usersMsg").textContent = "الباقة دي مش موجودة؛ اختر كود باقة موجودة في قسم الباقات."; return; }
       const ends = days.trim() === "" ? null : new Date(Date.now() + Number(days)*86400000).toISOString();
       const { error } = await sb.rpc("band_admin_set_subscription", {
         p_user_id:userId,p_plan_code:plan.trim().toLowerCase()||null,p_status:status.trim(),
@@ -503,6 +541,7 @@ el("usersRows").onclick = async event => {
       if (accounts === null) return;
       const invoices = prompt(tr("حد الفواتير الخاص (اتركه فارغًا لاستخدام حد الباقة):"), "");
       if (invoices === null) return;
+      if (plan.trim() && adminSuite && !(adminSuite.plans||[]).some(p=>p.code===plan.trim().toLowerCase())) { el("usersMsg").textContent = "الباقة دي مش موجودة؛ اختر كود باقة موجودة في قسم الباقات."; return; }
       const parseLimit = v => v.trim() === "" ? null : Number(v);
       if ([accounts,invoices].some(v => v.trim() !== "" && (!Number.isInteger(Number(v)) || Number(v) < 0))) {
         el("usersMsg").textContent = "الحدود يجب أن تكون أرقامًا صحيحة غير سالبة أو فارغة.";
@@ -531,10 +570,9 @@ el("usersRows").onclick = async event => {
       if (error) throw error;
     }
     await loadStats();
+    el("usersMsg").textContent = "تم تنفيذ الإجراء وتحديث قائمة المستخدمين.";
   } catch (e) {
-    el("usersMsg").textContent = /BAND_ADMIN_PROTECTED/.test(String(e.message||e))
-      ? "حساب المالك محمي ولا يمكن إيقافه أو حذفه."
-      : "تعذر تنفيذ الإجراء الآن.";
+    el("usersMsg").textContent = adminError(e, "تعذر تنفيذ الإجراء الآن.");
   } finally { button.disabled = false; }
 };
 
@@ -611,7 +649,7 @@ el("announcementsList").onclick = async event => {
       if (error) throw error;
     }
     if (toggle || del) await loadSuite();
-  } catch (e) { el("announcementMsg").textContent = "تعذر تنفيذ الإجراء الآن."; }
+  } catch (e) { el("announcementMsg").textContent = adminError(e, "تعذر تنفيذ الإجراء الآن."); }
 };
 el("errorsList").onclick = async event => {
   const toggle = event.target.closest("[data-error-toggle]");
@@ -630,7 +668,7 @@ el("errorsList").onclick = async event => {
       if (error) throw error;
     }
     if (toggle || del) await loadSuite();
-  } catch (e) { el("errorsMsg").textContent = "تعذر تنفيذ الإجراء الآن."; }
+  } catch (e) { el("errorsMsg").textContent = adminError(e, "تعذر تنفيذ الإجراء الآن."); }
 };
 
 
@@ -654,6 +692,8 @@ el("downloadBackupBtn").onclick = downloadAdminBackup;
 if (el("downloadBackupBtn2")) el("downloadBackupBtn2").onclick = downloadAdminBackup;
 el("planForm").onsubmit = async event => {
   event.preventDefault();
+  if (!/^[a-z0-9_-]{2,40}$/.test(el("planCode").value.trim().toLowerCase()) || !el("planName").value.trim()) { el("planMsg").textContent = "كود الباقة لازم يكون بالإنجليزية من حرفين لأربعين، واسم الباقة مطلوب."; return; }
+  if (["planAccounts","planInvoices","planPrice","planStorage"].some(id => el(id).value !== "" && Number(el(id).value) < 0) || (el("planPeriod").value !== "" && Number(el("planPeriod").value) < 1)) { el("planMsg").textContent = "الحدود والسعر والمساحة لا يمكن تكون سالبة، ومدة الاشتراك لازم تكون يومًا واحدًا على الأقل."; return; }
   const limit = id => el(id).value === "" ? null : Number(el(id).value);
   try {
     const { error } = await sb.rpc("band_admin_save_plan", {
@@ -673,10 +713,11 @@ el("planForm").onsubmit = async event => {
     if (pricing.error) throw pricing.error;
     el("planMsg").textContent = "حُفظت الباقة.";
     await loadSuite();
-  } catch (e) { el("planMsg").textContent = "تعذر حفظ الباقة؛ راجع الكود والحدود."; }
+  } catch (e) { el("planMsg").textContent = adminError(e, "تعذر حفظ الباقة؛ راجع الكود والحدود."); }
 };
 el("sourceForm").onsubmit = async event => {
   event.preventDefault();
+  if (!/^[A-Za-z0-9_-]{2,40}$/.test(el("sourceCode").value.trim()) || !el("sourceLabel").value.trim()) { el("sourceMsg").textContent = "كود المصدر لازم يكون بالإنجليزية من حرفين لأربعين، والوصف مطلوب."; return; }
   try {
     const { error } = await sb.rpc("band_admin_save_signup_source", {
       p_code:el("sourceCode").value.trim(), p_label:el("sourceLabel").value.trim(),
@@ -685,7 +726,7 @@ el("sourceForm").onsubmit = async event => {
     if (error) throw error;
     el("sourceMsg").textContent = "حُفظ مصدر التسجيل.";
     await loadSuite();
-  } catch (e) { el("sourceMsg").textContent = "تعذر حفظ المصدر؛ راجع الكود."; }
+  } catch (e) { el("sourceMsg").textContent = adminError(e, "تعذر حفظ المصدر؛ راجع الكود."); }
 };
 el("sourcesList").onclick = async event => {
   const button = event.target.closest("[data-copy-source]");
@@ -708,47 +749,57 @@ el("supportList").onclick = async event => {
   const send = event.target.closest("[data-support-send]");
   if (!send) return;
   const input = el("supportList").querySelector(`[data-support-reply="${send.dataset.supportSend}"]`);
+  if (!input.value.trim()) { el("supportMsg").textContent = "اكتب الرد الأول قبل الإرسال."; input.focus(); return; }
+  send.disabled = true;
   try {
     const { error } = await sb.rpc("reply_band_support_ticket",{p_ticket_id:send.dataset.supportSend,p_body:input.value.trim()});
     if (error) throw error;
     await loadSuite();
-  } catch(e){ el("supportMsg").textContent="تعذر إرسال الرد."; }
+    el("supportMsg").textContent = "وصل الرد للمستخدم جوه بند.";
+  } catch(e){ el("supportMsg").textContent=adminError(e,"تعذر إرسال الرد."); }
+  finally { send.disabled = !canAdmin("user_manager"); }
 };
 el("supportList").onchange = async event => {
   const select = event.target.closest("[data-support-status]");
   if (!select) return;
   const { error } = await sb.rpc("set_band_support_status",{p_ticket_id:select.dataset.supportStatus,p_status:select.value});
-  if (error) el("supportMsg").textContent="تعذر تغيير الحالة.";
-  else await loadSuite();
+  if (error) el("supportMsg").textContent=adminError(error,"تعذر تغيير الحالة.");
+  else { await loadSuite(); el("supportMsg").textContent = "اتغيرت حالة طلب الدعم."; }
 };
 el("maintenanceForm").onsubmit = async event => {
   event.preventDefault();
+  const starts = el("maintenanceStarts").value, ends = el("maintenanceEnds").value;
+  if (starts && ends && new Date(ends) <= new Date(starts)) { el("maintenanceMsg").textContent = "وقت انتهاء الصيانة لازم يكون بعد وقت البدء."; return; }
+  if (el("maintenanceEnabled").checked && !starts && ends && new Date(ends) <= new Date()) { el("maintenanceMsg").textContent = "وقت انتهاء الصيانة عدى خلاص؛ اختر وقتًا لاحقًا أو سيبه فاضي."; return; }
   const dt = id => el(id).value ? new Date(el(id).value).toISOString() : null;
   const { error } = await sb.rpc("band_admin_set_maintenance",{
     p_enabled:el("maintenanceEnabled").checked,p_message:el("maintenanceMessage").value.trim(),
     p_starts_at:dt("maintenanceStarts"),p_ends_at:dt("maintenanceEnds")});
-  el("maintenanceMsg").textContent = error ? "تعذر حفظ الصيانة." : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، هتظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يقدروا يدخلوا عادي.";
+  el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ الصيانة.") : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، هتظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يقدروا يدخلوا عادي.";
   if (!error) await loadSuite();
 };
 el("saveSubscriptionsBtn").onclick = async () => {
   if (el("subscriptionsEnabled").checked && !confirm(tr("تفعيل حدود الاشتراكات قد يمنع إضافة حسابات/فواتير فوق حدود الباقات. هل تؤكد؟"))) return;
   const { error } = await sb.rpc("band_admin_set_subscriptions_enabled",{p_enabled:el("subscriptionsEnabled").checked});
-  el("maintenanceMsg").textContent = error ? "تعذر حفظ حالة الاشتراكات." : "حُفظت حالة الاشتراكات.";
+  el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ حالة الاشتراكات.") : el("subscriptionsEnabled").checked ? "حُفظت حالة الاشتراكات، وحدود الباقات بقت مطبقة." : "حُفظت حالة الاشتراكات، وحدود الباقات موقوفة."; if (!error) await loadSuite();
 };
 el("assistantForm").onsubmit = async event => {
   event.preventDefault();
+  if (!el("assistantEmail").value.trim()) { el("assistantMsg").textContent = "اكتب بريد المساعد الأول."; return; }
   const { error } = await sb.rpc("band_admin_set_assistant",{
     p_email:el("assistantEmail").value.trim(),p_role:el("assistantRole").value||null});
-  el("assistantMsg").textContent = error ? "تعذر حفظ الصلاحية؛ تأكد أن المساعد سجل في بند أولًا." : "حُفظت الصلاحية.";
+  el("assistantMsg").textContent = error ? adminError(error, "تعذر حفظ الصلاحية؛ تأكد أن المساعد سجل في بند أولًا.") : "حُفظت الصلاحية.";
   if (!error) await loadSuite();
 };
 el("flagForm").onsubmit = async event => {
   event.preventDefault();
+  if (!/^[a-z0-9_-]{2,60}$/.test(el("flagKey").value.trim().toLowerCase()) || !el("flagName").value.trim()) { el("flagMsg").textContent = "مفتاح الميزة لازم يكون بالإنجليزية من حرفين لستين، واسم الميزة مطلوب."; return; }
+  if (Number(el("flagRollout").value) < 0 || Number(el("flagRollout").value) > 100) { el("flagMsg").textContent = "نسبة الإطلاق لازم تكون من صفر لمية."; return; }
   const { error } = await sb.rpc("band_admin_save_feature_flag",{
     p_key:el("flagKey").value.trim().toLowerCase(),p_name:el("flagName").value.trim(),
     p_is_enabled:el("flagEnabled").checked,p_beta_only:el("flagBetaOnly").checked,
     p_rollout_percent:Number(el("flagRollout").value)||0});
-  el("flagMsg").textContent = error ? "تعذر حفظ الميزة." : "حُفظت الميزة.";
+  el("flagMsg").textContent = error ? adminError(error, "تعذر حفظ الميزة.") : el("flagKey").value.trim().toLowerCase() === "beta_preview" ? "حُفظت الميزة، وهتظهر للمجموعة التجريبية حسب الإعداد." : "حُفظت الميزة للتجهيز؛ المفتاح ده لسه مش مربوط بأثر ظاهر في البرنامج.";
   if (!error) await loadSuite();
 };
 let betaEnabled = true;
@@ -758,20 +809,21 @@ el("betaForm").onclick = event => {
 };
 el("betaForm").onsubmit = async event => {
   event.preventDefault();
+  if (!el("betaEmail").value.trim()) { el("betaMsg").textContent = "اكتب بريد المستخدم التجريبي الأول."; return; }
   const { error } = await sb.rpc("band_admin_set_beta_user",{
     p_email:el("betaEmail").value.trim(),p_enabled:betaEnabled});
-  el("betaMsg").textContent = error ? "تعذر تحديث المجموعة التجريبية؛ تأكد أن المستخدم سجل أولًا." : "حُدثت المجموعة التجريبية.";
+  el("betaMsg").textContent = error ? adminError(error, "تعذر تحديث المجموعة التجريبية؛ تأكد أن المستخدم سجل أولًا.") : betaEnabled ? "اتضاف المستخدم للمجموعة التجريبية." : "اتشال المستخدم من المجموعة التجريبية.";
   if (!error) await loadSuite();
 };
 el("betaCodeForm").onsubmit = async event => {
   event.preventDefault();
   const code = el("betaJoinCode").value.trim();
   const { error } = await sb.rpc("band_admin_set_beta_join_code",{p_code:code});
-  if (error) { el("betaMsg").textContent="تعذر حفظ كود الرابط."; return; }
+  if (error) { el("betaMsg").textContent=adminError(error,"تعذر حفظ كود الرابط."); return; }
   const link = location.origin + location.pathname.replace(/admin\.html$/,"") + "?beta=" + encodeURIComponent(code);
   betaLinkValue = code ? link : "";
   el("betaLink").textContent = betaLinkValue;
-  el("betaMsg").textContent = "حُفظ كود الرابط التجريبي.";
+  el("betaMsg").textContent = code ? "حُفظ كود الرابط التجريبي، والرابط القديم ما بقاش شغال." : "اتوقف رابط التجربة؛ محدش هيدخل المجموعة بالرابط."; await loadSuite();
 };
 
 
@@ -853,6 +905,16 @@ document.addEventListener("click", async event => {
     return;
   }
 
+  const feedbackDelete = event.target.closest("[data-feedback-delete]");
+  if (feedbackDelete) {
+    if (!confirm(tr("حذف هذا التقييم من السجل؟"))) return;
+    feedbackDelete.disabled = true;
+    const { error } = await sb.rpc("band_admin_delete_feedback", {p_id:feedbackDelete.dataset.feedbackDelete});
+    if (error) el("dashboardMsg").textContent = adminError(error, "تعذر حذف التقييم؛ ممكن يحتاج تحديث قاعدة البيانات.");
+    else { await loadSuite(); el("dashboardMsg").textContent = "اتحذف التقييم من السجل."; }
+    feedbackDelete.disabled = !canAdmin("user_manager");
+    return;
+  }
   const suite = adminSuite || {};
   const planEdit = event.target.closest("[data-plan-edit]");
   if (planEdit) {
@@ -1014,7 +1076,7 @@ el("exportPagesCsvBtn").onclick = () => {
     ((adminSuite && adminSuite.page_stats) || []).map(p => [tr(names[p.page] || p.page), p.total, p.last_7d, p.users]));
 };
 el("copyWeeklyBtn").onclick = async () => {
-  await copyAdminText(weeklySummaryText());
+  if (await copyAdminText(weeklySummaryText())) el("dashboardMsg").textContent = "نُسخ ملخص التقرير الأسبوعي.";
 };
 el("clearPlanBtn").onclick = () => {
   clearAdminForm(["planCode","planName","planAccounts","planInvoices","planPrice","planPeriod","planStorage"], {planPaid:false,planActive:true});

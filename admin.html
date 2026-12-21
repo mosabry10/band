@@ -6,16 +6,16 @@
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'none'; connect-src 'self' https://zasvqsltdanapsktvrrh.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>لوحة إدارة بند Band</title>
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20261221-announcementfix">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261221-announcementfix">
-<script src="theme-init.js?v=20261221-announcementfix"></script>
-<link rel="stylesheet" href="styles.css?v=20261221-announcementfix">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20261221-adminfixall">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261221-adminfixall">
+<script src="theme-init.js?v=20261221-adminfixall"></script>
+<link rel="stylesheet" href="styles.css?v=20261221-adminfixall">
 <script src="vendor/supabase.min.js"></script>
-<script src="xlsx.js?v=20261221-announcementfix"></script>
+<script src="xlsx.js?v=20261221-adminfixall"></script>
 </head>
 <body class="admin-page">
 <header class="topbar">
-  <div class="brand"><img class="logo" src="assets/logo.png?v=20261221-announcementfix" alt="بند Band"><div><strong>بند</strong><small>Band</small></div></div>
+  <div class="brand"><img class="logo" src="assets/logo.png?v=20261221-adminfixall" alt="بند Band"><div><strong>بند</strong><small>Band</small></div></div>
   <div class="top-actions">
     <button id="adminLangBtn" class="ghost" type="button" data-no-translate>English</button>
     <a href="./"><button class="ghost" type="button">برنامج بند</button></a>
@@ -49,6 +49,7 @@
       <button id="refreshStatsBtn" type="button">↻ تحديث</button>
     </div>
     <div class="card shared-note">إحصاءات وأعداد استخدام فقط، دون مبالغ أو أسماء حسابات أو محتوى حركات وفواتير.</div>
+    <div id="adminRoleNote" class="card admin-alert" role="status"></div>
     <nav class="card admin-nav" aria-label="أقسام لوحة الإدارة">
       <h3>أزرار التحكم السريعة</h3>
       <p class="admin-help">كل زر من دول يوديك للقسم اللي فيه الشرح وأزرار التحكم بتاعته.</p>
@@ -206,7 +207,7 @@
         <button type="button" data-support-filter="in_progress">قيد المعالجة</button>
         <button type="button" data-support-filter="closed">المغلق</button>
       </div>
-      <div id="supportList"></div><p id="supportMsg" class="msg"></p>
+      <div id="supportList"></div><p id="supportMsg" class="msg" role="status"></p>
     </section>
     <section id="feedbackSection" class="card admin-section">
       <div class="row spread"><h3>التقييم والاقتراحات</h3><button type="button" data-refresh-admin>تحديث التقييمات</button></div>
@@ -261,10 +262,10 @@
         <label class="row"><input id="flagBetaOnly" type="checkbox" checked> للمجموعة التجريبية فقط</label>
         <button class="primary" type="submit">حفظ الميزة</button>
         <button id="clearFlagBtn" type="button">ميزة جديدة / مسح الحقول</button>
-      </div><p class="admin-help">نسبة الإطلاق من صفر لمية. لو اخترت للمجموعة التجريبية فقط، الميزة توصل للي تضيفهم تحت أو يدخلوا بكود الرابط.</p><p id="flagMsg" class="msg"></p></form>
+      </div><p class="admin-help">نسبة الإطلاق من صفر لمية. لو اخترت للمجموعة التجريبية فقط، الميزة توصل للي تضيفهم تحت أو يدخلوا بكود الرابط. الميزة اللي ليها أثر ظاهر دلوقتي هي beta_preview؛ أي مفتاح جديد يتحفظ للتجهيز ومش هيغير البرنامج لحد ما يتربط بميزة حقيقية.</p><p id="flagMsg" class="msg"></p></form>
       <div id="flagsList"></div>
       <form id="betaForm"><div class="row filters">
-        <input id="betaEmail" type="email" placeholder="بريد مستخدم تجريبي">
+        <input id="betaEmail" type="email" placeholder="بريد مستخدم تجريبي" required>
         <button type="submit" data-beta-enabled="1">إضافة للتجربة</button>
         <button type="submit" data-beta-enabled="">إزالة من التجربة</button>
       </div><p class="admin-help">المستخدم التجريبي لازم يكون مسجلًا في بند الأول. زر الإزالة بجانب كل اسم تحت يشيله من التجربة.</p></form>
@@ -323,7 +324,7 @@
   <div id="loading" class="skeleton-wrap" aria-label="جارٍ التحميل"><div class="skeleton"></div><div class="skeleton short"></div></div>
 </main>
 
-<script src="admin-i18n.js?v=20261221-announcementfix"></script>
-<script src="admin.js?v=20261221-announcementfix"></script>
+<script src="admin-i18n.js?v=20261221-adminfixall"></script>
+<script src="admin.js?v=20261221-adminfixall"></script>
 </body>
 </html>

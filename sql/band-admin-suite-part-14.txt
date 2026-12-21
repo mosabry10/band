@@ -1,3 +1,4 @@
+
 create or replace function public.set_my_governorate(p_governorate text)
 returns text language plpgsql security definer set search_path=public,auth as $$
 declare v_uid uuid:=auth.uid(); v_value text:=left(nullif(trim(coalesce(p_governorate,'')),''),80);
@@ -57,4 +58,3 @@ begin
     (select email from auth.users where id=p_user_id),
     jsonb_build_object('plan',p_plan_code,'accounts_limit',p_accounts_limit,'invoices_limit',p_invoices_limit));
   return true;
-end; $$;

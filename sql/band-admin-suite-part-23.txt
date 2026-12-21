@@ -1,3 +1,4 @@
+end; $$;
 revoke all on function public.band_admin_set_beta_user(text,boolean) from public, anon, authenticated;
 grant execute on function public.band_admin_set_beta_user(text,boolean) to authenticated;
 

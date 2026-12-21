@@ -1,4 +1,3 @@
-set search_path = public, auth
 as $$
 declare
   v_search text := lower(trim(coalesce(p_search, '')));
@@ -58,3 +57,4 @@ begin
   order by
     case when p_sort = 'created_asc' then u.created_at end asc nulls last,
     case when p_sort = 'last_sign_in_desc' then u.last_sign_in_at end desc nulls last,
+    case when p_sort = 'email_asc' then lower(u.email) end asc nulls last,
