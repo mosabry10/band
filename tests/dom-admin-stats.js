@@ -66,26 +66,26 @@ window.supabase = { createClient() {
         const today=new Date().toISOString().slice(0,10);
         return {data:{daily:[{day:today,registrations:1,logins:1,last_sign_in_users:1}],login_events_available:true,
           latest_users:[{email:"zeta@example.com",created_at:new Date().toISOString(),last_sign_in_at:new Date().toISOString(),email_confirmed:true}],
-          errors:[{id:"e1",user_email:"zeta@example.com",message:"test error",source:"app",stack:"",page_path:"/",status:"open",created_at:new Date().toISOString()}],open_errors:1,
+          errors:[{id:"e1",user_email:"zeta@example.com",message:"test error",source:"app",stack:"",page_path:"/",status:"open",created_at:new Date().toISOString()},{id:"e2",user_email:"zeta@example.com",message:"resolved error",source:"app",stack:"",page_path:"/",status:"resolved",created_at:new Date().toISOString()}],open_errors:1,
           announcements:[{id:"a1",title:"تنبيه",body:"نص",is_active:true,starts_at:new Date().toISOString(),ends_at:null,created_at:new Date().toISOString()}],
           alerts:{unconfirmed:[{email:"alpha@example.com",created_at:"2026-12-19T00:00:00Z"}],inactive_30d:[]},
           health:{database_ok:true,checked_at:new Date().toISOString(),storage_bucket_ready:true,storage_files:1,storage_bytes:1024,last_error_at:new Date().toISOString()},
           audit_log:[{admin_email:"admin@example.com",action:"save_plan",target_email:null,details:{},created_at:new Date().toISOString()}],
-          plans:[{code:"free",name:"مجانية",accounts_limit:null,invoices_limit:null,is_active:true}],
+          plans:[{code:"free",name:"مجانية",accounts_limit:null,invoices_limit:null,is_active:true,price_minor:0,currency:"EGP",billing_period_days:null,storage_mb_limit:null,is_paid:false}],
           signup_sources:[{code:"facebook",label:"فيسبوك",is_active:true,created_at:new Date().toISOString(),registrations:1}],
           tool_stats:[{tool:"excel",total:2,last_7d:2,last_30d:2,users:1}],
           governorates:[{governorate:"الدقهلية",users:1}],
-          support:[{id:"t1",user_email:"zeta@example.com",subject:"مشكلة",status:"open",created_at:new Date().toISOString(),updated_at:new Date().toISOString(),messages:[{sender_role:"user",body:"ساعدني",created_at:new Date().toISOString()}]}],
+          support:[{id:"t1",user_email:"zeta@example.com",subject:"مشكلة",status:"open",created_at:new Date().toISOString(),updated_at:new Date().toISOString(),messages:[{sender_role:"user",body:"ساعدني",created_at:new Date().toISOString()}]},{id:"t2",user_email:"zeta@example.com",subject:"مشكلة قديمة",status:"closed",created_at:new Date().toISOString(),updated_at:new Date().toISOString(),messages:[{sender_role:"user",body:"اتحلت",created_at:new Date().toISOString()}]}],
           feedback:[{user_email:"zeta@example.com",rating:5,category:"rating",body:"ممتاز",created_at:new Date().toISOString()}],
           feedback_summary:{count:1,average_rating:5},
           page_stats:[{page:"home",total:3,last_7d:3,users:1}],
           settings:{maintenance_enabled:false,maintenance_message:"صيانة",subscriptions_enabled:false},
-          assistants:[{email:"admin@example.com",role:"owner"}],
+          assistants:[{email:"admin@example.com",role:"owner"},{email:"helper@example.com",role:"viewer_stats"}],
           feature_flags:[{key:"beta_preview",name:"معاينة",is_enabled:true,beta_only:true,rollout_percent:0}],
           beta_users:[{email:"zeta@example.com",created_at:new Date().toISOString()}],
           weekly_report:{from:new Date().toISOString(),to:new Date().toISOString(),new_users:1,active_users:1,support_open:1,errors_open:1,feedback_count:1,average_rating:5,tool_events:2,page_events:3}},error:null};
       }
-      if (["band_admin_set_user_disabled","band_admin_delete_user","band_admin_save_announcement","band_admin_delete_announcement","band_admin_set_error_status","band_admin_delete_error","band_admin_save_plan","band_admin_set_user_limits","band_admin_save_signup_source","reply_band_support_ticket","set_band_support_status","band_admin_set_maintenance","band_admin_set_assistant","band_admin_save_feature_flag","band_admin_set_beta_user","band_admin_save_plan_pricing","band_admin_set_subscription"].includes(name)) {
+      if (["band_admin_set_user_disabled","band_admin_delete_user","band_admin_save_announcement","band_admin_delete_announcement","band_admin_set_error_status","band_admin_delete_error","band_admin_save_plan","band_admin_set_user_limits","band_admin_save_signup_source","reply_band_support_ticket","set_band_support_status","band_admin_set_maintenance","band_admin_set_assistant","band_admin_save_feature_flag","band_admin_set_beta_user","band_admin_save_plan_pricing","band_admin_set_subscription","band_admin_set_beta_join_code","band_admin_set_subscriptions_enabled"].includes(name)) {
         window.__adminAction={name,args}; return {data:true,error:null};
       }
       if (name === "get_band_admin_backup") return {data:{generated_at:new Date().toISOString(),users:[]},error:null};
@@ -110,6 +110,10 @@ function openAdmin(mode, seedLang) {
     pretendToBeVisual: true
   });
   if (seedLang) dom.window.localStorage.setItem("band-lang", seedLang);
+  dom.window.URL.createObjectURL = () => "blob:test";
+  dom.window.URL.revokeObjectURL = () => {};
+  dom.window.HTMLElement.prototype.scrollIntoView = function() {};
+  dom.window.HTMLAnchorElement.prototype.click = function() {};
   dom.window.eval(stub(mode));
   dom.window.eval(adminI18nJs);
   dom.window.eval(adminJs);
@@ -137,6 +141,35 @@ async function login(dom, email) {
   await waitFor(() => a.$("usersRows").textContent.includes("zeta@example.com"), "users list");
   assert.ok(a.$("usersRows").textContent.includes("alpha@example.com"), "second user listed");
   assert.ok(a.$("usersRows").textContent.includes("مؤكد") && a.$("usersRows").textContent.includes("غير مؤكد"), "confirmation states");
+  assert.ok(a.d.querySelectorAll(".admin-help").length >= 25, "every admin section has a simple explanation");
+  assert.ok(a.d.querySelectorAll(".admin-card-help").length >= 25, "admin cards and items have explanations");
+  assert.ok(a.d.body.textContent.includes("أزرار التحكم السريعة") && a.d.body.textContent.includes("النسخ الاحتياطي وسلة المهملات"), "quick controls and backups section");
+  assert.ok(a.d.querySelector('[data-admin-jump="usersSection"]') && a.$("exportStatsCsvBtn") && a.$("downloadBackupBtn2"), "actual admin control buttons");
+  a.$("exportStatsCsvBtn").click();
+  a.d.querySelector('[data-chart-mode="registrations"]').click();
+  assert.strictEqual(a.$("dailyChart").querySelectorAll("span").length, 1, "chart registrations-only control");
+  a.d.querySelector('[data-support-filter="closed"]').click();
+  assert.ok(a.d.querySelector('[data-support-card="open"]').classList.contains("hidden"), "support filter hides open requests");
+  assert.ok(!a.d.querySelector('[data-support-card="closed"]').classList.contains("hidden"), "support filter shows closed requests");
+  a.d.querySelector('[data-support-filter="all"]').click();
+  a.d.querySelector('[data-errors-filter="resolved"]').click();
+  assert.ok(a.$("errorsList").textContent.includes("resolved error") && !a.$("errorsList").textContent.includes("test error"), "errors resolved filter");
+  a.d.querySelector('[data-errors-filter="all"]').click();
+  a.d.querySelector('[data-plan-edit="free"]').click();
+  assert.strictEqual(a.$("planCode").value, "free", "plan edit fills form");
+  a.d.querySelector('[data-source-edit="facebook"]').click();
+  assert.strictEqual(a.$("sourceCode").value, "facebook", "source edit fills form");
+  a.d.querySelector('[data-assistant-edit="helper@example.com"]').click();
+  assert.strictEqual(a.$("assistantEmail").value, "helper@example.com", "assistant edit fills form");
+  a.d.querySelector('[data-flag-edit="beta_preview"]').click();
+  assert.strictEqual(a.$("flagKey").value, "beta_preview", "beta feature edit fills form");
+  a.d.querySelector('[data-beta-remove="zeta@example.com"]').click();
+  await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_set_beta_user" && a.w.__adminAction.args.p_enabled===false, "beta remove control");
+  await sleep(80);
+  a.d.querySelector('[data-alert-filter="unconfirmed"]').click();
+  await waitFor(() => a.$("usersFilter").value==="unconfirmed" && a.w.__usersArgs.p_filter==="unconfirmed", "alert filter control");
+  a.$("clearUsersFiltersBtn").click();
+  await waitFor(() => a.$("usersFilter").value==="all" && a.$("usersRows").textContent.includes("zeta@example.com"), "clear users filters control");
   a.$("usersSearch").value="alpha";
   a.$("usersSearch").dispatchEvent(new a.w.Event("input",{bubbles:true}));
   await waitFor(() => a.$("usersRows").textContent.includes("alpha@example.com") && !a.$("usersRows").textContent.includes("zeta@example.com"), "users search");
@@ -145,7 +178,7 @@ async function login(dom, email) {
   await waitFor(() => a.w.__usersArgs && a.w.__usersArgs.p_sort==="email_asc", "users sort");
   assert.ok(a.$("refreshStatsBtn"), "admin refresh button");
   await waitFor(() => a.$("dailyChart").textContent.length > 0, "daily chart");
-  assert.ok(a.d.body.textContent.includes("أحدث التسجيلات"), "latest registrations");
+  assert.ok(a.d.body.textContent.includes("أحدث التسجيلات") || a.d.body.textContent.includes("مستخدم جديد منذ آخر زيارة"), "latest registrations");
   assert.ok(a.d.body.textContent.includes("الدقهلية"), "governorate shown");
   assert.ok(a.d.body.textContent.includes("حالة البرنامج"), "health section");
   assert.ok(a.d.body.textContent.includes("استخدام الأدوات"), "tool stats");
@@ -166,6 +199,9 @@ async function login(dom, email) {
   assert.ok(a.d.body.textContent.includes("All users") && a.d.body.textContent.includes("Active today"), "English user filters");
   assert.ok(a.d.body.textContent.includes("User alerts") && a.d.body.textContent.includes("Program status") && a.d.body.textContent.includes("Tool usage"), "English admin sections");
   assert.ok(a.d.body.textContent.includes("Plans and limits") && a.d.body.textContent.includes("User support") && a.d.body.textContent.includes("Maintenance mode and subscriptions"), "English admin forms");
+  assert.ok(a.d.body.textContent.includes("Quick control buttons") && a.d.body.textContent.includes("Backups and trash"), "English quick controls and backups");
+  assert.ok(a.d.body.textContent.includes("Each button takes you to the section") && a.d.body.textContent.includes("All accounts registered in Band"), "English section and card explanations");
+  assert.ok(a.d.body.textContent.includes("Clear search and filters") && a.d.body.textContent.includes("Delete resolved errors"), "English control buttons");
   assert.ok(a.d.body.textContent.includes("zeta@example.com") && a.d.body.textContent.includes("alpha@example.com"), "emails preserved in English mode");
   assert.ok(a.d.body.textContent.includes("الدقهلية"), "governorate user data preserved");
   assert.ok(a.d.body.textContent.includes("مشكلة") && a.d.body.textContent.includes("ساعدني"), "support user data preserved");
