@@ -5,7 +5,9 @@ const path = require("path");
 const { JSDOM } = require("jsdom");
 
 const root = path.join(__dirname, "..");
-const adminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
+const rawAdminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8");
+const adminHtml = rawAdminHtml.replace(/<script[^>]*><\/script>/g, "");
+assert.ok(rawAdminHtml.includes('admin.js?v=20261221-betadeletefix') && rawAdminHtml.includes('admin-i18n.js?v=20261221-betadeletefix'), "beta delete scripts bypass stale cache");
 const adminJs = fs.readFileSync(path.join(root, "admin.js"), "utf8");
 const adminI18nJs = fs.readFileSync(path.join(root, "admin-i18n.js"), "utf8");
 const stylesCss = fs.readFileSync(path.join(root, "styles.css"), "utf8");
@@ -82,7 +84,7 @@ window.supabase = { createClient() {
           settings:{maintenance_enabled:false,maintenance_message:"صيانة",subscriptions_enabled:false},
           assistants:[{email:"admin@example.com",role:"owner"},{email:"helper@example.com",role:"viewer_stats"}],
           feature_flags:[{key:"beta_preview",name:"معاينة",is_enabled:true,beta_only:true,rollout_percent:0}],
-          beta_users:[{email:"zeta@example.com",created_at:new Date().toISOString()}],
+          beta_users:[{email:"zeta@example.com",created_at:new Date().toISOString()}],beta_join_code:"test-beta-code",beta_join_code_set:true,
           weekly_report:{from:new Date().toISOString(),to:new Date().toISOString(),new_users:1,active_users:1,support_open:1,errors_open:1,feedback_count:1,average_rating:5,tool_events:2,page_events:3}},error:null};
       }
       if (["band_admin_set_user_disabled","band_admin_delete_user","band_admin_save_announcement","band_admin_delete_announcement","band_admin_set_error_status","band_admin_delete_error","band_admin_save_plan","band_admin_set_user_limits","band_admin_save_signup_source","reply_band_support_ticket","set_band_support_status","band_admin_set_maintenance","band_admin_set_assistant","band_admin_save_feature_flag","band_admin_set_beta_user","band_admin_save_plan_pricing","band_admin_set_subscription","band_admin_set_beta_join_code","band_admin_set_subscriptions_enabled","band_admin_delete_feedback"].includes(name)) {
@@ -238,7 +240,12 @@ async function login(dom, email) {
   a.$("usersSearch").value="";
   a.$("usersSearch").dispatchEvent(new a.w.Event("input",{bubbles:true}));
   await waitFor(() => a.d.querySelector('[data-user-action="toggle"]'), "user actions after search reset");
+  assert.strictEqual(a.$("betaJoinCode").value, "test-beta-code", "beta code shown to owner");
+  assert.strictEqual(a.$("deleteBetaCodeBtn").disabled, false, "beta delete enabled for owner");
   a.w.confirm=()=>true;
+  a.$("deleteBetaCodeBtn").click();
+  await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_set_beta_join_code" && a.w.__adminAction.args.p_code==="", "beta code delete action");
+  await waitFor(() => a.$("betaMsg").textContent.includes("اتحذف كود رابط التجربة"), "beta code delete message");
   a.d.querySelector('[data-user-action="toggle"]').click();
   await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_set_user_disabled", "disable user action");
   await sleep(150);
