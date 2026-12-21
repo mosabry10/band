@@ -131,20 +131,41 @@ class PgRunner:
 
 def run_period_concurrency_test(tmp, port):
     """Two independent connections inserting overlapping periods in one
-    workspace must not both succeed; a different workspace must not block."""
+    workspace must not both succeed; a different workspace must not block.
+
+    The same-workspace insert is proven blocked deterministically: its
+    backend PID is captured before the insert, and pg_stat_activity must
+    report that backend waiting on a Lock before the first transaction is
+    allowed to commit.
+    """
     def connect():
         return psycopg2.connect(
             host=str(tmp), port=port, user="postgres", dbname="postgres"
         )
 
+    def close_quietly(conn, rollback=False):
+        if conn is None:
+            return
+        try:
+            if rollback:
+                conn.rollback()
+        except Exception:
+            pass
+        try:
+            conn.close()
+        except Exception:
+            pass
+
     setup = connect()
     setup.autocommit = True
-    with setup.cursor() as cur:
-        cur.execute(
-            "select id from public.organizations order by created_at, id limit 2"
-        )
-        orgs = [row[0] for row in cur.fetchall()]
-    setup.close()
+    try:
+        with setup.cursor() as cur:
+            cur.execute(
+                "select id from public.organizations order by created_at, id limit 2"
+            )
+            orgs = [row[0] for row in cur.fetchall()]
+    finally:
+        close_quietly(setup)
     if len(orgs) < 2:
         raise RuntimeError("concurrency test needs two organizations")
     org_a, org_b = orgs
@@ -152,53 +173,135 @@ def run_period_concurrency_test(tmp, port):
         "insert into public.accounting_periods"
         "(organization_id,name,starts_on,ends_on) values (%s,%s,%s,%s)"
     )
-    first = connect()
-    with first.cursor() as cur:
-        cur.execute(insert, (org_a, "concurrency-a", "2099-01-01", "2099-12-31"))
-    # A different workspace must not be blocked by the first transaction.
-    other = connect()
-    other.autocommit = True
-    with other.cursor() as cur:
-        cur.execute("set lock_timeout = '2s'")
-        cur.execute(insert, (org_b, "concurrency-other", "2099-01-01", "2099-12-31"))
-    other.close()
-    # An overlapping insert in the same workspace must wait for the first
-    # transaction, then fail the overlap check once it commits.
+
+    first = None
+    monitor = None
+    other = None
+    thread = None
+    ready = threading.Event()
     outcome = {}
 
-    def second_insert():
-        second = connect()
-        try:
-            with second.cursor() as cur:
-                cur.execute(
-                    insert, (org_a, "concurrency-b", "2099-06-01", "2100-05-31")
-                )
-            second.commit()
-            outcome["result"] = "committed"
-        except Exception as exc:  # expected: ACCOUNTING_PERIOD_OVERLAP
-            second.rollback()
-            outcome["result"] = str(exc)
-        finally:
-            second.close()
+    try:
+        first = connect()
+        with first.cursor() as cur:
+            cur.execute(insert, (org_a, "concurrency-a", "2099-01-01", "2099-12-31"))
 
-    thread = threading.Thread(target=second_insert)
-    thread.start()
-    thread.join(timeout=2)
-    if not thread.is_alive():
-        first.rollback()
-        first.close()
-        raise RuntimeError(
-            f"overlapping insert was not blocked: {outcome.get('result')}"
-        )
-    first.commit()
-    first.close()
-    thread.join(timeout=10)
-    if thread.is_alive() or "ACCOUNTING_PERIOD_OVERLAP" not in outcome.get(
-        "result", ""
-    ):
-        raise RuntimeError(
-            f"overlapping insert did not fail after commit: {outcome.get('result')}"
-        )
+        monitor = connect()
+        monitor.autocommit = True
+
+        def second_insert():
+            second = None
+            try:
+                second = connect()
+                with second.cursor() as cur:
+                    cur.execute("select pg_backend_pid()")
+                    outcome["pid"] = cur.fetchone()[0]
+                # Signal only after the PID is known and immediately before
+                # executing the insert that should wait on the advisory lock.
+                ready.set()
+                with second.cursor() as cur:
+                    cur.execute(
+                        insert,
+                        (org_a, "concurrency-b", "2099-06-01", "2100-05-31"),
+                    )
+                second.commit()
+                outcome["result"] = "committed"
+            except Exception as exc:  # expected: ACCOUNTING_PERIOD_OVERLAP
+                outcome["result"] = str(exc)
+                if second is not None:
+                    try:
+                        second.rollback()
+                    except Exception:
+                        pass
+            finally:
+                ready.set()
+                close_quietly(second)
+
+        thread = threading.Thread(target=second_insert, daemon=True)
+        thread.start()
+        if not ready.wait(timeout=10):
+            raise RuntimeError(
+                "second concurrency connection did not become ready within 10s"
+            )
+        second_pid = outcome.get("pid")
+        if second_pid is None:
+            raise RuntimeError(
+                "second concurrency connection failed before reporting its "
+                f"backend PID: {outcome.get('result')}"
+            )
+
+        deadline = time.monotonic() + 10
+        last_activity = None
+        lock_wait_observed = False
+        while time.monotonic() < deadline:
+            with monitor.cursor() as cur:
+                cur.execute(
+                    "select wait_event_type, wait_event, state "
+                    "from pg_stat_activity where pid = %s",
+                    (second_pid,),
+                )
+                last_activity = cur.fetchone()
+            if last_activity is not None and last_activity[0] == "Lock":
+                lock_wait_observed = True
+                break
+            if not thread.is_alive():
+                break
+            time.sleep(0.05)
+        if not lock_wait_observed:
+            raise RuntimeError(
+                "expected lock wait was never observed for second backend "
+                f"PID {second_pid}; last pg_stat_activity row: "
+                f"{last_activity!r}; second insert outcome: "
+                f"{outcome.get('result')!r}"
+            )
+
+        # A different workspace must not be blocked while the first
+        # transaction (and the same-workspace lock wait) remain open.
+        other = connect()
+        other.autocommit = True
+        with other.cursor() as cur:
+            cur.execute("set lock_timeout = '2s'")
+            cur.execute(
+                insert,
+                (org_b, "concurrency-other", "2099-01-01", "2099-12-31"),
+            )
+        close_quietly(other)
+        other = None
+
+        # Only now, after the actual Lock wait was observed, may the first
+        # transaction commit and release the second insert to fail overlap.
+        first.commit()
+        close_quietly(first)
+        first = None
+
+        thread.join(timeout=10)
+        if thread.is_alive() or "ACCOUNTING_PERIOD_OVERLAP" not in outcome.get(
+            "result", ""
+        ):
+            raise RuntimeError(
+                "overlapping insert did not fail after commit: "
+                f"{outcome.get('result')}"
+            )
+    finally:
+        # Release the advisory lock first so a waiting worker can finish,
+        # then join it; terminate its backend only as a last resort.
+        close_quietly(first, rollback=True)
+        close_quietly(other)
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=10)
+        if thread is not None and thread.is_alive():
+            second_pid = outcome.get("pid")
+            if monitor is not None and second_pid is not None:
+                try:
+                    with monitor.cursor() as cur:
+                        cur.execute(
+                            "select pg_terminate_backend(%s)", (second_pid,)
+                        )
+                except Exception:
+                    pass
+            thread.join(timeout=5)
+        close_quietly(monitor)
+
     print("BAND_PHASE1_PERIOD_CONCURRENCY_OK")
 
 

@@ -121,3 +121,35 @@ unapproved. No production data or settings were touched.
 - Still experiment branch only; no production migration, no Phase 2.
   Production schema snapshot, verified backup, and restore rehearsal remain
   separate prerequisites before any production run.
+
+## Deterministic concurrency test (2026-12-21)
+
+- `run_period_concurrency_test()` in `tests/run-phase1-sql.py` no longer
+  treats a still-alive thread after `thread.join(timeout=2)` as proof of
+  blocking.
+- The worker captures its PostgreSQL backend PID with
+  `pg_backend_pid()`, signals readiness immediately before executing the
+  overlapping insert, and the main test connection polls
+  `pg_stat_activity` for that exact PID until
+  `wait_event_type = 'Lock'` is observed (10-second timeout). The test
+  fails clearly, reporting the PID, last activity row, and insert outcome,
+  if that lock wait is never observed.
+- Only after the actual lock wait is observed does the test verify that a
+  different-workspace insert succeeds while the first transaction remains
+  open, then commit the first transaction and verify the second insert
+  fails with `ACCOUNTING_PERIOD_OVERLAP`.
+- Connections, the worker thread, and open transactions are cleaned up in
+  a `finally` block, including rollback of the first transaction and, only
+  as a last resort, `pg_terminate_backend()` for a stuck worker backend.
+- Commands executed 2026-12-21 after this change:
+  - `npm test` — passed (`ALL_FRONTEND_TESTS_OK` and regression suites).
+  - `npm ci` — passed (39 packages installed).
+  - `npm run test:dom` — passed (11 DOM suites, including
+    `DOM_ADMIN_STATS_OK`, `DOM_INVOICES_OK`, `DOM_SUBSCRIPTIONS_OK`,
+    `DOM_ACCOUNTING_OK`).
+  - `BAND_PYTHON=… BAND_PG_BIN=… npm run test:phase1-sql` — passed:
+    `BAND_PHASE1_TESTS_OK`, `BAND_PHASE1_PERIOD_CONCURRENCY_OK`,
+    `BAND_PHASE1_ROLLBACK_TESTS_OK`, `BAND_PHASE1_REAPPLY_TESTS_OK`,
+    `BAND_PHASE1_SQL_OK`.
+- Experiment branch only; no production SQL, no merge of
+  `sql/band-accounting-workspaces.sql`, and no Phase 2.
