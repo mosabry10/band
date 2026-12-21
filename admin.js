@@ -62,9 +62,16 @@ function applyAdminRole(suite) {
 function cardHelp(text) {
   return `<small class="admin-card-help">${text}</small>`;
 }
+// Same formula-injection guard as app.js csvCell: user-written text
+// (feedback, governorate) must never become a spreadsheet formula.
+function csvCell(v) {
+  let s = String(v ?? "");
+  if (/^-?\d+(\.\d+)?$/.test(s)) return '"' + s + '"';
+  if (/^\s*[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g, '""') + '"';
+}
 function downloadCsv(name, headers, rows) {
-  const cell = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const csv = "\ufeff" + [headers.map(tr), ...rows].map(r => r.map(cell).join(",")).join("\r\n");
+  const csv = "\ufeff" + [headers.map(tr), ...rows].map(r => r.map(csvCell).join(",")).join("\r\n");
   downloadBlob(name, new Blob([csv], {type:"text/csv;charset=utf-8"}));
 }
 async function copyAdminText(text) {
@@ -503,22 +510,67 @@ async function boot() {
   }
 }
 
+// Same login guard as the main page (docs/LOGIN-SPEC.md): 5 failed
+// sign-ins lock this browser for 15 minutes for that email. The key is
+// shared with app.js, so the lock carries across both pages. It is a
+// deterrent only; server-side enforcement is Supabase Auth rate limits.
+const ADMIN_AUTH_MAX_FAILURES = 5, ADMIN_AUTH_LOCK_MS = 15 * 60 * 1000;
+function adminAuthGuardKey(email) {
+  let h = 5381;
+  for (const c of String(email || "").trim().toLowerCase()) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0;
+  return "band-auth-guard-" + h.toString(36);
+}
+function adminAuthGuardRead(email) {
+  try {
+    const x = JSON.parse(localStorage.getItem(adminAuthGuardKey(email)) || "null");
+    if (x && Number.isFinite(x.failures) && Number.isFinite(x.lockedUntil)) return x;
+  } catch (e) {}
+  return { failures: 0, lockedUntil: 0, cooldownUntil: 0 };
+}
+function adminAuthGuardWrite(email, g) {
+  try { localStorage.setItem(adminAuthGuardKey(email), JSON.stringify(g)); } catch (e) {}
+}
 el("loginForm").onsubmit = async event => {
   event.preventDefault();
   const submit = el("loginSubmit");
+  const email = el("loginEmail").value.trim().toLowerCase();
+  const password = el("loginPassword").value;
+  if (!email || email.length > 254 || !password || password.length > 128) {
+    el("loginMsg").textContent = "اكتب البريد الإلكتروني وكلمة المرور بصورة صحيحة.";
+    return;
+  }
+  const guard = adminAuthGuardRead(email);
+  if (guard.lockedUntil > Date.now()) {
+    el("loginMsg").textContent = "محاولات تسجيل دخول فاشلة كثيرة. انتظر " +
+      Math.max(1, Math.ceil((guard.lockedUntil - Date.now()) / 60000)) +
+      " دقيقة ثم حاول مرة أخرى.";
+    return;
+  }
   submit.disabled = true;
   el("loginMsg").textContent = "جارٍ تسجيل الدخول…";
   try {
-    const { data, error } = await sb.auth.signInWithPassword({
-      email: el("loginEmail").value.trim(),
-      password: el("loginPassword").value
-    });
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
     if (error) throw error;
+    try { localStorage.removeItem(adminAuthGuardKey(email)); } catch (e) {}
     currentUser = data && data.user;
     el("loginMsg").textContent = "";
     await loadStats();
   } catch (e) {
-    el("loginMsg").textContent = "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد.";
+    if (/invalid login credentials/i.test(String(e && e.message || e))) {
+      guard.failures = (guard.failures || 0) + 1;
+      if (guard.failures >= ADMIN_AUTH_MAX_FAILURES) {
+        guard.lockedUntil = Date.now() + ADMIN_AUTH_LOCK_MS;
+        guard.failures = 0;
+        adminAuthGuardWrite(email, guard);
+        el("loginMsg").textContent = "محاولات تسجيل دخول فاشلة كثيرة. انتظر ١٥ دقيقة ثم حاول مرة أخرى.";
+      } else {
+        adminAuthGuardWrite(email, guard);
+        el("loginMsg").textContent = "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد. تبقّى " +
+          (ADMIN_AUTH_MAX_FAILURES - guard.failures) + " محاولات قبل إيقاف المحاولة مؤقتًا.";
+      }
+    } else {
+      el("loginMsg").textContent = "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد.";
+    }
   } finally {
     submit.disabled = false;
   }
@@ -548,8 +600,7 @@ el("refreshStatsBtn").onclick = async () => {
 
 el("usersFilter").onchange = loadUsers;
 el("exportUsersCsvBtn").onclick = () => {
-  const cell = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const csv = "\ufeff" + [USER_EXPORT_HEADERS.map(tr), ...userExportRows()].map(r => r.map(cell).join(",")).join("\r\n");
+  const csv = "\ufeff" + [USER_EXPORT_HEADERS.map(tr), ...userExportRows()].map(r => r.map(csvCell).join(",")).join("\r\n");
   downloadBlob("band-users.csv", new Blob([csv], {type:"text/csv;charset=utf-8"}));
 };
 el("exportUsersXlsxBtn").onclick = () => {
@@ -907,6 +958,10 @@ el("betaForm").onsubmit = async event => {
 el("betaCodeForm").onsubmit = async event => {
   event.preventDefault();
   const code = el("betaJoinCode").value.trim();
+  if (code && code.length < 12) {
+    el("betaMsg").textContent = "كود رابط التجربة لازم يكون ١٢ رمزًا على الأقل ويصعب تخمينه، أو اتركه فارغًا لإيقاف الرابط.";
+    return;
+  }
   const { error } = await sb.rpc("band_admin_set_beta_join_code",{p_code:code});
   if (error) { el("betaMsg").textContent=adminError(error,"تعذر حفظ كود الرابط."); return; }
   const link = location.origin + location.pathname.replace(/admin\.html$/,"") + "?beta=" + encodeURIComponent(code);

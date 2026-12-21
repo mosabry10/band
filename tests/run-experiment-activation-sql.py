@@ -50,6 +50,7 @@ ACTIVATION_ORDER = [
     "sql/band-self-service-subscriptions.sql",
     "sql/band-system-design-hardening.sql",
     "sql/band-five-vulns-hardening.sql",
+    "sql/band-owasp2025-hardening.sql",
 ]
 
 SUPABASE_SIM = """
@@ -181,6 +182,29 @@ def main():
             vuln_checks=cur.fetchone()
         assert all(vuln_checks), f"five-vulns checks failed: {vuln_checks}"
         print("BAND_FIVE_VULNS_OK", vuln_checks)
+        with conn.cursor() as cur:
+            cur.execute((ROOT / "sql/band-owasp2025-hardening.sql").read_text())
+            cur.execute(
+                "select"
+                " (select file_size_limit=10485760 and not public"
+                "   and allowed_mime_types @> array['application/pdf']"
+                "   and not (allowed_mime_types @> array['text/html'])"
+                "  from storage.buckets where id='band-documents'),"
+                " (select relrowsecurity from pg_class"
+                "  where oid='public.band_beta_join_attempts'::regclass),"
+                " pg_get_functiondef('public.join_band_beta(text)'::regprocedure)"
+                "   like '%band_beta_join_attempts%',"
+                " pg_get_functiondef("
+                "   'public.band_admin_set_beta_join_code(text)'::regprocedure)"
+                "   like '%BAND_BETA_CODE_TOO_SHORT%',"
+                " not has_function_privilege('anon',"
+                "   'public.band_capture_trash()'::regprocedure,'execute'),"
+                " not has_function_privilege('authenticated',"
+                "   'public.band_enforce_person_limit()'::regprocedure,'execute')"
+            )
+            owasp_checks = cur.fetchone()
+        assert all(owasp_checks), f"owasp2025 checks failed: {owasp_checks}"
+        print("BAND_OWASP2025_OK", owasp_checks)
         print("BAND_SYSTEM_DESIGN_RERUN_OK")
         print("BAND_SYSTEM_DESIGN_OK", design_checks)
         print("BAND_EXPERIMENT_ACTIVATION_OK", checks)

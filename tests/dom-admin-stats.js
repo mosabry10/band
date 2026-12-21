@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const rawAdminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8");
 const adminHtml = rawAdminHtml.replace(/<script[^>]*><\/script>/g, "");
-assert.ok(rawAdminHtml.includes('admin.js?v=20261221-experiment-subscriptions') && rawAdminHtml.includes('admin-i18n.js?v=20261221-experiment-subscriptions'), "bilingual scripts bypass stale cache");
+assert.ok(rawAdminHtml.includes('admin.js?v=20261222-owasp2025') && rawAdminHtml.includes('admin-i18n.js?v=20261221-experiment-subscriptions'), "bilingual scripts bypass stale cache");
 const adminJs = fs.readFileSync(path.join(root, "admin.js"), "utf8");
 const adminI18nJs = fs.readFileSync(path.join(root, "admin-i18n.js"), "utf8");
 const stylesCss = fs.readFileSync(path.join(root, "styles.css"), "utf8");
@@ -35,14 +35,14 @@ function stub(mode) {
       ? `{id:"viewer1",email:"viewer@example.com"}`
       : `{id:"normal1",email:"normal@example.com"}`;
   return `
-window.__rpcCalls = [];
+window.__rpcCalls = []; window.__signInCalls = 0;
 window.supabase = { createClient() {
   const user = ${user};
   let session = null;
   return {
     auth: {
       async getSession(){ return {data:{session},error:null}; },
-      async signInWithPassword({email}){
+      async signInWithPassword({email}){ window.__signInCalls++;
         if (email !== user.email) return {data:null,error:{message:"Invalid login credentials"}};
         session = {user};
         return {data:{user,session},error:null};
@@ -283,6 +283,24 @@ async function login(dom, email) {
   await waitFor(() => !mu.$("dashboardView").classList.contains("hidden"), "stats without users SQL");
   await waitFor(() => mu.$("usersMsg").textContent.includes("band-admin-suite.sql"), "missing users SQL explained");
   missingUsers.window.close();
+
+  // OWASP A07: admin login locks after 5 failed attempts (15 minutes),
+  // and the 6th attempt never reaches Supabase Auth.
+  const lockDom = openAdmin("admin");
+  const lw = lockDom.window, ld = lw.document, l$ = id => ld.getElementById(id);
+  await waitFor(() => !l$("loginView").classList.contains("hidden"), "admin lock login");
+  l$("loginEmail").value = "wrong@example.com";
+  l$("loginPassword").value = "12345678";
+  for (let i = 0; i < 5; i++) {
+    l$("loginForm").dispatchEvent(new lw.Event("submit", { bubbles: true, cancelable: true }));
+    await sleep(30);
+  }
+  assert.strictEqual(lw.__signInCalls, 5, "five failed admin sign-ins reached auth");
+  assert.ok(l$("loginMsg").textContent.includes("١٥ دقيقة"), "admin lock message shown");
+  l$("loginForm").dispatchEvent(new lw.Event("submit", { bubbles: true, cancelable: true }));
+  await sleep(30);
+  assert.strictEqual(lw.__signInCalls, 5, "locked admin sign-in blocked before auth");
+  lockDom.window.close();
 
   console.log("DOM_ADMIN_STATS_OK");
 })().catch(e => { console.error(e); process.exit(1); });

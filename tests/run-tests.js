@@ -455,5 +455,47 @@ console.log("ALL_FRONTEND_TESTS_OK");
   const ignore=fs.readFileSync(path.join(__dirname,"..",".gitignore"),"utf8");
   assert.ok(ignore.split(/\r?\n/).includes(".env"),".env must stay git-ignored");
   console.log("FIVE_VULNS_STATIC_OK");
+  // OWASP Top 10 2025 checklist (docs/OWASP-2025-CHECKLIST.md).
+  const crypto=require("crypto");
+  const read=f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8");
+  const sha256=f=>crypto.createHash("sha256").update(fs.readFileSync(path.join(__dirname,"..",f))).digest("hex");
+  // A03/A08: vendored libraries pinned by hash, no CDN script in pages.
+  assert.strictEqual(sha256("vendor/supabase.min.js"),"d009205e0636290a7e9a40f40b9f68f915a445da46c51e58ea3fce6cd5527c7c");
+  assert.strictEqual(sha256("vendor/tesseract.min.js"),"a8e29918d098b2b06e1012bdaeffb4aec0445c5d5654709023e0bd1f442a80e8");
+  assert.strictEqual(sha256("vendor/worker.min.js"),"aca1229639fc9907d86f96e825955a2b7c5716d17f3bc3acd71f9c7ab66181fc");
+  assert.ok(src.includes('s.src="vendor/tesseract.min.js"'),"tesseract must load locally");
+  assert.ok(src.includes('workerPath:"vendor/worker.min.js"'),"tesseract worker must load locally");
+  assert.ok(!src.includes("cdn.jsdelivr.net/npm/tesseract.js@"),"no CDN tesseract script");
+  // A02: CSP + no-referrer on every page; experiment config only.
+  for(const f of ["index.html","admin.html","accounting.html","designs.html"]){
+    const body=read(f);
+    assert.ok(body.includes("Content-Security-Policy"),f+" needs CSP");
+    assert.ok(body.includes('<meta name="referrer" content="no-referrer">'),f+" needs no-referrer");
+    assert.ok(!body.includes("zasvqsltdanapsktvrrh"),f+" must not reference production");
+  }
+  const cfg=read("experiment-config.js");
+  assert.ok(cfg.includes("xiftdvnqpasdclnvnkmh.supabase.co"),"experiment project only");
+  assert.ok(cfg.includes("sb_publishable_"),"publishable key only in frontend");
+  // A05: CSV formula-injection guard in admin + accounting exports too.
+  for(const f of ["admin.js","accounting.js"]){
+    const body=read(f);
+    assert.ok(body.includes("function csvCell"),f+" needs csvCell");
+    assert.ok(body.includes("[=+\\-@\\t\\r]"),f+" csvCell must neutralise formulas");
+    assert.ok(!body.includes("r.map(cell)"),f+" must not use the unguarded cell helper");
+  }
+  // A07: admin login has the same 5-failure / 15-minute guard as app login.
+  const adminSrc=read("admin.js");
+  assert.ok(adminSrc.includes("ADMIN_AUTH_MAX_FAILURES = 5"),"admin login failure cap");
+  assert.ok(adminSrc.includes("ADMIN_AUTH_LOCK_MS = 15 * 60 * 1000"),"admin login lock duration");
+  assert.ok(adminSrc.includes('"band-auth-guard-"'),"admin lock shares the app guard key");
+  assert.ok(adminSrc.includes("code.length < 12"),"beta code minimum length in admin UI");
+  // A02/A06/A07 SQL step 20 exists, .txt is an exact copy, order documented.
+  const owaspSql=read("sql/band-owasp2025-hardening.sql");
+  assert.strictEqual(owaspSql,read("sql/band-owasp2025-hardening.txt"),"owasp sql/txt must match");
+  assert.ok(owaspSql.includes("file_size_limit=10485760"),"documents bucket size limit");
+  assert.ok(owaspSql.includes("band_beta_join_attempts"),"beta join attempt cap");
+  assert.ok(owaspSql.includes("BAND_BETA_CODE_TOO_SHORT"),"beta code length enforced in DB");
+  assert.ok(read("docs/EXPERIMENT-ACTIVATION.md").includes("band-owasp2025-hardening.txt"),"step 20 documented");
+  console.log("OWASP2025_STATIC_OK");
   console.log("DEFECT_LIST_REGRESSIONS_OK");
 }

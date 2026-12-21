@@ -44,6 +44,7 @@
 | 17 | الاشتراكات الذاتية | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-self-service-subscriptions.txt |
 | 18 | System Design: منع تكرار وفهارس | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-system-design-hardening.txt |
 | 19 | الثغرات الخمس: IDOR وسعر السيرفر وRate Limiting | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-five-vulns-hardening.txt |
+| 20 | OWASP Top 10 2025: حدود مستندات وكود تجربة ودوال داخلية | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-owasp2025-hardening.txt |
 
 لا تشغّل `band-admin-users.sql` (خطوة 10 تستبدله)، ولا
 `band-accounting-workspaces.sql` (مسودة قديمة مستبدلة بالخطوتين 15 و16).
