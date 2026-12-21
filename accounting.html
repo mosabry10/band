@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'none'; connect-src 'self' https://zasvqsltdanapsktvrrh.supabase.co; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>نسخة تجربة وتعديلات — محاسبة بند Band</title>
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20261221-accounting-experiment">
+<script src="theme-init.js?v=20261221-accounting-experiment"></script>
+<link rel="stylesheet" href="styles.css?v=20261221-accounting-experiment">
+<link rel="stylesheet" href="accounting.css?v=20261221-accounting-experiment">
+<script src="vendor/supabase.min.js"></script>
+</head>
+<body>
+<header class="topbar no-print">
+  <div class="brand"><img class="logo" src="assets/logo.png?v=20261221-accounting-experiment" alt="بند Band"><div><strong>بند</strong><small>Band</small></div></div>
+  <div class="top-actions">
+    <button id="langBtn" class="ghost" type="button">English</button>
+    <button id="themeBtn" class="ghost" type="button" aria-label="الوضع الليلي">🌙</button>
+    <a class="button-link" href="index.html">العُهد</a>
+  </div>
+</header>
+<main class="wrap accounting-wrap">
+  <div class="experiment-banner" role="status">🧪 نسخة تجربة وتعديلات — المحاسبة ومساحات العمل ليست منشورة للمستخدمين</div>
+  <section id="loading" class="card center">جارٍ التحميل…</section>
+  <section id="setupView" class="card hidden"></section>
+  <section id="workspaceBar" class="card hidden">
+    <div class="row spread">
+      <div><h1 id="pageTitle">المحاسبة ومساحات العمل</h1><p id="roleLine" class="muted"></p></div>
+      <div class="row">
+        <label class="inline-label"><span data-i18n="workspace">مساحة العمل</span><select id="workspaceSelect"></select></label>
+        <button id="newWorkspaceBtn" type="button">مساحة جديدة</button>
+        <button id="refreshBtn" type="button">تحديث</button>
+      </div>
+    </div>
+    <nav id="accountingTabs" class="accounting-tabs" aria-label="أقسام المحاسبة"></nav>
+  </section>
+  <section id="content" class="hidden"></section>
+</main>
+<div id="toast" class="toast hidden no-print" role="status" aria-live="polite"></div>
+<section id="printArea" class="print-only"></section>
+<script src="accounting-core.js?v=20261221-accounting-experiment"></script>
+<script src="accounting.js?v=20261221-accounting-experiment"></script>
+</body>
+</html>
