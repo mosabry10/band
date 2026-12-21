@@ -6,16 +6,16 @@
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'none'; connect-src 'self' https://zasvqsltdanapsktvrrh.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>لوحة إدارة بند Band</title>
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20261221-betadeletefix">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261221-betadeletefix">
-<script src="theme-init.js?v=20261221-betadeletefix"></script>
-<link rel="stylesheet" href="styles.css?v=20261221-betadeletefix">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20261221-bilingual">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261221-bilingual">
+<script src="theme-init.js?v=20261221-bilingual"></script>
+<link rel="stylesheet" href="styles.css?v=20261221-bilingual">
 <script src="vendor/supabase.min.js"></script>
-<script src="xlsx.js?v=20261221-betadeletefix"></script>
+<script src="xlsx.js?v=20261221-bilingual"></script>
 </head>
 <body class="admin-page">
 <header class="topbar">
-  <div class="brand"><img class="logo" src="assets/logo.png?v=20261221-betadeletefix" alt="بند Band"><div><strong>بند</strong><small>Band</small></div></div>
+  <div class="brand"><img class="logo" src="assets/logo.png?v=20261221-bilingual" alt="بند Band"><div><strong class="brand-ar">بند</strong><small class="brand-en">Band</small></div></div>
   <div class="top-actions">
     <button id="adminThemeBtn" class="ghost" type="button" data-no-translate title="الوضع الليلي" aria-label="تبديل الوضع الليلي والنهاري">🌙</button>
     <button id="adminLangBtn" class="ghost" type="button" data-no-translate>English</button>
@@ -225,7 +225,8 @@
       <p class="admin-help">الصيانة توقف دخول المستخدمين مؤقتًا برسالة ووقت بداية ونهاية، والمالك والمساعدون والدعم يفضلوا شغالين. حدود الاشتراكات لو اتفعلت تطبق حدود الباقات.</p>
       <form id="maintenanceForm">
         <label class="row"><input id="maintenanceEnabled" type="checkbox"> تفعيل الصيانة (المالك والمساعدون يدخلون)</label>
-        <label>رسالة الصيانة<textarea id="maintenanceMessage" rows="2" maxlength="500"></textarea></label>
+        <label>رسالة الصيانة بالعربي<textarea id="maintenanceMessage" rows="2" maxlength="500" required></textarea></label>
+        <label><span data-no-translate>Maintenance message in English</span><textarea id="maintenanceMessageEn" rows="2" maxlength="500" required dir="ltr"></textarea></label>
         <label>تبدأ في<input id="maintenanceStarts" type="datetime-local"></label>
         <label>تنتهي في<input id="maintenanceEnds" type="datetime-local"></label>
         <button class="primary" id="startMaintenanceNowBtn" type="button">تفعيل الصيانة الآن</button><button type="submit">حفظ الصيانة المجدولة</button>
@@ -284,8 +285,10 @@
       <p class="admin-help">اكتب إعلانًا يظهر أعلى برنامج بند لكل المستخدمين خلال ثوانٍ من غير ما يعيدوا تسجيل الدخول. سيب وقت البدء فاضي لو عاوزه يظهر فورًا. ده مش إيميل ومش رسالة واتساب.</p>
       <form id="announcementForm">
         <input id="announcementId" type="hidden">
-        <label>العنوان<input id="announcementTitle" maxlength="120" required></label>
-        <label>النص<textarea id="announcementBody" maxlength="2000" rows="3" required></textarea></label>
+        <label>العنوان بالعربي<input id="announcementTitle" maxlength="120" required></label>
+        <label><span data-no-translate>Title in English</span><input id="announcementTitleEn" maxlength="120" required dir="ltr"></label>
+        <label>النص بالعربي<textarea id="announcementBody" maxlength="2000" rows="3" required></textarea></label>
+        <label><span data-no-translate>Body in English</span><textarea id="announcementBodyEn" maxlength="2000" rows="3" required dir="ltr"></textarea></label>
         <label>يبدأ في (اختياري)<input id="announcementStarts" type="datetime-local"></label>
         <label>ينتهي في (اختياري)<input id="announcementEnds" type="datetime-local"></label>
         <label class="row"><input id="announcementActive" type="checkbox" checked> مفعّل</label>
@@ -326,7 +329,7 @@
   <div id="loading" class="skeleton-wrap" aria-label="جارٍ التحميل"><div class="skeleton"></div><div class="skeleton short"></div></div>
 </main>
 
-<script src="admin-i18n.js?v=20261221-betadeletefix"></script>
-<script src="admin.js?v=20261221-betadeletefix"></script>
+<script src="admin-i18n.js?v=20261221-bilingual"></script>
+<script src="admin.js?v=20261221-bilingual"></script>
 </body>
 </html>

@@ -265,6 +265,7 @@ function renderAnnouncements(items) {
     <div class="card" style="margin-top:10px">
       <div class="row spread"><strong data-no-translate>${esc(a.title)}</strong><span>${state[0]}</span></div>
       <p data-no-translate>${esc(a.body)}</p>
+      ${a.title_en ? `<p dir="ltr" data-no-translate><strong>${esc(a.title_en)}</strong><br>${esc(a.body_en || "")}</p>` : `<p class="muted">النص الإنجليزي غير مكتوب بعد؛ عدّل الإشعار واكتبه.</p>`}
       <p class="muted num">يبدأ ${statDate(a.starts_at)}${a.ends_at ? " — ينتهي " + statDate(a.ends_at) : " — بدون وقت انتهاء"}</p>
       ${cardHelp(state[1])}
       <div class="row">
@@ -361,6 +362,7 @@ function renderAdminExtras(suite) {
   const settings = suite.settings || {};
   el("maintenanceEnabled").checked = !!settings.maintenance_enabled;
   el("maintenanceMessage").value = settings.maintenance_message || "";
+  el("maintenanceMessageEn").value = settings.maintenance_message_en || "Band is temporarily under maintenance. Please try again shortly.";
   const localInput = value => { if(!value) return ""; const d=new Date(value); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); };
   el("maintenanceStarts").value = localInput(settings.maintenance_starts_at);
   el("maintenanceEnds").value = localInput(settings.maintenance_ends_at);
@@ -605,10 +607,30 @@ el("usersRows").onclick = async event => {
   } finally { button.disabled = false; }
 };
 
+async function saveAnnouncementRpc(args) {
+  let result = await sb.rpc("band_admin_save_announcement", args);
+  if (result.error && isMissingAdminFunction(result.error)) {
+    const {p_title_en, p_body_en, ...oldArgs} = args;
+    result = await sb.rpc("band_admin_save_announcement", oldArgs);
+    if (!result.error) result = {...result, bilingualSqlMissing:true};
+  }
+  return result;
+}
+async function setMaintenanceRpc(args) {
+  let result = await sb.rpc("band_admin_set_maintenance", args);
+  if (result.error && isMissingAdminFunction(result.error)) {
+    const {p_message_en, ...oldArgs} = args;
+    result = await sb.rpc("band_admin_set_maintenance", oldArgs);
+    if (!result.error) result = {...result, bilingualSqlMissing:true};
+  }
+  return result;
+}
 function resetAnnouncementForm() {
   el("announcementId").value = "";
   el("announcementTitle").value = "";
+  el("announcementTitleEn").value = "";
   el("announcementBody").value = "";
+  el("announcementBodyEn").value = "";
   el("announcementStarts").value = "";
   el("announcementEnds").value = "";
   el("announcementActive").checked = true;
@@ -628,17 +650,19 @@ el("announcementForm").onsubmit = async event => {
   }
   const wasActive = el("announcementActive").checked;
   try {
-    const { error } = await sb.rpc("band_admin_save_announcement", {
+    const { error, bilingualSqlMissing } = await saveAnnouncementRpc({
       p_id: el("announcementId").value || null,
       p_title: el("announcementTitle").value.trim(),
       p_body: el("announcementBody").value.trim(),
+      p_title_en: el("announcementTitleEn").value.trim(),
+      p_body_en: el("announcementBodyEn").value.trim(),
       p_is_active: el("announcementActive").checked,
       p_ends_at: ends ? new Date(ends).toISOString() : null,
       p_starts_at: el("announcementStarts").value ? new Date(el("announcementStarts").value).toISOString() : null
     });
     if (error) throw error;
     resetAnnouncementForm();
-    el("announcementMsg").textContent = wasActive && (!starts || new Date(starts) <= new Date()) ? "حُفظ الإشعار، وهيظهر أعلى بند للمستخدمين خلال ثوانٍ." : "حُفظ الإشعار، لكنه مش ظاهر الآن؛ راجع حالته تحت: مجدول أو موقوف.";
+    el("announcementMsg").textContent = bilingualSqlMissing ? "حُفظ النص العربي، ويلزم تشغيل ملف sql/band-bilingual-maintenance-announcements.sql في Supabase لحفظ النص الإنجليزي." : wasActive && (!starts || new Date(starts) <= new Date()) ? "حُفظ الإشعار، وهيظهر أعلى بند للمستخدمين خلال ثوانٍ." : "حُفظ الإشعار، لكنه مش ظاهر الآن؛ راجع حالته تحت: مجدول أو موقوف.";
     await loadSuite();
   } catch (e) {
     el("announcementMsg").textContent = isMissingAdminFunction(e)
@@ -657,7 +681,9 @@ el("announcementsList").onclick = async event => {
       if (!a) return;
       el("announcementId").value = a.id;
       el("announcementTitle").value = a.title;
+      el("announcementTitleEn").value = a.title_en || "";
       el("announcementBody").value = a.body;
+      el("announcementBodyEn").value = a.body_en || "";
       el("announcementActive").checked = !!a.is_active;
       el("announcementStarts").value = localDateTimeValue(a.starts_at);
       el("announcementEnds").value = localDateTimeValue(a.ends_at);
@@ -667,8 +693,8 @@ el("announcementsList").onclick = async event => {
     if (toggle) {
       const a = items.find(x => x.id === toggle.dataset.announcementToggle);
       if (!a) return;
-      const { error } = await sb.rpc("band_admin_save_announcement", {
-        p_id:a.id, p_title:a.title, p_body:a.body, p_is_active:!a.is_active, p_ends_at:a.ends_at, p_starts_at:a.starts_at
+      const { error } = await saveAnnouncementRpc({
+        p_id:a.id, p_title:a.title, p_body:a.body, p_title_en:a.title_en || null, p_body_en:a.body_en || null, p_is_active:!a.is_active, p_ends_at:a.ends_at, p_starts_at:a.starts_at
       });
       if (error) throw error;
     }
@@ -801,10 +827,10 @@ el("maintenanceForm").onsubmit = async event => {
   if (starts && ends && new Date(ends) <= new Date(starts)) { el("maintenanceMsg").textContent = "وقت انتهاء الصيانة لازم يكون بعد وقت البدء."; return; }
   if (el("maintenanceEnabled").checked && !starts && ends && new Date(ends) <= new Date()) { el("maintenanceMsg").textContent = "وقت انتهاء الصيانة عدى خلاص؛ اختر وقتًا لاحقًا أو سيبه فاضي."; return; }
   const dt = id => el(id).value ? new Date(el(id).value).toISOString() : null;
-  const { error } = await sb.rpc("band_admin_set_maintenance",{
-    p_enabled:el("maintenanceEnabled").checked,p_message:el("maintenanceMessage").value.trim(),
+  const { error, bilingualSqlMissing } = await setMaintenanceRpc({
+    p_enabled:el("maintenanceEnabled").checked,p_message:el("maintenanceMessage").value.trim(),p_message_en:el("maintenanceMessageEn").value.trim(),
     p_starts_at:dt("maintenanceStarts"),p_ends_at:dt("maintenanceEnds")});
-  el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ الصيانة.") : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، هتظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يقدروا يدخلوا عادي.";
+  el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ الصيانة.") : bilingualSqlMissing ? "حُفظت الرسالة العربية، ويلزم تشغيل ملف sql/band-bilingual-maintenance-announcements.sql في Supabase لحفظ الرسالة الإنجليزية." : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، هتظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يقدروا يدخلوا عادي.";
   if (!error) await loadSuite();
 };
 el("saveSubscriptionsBtn").onclick = async () => {

@@ -349,3 +349,5 @@ html[dir="ltr"] .admin-page .filters input[type="search"]{text-align:left}
 .announcement-note strong{display:block;font-size:19px}
 .announcement-note p{margin:4px 0 0;white-space:pre-wrap}
 .announcement-close{position:absolute;inset-inline-end:10px;top:10px;width:36px;height:36px;border-radius:50%;font-size:24px;line-height:1;padding:0}
+
+html[lang="en"] .brand-ar{display:none!important}html[lang="en"] .brand .brand-en{display:block}

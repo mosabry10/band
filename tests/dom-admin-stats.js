@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const rawAdminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8");
 const adminHtml = rawAdminHtml.replace(/<script[^>]*><\/script>/g, "");
-assert.ok(rawAdminHtml.includes('admin.js?v=20261221-betadeletefix') && rawAdminHtml.includes('admin-i18n.js?v=20261221-betadeletefix'), "beta delete scripts bypass stale cache");
+assert.ok(rawAdminHtml.includes('admin.js?v=20261221-bilingual') && rawAdminHtml.includes('admin-i18n.js?v=20261221-bilingual'), "bilingual scripts bypass stale cache");
 const adminJs = fs.readFileSync(path.join(root, "admin.js"), "utf8");
 const adminI18nJs = fs.readFileSync(path.join(root, "admin-i18n.js"), "utf8");
 const stylesCss = fs.readFileSync(path.join(root, "styles.css"), "utf8");
@@ -69,7 +69,7 @@ window.supabase = { createClient() {
         return {data:{daily:[{day:today,registrations:1,logins:1,last_sign_in_users:1}],login_events_available:true,
           latest_users:[{email:"zeta@example.com",created_at:new Date().toISOString(),last_sign_in_at:new Date().toISOString(),email_confirmed:true}],
           errors:[{id:"e1",user_email:"zeta@example.com",message:"test error",source:"app",stack:"",page_path:"/",status:"open",created_at:new Date().toISOString()},{id:"e2",user_email:"zeta@example.com",message:"resolved error",source:"app",stack:"",page_path:"/",status:"resolved",created_at:new Date().toISOString()}],open_errors:1,
-          announcements:[{id:"a1",title:"تنبيه",body:"نص",is_active:true,starts_at:new Date().toISOString(),ends_at:null,created_at:new Date().toISOString()}],
+          announcements:[{id:"a1",title:"تنبيه",body:"نص",title_en:"Notice",body_en:"English body",is_active:true,starts_at:new Date().toISOString(),ends_at:null,created_at:new Date().toISOString()}],
           alerts:{unconfirmed:[{email:"alpha@example.com",created_at:"2026-12-19T00:00:00Z"}],inactive_30d:[]},
           health:{database_ok:true,checked_at:new Date().toISOString(),storage_bucket_ready:true,storage_files:1,storage_bytes:1024,last_error_at:new Date().toISOString()},
           audit_log:[{admin_email:"admin@example.com",action:"save_plan",target_email:null,details:{},created_at:new Date().toISOString()}],
@@ -81,7 +81,7 @@ window.supabase = { createClient() {
           feedback:[{id:"f1",user_email:"zeta@example.com",rating:5,category:"rating",body:"ممتاز",created_at:new Date().toISOString()}],
           feedback_summary:{count:1,average_rating:5},
           page_stats:[{page:"home",total:3,last_7d:3,users:1}],
-          settings:{maintenance_enabled:false,maintenance_message:"صيانة",subscriptions_enabled:false},
+          settings:{maintenance_enabled:false,maintenance_message:"صيانة",maintenance_message_en:"Maintenance",subscriptions_enabled:false},
           assistants:[{email:"admin@example.com",role:"owner"},{email:"helper@example.com",role:"viewer_stats"}],
           feature_flags:[{key:"beta_preview",name:"معاينة",is_enabled:true,beta_only:true,rollout_percent:0}],
           beta_users:[{email:"zeta@example.com",created_at:new Date().toISOString()}],beta_join_code:"test-beta-code",beta_join_code_set:true,
@@ -233,10 +233,15 @@ async function login(dom, email) {
   a.$("usersFilter").dispatchEvent(new a.w.Event("change",{bubbles:true}));
   await waitFor(() => a.w.__usersArgs && a.w.__usersArgs.p_filter==="active_today", "users filter");
   assert.ok(a.$("announcementsList").textContent.includes("ظاهر الآن"), "announcement visible-now state");
+  assert.strictEqual(a.$("maintenanceMessageEn").value,"Maintenance","English maintenance field loaded");
   a.$("announcementTitle").value="جديد";
+  a.$("announcementTitleEn").value="New notice";
   a.$("announcementBody").value="نص جديد";
+  a.$("announcementBodyEn").value="New English body";
   a.$("announcementForm").dispatchEvent(new a.w.Event("submit",{bubbles:true,cancelable:true}));
   await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_save_announcement", "announcement save");
+  assert.strictEqual(a.w.__adminAction.args.p_title_en,"New notice","English announcement title saved");
+  assert.strictEqual(a.w.__adminAction.args.p_body_en,"New English body","English announcement body saved");
   a.$("usersSearch").value="";
   a.$("usersSearch").dispatchEvent(new a.w.Event("input",{bubbles:true}));
   await waitFor(() => a.d.querySelector('[data-user-action="toggle"]'), "user actions after search reset");

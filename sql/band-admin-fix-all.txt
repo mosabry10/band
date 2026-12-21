@@ -1,5 +1,6 @@
 -- Band admin fix-all. Run once in Supabase after band-admin-suite.sql.
 begin;
+alter table public.band_settings add column if not exists maintenance_message_en text not null default 'Band is temporarily under maintenance. Please try again shortly.';
 
 create or replace function public.band_effective_limit(p_user uuid,p_kind text)
 returns integer language sql stable security definer set search_path=public,auth as $$
@@ -62,8 +63,9 @@ end; $$;
 revoke all on function public.band_admin_delete_feedback(uuid) from public, anon, authenticated;
 grant execute on function public.band_admin_delete_feedback(uuid) to authenticated;
 
+drop function if exists public.band_admin_set_maintenance(boolean,text,timestamptz,timestamptz,text);
 create or replace function public.band_admin_set_maintenance(
-  p_enabled boolean,p_message text,p_starts_at timestamptz,p_ends_at timestamptz)
+  p_enabled boolean,p_message text,p_starts_at timestamptz,p_ends_at timestamptz,p_message_en text default null)
 returns boolean language plpgsql security definer set search_path=public,auth as $$
 declare v_admin uuid:=public.band_assert_admin('owner');
 begin
@@ -75,13 +77,14 @@ begin
   end if;
   update public.band_settings set maintenance_enabled=coalesce(p_enabled,false),
     maintenance_message=left(coalesce(nullif(trim(p_message),''),'بند في صيانة مؤقتة، حاول بعد قليل.'),500),
+    maintenance_message_en=left(coalesce(nullif(trim(p_message_en),''),'Band is temporarily under maintenance. Please try again shortly.'),500),
     maintenance_starts_at=p_starts_at,maintenance_ends_at=p_ends_at,
     updated_by=v_admin,updated_at=now() where id=true;
   perform public.band_admin_log(v_admin,'set_maintenance',null,null,jsonb_build_object('enabled',p_enabled));
   return true;
 end; $$;
-revoke all on function public.band_admin_set_maintenance(boolean,text,timestamptz,timestamptz) from public, anon, authenticated;
-grant execute on function public.band_admin_set_maintenance(boolean,text,timestamptz,timestamptz) to authenticated;
+revoke all on function public.band_admin_set_maintenance(boolean,text,timestamptz,timestamptz,text) from public, anon, authenticated;
+grant execute on function public.band_admin_set_maintenance(boolean,text,timestamptz,timestamptz,text) to authenticated;
 
 create or replace function public.band_admin_set_subscription(
   p_user_id uuid,p_plan_code text,p_status text,p_starts_at timestamptz,p_ends_at timestamptz,
@@ -124,7 +127,7 @@ begin
   if lower(trim(coalesce(p_confirm_email,'')))<>v_email then
     raise exception 'BAND_DELETE_CONFIRMATION_MISMATCH' using errcode='22023'; end if;
   if to_regclass('storage.objects') is not null then
-    delete from storage.objects where bucket_id='band-invoices' and (storage.foldername(name))[1]=p_user_id::text;
+    if exists (select 1 from storage.objects where bucket_id='band-invoices' and (storage.foldername(name))[1]=p_user_id::text) then raise exception 'BAND_USER_HAS_STORAGE_FILES'; end if;
   end if;
   delete from public.band_trash where user_id=p_user_id;
   delete from public.band_user_backups where user_id=p_user_id;

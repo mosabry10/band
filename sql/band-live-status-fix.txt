@@ -7,11 +7,12 @@ language sql stable security definer set search_path=public,auth as $$
     (select jsonb_build_object(
       'enabled', public.band_maintenance_active() and not public.band_is_admin(auth.uid()),
       'message', maintenance_message,
+      'message_en', maintenance_message_en,
       'starts_at', maintenance_starts_at,
       'ends_at', maintenance_ends_at)
      from public.band_settings where id=true),
     coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.starts_at desc)
-      from (select id,title,body,starts_at,ends_at from public.band_announcements
+      from (select id,title,body,title_en,body_en,starts_at,ends_at from public.band_announcements
         where is_active and starts_at<=now() and (ends_at is null or ends_at>now())
         order by starts_at desc limit 5) x),'[]'::jsonb)
   where auth.uid() is not null;
