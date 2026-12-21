@@ -1102,6 +1102,18 @@ el("clearFlagBtn").onclick = () => {
   el("flagMsg").textContent = "";
   el("flagKey").focus();
 };
+el("startMaintenanceNowBtn").onclick = () => {
+  el("maintenanceEnabled").checked = true;
+  el("maintenanceStarts").value = "";
+  el("maintenanceEnds").value = "";
+  el("maintenanceForm").dispatchEvent(new Event("submit", {bubbles:true, cancelable:true}));
+};
+el("sendAnnouncementNowBtn").onclick = () => {
+  el("announcementActive").checked = true;
+  el("announcementStarts").value = "";
+  el("announcementEnds").value = "";
+  el("announcementForm").requestSubmit();
+};
 el("stopMaintenanceBtn").onclick = () => {
   el("maintenanceEnabled").checked = false;
   el("maintenanceStarts").value = "";

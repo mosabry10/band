@@ -621,11 +621,25 @@ async function checkBandAccess(user,force=false){
     rpcWithTimeout("record_band_login",{p_device_label:device.device,p_browser_name:device.browser,p_os_name:device.os,p_source_code:signupSourceCode()},8000).catch(()=>{});
     return true;
   }catch(e){
-    // Before the admin-suite SQL is installed, Band keeps working normally.
-    return true;
+    try{
+      const live=await rpcWithTimeout("get_band_live_status",null,8000);
+      if(live.error)throw live.error;
+      const row=Array.isArray(live.data)?live.data[0]:live.data;
+      renderAnnouncements(row&&row.announcements||[]);
+      state.maintenance=row&&row.maintenance||null;
+      if(state.maintenance&&state.maintenance.enabled){
+        state.authGeneration++;state.loadToken++;
+        clearAccountState();show("authView");
+        $("authMsg").textContent=state.maintenance.message||"بند في صيانة مؤقتة، حاول بعد قليل.";
+        $("maintenanceSupportBtn").classList.remove("hidden");
+        return false;
+      }
+      $("maintenanceSupportBtn").classList.add("hidden");
+      return true;
+    }catch(_){return true;}
   }
 }
-setInterval(()=>{if(state.user&&document.visibilityState==="visible")checkBandAccess(state.user,true);},10000);
+setInterval(()=>{if(state.user&&document.visibilityState==="visible")checkBandAccess(state.user,true);},5000);
 document.addEventListener("visibilitychange",()=>{if(state.user&&document.visibilityState==="visible")checkBandAccess(state.user,true);});
 window.addEventListener("focus",()=>{if(state.user)checkBandAccess(state.user,true);});
 window.addEventListener("online",()=>{if(state.user)checkBandAccess(state.user,true);});
