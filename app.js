@@ -541,8 +541,95 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uesc=s=>`<span data-no-translate>${esc(s)}</span>`;
 const state={user:null,persons:[],categories:[],transactions:[],invoices:[],invoicesReady:true,invoiceSearch:{},shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
-  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,lastRefreshAt:null,refreshInFlight:false};
+  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,lastRefreshAt:null,refreshInFlight:false,governorate:"",maintenance:null,beta:null,subscription:null};
 
+
+let bandAccessCheckedFor="";
+let bandErrorReportCount=0;
+function renderAnnouncements(items){
+  const box=$("announcements");
+  const list=Array.isArray(items)?items:[];
+  box.classList.toggle("hidden",!list.length);
+  box.innerHTML=list.map(a=>`<div class="card shared-note" style="margin-bottom:12px"><strong>${esc(a.title)}</strong><p>${esc(a.body)}</p></div>`).join("");
+}
+function signupSourceCode(){
+  try{
+    const fromUrl=new URLSearchParams(location.search).get("src")||"";
+    if(/^[A-Za-z0-9_-]{2,40}$/.test(fromUrl))localStorage.setItem("band-signup-source",fromUrl);
+    return localStorage.getItem("band-signup-source")||"";
+  }catch(e){return "";}
+}
+function coarseDeviceInfo(){
+  const ua=navigator.userAgent||"";
+  const os=/iPhone|iPad|iPod/i.test(ua)?"iOS":/Android/i.test(ua)?"Android":/Windows/i.test(ua)?"Windows":/Mac OS/i.test(ua)?"macOS":/Linux/i.test(ua)?"Linux":"غير معروف";
+  const browser=/Edg\//i.test(ua)?"Edge":/OPR\//i.test(ua)?"Opera":/Chrome\//i.test(ua)?"Chrome":/Firefox\//i.test(ua)?"Firefox":/Safari\//i.test(ua)?"Safari":"متصفح آخر";
+  const device=/iPhone/i.test(ua)?"iPhone":/iPad/i.test(ua)?"iPad":/Android/i.test(ua)?"Android phone":/Windows|Mac OS|Linux/i.test(ua)?"كمبيوتر":"جهاز آخر";
+  return{device,browser,os};
+}
+const bandToolReported={};
+function recordToolUse(tool){
+  if(!state.user)return;
+  const now=Date.now();
+  if(bandToolReported[tool]&&now-bandToolReported[tool]<60000)return;
+  bandToolReported[tool]=now;
+  sb.rpc("record_band_tool_use",{p_tool:tool}).then(()=>{},()=>{});
+}
+async function checkBandAccess(user){
+  if(!user||bandAccessCheckedFor===user.id)return true;
+  bandAccessCheckedFor=user.id;
+  try{
+    const{data,error}=await rpcWithTimeout("get_my_band_access",null,8000);
+    if(error)throw error;
+    const row=Array.isArray(data)?data[0]:data;
+    if(row&&row.is_disabled){
+      renderAnnouncements([]);
+      state.authGeneration++;state.loadToken++;
+      state.user=null;state.sessionUserId=null;clearAccountState();show("authView");
+      $("authMsg").textContent="هذا الحساب موقوف. تواصل مع صاحب البرنامج.";
+      await sb.auth.signOut();
+      return false;
+    }
+    renderAnnouncements(row&&row.announcements||[]);
+    state.maintenance=row&&row.maintenance||null;
+    state.beta=row&&row.beta||null;
+    state.subscription=row&&row.subscription||null;
+    const betaCode=new URLSearchParams(location.search).get("beta");
+    if(betaCode)rpcWithTimeout("join_band_beta",{p_code:betaCode},8000).catch(()=>{});
+    if(state.maintenance&&state.maintenance.enabled){
+      state.authGeneration++;state.loadToken++;
+      clearAccountState();show("authView");
+      $("authMsg").textContent=state.maintenance.message||"بند في صيانة مؤقتة، حاول بعد قليل.";
+      return false;
+    }
+    state.governorate=row&&row.governorate||"";
+    const device=coarseDeviceInfo();
+    rpcWithTimeout("record_band_login",{p_device_label:device.device,p_browser_name:device.browser,p_os_name:device.os,p_source_code:signupSourceCode()},8000).catch(()=>{});
+    return true;
+  }catch(e){
+    // Before the admin-suite SQL is installed, Band keeps working normally.
+    return true;
+  }
+}
+function reportClientError(message,source,stack){
+  if(!state.user||bandErrorReportCount>=5)return;
+  const text=String(message||"").trim();
+  if(!text||/ResizeObserver loop|Load failed|NetworkError/i.test(text))return;
+  bandErrorReportCount++;
+  sb.rpc("report_band_client_error",{
+    p_message:text.slice(0,500),
+    p_source:String(source||"app").slice(0,80),
+    p_stack:String(stack||"").slice(0,2000),
+    p_page_path:location.pathname,
+    p_user_agent:navigator.userAgent
+  }).then(()=>{},()=>{});
+}
+window.addEventListener("error",event=>{
+  reportClientError(event.message||"خطأ في الواجهة","window.error",event.error&&event.error.stack||"");
+});
+window.addEventListener("unhandledrejection",event=>{
+  const reason=event.reason||{};
+  reportClientError(reason.message||String(reason),"unhandledrejection",reason.stack||"");
+});
 function toast(msg){const t=$("toast");t.textContent=window.BandI18n?window.BandI18n.translateString(msg):msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3500);}
 function fmt(m){return formatMoney(m,state.settings.numerals,window.BandI18n&&window.BandI18n.lang);}
 function confirmLargeAmount(minor,label){
@@ -577,7 +664,7 @@ document.addEventListener("submit",e=>{
 },true);
 function show(view){for(const v of["authView","recoveryView","mainView"])$(v).classList.toggle("hidden",v!==view);
   $("loading").classList.add("hidden");$("logoutBtn").classList.toggle("hidden",!state.user);
-  $("userEmail").textContent=state.user?state.user.email:"";}
+  $("userEmail").textContent=state.user?state.user.email:"";if(!state.user){bandAccessCheckedFor="";renderAnnouncements([]);}}
 document.querySelectorAll("[data-auth-tab]").forEach(b=>b.onclick=()=>{setAuthTab(b.dataset.authTab);$("authMsg").textContent="";});
 function setAuthTab(tab){
   state.authTab=tab;
@@ -718,7 +805,7 @@ function startLoad(user){
   const generation=state.authGeneration;
   if(loadingPromise&&loadingForUser===user.id&&loadingGeneration===generation)return loadingPromise;
   state.user=user;state.sessionUserId=user.id;loadingForUser=user.id;loadingGeneration=generation;
-  const promise=loadAll(user,generation).finally(()=>{
+  const promise=(async()=>{if(!(await checkBandAccess(user)))return false;return loadAll(user,generation);})().finally(()=>{
     if(loadingPromise===promise){loadingForUser=null;loadingPromise=null;loadingGeneration=null;}
   });
   loadingPromise=promise;
@@ -1055,7 +1142,7 @@ function kpis(tot,extra=""){
     <div class="kpi gold-top"><div class="muted">${balLabel}</div><div class="v num ${balCls}">${fmt(Math.abs(tot.balance))}</div></div>
     ${extra}</div>`;
 }
-function render(){crumbs();
+function render(){recordPageUse();crumbs();
   const v=state.view;
   if(v.name==="home")renderHome();
   else if(v.name==="person")renderPerson(v.personId);
@@ -1095,6 +1182,130 @@ function dashboardActivityHtml(sourceTxs){
       <b class="num ${t.tx_type==="cash_in"?"income":"expense"}">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</b></div>`).join("")}</div>
   </div>`;
 }
+
+const bandPageReported={};
+function recordPageUse(){
+  if(!state.user)return;
+  const page=state.view&&state.view.name||"home";
+  if(!["home","person","category","reports","invoices","support"].includes(page))return;
+  const now=Date.now();
+  if(bandPageReported[page]&&now-bandPageReported[page]<60000)return;
+  bandPageReported[page]=now;
+  sb.rpc("record_band_page",{p_page:page}).then(()=>{},()=>{});
+}
+async function supportModal(){
+  recordToolUse("search");
+  modal(`<h3>الدعم والتقييم</h3>
+    <form id="supportForm">
+      <label>موضوع المشكلة<input id="supportSubject" maxlength="160" required></label>
+      <label>اشرح المشكلة<textarea id="supportBody" rows="4" maxlength="4000" required></textarea></label>
+      <button class="primary" type="submit">إرسال للدعم</button>
+      <p class="msg" id="supportMsg"></p>
+    </form>
+    <div id="mySupportList"><p class="muted">جارٍ تحميل طلباتك…</p></div>
+    <hr>
+    <form id="feedbackForm">
+      <label>تقييمك<select id="feedbackRating"><option value="">اختر النجوم</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>
+      <label>اقتراحك<textarea id="feedbackBody" rows="3" maxlength="2000"></textarea></label>
+      <button type="submit">إرسال التقييم والاقتراح</button>
+      <p class="msg" id="feedbackMsg"></p>
+    </form>
+    <button type="button" data-close-modal>إغلاق</button>`);
+  const loadMine=async()=>{
+    const{data,error}=await sb.rpc("get_my_band_support");
+    const box=$("mySupportList");if(!box)return;
+    if(error){box.innerHTML='<p class="muted">الدعم غير مفعّل بعد في قاعدة البيانات.</p>';return;}
+    const tickets=Array.isArray(data)?data:[];
+    box.innerHTML=tickets.length?tickets.map(t=>`<div class="card" style="margin-top:10px">
+      <div class="row spread"><b>${esc(t.subject)}</b><span>${{open:"مفتوح",in_progress:"قيد المعالجة",closed:"مغلق"}[t.status]||esc(t.status)}</span></div>
+      ${(t.messages||[]).map(m=>`<p><b>${m.sender_role==="admin"?"المالك":"أنت"}:</b> ${esc(m.body)}</p>`).join("")}
+      <div class="row"><input data-my-reply="${t.id}" placeholder="رد إضافي" style="flex:1">
+      <button type="button" data-my-send="${t.id}">إرسال</button></div></div>`).join("")
+      :'<p class="muted">لا توجد طلبات دعم بعد.</p>';
+    box.querySelectorAll("[data-my-send]").forEach(b=>b.onclick=async()=>{
+      const input=box.querySelector(`[data-my-reply="${b.dataset.mySend}"]`);
+      const{error}=await sb.rpc("reply_band_support_ticket",{p_ticket_id:b.dataset.mySend,p_body:input.value.trim()});
+      if(error){toast("تعذر إرسال الرد");return;}
+      loadMine();
+    });
+  };
+  $("supportForm").onsubmit=async e=>{
+    e.preventDefault();
+    const{error}=await sb.rpc("create_band_support_ticket",{
+      p_subject:$("supportSubject").value.trim(),p_body:$("supportBody").value.trim()});
+    $("supportMsg").textContent=error?"تعذر إرسال طلب الدعم الآن.":"وصل طلبك لصاحب البرنامج.";
+    if(!error){$("supportSubject").value="";$("supportBody").value="";loadMine();}
+  };
+  $("feedbackForm").onsubmit=async e=>{
+    e.preventDefault();
+    const rating=$("feedbackRating").value;
+    const{error}=await sb.rpc("submit_band_feedback",{
+      p_rating:rating?Number(rating):null,p_category:rating?"rating":"suggestion",
+      p_body:$("feedbackBody").value.trim()});
+    $("feedbackMsg").textContent=error?"تعذر إرسال التقييم الآن.":"شكرًا، وصل تقييمك واقتراحك.";
+    if(!error)$("feedbackBody").value="";
+  };
+  loadMine();
+}
+async function cloudBackupsModal(){
+  modal(`<h3>نسخي الاحتياطية والمحذوفات</h3>
+    <div class="row"><button class="primary" id="saveCloudBackupBtn" type="button">حفظ نسخة الآن داخل حسابي</button></div>
+    <p class="muted small">تُحفظ آخر ٥ نسخ داخل حسابك. الاستعادة تستبدل مساحتك الخاصة فقط بعد تأكيدك.</p>
+    <div id="cloudBackupsList"><p class="muted">جارٍ التحميل…</p></div>
+    <h3>المحذوفات آخر ٣٠ يومًا</h3>
+    <p class="muted small">استرجع الحساب أولًا، ثم بنوده وحركاته وفواتيره. ملف فاتورة حُذف من التخزين قد لا يعود مع سجل الفاتورة.</p>
+    <div id="trashList"><p class="muted">جارٍ التحميل…</p></div>
+    <p class="msg" id="cloudBackupMsg"></p>
+    <button type="button" data-close-modal>إغلاق</button>`);
+  const tableNames={persons:"حساب",categories:"بند",transactions:"حركة",invoices:"فاتورة"};
+  const loadLists=async()=>{
+    const[backups,trash]=await Promise.all([
+      sb.rpc("list_my_band_backups"),sb.rpc("list_my_band_trash")]);
+    const bb=$("cloudBackupsList"),tb=$("trashList");if(!bb||!tb)return;
+    bb.innerHTML=backups.error?'<p class="muted">النسخ داخل الحساب غير مفعّلة بعد في قاعدة البيانات.</p>'
+      :(backups.data||[]).length?backups.data.map(b=>`<div class="row spread"><span>${esc(b.label)} · ${fmtDate(b.created_at)} · ${(Number(b.size_bytes)/1024).toFixed(1)} KB</span>
+        <span><button type="button" data-cloud-restore="${b.id}">استعادة</button>
+        <button type="button" class="danger" data-cloud-delete="${b.id}">حذف</button></span></div>`).join("")
+      :'<p class="muted">لا توجد نسخ محفوظة داخل الحساب بعد.</p>';
+    tb.innerHTML=trash.error?'<p class="muted">سجل المحذوفات غير مفعّل بعد في قاعدة البيانات.</p>'
+      :(trash.data||[]).length?trash.data.map(t=>`<div class="row spread"><span>${tableNames[t.table_name]||esc(t.table_name)} · حُذف ${fmtDate(t.deleted_at)} · ينتهي ${fmtDate(t.expires_at)}</span>
+        <span><button type="button" data-trash-restore="${t.id}">استرجاع</button>
+        <button type="button" class="danger" data-trash-delete="${t.id}">حذف نهائي</button></span></div>`).join("")
+      :'<p class="muted">لا توجد محذوفات قابلة للاسترجاع.</p>';
+    bb.querySelectorAll("[data-cloud-restore]").forEach(b=>b.onclick=async()=>{
+      if(!confirm("استعادة هذه النسخة واستبدال مساحتك الخاصة الحالية؟"))return;
+      const{data,error}=await sb.rpc("get_my_band_backup",{p_id:b.dataset.cloudRestore});
+      if(error||!data){toast("تعذر تحميل النسخة");return;}
+      closeModal();
+      const file=new File([JSON.stringify(data)],"band-cloud-backup.json",{type:"application/json"});
+      navigate({name:"reports",personId:ownPersons()[0]?ownPersons()[0].id:null});
+      setTimeout(()=>restoreBackup(file),50);
+    });
+    bb.querySelectorAll("[data-cloud-delete]").forEach(b=>b.onclick=async()=>{
+      if(!confirm("حذف هذه النسخة الاحتياطية؟"))return;
+      await sb.rpc("delete_my_band_backup",{p_id:b.dataset.cloudDelete});loadLists();
+    });
+    tb.querySelectorAll("[data-trash-restore]").forEach(b=>b.onclick=async()=>{
+      const{data,error}=await sb.rpc("restore_my_band_trash",{p_id:b.dataset.trashRestore});
+      if(error||!data){toast("تعذر الاسترجاع؛ استرجع الحساب والبند أولًا إن كانا محذوفين");return;}
+      toast("تم الاسترجاع");await loadAllKeepView();loadLists();
+    });
+    tb.querySelectorAll("[data-trash-delete]").forEach(b=>b.onclick=async()=>{
+      if(!confirm("حذف نهائي من سجل المحذوفات؟"))return;
+      await sb.rpc("delete_my_band_trash",{p_id:b.dataset.trashDelete});loadLists();
+    });
+  };
+  $("saveCloudBackupBtn").onclick=async()=>{
+    try{
+      const payload=await buildBackup();
+      const{error}=await sb.rpc("save_my_band_backup",{p_label:"نسخة "+todayInput(),p_data:payload});
+      if(error)throw error;
+      $("cloudBackupMsg").textContent="حُفظت النسخة داخل حسابك.";
+      loadLists();
+    }catch(e){$("cloudBackupMsg").textContent="تعذر حفظ النسخة داخل الحساب الآن.";}
+  };
+  loadLists();
+}
 function renderHome(){
   const mine=ownPersons().filter(p=>!p.is_archived),archived=ownPersons().filter(p=>p.is_archived),following=sharedPersons();
   document.body.dataset.role="owner";
@@ -1109,17 +1320,33 @@ function renderHome(){
   $("content").innerHTML=`
     <div class="row spread"><h2>حساباتي</h2>
       <div class="row"><button class="accent" id="backupBtn">النسخة الاحتياطية والتقارير</button>
-      <button class="primary" id="addPersonBtn">+ شخص جديد</button></div></div>
+      <button id="supportBtn">الدعم والتقييم</button><button id="cloudBackupsBtn">نسخي والمحذوفات</button><button class="primary" id="addPersonBtn">+ شخص جديد</button></div></div>
+    ${state.beta&&state.beta.flags&&state.beta.flags.beta_preview?'<div class="card shared-note">🧪 أنت في مجموعة اختبار النسخة الجديدة.</div>':""}
+    ${state.subscription&&state.subscription.enabled?`<div class="card shared-note">باقتك: ${esc(state.subscription.plan_code)} · الحالة: ${esc(state.subscription.status)}${state.subscription.ends_at?" · تنتهي "+fmtDate(state.subscription.ends_at):""}</div>`:""}
     ${kpis(tot,`<div class="kpi"><div class="muted">عدد الأشخاص</div><div class="v num">${mine.length}</div></div>`)}
     ${inviteNoticeHtml}
     ${following.length&&!mine.length?followingHtml+mineHtml:mineHtml+followingHtml}
     ${archived.length?`<h2>المؤرشفون</h2><div class="grid">${archived.map(p=>personCard(p,false)).join("")}</div>`:""}
-    ${dashboardActivityHtml()}`;
+    ${dashboardActivityHtml()}
+    <section class="card" style="margin-top:14px">
+      <h3>إعداداتي</h3>
+      <label>المحافظة (اختيارية)<input id="governorateInput" data-no-translate maxlength="80" value="${esc(state.governorate||"")}" placeholder="اكتب محافظتك إن أردت"></label>
+      <p class="muted small">المحافظة اختيارية وتظهر لصاحب البرنامج فقط، دون تتبع موقع. عند تسجيل الدخول يُحفظ نوع الجهاز والمتصفح ونظام التشغيل فقط لمعرفة آخر جهاز، دون بصمة تتبع أو موقع.</p>
+      <button id="saveGovernorateBtn" type="button">حفظ المحافظة</button>
+    </section>`;
   $("addPersonBtn").onclick=()=>personModal();
+  $("supportBtn").onclick=()=>supportModal();
+  $("cloudBackupsBtn").onclick=()=>cloudBackupsModal();
   const b2=$("addPersonBtn2");if(b2)b2.onclick=()=>personModal();
   const rs=$("refreshShared");if(rs)rs.onclick=()=>loadAllKeepView();
   const ri=$("refreshInvite");if(ri)ri.onclick=()=>loadAllKeepView();
   $("backupBtn").onclick=()=>navigate({name:"reports",personId:mine[0]?mine[0].id:null});
+  $("saveGovernorateBtn").onclick=async()=>{
+    const value=$("governorateInput").value.trim();
+    const{data,error}=await sb.rpc("set_my_governorate",{p_governorate:value});
+    if(error){toast("تعذر حفظ المحافظة الآن");return;}
+    state.governorate=data||"";toast("حُفظت المحافظة");
+  };
   document.querySelectorAll("[data-person]").forEach(el=>el.onclick=()=>navigate({name:"person",personId:el.dataset.person}));
 }
 let lastFocus=null,scanObjectUrls=[];
@@ -1225,10 +1452,10 @@ function bindFilters(rerender,updateLedger,onCategorySearch){
   $("fType").onchange=e=>{state.filter.type=e.target.value;state.ledgerLimit=20;rerender();};
   $("fSort").onchange=e=>{state.filter.sort=e.target.value;state.ledgerLimit=20;rerender();};
   const fq=$("fQ");
-  if(fq)fq.oninput=e=>{state.filter.q=e.target.value;state.ledgerLimit=20;clearTimeout(window._fq);window._fq=setTimeout(updateLedger||rerender,350);};
+  if(fq)fq.oninput=e=>{if(e.target.value.trim())recordToolUse("search");state.filter.q=e.target.value;state.ledgerLimit=20;clearTimeout(window._fq);window._fq=setTimeout(updateLedger||rerender,350);};
   const catQ=$("catQ");
   if(catQ&&onCategorySearch){
-    catQ.oninput=e=>{state.ledgerLimit=20;onCategorySearch(e.target.value);};
+    catQ.oninput=e=>{if(e.target.value.trim())recordToolUse("search");state.ledgerLimit=20;onCategorySearch(e.target.value);};
     $("catQClear").onclick=()=>{catQ.value="";state.ledgerLimit=20;onCategorySearch("");catQ.focus();};
   }
 }
@@ -1465,7 +1692,7 @@ function renderPerson(pid){
     ${filtersHtml()}
     <div id="ledger">${ledgerHtml(filterTxs(txs),pid,readOnly)}</div>`;
   $("reportsBtn").onclick=()=>navigate({name:"reports",personId:pid});
-  $("invoicesBtn").onclick=()=>navigate({name:"invoices",personId:pid});
+  $("invoicesBtn").onclick=()=>{recordToolUse("invoices");navigate({name:"invoices",personId:pid});};
   if(readOnly){$("refreshBtn").onclick=()=>loadAllKeepView();}
   else{
     $("editPerson").onclick=()=>personModal(p);
@@ -1777,7 +2004,7 @@ function download(name,content,type){
   a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
-async function exportExcel(pid,txs){
+async function exportExcel(pid,txs){recordToolUse("excel");
   const p=personById(pid);
   let logoBytes=null;
   for(const src of ["assets/logo.png?v=20261221-organized","assets/favicon-192.png?v=20261221-organized"]){
@@ -1799,7 +2026,7 @@ async function exportExcel(pid,txs){
   toast("تم تنزيل ملف Excel");
 }
 
-function printCategoryStatement(pid,cid,txs){
+function printCategoryStatement(pid,cid,txs){recordToolUse("print");
   const p=personById(pid),c=catById(cid);
   if(!p||!c)return;
   const allCategoryTxs=personTxs(pid).filter(t=>t.category_id===cid);
@@ -1836,7 +2063,7 @@ function printCategoryStatement(pid,cid,txs){
   if(window.BandI18n)window.BandI18n.apply($("printArea"));
   window.print();
 }
-function printStatement(pid,txs){
+function printStatement(pid,txs){recordToolUse("print");
   const p=personById(pid),tot=computeTotals(personTxs(pid)),period=computeTotals(txs),cats=personCats(pid);
   const rows=withRunningBalance(personTxs(pid));const bal=new Map(rows.map(t=>[t.id,t._balance]));
   const catRows=cats.map(c=>{
@@ -1927,7 +2154,7 @@ function renderInvoices(pid){
     ${visible.length?`<div class="grid invoice-grid">${rows}</div>`:`<div class="card center muted">${all.length?"لا توجد فواتير مطابقة للبحث أو التصفية.":"لا توجد فواتير بعد."}</div>`}`;
   const setFilter=(key,value)=>{state.invoiceSearch[pid]={...f,[key]:value};renderInvoices(pid);
     if(key==="q"){const input=$("invoiceQ");input.focus();try{input.setSelectionRange(input.value.length,input.value.length);}catch(e){}}};
-  $("invoiceQ").oninput=e=>setFilter("q",e.target.value);
+  $("invoiceQ").oninput=e=>{if(e.target.value.trim())recordToolUse("search");setFilter("q",e.target.value);};
   $("invoiceQClear").onclick=()=>setFilter("q","");
   $("invoiceStatus").onchange=e=>setFilter("status",e.target.value);
   $("invoiceCategory").onchange=e=>setFilter("category",e.target.value);
@@ -2081,7 +2308,7 @@ async function deleteInvoice(pid,id){
   if(inv.file_path)await sb.storage.from(INVOICE_BUCKET).remove([inv.file_path]).catch(()=>{});
   toast("حُذفت الفاتورة");await loadAllKeepView();
 }
-function exportInvoicesCsv(pid,list){
+function exportInvoicesCsv(pid,list){recordToolUse("excel");
   const p=personById(pid);
   const head=["رقم الفاتورة","المورّد / الجهة","التاريخ","تاريخ الاستحقاق","البند","الحالة","المبلغ","الوصف","مرتبطة بحركة مصروف","اسم الملف"];
   const rows=list.map(inv=>[inv.invoice_number,inv.supplier,inv.issued_at,inv.due_at||"",
@@ -2093,7 +2320,7 @@ function exportInvoicesCsv(pid,list){
   download("band-invoices-"+safeName+"-"+todayInput()+".csv",csv,"text/csv;charset=utf-8");
   toast("تم تنزيل قائمة الفواتير");
 }
-function printInvoices(pid,list){
+function printInvoices(pid,list){recordToolUse("print");
   const p=personById(pid);if(!p)return;
   const total=list.reduce((a,i)=>a+Number(i.amount_minor||0),0);
   const paid=list.filter(i=>i.status==="paid").reduce((a,i)=>a+Number(i.amount_minor||0),0);
@@ -2389,7 +2616,7 @@ async function recognizeStatementImage(file,onStatus){
   }
   return best;
 }
-function scanModal(pid,pinnedCat){if(!canManagePerson(personById(pid))){toast("المسح الضوئي لصاحب الحساب فقط؛ وأنت في وضع المتابعة فقط");return;}
+function scanModal(pid,pinnedCat){recordToolUse("scan");if(!canManagePerson(personById(pid))){toast("المسح الضوئي لصاحب الحساب فقط؛ وأنت في وضع المتابعة فقط");return;}
   const p=personById(pid),cats=personCats(pid);
   modal(`<h3>مسح كشف ضوئيًا — <span data-no-translate>${esc(p.name)}</span>${pinnedCat&&catById(pinnedCat)?' · بند: <span data-no-translate>'+esc(catById(pinnedCat).name)+"</span>":""}</h3>
     <div class="row">

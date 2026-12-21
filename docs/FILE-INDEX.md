@@ -25,7 +25,8 @@
 - `sql/band-scoped-invite-claim.sql` — تفعيل دعوة بريد واحدة محددة فقط وإيقاف التفعيل الجماعي عند الدخول؛ لم يُشغّل إنتاجيًا بعد.
 - `sql/band-invoices.sql` — فواتير لكل حساب وملفات خاصة؛ لم يُشغّل إنتاجيًا بعد.
 - `sql/band-admin-stats.sql` — إحصاءات مستخدمين مجمعة لصاحب البرنامج فقط، دون بيانات مالية؛ شُغّل إنتاجيًا في 2026-12-21.
-- `sql/band-admin-users.sql` — قائمة بريد المسجلين وتواريخ التسجيل وآخر دخول وحالة التأكيد للمالك فقط؛ لم يُشغّل إنتاجيًا بعد.
+- `sql/band-admin-users.sql` — قائمة المستخدمين الأولى؛ يستبدلها `band-admin-suite.sql` ولا تُشغّل بعده.
+- `sql/band-admin-suite.sql` و`.txt` — لوحة الإدارة الكاملة والدعم والصيانة والصلاحيات والنسخ والمحذوفات والاشتراكات المستقبلية؛ لم يُشغّل إنتاجيًا بعد.
 - `sql/archive/band-viewer-permissions-fix.sql` — ملف مستبدل بملف strict-readonly؛ لا يُشغّل من جديد.
 
 ## الاختبارات
@@ -41,6 +42,7 @@
 - `tests/dom-invoices.js` — فاتورة بصورة فقط وفاتورة كاملة ومتابع للقراءة فقط.
 - `tests/band-invoices-tests.sql` — RLS الفواتير والملفات الخاصة محليًا.
 - `tests/band-admin-stats-tests.sql` — اختبارات دالة إحصاءات الإدارة ورفض غير المالك وanon محليًا.
+- `tests/band-admin-suite-tests.sql` — اختبارات PostgreSQL محلية للوحة الإدارة الكاملة وأدوار المساعدين.
 - `tests/band-strict-readonly-viewer-tests.sql` — اختبارات RLS محلية.
 
 ## التوثيق

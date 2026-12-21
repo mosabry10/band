@@ -8,7 +8,8 @@ const root = path.join(__dirname, "..");
 const adminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
 const adminJs = fs.readFileSync(path.join(root, "admin.js"), "utf8");
 const mainFiles = ["index.html", "app.js", "i18n.js"].map(name => fs.readFileSync(path.join(root, name), "utf8")).join("\n");
-assert.ok(!/adminStats|get_band_admin_stats|لوحة إدارة البرنامج/.test(mainFiles), "main Band app has no admin dashboard integration");
+assert.ok(!/get_band_admin_stats|لوحة إدارة البرنامج/.test(mainFiles), "main Band app has no admin dashboard");
+assert.ok(/get_my_band_access/.test(mainFiles), "main Band app checks access and announcements");
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(fn, label, timeout = 5000) {
@@ -48,12 +49,41 @@ window.supabase = { createClient() {
         if (${JSON.stringify(mode)} === "missing-users") return {data:null,error:{code:"PGRST202",message:"Could not find the function public.get_band_admin_users in the schema cache"}};
         if (${JSON.stringify(mode)} !== "admin") return {data:null,error:{code:"42501",message:"BAND_ADMIN_ONLY"}};
         const users=[
-          {email:"zeta@example.com",created_at:"2026-12-20T00:00:00Z",last_sign_in_at:"2026-12-21T00:00:00Z",email_confirmed_at:"2026-12-20T01:00:00Z",email_confirmed:true},
-          {email:"alpha@example.com",created_at:"2026-12-19T00:00:00Z",last_sign_in_at:null,email_confirmed_at:null,email_confirmed:false}
+          {user_id:"u2",email:"zeta@example.com",created_at:new Date().toISOString(),last_sign_in_at:new Date().toISOString(),email_confirmed_at:"2026-12-20T01:00:00Z",email_confirmed:true,is_admin:false,is_disabled:false,activity_status:"active_today",accounts_count:2,categories_count:3,transactions_count:4,invoices_count:1,followers_count:1,governorate:"الدقهلية",device_label:"iPhone",browser_name:"Safari",os_name:"iOS",plan_code:"free",accounts_limit:null,invoices_limit:null,signup_source_code:"facebook"},
+          {user_id:"admin1",email:"alpha@example.com",created_at:"2026-12-19T00:00:00Z",last_sign_in_at:null,email_confirmed_at:null,email_confirmed:false,is_admin:true,is_disabled:false,activity_status:"inactive",accounts_count:0,categories_count:0,transactions_count:0,invoices_count:0,followers_count:0,governorate:null,device_label:null,browser_name:null,os_name:null,plan_code:"free",accounts_limit:null,invoices_limit:null,signup_source_code:null}
         ];
         const q=String(args.p_search||"").toLowerCase();
         return {data:users.filter(u=>u.email.includes(q)),error:null};
       }
+      if (name === "get_band_admin_suite") {
+        if (${JSON.stringify(mode)} === "missing-users") return {data:null,error:{code:"PGRST202",message:"Could not find the function public.get_band_admin_suite in the schema cache"}};
+        if (${JSON.stringify(mode)} !== "admin") return {data:null,error:{code:"42501",message:"BAND_ADMIN_ONLY"}};
+        const today=new Date().toISOString().slice(0,10);
+        return {data:{daily:[{day:today,registrations:1,logins:1,last_sign_in_users:1}],login_events_available:true,
+          latest_users:[{email:"zeta@example.com",created_at:new Date().toISOString(),last_sign_in_at:new Date().toISOString(),email_confirmed:true}],
+          errors:[{id:"e1",user_email:"zeta@example.com",message:"test error",source:"app",stack:"",page_path:"/",status:"open",created_at:new Date().toISOString()}],open_errors:1,
+          announcements:[{id:"a1",title:"تنبيه",body:"نص",is_active:true,starts_at:new Date().toISOString(),ends_at:null,created_at:new Date().toISOString()}],
+          alerts:{unconfirmed:[{email:"alpha@example.com",created_at:"2026-12-19T00:00:00Z"}],inactive_30d:[]},
+          health:{database_ok:true,checked_at:new Date().toISOString(),storage_bucket_ready:true,storage_files:1,storage_bytes:1024,last_error_at:new Date().toISOString()},
+          audit_log:[{admin_email:"admin@example.com",action:"save_plan",target_email:null,details:{},created_at:new Date().toISOString()}],
+          plans:[{code:"free",name:"مجانية",accounts_limit:null,invoices_limit:null,is_active:true}],
+          signup_sources:[{code:"facebook",label:"فيسبوك",is_active:true,created_at:new Date().toISOString(),registrations:1}],
+          tool_stats:[{tool:"excel",total:2,last_7d:2,last_30d:2,users:1}],
+          governorates:[{governorate:"الدقهلية",users:1}],
+          support:[{id:"t1",user_email:"zeta@example.com",subject:"مشكلة",status:"open",created_at:new Date().toISOString(),updated_at:new Date().toISOString(),messages:[{sender_role:"user",body:"ساعدني",created_at:new Date().toISOString()}]}],
+          feedback:[{user_email:"zeta@example.com",rating:5,category:"rating",body:"ممتاز",created_at:new Date().toISOString()}],
+          feedback_summary:{count:1,average_rating:5},
+          page_stats:[{page:"home",total:3,last_7d:3,users:1}],
+          settings:{maintenance_enabled:false,maintenance_message:"صيانة",subscriptions_enabled:false},
+          assistants:[{email:"admin@example.com",role:"owner"}],
+          feature_flags:[{key:"beta_preview",name:"معاينة",is_enabled:true,beta_only:true,rollout_percent:0}],
+          beta_users:[{email:"zeta@example.com",created_at:new Date().toISOString()}],
+          weekly_report:{from:new Date().toISOString(),to:new Date().toISOString(),new_users:1,active_users:1,support_open:1,errors_open:1,feedback_count:1,average_rating:5,tool_events:2,page_events:3}},error:null};
+      }
+      if (["band_admin_set_user_disabled","band_admin_delete_user","band_admin_save_announcement","band_admin_delete_announcement","band_admin_set_error_status","band_admin_delete_error","band_admin_save_plan","band_admin_set_user_limits","band_admin_save_signup_source","reply_band_support_ticket","set_band_support_status","band_admin_set_maintenance","band_admin_set_assistant","band_admin_save_feature_flag","band_admin_set_beta_user","band_admin_save_plan_pricing","band_admin_set_subscription"].includes(name)) {
+        window.__adminAction={name,args}; return {data:true,error:null};
+      }
+      if (name === "get_band_admin_backup") return {data:{generated_at:new Date().toISOString(),users:[]},error:null};
       if (name !== "get_band_admin_stats") return {data:null,error:{message:"unexpected rpc"}};
       if (${JSON.stringify(mode)} === "missing-users") return {data:[{total_users:2,confirmed_users:1,unconfirmed_users:1,new_users_today:0,new_users_7d:2,new_users_30d:2,active_users_7d:1,active_users_30d:1,latest_registered_at:"2026-12-20T00:00:00Z",latest_sign_in_at:"2026-12-21T00:00:00Z",generated_at:"2026-12-21T00:00:00Z"}],error:null};
       if (${JSON.stringify(mode)} === "missing") {
@@ -107,6 +137,31 @@ async function login(dom, email) {
   a.$("usersSort").dispatchEvent(new a.w.Event("change",{bubbles:true}));
   await waitFor(() => a.w.__usersArgs && a.w.__usersArgs.p_sort==="email_asc", "users sort");
   assert.ok(a.$("refreshStatsBtn"), "admin refresh button");
+  await waitFor(() => a.$("dailyChart").textContent.length > 0, "daily chart");
+  assert.ok(a.d.body.textContent.includes("أحدث التسجيلات"), "latest registrations");
+  assert.ok(a.d.body.textContent.includes("الدقهلية"), "governorate shown");
+  assert.ok(a.d.body.textContent.includes("حالة البرنامج"), "health section");
+  assert.ok(a.d.body.textContent.includes("استخدام الأدوات"), "tool stats");
+  assert.ok(a.d.body.textContent.includes("سجل الإجراءات الإدارية"), "audit log");
+  assert.ok(a.d.body.textContent.includes("src=facebook"), "signup source link");
+  assert.ok(a.d.body.textContent.includes("دعم المستخدمين") && a.d.body.textContent.includes("ساعدني"), "support shown");
+  assert.ok(a.d.body.textContent.includes("التقييم والاقتراحات") && a.d.body.textContent.includes("ممتاز"), "feedback shown");
+  assert.ok(a.d.body.textContent.includes("وضع الصيانة") && a.d.body.textContent.includes("مساعدو لوحة الإدارة"), "maintenance and assistants");
+  assert.ok(a.d.body.textContent.includes("اختبار نسخة جديدة") && a.d.body.textContent.includes("التقرير الأسبوعي"), "beta and weekly report");
+  a.$("usersFilter").value="active_today";
+  a.$("usersFilter").dispatchEvent(new a.w.Event("change",{bubbles:true}));
+  await waitFor(() => a.w.__usersArgs && a.w.__usersArgs.p_filter==="active_today", "users filter");
+  a.$("announcementTitle").value="جديد";
+  a.$("announcementBody").value="نص جديد";
+  a.$("announcementForm").dispatchEvent(new a.w.Event("submit",{bubbles:true,cancelable:true}));
+  await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_save_announcement", "announcement save");
+  a.$("usersSearch").value="";
+  a.$("usersSearch").dispatchEvent(new a.w.Event("input",{bubbles:true}));
+  await waitFor(() => a.d.querySelector('[data-user-action="toggle"]'), "user actions after search reset");
+  a.w.confirm=()=>true;
+  a.d.querySelector('[data-user-action="toggle"]').click();
+  await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_set_user_disabled", "disable user action");
+  await sleep(150);
   adminDom.window.close();
 
   for (const [mode, email] of [["normal", "normal@example.com"], ["viewer", "viewer@example.com"]]) {
@@ -128,7 +183,7 @@ async function login(dom, email) {
   const missingUsers = openAdmin("missing-users");
   const mu = await login(missingUsers, "normal@example.com");
   await waitFor(() => !mu.$("dashboardView").classList.contains("hidden"), "stats without users SQL");
-  await waitFor(() => mu.$("usersMsg").textContent.includes("band-admin-users.sql"), "missing users SQL explained");
+  await waitFor(() => mu.$("usersMsg").textContent.includes("band-admin-suite.sql"), "missing users SQL explained");
   missingUsers.window.close();
 
   console.log("DOM_ADMIN_STATS_OK");

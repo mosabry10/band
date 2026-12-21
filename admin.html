@@ -6,15 +6,16 @@
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'none'; connect-src 'self' https://zasvqsltdanapsktvrrh.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>لوحة إدارة بند Band</title>
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20261221-adminusers">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261221-adminusers">
-<script src="theme-init.js?v=20261221-adminusers"></script>
-<link rel="stylesheet" href="styles.css?v=20261221-adminusers">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20261221-adminfull">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261221-adminfull">
+<script src="theme-init.js?v=20261221-adminfull"></script>
+<link rel="stylesheet" href="styles.css?v=20261221-adminfull">
 <script src="vendor/supabase.min.js"></script>
+<script src="xlsx.js?v=20261221-adminfull"></script>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><img class="logo" src="assets/logo.png?v=20261221-adminusers" alt="بند Band"><div><strong>بند</strong><small>Band</small></div></div>
+  <div class="brand"><img class="logo" src="assets/logo.png?v=20261221-adminfull" alt="بند Band"><div><strong>بند</strong><small>Band</small></div></div>
   <div class="top-actions">
     <a href="./"><button class="ghost" type="button">برنامج بند</button></a>
     <button id="logoutBtn" class="ghost hidden" type="button">تسجيل الخروج</button>
@@ -44,9 +45,15 @@
       <h2>لوحة إدارة البرنامج</h2>
       <button id="refreshStatsBtn" type="button">↻ تحديث</button>
     </div>
-    <div class="card shared-note">إحصاءات وقائمة بريد المسجلين فقط، دون بيانات مالية أو حسابات أو بنود أو حركات.</div>
+    <div class="card shared-note">إحصاءات وأعداد استخدام فقط، دون مبالغ أو أسماء حسابات أو محتوى حركات وفواتير.</div>
     <div id="statsCards" class="kpis" data-admin-stats></div>
     <div id="statsDates" class="grid"></div>
+    <section id="newUsersAlert" class="card hidden" style="margin-top:18px;border-color:var(--accent)"></section>
+    <section class="card" style="margin-top:18px">
+      <div class="row spread"><h3>التسجيلات والدخول آخر ٣٠ يومًا</h3><span id="chartNote" class="muted"></span></div>
+      <div id="dailyChart" aria-label="رسم التسجيلات والدخول اليومي"></div>
+      <p id="suiteMsg" class="msg" role="status"></p>
+    </section>
     <section class="card" style="margin-top:18px">
       <div class="row spread"><h3>المستخدمون المسجلون</h3><span id="usersCount" class="muted"></span></div>
       <div class="row filters">
@@ -58,12 +65,148 @@
           <option value="email_asc">البريد من أ إلى ي</option>
           <option value="confirmed_first">المؤكدون أولًا</option>
         </select>
+        <select id="usersFilter" aria-label="تصفية المستخدمين">
+          <option value="all">كل المستخدمين</option>
+          <option value="active_today">نشطون اليوم</option>
+          <option value="active_7d">نشطون آخر ٧ أيام</option>
+          <option value="active_30d">نشطون آخر ٣٠ يومًا</option>
+          <option value="inactive">خاملون</option>
+          <option value="confirmed">مؤكدون</option>
+          <option value="unconfirmed">غير مؤكدين</option>
+          <option value="disabled">موقوفون</option>
+        </select>
+        <button id="exportUsersXlsxBtn" type="button">Excel</button>
+        <button id="exportUsersCsvBtn" type="button">CSV</button>
       </div>
       <div class="table-wrap" style="margin-top:12px"><table>
-        <thead><tr><th>البريد الإلكتروني</th><th>تاريخ التسجيل</th><th>آخر دخول</th><th>تأكيد البريد</th></tr></thead>
+        <thead><tr><th>البريد الإلكتروني</th><th>التسجيل</th><th>آخر دخول</th><th>الحالة</th><th>حسابات</th><th>بنود</th><th>حركات</th><th>فواتير</th><th>متابعون</th><th>المحافظة والجهاز</th><th>الباقة والحدود</th><th>مصدر التسجيل</th><th>إجراءات</th></tr></thead>
         <tbody id="usersRows"></tbody>
       </table></div>
       <p id="usersMsg" class="msg" role="status"></p>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <h3>تنبيهات المستخدمين</h3><div id="adminAlerts"></div>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <div class="row spread"><h3>حالة البرنامج</h3><button id="downloadBackupBtn" type="button">تنزيل نسخة إدارية فورية</button></div>
+      <div id="healthStatus"></div>
+      <p class="muted">النسخة الفورية بيانات إدارية وأعداد فقط، بلا كلمات سر أو مبالغ أو محتوى حسابات وفواتير. النسخ المجدول الكامل لقاعدة البيانات لا يمكن تشغيله بأمان من واجهة المتصفح؛ يفعّل من إعدادات Supabase Backup/PITR حسب الخطة، أو مهمة خارجية آمنة خارج المتصفح.</p>
+      <p id="backupMsg" class="msg" role="status"></p>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <h3>استخدام الأدوات</h3><div id="toolStats"></div>
+      <h3>المحافظات</h3><div id="governorateStats"></div>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <h3>الباقات والحدود</h3>
+      <form id="planForm"><div class="row filters">
+        <input id="planCode" placeholder="الكود بالإنجليزية" required>
+        <input id="planName" placeholder="اسم الباقة" required>
+        <input id="planAccounts" type="number" min="0" placeholder="حد الحسابات (فارغ = بلا حد)">
+        <input id="planInvoices" type="number" min="0" placeholder="حد الفواتير (فارغ = بلا حد)">
+        <input id="planPrice" type="number" min="0" step="0.01" placeholder="السعر المستقبلي">
+        <input id="planPeriod" type="number" min="1" placeholder="مدة الاشتراك بالأيام">
+        <input id="planStorage" type="number" min="0" placeholder="مساحة MB">
+        <label class="row"><input id="planPaid" type="checkbox" style="width:auto"> مدفوعة</label>
+        <label class="row"><input id="planActive" type="checkbox" checked style="width:auto"> مفعّلة</label>
+        <button class="primary" type="submit">حفظ الباقة</button>
+      </div><p id="planMsg" class="msg"></p></form>
+      <div id="plansList"></div>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <h3>أكواد وروابط مصدر التسجيل</h3>
+      <form id="sourceForm"><div class="row filters">
+        <input id="sourceCode" placeholder="الكود مثل facebook" required>
+        <input id="sourceLabel" placeholder="الوصف" required>
+        <label class="row"><input id="sourceActive" type="checkbox" checked style="width:auto"> مفعّل</label>
+        <button class="primary" type="submit">حفظ المصدر</button>
+      </div><p id="sourceMsg" class="msg"></p></form>
+      <div id="sourcesList"></div>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <h3>سجل الإجراءات الإدارية</h3><div id="auditLog"></div>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <div class="row spread"><h3>التقرير الأسبوعي</h3><button id="downloadWeeklyBtn" type="button">تنزيل التقرير</button></div>
+      <div id="weeklyReport"></div>
+      <p class="muted">التقرير جاهز داخل اللوحة للتنزيل. إرساله مجدولًا بالبريد يحتاج مهمة خارجية آمنة أو خدمة بريد؛ لا يُرسل تلقائيًا من المتصفح.</p>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <h3>دعم المستخدمين</h3><div id="supportList"></div><p id="supportMsg" class="msg"></p>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <h3>التقييم والاقتراحات</h3><div id="feedbackList"></div>
+      <h3>إحصاءات الصفحات</h3><div id="pageStats"></div>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <h3>وضع الصيانة والاشتراكات</h3>
+      <form id="maintenanceForm">
+        <label class="row"><input id="maintenanceEnabled" type="checkbox" style="width:auto"> تفعيل الصيانة (المالك والمساعدون يدخلون)</label>
+        <label>رسالة الصيانة<textarea id="maintenanceMessage" rows="2" maxlength="500"></textarea></label>
+        <label>تبدأ في<input id="maintenanceStarts" type="datetime-local"></label>
+        <label>تنتهي في<input id="maintenanceEnds" type="datetime-local"></label>
+        <button class="primary" type="submit">حفظ الصيانة</button>
+        <p id="maintenanceMsg" class="msg"></p>
+      </form>
+      <label class="row"><input id="subscriptionsEnabled" type="checkbox" style="width:auto"> تفعيل حدود الاشتراكات مستقبلًا (موقوف افتراضيًا حتى لا يُقفل الحاليون)</label>
+      <button id="saveSubscriptionsBtn" type="button">حفظ حالة الاشتراكات</button>
+      <p class="muted">الدفع يدوي فقط الآن من زر «الاشتراك» بجانب كل مستخدم؛ لا توجد بوابة دفع.</p>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <h3>مساعدو لوحة الإدارة</h3>
+      <form id="assistantForm"><div class="row filters">
+        <input id="assistantEmail" type="email" placeholder="بريد المساعد" required>
+        <select id="assistantRole">
+          <option value="viewer_stats">مشاهد إحصاءات فقط</option>
+          <option value="user_manager">مدير مستخدمين</option>
+          <option value="owner">مالك كامل</option>
+          <option value="">إزالة الصلاحية</option>
+        </select>
+        <button class="primary" type="submit">حفظ الصلاحية</button>
+      </div><p id="assistantMsg" class="msg"></p></form>
+      <div id="assistantsList"></div>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <h3>اختبار نسخة جديدة</h3>
+      <form id="flagForm"><div class="row filters">
+        <input id="flagKey" placeholder="مفتاح الميزة" value="beta_preview" required>
+        <input id="flagName" placeholder="اسم الميزة" value="معاينة النسخة الجديدة" required>
+        <input id="flagRollout" type="number" min="0" max="100" value="0" aria-label="نسبة الإطلاق">
+        <label class="row"><input id="flagEnabled" type="checkbox" checked style="width:auto"> مفعّلة</label>
+        <label class="row"><input id="flagBetaOnly" type="checkbox" checked style="width:auto"> للمجموعة التجريبية فقط</label>
+        <button class="primary" type="submit">حفظ الميزة</button>
+      </div><p id="flagMsg" class="msg"></p></form>
+      <div id="flagsList"></div>
+      <form id="betaForm"><div class="row filters">
+        <input id="betaEmail" type="email" placeholder="بريد مستخدم تجريبي">
+        <button type="submit" data-beta-enabled="1">إضافة للتجربة</button>
+        <button type="submit" data-beta-enabled="">إزالة من التجربة</button>
+      </div></form>
+      <form id="betaCodeForm"><div class="row filters">
+        <input id="betaJoinCode" placeholder="كود رابط تجريبي جديد">
+        <button type="submit">حفظ كود الرابط</button>
+        <span id="betaLink" class="muted"></span>
+      </div><p id="betaMsg" class="msg"></p></form>
+      <div id="betaUsersList"></div>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <h3>إشعار لكل المستخدمين</h3>
+      <form id="announcementForm">
+        <input id="announcementId" type="hidden">
+        <label>العنوان<input id="announcementTitle" maxlength="120" required></label>
+        <label>النص<textarea id="announcementBody" maxlength="2000" rows="3" required></textarea></label>
+        <label>يبدأ في (اختياري)<input id="announcementStarts" type="datetime-local"></label>
+        <label>ينتهي في (اختياري)<input id="announcementEnds" type="datetime-local"></label>
+        <label class="row"><input id="announcementActive" type="checkbox" checked style="width:auto"> مفعّل</label>
+        <div class="row"><button class="primary" type="submit">حفظ الإشعار</button><button id="announcementCancelBtn" type="button">جديد</button></div>
+        <p id="announcementMsg" class="msg" role="status"></p>
+      </form>
+      <div id="announcementsList"></div>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <div class="row spread"><h3>الأخطاء والمشاكل</h3><span id="errorsCount" class="muted"></span></div>
+      <div id="errorsList"></div>
+      <p id="errorsMsg" class="msg" role="status"></p>
     </section>
     <p id="dashboardMsg" class="msg" role="status"></p>
   </section>
@@ -71,6 +214,6 @@
   <div id="loading" class="skeleton-wrap" aria-label="جارٍ التحميل"><div class="skeleton"></div><div class="skeleton short"></div></div>
 </main>
 
-<script src="admin.js?v=20261221-adminusers"></script>
+<script src="admin.js?v=20261221-adminfull"></script>
 </body>
 </html>

@@ -6,6 +6,8 @@ const el = id => window.document.getElementById(id);
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 let currentUser = null;
 let checking = false;
+let adminUsers = [];
+let adminSuite = null;
 
 function show(view) {
   for (const id of ["loginView", "deniedView", "dashboardView"]) {
@@ -58,6 +60,11 @@ function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 
+function activityLabel(u) {
+  if (u.is_disabled) return "⛔ موقوف";
+  return ({active_today:"🟢 نشط اليوم",active_7d:"🟢 نشط آخر ٧ أيام",active_30d:"🟡 نشط آخر ٣٠ يومًا",inactive:"⚪ خامل"})[u.activity_status] || "⚪ خامل";
+}
+
 async function loadUsers() {
   const msg = el("usersMsg");
   msg.textContent = "جارٍ تحميل المستخدمين…";
@@ -66,24 +73,40 @@ async function loadUsers() {
       p_search: el("usersSearch").value.trim(),
       p_sort: el("usersSort").value,
       p_limit: 500,
-      p_offset: 0
+      p_offset: 0,
+      p_filter: el("usersFilter").value
     });
     if (error) throw error;
     const users = Array.isArray(data) ? data : [];
+    adminUsers = users;
     el("usersCount").textContent = users.length.toLocaleString("ar-EG") + " مستخدم";
     el("usersRows").innerHTML = users.length ? users.map(u => `<tr>
-      <td dir="ltr" style="text-align:left">${esc(u.email)}</td>
+      <td dir="ltr" style="text-align:left">${esc(u.email)}${u.is_admin ? " 👑" : ""}</td>
       <td class="num">${statDate(u.created_at)}</td>
       <td class="num">${statDate(u.last_sign_in_at)}</td>
-      <td>${u.email_confirmed ? "✅ مؤكد" : "⏳ غير مؤكد"}</td>
-    </tr>`).join("") : '<tr><td colspan="4">لا توجد نتائج.</td></tr>';
+      <td>${activityLabel(u)}<br>${u.email_confirmed ? "✅ مؤكد" : "⏳ غير مؤكد"}</td>
+      <td class="num">${statValue(u.accounts_count)}</td>
+      <td class="num">${statValue(u.categories_count)}</td>
+      <td class="num">${statValue(u.transactions_count)}</td>
+      <td class="num">${statValue(u.invoices_count)}</td>
+      <td class="num">${statValue(u.followers_count)}</td>
+      <td>${esc(u.governorate||"—")}<br><small class="muted">${esc([u.device_label,u.browser_name,u.os_name].filter(Boolean).join(" · ")||"جهاز غير مسجل")}</small></td>
+      <td>${esc(u.plan_code||"free")} · ${esc(u.subscription_status||"free")}${u.subscription_ends_at?"<br><small class=\"muted\">ينتهي "+statDate(u.subscription_ends_at)+"</small>":""}<br><small class="muted">حسابات: ${u.accounts_limit==null?"بلا حد":statValue(u.accounts_limit)} · فواتير: ${u.invoices_limit==null?"بلا حد":statValue(u.invoices_limit)}</small></td>
+      <td dir="ltr">${esc(u.signup_source_code||"—")}</td>
+      <td>${u.is_admin ? '<span class="muted">حساب المالك محمي</span>' : `
+        <button type="button" data-user-action="toggle" data-user-id="${esc(u.user_id)}" data-disabled="${u.is_disabled ? "1" : ""}">${u.is_disabled ? "تفعيل" : "إيقاف"}</button>
+        <button type="button" data-user-action="subscription" data-user-id="${esc(u.user_id)}" data-plan="${esc(u.plan_code||"free")}">الاشتراك</button>
+        <button type="button" data-user-action="limits" data-user-id="${esc(u.user_id)}" data-plan="${esc(u.plan_code||"free")}">الحدود</button>
+        <button type="button" class="danger" data-user-action="delete" data-user-id="${esc(u.user_id)}" data-email="${esc(u.email)}">حذف</button>`}
+      </td>
+    </tr>`).join("") : '<tr><td colspan="13">لا توجد نتائج.</td></tr>';
     msg.textContent = "";
     return true;
   } catch (error) {
     el("usersRows").innerHTML = "";
     el("usersCount").textContent = "";
     if (isMissingAdminFunction(error)) {
-      msg.textContent = "قائمة المستخدمين غير مفعّلة بعد. يلزم تشغيل ملف sql/band-admin-users.sql في Supabase مرة واحدة بموافقة صاحب البرنامج.";
+      msg.textContent = "قائمة المستخدمين غير مفعّلة بعد. يلزم تشغيل ملف sql/band-admin-suite.sql في Supabase مرة واحدة بموافقة صاحب البرنامج.";
     } else if (/BAND_ADMIN_ONLY|42501|permission denied/i.test(String(error && (error.code + " " + error.message) || error))) {
       el("deniedMsg").textContent = "هذا الحساب ليس حساب صاحب البرنامج، ولا يمكنه عرض قائمة المستخدمين.";
       show("deniedView");
@@ -97,8 +120,190 @@ async function loadUsers() {
 function isMissingAdminFunction(error) {
   const message = String(error && error.message || error || "");
   return String(error && error.code || "") === "PGRST202" ||
-    /schema cache|could not find the function|get_band_admin_(stats|users).*does not exist/i.test(message);
+    /schema cache|could not find the function|get_band_admin_(stats|users|suite).*does not exist/i.test(message);
 }
+
+
+function renderNewUsers(latest) {
+  const key = "band-admin-last-visit-" + (currentUser && currentUser.id || "");
+  let last = "";
+  try { last = localStorage.getItem(key) || ""; } catch (e) {}
+  const fresh = last ? latest.filter(u => new Date(u.created_at) > new Date(last)) : [];
+  const box = el("newUsersAlert");
+  if (fresh.length) {
+    box.classList.remove("hidden");
+    box.innerHTML = `<h3>🔔 ${fresh.length.toLocaleString("ar-EG")} مستخدم جديد منذ آخر زيارة</h3>` +
+      fresh.map(u => `<div class="row spread"><span dir="ltr">${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>`).join("");
+  } else {
+    box.classList.remove("hidden");
+    box.innerHTML = `<h3>أحدث التسجيلات</h3>` + (latest.length
+      ? latest.slice(0, 5).map(u => `<div class="row spread"><span dir="ltr">${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>`).join("")
+      : '<p class="muted">لا توجد تسجيلات بعد.</p>');
+  }
+  try { localStorage.setItem(key, new Date().toISOString()); } catch (e) {}
+}
+
+function renderChart(daily, loginEventsAvailable) {
+  const rows = Array.isArray(daily) ? daily : [];
+  const max = Math.max(1, ...rows.flatMap(d => [Number(d.registrations)||0, Number(d.logins)||0, Number(d.last_sign_in_users)||0]));
+  el("chartNote").textContent = loginEventsAvailable
+    ? "الأخضر تسجيلات، والذهبي مستخدمون دخلوا فعليًا في اليوم."
+    : "لا توجد أحداث دخول يومية محفوظة بعد؛ الذهبي يوضح آخر دخول معروف لكل مستخدم، وسيبدأ العد الفعلي بعد تشغيل SQL وفتح المستخدمين لبند.";
+  el("dailyChart").innerHTML = `<div style="display:flex;align-items:end;gap:3px;height:150px;overflow-x:auto;padding-top:8px">` +
+    rows.map(d => {
+      const reg = Number(d.registrations)||0;
+      const logins = loginEventsAvailable ? (Number(d.logins)||0) : (Number(d.last_sign_in_users)||0);
+      const day = String(d.day||"").slice(5);
+      return `<div title="${esc(d.day)} — تسجيلات ${reg}، دخول ${logins}" style="min-width:18px;flex:1;text-align:center">
+        <div style="display:flex;align-items:end;justify-content:center;gap:2px;height:118px">
+          <span style="display:block;width:7px;height:${Math.max(2,reg/max*112)}px;background:var(--brand);border-radius:3px 3px 0 0"></span>
+          <span style="display:block;width:7px;height:${Math.max(2,logins/max*112)}px;background:var(--accent);border-radius:3px 3px 0 0"></span>
+        </div><small class="num">${esc(day)}</small></div>`;
+    }).join("") + `</div>`;
+}
+
+function renderAnnouncements(items) {
+  el("announcementsList").innerHTML = items.length ? items.map(a => `
+    <div class="card" style="margin-top:10px">
+      <div class="row spread"><strong>${esc(a.title)}</strong><span>${a.is_active ? "✅ مفعّل" : "⏸ موقوف"}</span></div>
+      <p>${esc(a.body)}</p>
+      <p class="muted num">${statDate(a.created_at)}${a.ends_at ? " — ينتهي " + statDate(a.ends_at) : ""}</p>
+      <div class="row">
+        <button type="button" data-announcement-edit="${esc(a.id)}">تعديل</button>
+        <button type="button" data-announcement-toggle="${esc(a.id)}">${a.is_active ? "إيقاف" : "تفعيل"}</button>
+        <button type="button" class="danger" data-announcement-delete="${esc(a.id)}">حذف</button>
+      </div>
+    </div>`).join("") : '<p class="muted">لا توجد إشعارات بعد.</p>';
+}
+
+function renderErrors(items, openCount) {
+  el("errorsCount").textContent = Number(openCount||0).toLocaleString("ar-EG") + " مفتوح";
+  el("errorsList").innerHTML = items.length ? items.map(e => `
+    <div class="card" style="margin-top:10px">
+      <div class="row spread"><strong>${e.status === "open" ? "🔴 مفتوح" : "✅ محلول"}</strong><span class="num">${statDate(e.created_at)}</span></div>
+      <p>${esc(e.message)}</p>
+      <p class="muted">${esc(e.source || "app")} · ${esc(e.page_path || "")} · <span dir="ltr">${esc(e.user_email || "مستخدم محذوف")}</span></p>
+      ${e.stack ? `<details><summary>التفاصيل</summary><pre dir="ltr" style="white-space:pre-wrap;overflow:auto">${esc(e.stack)}</pre></details>` : ""}
+      <div class="row">
+        <button type="button" data-error-toggle="${esc(e.id)}" data-status="${esc(e.status)}">${e.status === "open" ? "تعليم كمحلول" : "إعادة فتح"}</button>
+        <button type="button" class="danger" data-error-delete="${esc(e.id)}">حذف</button>
+      </div>
+    </div>`).join("") : '<p class="muted">لا توجد أخطاء مسجلة.</p>';
+}
+
+
+function renderAdminExtras(suite) {
+  const alerts = suite.alerts || {};
+  const alertList = (title, items, dateKey) => `<h4>${title} (${(items||[]).length.toLocaleString("ar-EG")})</h4>` +
+    ((items||[]).length ? items.map(u=>`<div class="row spread"><span dir="ltr">${esc(u.email)}</span><span class="num">${statDate(u[dateKey])}</span></div>`).join("") : '<p class="muted">لا يوجد.</p>');
+  el("adminAlerts").innerHTML =
+    alertList("⏳ سجل ولم يؤكد البريد", alerts.unconfirmed, "created_at") +
+    alertList("⚪ خامل ٣٠ يومًا أو أكثر", alerts.inactive_30d, "last_sign_in_at");
+  const h = suite.health || {};
+  const bytes = Number(h.storage_bytes)||0;
+  el("healthStatus").innerHTML = `<div class="kpis">
+    <div class="kpi"><div class="muted">قاعدة البيانات</div><div class="v">${h.database_ok?"✅ تعمل":"⚠️ غير معروفة"}</div></div>
+    <div class="kpi"><div class="muted">تخزين الفواتير الخاص</div><div class="v">${h.storage_bucket_ready?"✅ جاهز":"⚠️ غير جاهز"}</div></div>
+    <div class="kpi"><div class="muted">ملفات الفواتير</div><div class="v num">${statValue(h.storage_files)}</div></div>
+    <div class="kpi"><div class="muted">حجم الملفات</div><div class="v num">${(bytes/1048576).toLocaleString("ar-EG",{maximumFractionDigits:2})} MB</div></div>
+    <div class="kpi"><div class="muted">آخر خطأ</div><div class="v num">${statDate(h.last_error_at)}</div></div>
+    <div class="kpi"><div class="muted">آخر فحص</div><div class="v num">${statDate(h.checked_at)}</div></div>
+  </div>`;
+  const toolNames={invoices:"الفواتير",scan:"المسح",excel:"Excel",print:"الطباعة",search:"البحث"};
+  el("toolStats").innerHTML = (suite.tool_stats||[]).length
+    ? `<div class="table-wrap"><table><thead><tr><th>الأداة</th><th>الإجمالي</th><th>٧ أيام</th><th>٣٠ يومًا</th><th>مستخدمون</th></tr></thead><tbody>${
+      suite.tool_stats.map(t=>`<tr><td>${toolNames[t.tool]||esc(t.tool)}</td><td class="num">${statValue(t.total)}</td><td class="num">${statValue(t.last_7d)}</td><td class="num">${statValue(t.last_30d)}</td><td class="num">${statValue(t.users)}</td></tr>`).join("")}</tbody></table></div>`
+    : '<p class="muted">لا توجد أحداث استخدام أدوات بعد؛ يبدأ العد بعد تشغيل SQL واستخدام الأدوات.</p>';
+  el("governorateStats").innerHTML = (suite.governorates||[]).length
+    ? suite.governorates.map(g=>`<div class="row spread"><span>${esc(g.governorate)}</span><b class="num">${statValue(g.users)}</b></div>`).join("")
+    : '<p class="muted">لم يكتب أي مستخدم محافظته بعد.</p>';
+  el("plansList").innerHTML = (suite.plans||[]).map(p=>`<div class="row spread"><span><b>${esc(p.name)}</b> <span dir="ltr">(${esc(p.code)})</span> ${p.is_active?"✅":"⏸"}</span><span class="muted">حسابات: ${p.accounts_limit==null?"بلا حد":statValue(p.accounts_limit)} · فواتير: ${p.invoices_limit==null?"بلا حد":statValue(p.invoices_limit)}</span></div>`).join("") || '<p class="muted">لا توجد باقات.</p>';
+  el("sourcesList").innerHTML = (suite.signup_sources||[]).map(src=>{
+    const link = location.origin + location.pathname.replace(/admin\.html$/,"") + "?src=" + encodeURIComponent(src.code);
+    return `<div class="card" style="margin-top:10px"><div class="row spread"><b>${esc(src.label)}</b><span>${src.is_active?"✅ مفعّل":"⏸ موقوف"} · تسجيلات: <b class="num">${statValue(src.registrations)}</b></span></div>
+      <p dir="ltr" style="text-align:left;overflow-wrap:anywhere">${esc(link)}</p>
+      <button type="button" data-copy-source="${esc(link)}">نسخ الرابط</button></div>`;
+  }).join("") || '<p class="muted">لا توجد مصادر تسجيل بعد.</p>';
+
+  const weekly = suite.weekly_report || {};
+  el("weeklyReport").innerHTML = `<div class="kpis">
+    ${[["مستخدمون جدد",weekly.new_users],["نشطون",weekly.active_users],["دعم مفتوح",weekly.support_open],
+       ["أخطاء مفتوحة",weekly.errors_open],["تقييمات",weekly.feedback_count],
+       ["متوسط التقييم",weekly.average_rating],["استخدام أدوات",weekly.tool_events],["فتح صفحات",weekly.page_events]]
+      .map(([label,value])=>`<div class="kpi"><div class="muted">${label}</div><div class="v num">${value==null?"—":statValue(value)}</div></div>`).join("")}
+  </div><p class="muted num">${statDate(weekly.from)} — ${statDate(weekly.to)}</p>`;
+  el("supportList").innerHTML = (suite.support||[]).length ? suite.support.map(t=>`
+    <div class="card" style="margin-top:10px">
+      <div class="row spread"><b>${esc(t.subject)}</b><span>${{open:"🔴 مفتوح",in_progress:"🟡 قيد المعالجة",closed:"✅ مغلق"}[t.status]||esc(t.status)}</span></div>
+      <p class="muted"><span dir="ltr">${esc(t.user_email)}</span> · <span class="num">${statDate(t.updated_at)}</span></p>
+      ${(t.messages||[]).map(m=>`<p><b>${m.sender_role==="admin"?"المالك":"المستخدم"}:</b> ${esc(m.body)}</p>`).join("")}
+      <div class="row"><input data-support-reply="${esc(t.id)}" placeholder="اكتب الرد" style="flex:1">
+      <button type="button" data-support-send="${esc(t.id)}">إرسال الرد</button>
+      <select data-support-status="${esc(t.id)}">
+        <option value="open" ${t.status==="open"?"selected":""}>مفتوح</option>
+        <option value="in_progress" ${t.status==="in_progress"?"selected":""}>قيد المعالجة</option>
+        <option value="closed" ${t.status==="closed"?"selected":""}>مغلق</option>
+      </select></div>
+    </div>`).join("") : '<p class="muted">لا توجد طلبات دعم بعد.</p>';
+  const fs = suite.feedback_summary || {};
+  el("feedbackList").innerHTML = `<p>عدد التقييمات والاقتراحات: <b class="num">${statValue(fs.count)}</b> · متوسط النجوم: <b class="num">${fs.average_rating==null?"—":statValue(fs.average_rating)}</b></p>` +
+    ((suite.feedback||[]).length ? suite.feedback.map(f=>`<div class="card" style="margin-top:8px"><b>${f.rating?"⭐".repeat(f.rating):esc(f.category)}</b> <span dir="ltr">${esc(f.user_email||"")}</span><p>${esc(f.body||"")}</p><small class="muted num">${statDate(f.created_at)}</small></div>`).join("") : '<p class="muted">لا توجد تقييمات بعد.</p>');
+  const pageNames={home:"الرئيسية",person:"حساب شخص",category:"بند",reports:"التقارير",invoices:"الفواتير",support:"الدعم"};
+  el("pageStats").innerHTML = (suite.page_stats||[]).length
+    ? suite.page_stats.map(p=>`<div class="row spread"><span>${pageNames[p.page]||esc(p.page)}</span><span class="num">الإجمالي ${statValue(p.total)} · ٧ أيام ${statValue(p.last_7d)} · مستخدمون ${statValue(p.users)}</span></div>`).join("")
+    : '<p class="muted">لا توجد إحصاءات صفحات بعد.</p>';
+  const settings = suite.settings || {};
+  el("maintenanceEnabled").checked = !!settings.maintenance_enabled;
+  el("maintenanceMessage").value = settings.maintenance_message || "";
+  el("subscriptionsEnabled").checked = !!settings.subscriptions_enabled;
+  el("assistantsList").innerHTML = (suite.assistants||[]).map(a=>`<div class="row spread"><span dir="ltr">${esc(a.email)}</span><b>${{owner:"مالك كامل",user_manager:"مدير مستخدمين",viewer_stats:"مشاهد إحصاءات"}[a.role]||esc(a.role)}</b></div>`).join("");
+  el("flagsList").innerHTML = (suite.feature_flags||[]).map(f=>`<div class="row spread"><span><b>${esc(f.name)}</b> <span dir="ltr">(${esc(f.key)})</span></span><span>${f.is_enabled?"✅ مفعّلة":"⏸ موقوفة"} · ${f.beta_only?"تجريبي فقط":"إطلاق تدريجي "+statValue(f.rollout_percent)+"%"}</span></div>`).join("");
+  el("betaUsersList").innerHTML = (suite.beta_users||[]).length
+    ? suite.beta_users.map(u=>`<div class="row spread"><span dir="ltr">${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>`).join("")
+    : '<p class="muted">لا يوجد مستخدمون تجريبيون بعد.</p>';
+  el("auditLog").innerHTML = (suite.audit_log||[]).length
+    ? suite.audit_log.map(a=>`<div class="row spread"><span>${esc(a.action)} · <span dir="ltr">${esc(a.admin_email||"")}</span>${a.target_email?` ← <span dir="ltr">${esc(a.target_email)}</span>`:""}</span><span class="num">${statDate(a.created_at)}</span></div>`).join("")
+    : '<p class="muted">لا توجد إجراءات إدارية مسجلة بعد.</p>';
+}
+async function loadSuite() {
+  try {
+    const { data, error } = await sb.rpc("get_band_admin_suite");
+    if (error) throw error;
+    adminSuite = data || {};
+    renderNewUsers(adminSuite.latest_users || []);
+    renderChart(adminSuite.daily || [], !!adminSuite.login_events_available);
+    renderAnnouncements(adminSuite.announcements || []);
+    renderErrors(adminSuite.errors || [], adminSuite.open_errors || 0);
+    renderAdminExtras(adminSuite);
+    el("suiteMsg").textContent = "";
+    return true;
+  } catch (error) {
+    el("suiteMsg").textContent = isMissingAdminFunction(error)
+      ? "أدوات الإدارة الجديدة غير مفعّلة بعد. يلزم تشغيل ملف sql/band-admin-suite.sql في Supabase مرة واحدة بموافقة صاحب البرنامج."
+      : "تعذر تحميل أدوات الإدارة الآن.";
+    el("announcementMsg").textContent = el("suiteMsg").textContent;
+    el("errorsMsg").textContent = el("suiteMsg").textContent;
+    return false;
+  }
+}
+
+function downloadBlob(name, blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function userExportRows() {
+  return adminUsers.map(u => [
+    u.email, statDate(u.created_at), statDate(u.last_sign_in_at),
+    activityLabel(u).replace(/^[^\s]+\s/, ""), u.email_confirmed ? "مؤكد" : "غير مؤكد",
+    Number(u.accounts_count)||0, Number(u.categories_count)||0,
+    Number(u.transactions_count)||0, Number(u.invoices_count)||0,
+    Number(u.followers_count)||0,u.governorate||"",[u.device_label,u.browser_name,u.os_name].filter(Boolean).join(" · "),u.plan_code||"free",u.signup_source_code||""
+  ]);
+}
+const USER_EXPORT_HEADERS = ["البريد الإلكتروني","تاريخ التسجيل","آخر دخول","النشاط","تأكيد البريد","حسابات","بنود","حركات","فواتير","متابعون","المحافظة","آخر جهاز","الباقة","مصدر التسجيل"];
 
 async function loadStats() {
   if (!currentUser || checking) return false;
@@ -112,6 +317,7 @@ async function loadStats() {
     renderStats(row);
     show("dashboardView");
     await loadUsers();
+    await loadSuite();
     return true;
   } catch (error) {
     if (isMissingAdminFunction(error)) {
@@ -185,6 +391,301 @@ el("refreshStatsBtn").onclick = async () => {
   button.disabled = true;
   try { await loadStats(); }
   finally { button.disabled = false; }
+};
+
+
+el("usersFilter").onchange = loadUsers;
+el("exportUsersCsvBtn").onclick = () => {
+  const cell = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const csv = "\ufeff" + [USER_EXPORT_HEADERS, ...userExportRows()].map(r => r.map(cell).join(",")).join("\r\n");
+  downloadBlob("band-users.csv", new Blob([csv], {type:"text/csv;charset=utf-8"}));
+};
+el("exportUsersXlsxBtn").onclick = () => {
+  const bytes = window.BandXlsx.buildBandRowsXlsx({
+    sheetName:"المستخدمون", headers:USER_EXPORT_HEADERS, rows:userExportRows(),
+    widths:[34,20,20,18,14,10,10,10,10,10,16,24,14,16]
+  });
+  downloadBlob("band-users.xlsx", new Blob([bytes], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+};
+el("usersRows").onclick = async event => {
+  const button = event.target.closest("[data-user-action]");
+  if (!button) return;
+  const userId = button.dataset.userId;
+  button.disabled = true;
+  try {
+    if (button.dataset.userAction === "subscription") {
+      const plan = prompt("كود الباقة:", button.dataset.plan || "free"); if (plan === null) return;
+      const status = prompt("الحالة: free / trial / active / past_due / cancelled / expired", "active"); if (status === null) return;
+      const days = prompt("مدة الاشتراك بالأيام من اليوم (فارغ = بلا تاريخ انتهاء):", "30"); if (days === null) return;
+      const note = prompt("ملاحظة دفع يدوية (اختيارية):", ""); if (note === null) return;
+      const ends = days.trim() === "" ? null : new Date(Date.now() + Number(days)*86400000).toISOString();
+      const { error } = await sb.rpc("band_admin_set_subscription", {
+        p_user_id:userId,p_plan_code:plan.trim().toLowerCase()||null,p_status:status.trim(),
+        p_starts_at:new Date().toISOString(),p_ends_at:ends,
+        p_last_payment_at:status.trim()==="active"?new Date().toISOString():null,
+        p_payment_note:note,p_auto_renew:false
+      });
+      if (error) throw error;
+    } else if (button.dataset.userAction === "limits") {
+      const plan = prompt("كود الباقة:", button.dataset.plan || "free");
+      if (plan === null) return;
+      const accounts = prompt("حد الحسابات الخاص (اتركه فارغًا لاستخدام حد الباقة):", "");
+      if (accounts === null) return;
+      const invoices = prompt("حد الفواتير الخاص (اتركه فارغًا لاستخدام حد الباقة):", "");
+      if (invoices === null) return;
+      const parseLimit = v => v.trim() === "" ? null : Number(v);
+      if ([accounts,invoices].some(v => v.trim() !== "" && (!Number.isInteger(Number(v)) || Number(v) < 0))) {
+        el("usersMsg").textContent = "الحدود يجب أن تكون أرقامًا صحيحة غير سالبة أو فارغة.";
+        return;
+      }
+      const { error } = await sb.rpc("band_admin_set_user_limits", {
+        p_user_id:userId, p_plan_code:plan.trim().toLowerCase() || null,
+        p_accounts_limit:parseLimit(accounts), p_invoices_limit:parseLimit(invoices)
+      });
+      if (error) throw error;
+    } else if (button.dataset.userAction === "toggle") {
+      const disable = !button.dataset.disabled;
+      if (!confirm(disable ? "إيقاف هذا المستخدم ومنعه من دخول بند؟" : "تفعيل هذا المستخدم مرة أخرى؟")) return;
+      const { error } = await sb.rpc("band_admin_set_user_disabled", {p_user_id:userId, p_disabled:disable});
+      if (error) throw error;
+    } else {
+      const email = button.dataset.email;
+      const typed = prompt("سيُحذف المستخدم وكل بياناته نهائيًا. اكتب بريده للتأكيد:\n" + email);
+      if (typed === null) return;
+      if (typed.trim().toLowerCase() !== email.toLowerCase()) {
+        el("usersMsg").textContent = "لم يُحذف المستخدم؛ البريد المكتوب لا يطابق بريده.";
+        return;
+      }
+      if (!confirm("تأكيد أخير: حذف " + email + " وكل بياناته نهائيًا؟")) return;
+      const { error } = await sb.rpc("band_admin_delete_user", {p_user_id:userId, p_confirm_email:typed.trim()});
+      if (error) throw error;
+    }
+    await loadStats();
+  } catch (e) {
+    el("usersMsg").textContent = /BAND_ADMIN_PROTECTED/.test(String(e.message||e))
+      ? "حساب المالك محمي ولا يمكن إيقافه أو حذفه."
+      : "تعذر تنفيذ الإجراء الآن.";
+  } finally { button.disabled = false; }
+};
+
+function resetAnnouncementForm() {
+  el("announcementId").value = "";
+  el("announcementTitle").value = "";
+  el("announcementBody").value = "";
+  el("announcementStarts").value = "";
+  el("announcementEnds").value = "";
+  el("announcementActive").checked = true;
+}
+el("announcementCancelBtn").onclick = resetAnnouncementForm;
+el("announcementForm").onsubmit = async event => {
+  event.preventDefault();
+  const ends = el("announcementEnds").value;
+  try {
+    const { error } = await sb.rpc("band_admin_save_announcement", {
+      p_id: el("announcementId").value || null,
+      p_title: el("announcementTitle").value.trim(),
+      p_body: el("announcementBody").value.trim(),
+      p_is_active: el("announcementActive").checked,
+      p_ends_at: ends ? new Date(ends).toISOString() : null,
+      p_starts_at: el("announcementStarts").value ? new Date(el("announcementStarts").value).toISOString() : null
+    });
+    if (error) throw error;
+    resetAnnouncementForm();
+    el("announcementMsg").textContent = "حُفظ الإشعار.";
+    await loadSuite();
+  } catch (e) {
+    el("announcementMsg").textContent = isMissingAdminFunction(e)
+      ? "يلزم تشغيل ملف sql/band-admin-suite.sql في Supabase أولًا."
+      : "تعذر حفظ الإشعار الآن.";
+  }
+};
+el("announcementsList").onclick = async event => {
+  const edit = event.target.closest("[data-announcement-edit]");
+  const toggle = event.target.closest("[data-announcement-toggle]");
+  const del = event.target.closest("[data-announcement-delete]");
+  const items = (adminSuite && adminSuite.announcements) || [];
+  try {
+    if (edit) {
+      const a = items.find(x => x.id === edit.dataset.announcementEdit);
+      if (!a) return;
+      el("announcementId").value = a.id;
+      el("announcementTitle").value = a.title;
+      el("announcementBody").value = a.body;
+      el("announcementActive").checked = !!a.is_active;
+      el("announcementStarts").value = a.starts_at ? new Date(a.starts_at).toISOString().slice(0,16) : "";
+      el("announcementEnds").value = a.ends_at ? new Date(a.ends_at).toISOString().slice(0,16) : "";
+      el("announcementTitle").focus();
+      return;
+    }
+    if (toggle) {
+      const a = items.find(x => x.id === toggle.dataset.announcementToggle);
+      if (!a) return;
+      const { error } = await sb.rpc("band_admin_save_announcement", {
+        p_id:a.id, p_title:a.title, p_body:a.body, p_is_active:!a.is_active, p_ends_at:a.ends_at, p_starts_at:a.starts_at
+      });
+      if (error) throw error;
+    }
+    if (del) {
+      if (!confirm("حذف هذا الإشعار؟")) return;
+      const { error } = await sb.rpc("band_admin_delete_announcement", {p_id:del.dataset.announcementDelete});
+      if (error) throw error;
+    }
+    if (toggle || del) await loadSuite();
+  } catch (e) { el("announcementMsg").textContent = "تعذر تنفيذ الإجراء الآن."; }
+};
+el("errorsList").onclick = async event => {
+  const toggle = event.target.closest("[data-error-toggle]");
+  const del = event.target.closest("[data-error-delete]");
+  try {
+    if (toggle) {
+      const { error } = await sb.rpc("band_admin_set_error_status", {
+        p_id:toggle.dataset.errorToggle,
+        p_status:toggle.dataset.status === "open" ? "resolved" : "open"
+      });
+      if (error) throw error;
+    }
+    if (del) {
+      if (!confirm("حذف هذا الخطأ من السجل؟")) return;
+      const { error } = await sb.rpc("band_admin_delete_error", {p_id:del.dataset.errorDelete});
+      if (error) throw error;
+    }
+    if (toggle || del) await loadSuite();
+  } catch (e) { el("errorsMsg").textContent = "تعذر تنفيذ الإجراء الآن."; }
+};
+
+
+el("downloadBackupBtn").onclick = async () => {
+  try {
+    const { data, error } = await sb.rpc("get_band_admin_backup");
+    if (error) throw error;
+    downloadBlob("band-admin-backup-" + new Date().toISOString().slice(0,10) + ".json",
+      new Blob([JSON.stringify(data,null,2)], {type:"application/json"}));
+    el("backupMsg").textContent = "نزلت النسخة الإدارية الفورية.";
+  } catch (e) {
+    el("backupMsg").textContent = isMissingAdminFunction(e)
+      ? "يلزم تشغيل ملف sql/band-admin-suite.sql في Supabase أولًا."
+      : "تعذر تنزيل النسخة الآن.";
+  }
+};
+el("planForm").onsubmit = async event => {
+  event.preventDefault();
+  const limit = id => el(id).value === "" ? null : Number(el(id).value);
+  try {
+    const { error } = await sb.rpc("band_admin_save_plan", {
+      p_code:el("planCode").value.trim().toLowerCase(), p_name:el("planName").value.trim(),
+      p_accounts_limit:limit("planAccounts"), p_invoices_limit:limit("planInvoices"),
+      p_is_active:el("planActive").checked
+    });
+    if (error) throw error;
+    const pricing = await sb.rpc("band_admin_save_plan_pricing", {
+      p_code:el("planCode").value.trim().toLowerCase(),
+      p_price_minor:Math.round((Number(el("planPrice").value)||0)*100),
+      p_currency:"EGP",
+      p_billing_period_days:el("planPeriod").value ? Number(el("planPeriod").value) : null,
+      p_storage_mb_limit:el("planStorage").value ? Number(el("planStorage").value) : null,
+      p_is_paid:el("planPaid").checked
+    });
+    if (pricing.error) throw pricing.error;
+    el("planMsg").textContent = "حُفظت الباقة.";
+    await loadSuite();
+  } catch (e) { el("planMsg").textContent = "تعذر حفظ الباقة؛ راجع الكود والحدود."; }
+};
+el("sourceForm").onsubmit = async event => {
+  event.preventDefault();
+  try {
+    const { error } = await sb.rpc("band_admin_save_signup_source", {
+      p_code:el("sourceCode").value.trim(), p_label:el("sourceLabel").value.trim(),
+      p_is_active:el("sourceActive").checked
+    });
+    if (error) throw error;
+    el("sourceMsg").textContent = "حُفظ مصدر التسجيل.";
+    await loadSuite();
+  } catch (e) { el("sourceMsg").textContent = "تعذر حفظ المصدر؛ راجع الكود."; }
+};
+el("sourcesList").onclick = async event => {
+  const button = event.target.closest("[data-copy-source]");
+  if (!button) return;
+  try { await navigator.clipboard.writeText(button.dataset.copySource); button.textContent = "نُسخ ✅"; }
+  catch (e) { prompt("انسخ الرابط:", button.dataset.copySource); }
+};
+
+
+el("downloadWeeklyBtn").onclick = () => {
+  const w = (adminSuite && adminSuite.weekly_report) || {};
+  const lines = ["تقرير بند الأسبوعي", `${w.from||""} — ${w.to||""}`,
+    `مستخدمون جدد: ${w.new_users||0}`,`نشطون: ${w.active_users||0}`,
+    `دعم مفتوح: ${w.support_open||0}`,`أخطاء مفتوحة: ${w.errors_open||0}`,
+    `تقييمات: ${w.feedback_count||0}`,`متوسط التقييم: ${w.average_rating??"—"}`,
+    `استخدام أدوات: ${w.tool_events||0}`,`فتح صفحات: ${w.page_events||0}`];
+  downloadBlob("band-weekly-report.txt", new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/plain;charset=utf-8"}));
+};
+el("supportList").onclick = async event => {
+  const send = event.target.closest("[data-support-send]");
+  if (!send) return;
+  const input = el("supportList").querySelector(`[data-support-reply="${send.dataset.supportSend}"]`);
+  try {
+    const { error } = await sb.rpc("reply_band_support_ticket",{p_ticket_id:send.dataset.supportSend,p_body:input.value.trim()});
+    if (error) throw error;
+    await loadSuite();
+  } catch(e){ el("supportMsg").textContent="تعذر إرسال الرد."; }
+};
+el("supportList").onchange = async event => {
+  const select = event.target.closest("[data-support-status]");
+  if (!select) return;
+  const { error } = await sb.rpc("set_band_support_status",{p_ticket_id:select.dataset.supportStatus,p_status:select.value});
+  if (error) el("supportMsg").textContent="تعذر تغيير الحالة.";
+  else await loadSuite();
+};
+el("maintenanceForm").onsubmit = async event => {
+  event.preventDefault();
+  const dt = id => el(id).value ? new Date(el(id).value).toISOString() : null;
+  const { error } = await sb.rpc("band_admin_set_maintenance",{
+    p_enabled:el("maintenanceEnabled").checked,p_message:el("maintenanceMessage").value.trim(),
+    p_starts_at:dt("maintenanceStarts"),p_ends_at:dt("maintenanceEnds")});
+  el("maintenanceMsg").textContent = error ? "تعذر حفظ الصيانة." : "حُفظ وضع الصيانة.";
+  if (!error) await loadSuite();
+};
+el("saveSubscriptionsBtn").onclick = async () => {
+  if (el("subscriptionsEnabled").checked && !confirm("تفعيل حدود الاشتراكات قد يمنع إضافة حسابات/فواتير فوق حدود الباقات. هل تؤكد؟")) return;
+  const { error } = await sb.rpc("band_admin_set_subscriptions_enabled",{p_enabled:el("subscriptionsEnabled").checked});
+  el("maintenanceMsg").textContent = error ? "تعذر حفظ حالة الاشتراكات." : "حُفظت حالة الاشتراكات.";
+};
+el("assistantForm").onsubmit = async event => {
+  event.preventDefault();
+  const { error } = await sb.rpc("band_admin_set_assistant",{
+    p_email:el("assistantEmail").value.trim(),p_role:el("assistantRole").value||null});
+  el("assistantMsg").textContent = error ? "تعذر حفظ الصلاحية؛ تأكد أن المساعد سجل في بند أولًا." : "حُفظت الصلاحية.";
+  if (!error) await loadSuite();
+};
+el("flagForm").onsubmit = async event => {
+  event.preventDefault();
+  const { error } = await sb.rpc("band_admin_save_feature_flag",{
+    p_key:el("flagKey").value.trim().toLowerCase(),p_name:el("flagName").value.trim(),
+    p_is_enabled:el("flagEnabled").checked,p_beta_only:el("flagBetaOnly").checked,
+    p_rollout_percent:Number(el("flagRollout").value)||0});
+  el("flagMsg").textContent = error ? "تعذر حفظ الميزة." : "حُفظت الميزة.";
+  if (!error) await loadSuite();
+};
+let betaEnabled = true;
+el("betaForm").onclick = event => {
+  const b = event.target.closest("[data-beta-enabled]");
+  if (b) betaEnabled = !!b.dataset.betaEnabled;
+};
+el("betaForm").onsubmit = async event => {
+  event.preventDefault();
+  const { error } = await sb.rpc("band_admin_set_beta_user",{
+    p_email:el("betaEmail").value.trim(),p_enabled:betaEnabled});
+  el("betaMsg").textContent = error ? "تعذر تحديث المجموعة التجريبية؛ تأكد أن المستخدم سجل أولًا." : "حُدثت المجموعة التجريبية.";
+  if (!error) await loadSuite();
+};
+el("betaCodeForm").onsubmit = async event => {
+  event.preventDefault();
+  const code = el("betaJoinCode").value.trim();
+  const { error } = await sb.rpc("band_admin_set_beta_join_code",{p_code:code});
+  if (error) { el("betaMsg").textContent="تعذر حفظ كود الرابط."; return; }
+  const link = location.origin + location.pathname.replace(/admin\.html$/,"") + "?beta=" + encodeURIComponent(code);
+  el("betaLink").textContent = code ? link : "";
+  el("betaMsg").textContent = "حُفظ كود الرابط التجريبي.";
 };
 
 boot();

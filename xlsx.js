@@ -279,7 +279,36 @@ ${sheets.map((sheet,index)=>`<Relationship Id="rId${index+1}" Type="http://schem
   if(logoBytes)files.push({name:"xl/media/logo.png",data:logoBytes});
   return zipStore(files);
 }
-const api={buildBandXlsx,safeSheetName};
+
+function buildBandRowsXlsx(input){
+  const lang=input&&input.lang==="en"?"en":"ar";
+  const used=new Set();
+  const sheet={
+    name:safeSheetName(input&&input.sheetName,"Sheet",used),
+    widths:Array.isArray(input&&input.widths)&&input.widths.length?input.widths:(input.headers||[]).map(()=>20),
+    rows:[
+      {height:24,cells:(input.headers||[]).map(value=>({value,style:3}))},
+      ...(input.rows||[]).map(row=>({cells:row.map(value=>({value,style:typeof value==="number"?4:7}))}))
+    ]
+  };
+  const sheets=[sheet],sharedStrings=new Map();let sharedStringCount=0;
+  for(const row of sheet.rows)for(const cell of row.cells){
+    if(!cell||typeof cell.value==="number")continue;
+    const value=safeText(cell.value);sharedStringCount++;
+    if(!sharedStrings.has(value))sharedStrings.set(value,sharedStrings.size);
+  }
+  const files=[
+    {name:"[Content_Types].xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`},
+    {name:"_rels/.rels",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {name:"xl/workbook.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets><sheet name="${escXml(sheet.name)}" sheetId="1" state="visible" r:id="rId1"/></sheets></workbook>`},
+    {name:"xl/_rels/workbook.xml.rels",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>`},
+    {name:"xl/styles.xml",data:stylesXml(lang)},
+    {name:"xl/sharedStrings.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${sharedStringCount}" uniqueCount="${sharedStrings.size}">${[...sharedStrings.keys()].map(value=>`<si><t xml:space="preserve">${escXml(value)}</t></si>`).join("")}</sst>`},
+    {name:"xl/worksheets/sheet1.xml",data:sheetXml(sheet,lang,false,0,sharedStrings)}
+  ];
+  return zipStore(files);
+}
+const api={buildBandXlsx,buildBandRowsXlsx,safeSheetName};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 if(typeof window!=="undefined")window.BandXlsx=api;
 })();
