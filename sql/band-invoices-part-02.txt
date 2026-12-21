@@ -1,0 +1,60 @@
+  end if;
+
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+revoke all on function public.band_validate_invoice() from public, anon, authenticated;
+
+drop trigger if exists invoices_validate_before_write on public.invoices;
+create trigger invoices_validate_before_write
+before insert or update on public.invoices
+for each row execute function public.band_validate_invoice();
+
+alter table public.invoices enable row level security;
+
+drop policy if exists "invoices_select_own_or_shared_viewer" on public.invoices;
+drop policy if exists "invoices_insert_own" on public.invoices;
+drop policy if exists "invoices_update_own" on public.invoices;
+drop policy if exists "invoices_delete_own" on public.invoices;
+
+create policy "invoices_select_own_or_shared_viewer" on public.invoices
+  for select to authenticated
+  using (
+    owner_user_id = auth.uid()
+    or exists (
+      select 1 from public.person_shares s
+      where s.person_id = invoices.person_id
+        and s.owner_user_id = invoices.owner_user_id
+        and s.viewer_user_id = auth.uid()
+        and s.status = 'active'
+    )
+  );
+
+create policy "invoices_insert_own" on public.invoices
+  for insert to authenticated
+  with check (owner_user_id = auth.uid());
+
+create policy "invoices_update_own" on public.invoices
+  for update to authenticated
+  using (owner_user_id = auth.uid())
+  with check (owner_user_id = auth.uid());
+
+create policy "invoices_delete_own" on public.invoices
+  for delete to authenticated
+  using (owner_user_id = auth.uid());
+
+revoke all on table public.invoices from public, anon;
+revoke truncate, references, trigger on table public.invoices from authenticated;
+grant select, insert, update, delete on table public.invoices to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'band-invoices',
+  'band-invoices',
+  false,
+  10485760,
+  array[
+    'image/jpeg','image/png','image/webp','image/heic','image/heif',
+    'application/pdf'

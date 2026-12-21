@@ -1,0 +1,16 @@
+
+create policy "band_invoice_files_delete_own" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'band-invoices'
+    and (storage.foldername(storage.objects.name))[1] = auth.uid()::text
+  );
+
+notify pgrst, 'reload schema';
+
+select
+  to_regclass('public.invoices') is not null as invoices_table_ready,
+  exists (
+    select 1 from storage.buckets
+    where id = 'band-invoices' and public = false
+  ) as private_invoice_bucket_ready;
