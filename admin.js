@@ -8,6 +8,10 @@ let currentUser = null;
 let checking = false;
 let adminUsers = [];
 let adminSuite = null;
+let lastStats = null;
+let newUsersState = null;
+const adminLocale = () => window.BandAdminI18n ? window.BandAdminI18n.locale : "ar-EG";
+const tr = value => window.BandAdminI18n ? window.BandAdminI18n.translateString(value) : value;
 
 function show(view) {
   for (const id of ["loginView", "deniedView", "dashboardView"]) {
@@ -19,20 +23,21 @@ function show(view) {
 
 function statValue(value) {
   const n = Number(value);
-  return Number.isFinite(n) ? n.toLocaleString("ar-EG") : "—";
+  return Number.isFinite(n) ? n.toLocaleString(adminLocale()) : "—";
 }
 
 function statDate(value) {
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("ar-EG", {
+  return d.toLocaleString(adminLocale(), {
     year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit"
   });
 }
 
 function renderStats(stats) {
+  lastStats = stats;
   const cards = [
     ["عدد المستخدمين المسجلين", stats.total_users],
     ["حسابات مؤكدة البريد", stats.confirmed_users],
@@ -65,6 +70,30 @@ function activityLabel(u) {
   return ({active_today:"🟢 نشط اليوم",active_7d:"🟢 نشط آخر ٧ أيام",active_30d:"🟡 نشط آخر ٣٠ يومًا",inactive:"⚪ خامل"})[u.activity_status] || "⚪ خامل";
 }
 
+function renderUsers(users) {
+    el("usersCount").textContent = users.length.toLocaleString(adminLocale()) + " مستخدم";
+    el("usersRows").innerHTML = users.length ? users.map(u => `<tr>
+      <td class="admin-email" dir="ltr" data-no-translate>${esc(u.email)}${u.is_admin ? " 👑" : ""}</td>
+      <td class="num">${statDate(u.created_at)}</td>
+      <td class="num">${statDate(u.last_sign_in_at)}</td>
+      <td>${activityLabel(u)}<br>${u.email_confirmed ? "✅ مؤكد" : "⏳ غير مؤكد"}</td>
+      <td class="num">${statValue(u.accounts_count)}</td>
+      <td class="num">${statValue(u.categories_count)}</td>
+      <td class="num">${statValue(u.transactions_count)}</td>
+      <td class="num">${statValue(u.invoices_count)}</td>
+      <td class="num">${statValue(u.followers_count)}</td>
+      <td><span data-no-translate>${esc(u.governorate||"—")}</span><br><small class="muted">${u.device_label||u.browser_name||u.os_name?`<span data-no-translate>${esc([u.device_label,u.browser_name,u.os_name].filter(Boolean).join(" · "))}</span>`:"جهاز غير مسجل"}</small></td>
+      <td>${esc(u.plan_code||"free")} · ${esc(u.subscription_status||"free")}${u.subscription_ends_at?"<br><small class=\"muted\">ينتهي "+statDate(u.subscription_ends_at)+"</small>":""}<br><small class="muted">حسابات: ${u.accounts_limit==null?"بلا حد":statValue(u.accounts_limit)} · فواتير: ${u.invoices_limit==null?"بلا حد":statValue(u.invoices_limit)}</small></td>
+      <td dir="ltr" data-no-translate>${esc(u.signup_source_code||"—")}</td>
+      <td class="admin-actions">${u.is_admin ? '<span class="muted">حساب المالك محمي</span>' : `
+        <button type="button" data-user-action="toggle" data-user-id="${esc(u.user_id)}" data-disabled="${u.is_disabled ? "1" : ""}">${u.is_disabled ? "تفعيل" : "إيقاف"}</button>
+        <button type="button" data-user-action="subscription" data-user-id="${esc(u.user_id)}" data-plan="${esc(u.plan_code||"free")}">الاشتراك</button>
+        <button type="button" data-user-action="limits" data-user-id="${esc(u.user_id)}" data-plan="${esc(u.plan_code||"free")}">الحدود</button>
+        <button type="button" class="danger" data-user-action="delete" data-user-id="${esc(u.user_id)}" data-email="${esc(u.email)}">حذف</button>`}
+      </td>
+    </tr>`).join("") : '<tr><td colspan="13">لا توجد نتائج.</td></tr>';
+}
+
 async function loadUsers() {
   const msg = el("usersMsg");
   msg.textContent = "جارٍ تحميل المستخدمين…";
@@ -79,27 +108,7 @@ async function loadUsers() {
     if (error) throw error;
     const users = Array.isArray(data) ? data : [];
     adminUsers = users;
-    el("usersCount").textContent = users.length.toLocaleString("ar-EG") + " مستخدم";
-    el("usersRows").innerHTML = users.length ? users.map(u => `<tr>
-      <td class="admin-email" dir="ltr">${esc(u.email)}${u.is_admin ? " 👑" : ""}</td>
-      <td class="num">${statDate(u.created_at)}</td>
-      <td class="num">${statDate(u.last_sign_in_at)}</td>
-      <td>${activityLabel(u)}<br>${u.email_confirmed ? "✅ مؤكد" : "⏳ غير مؤكد"}</td>
-      <td class="num">${statValue(u.accounts_count)}</td>
-      <td class="num">${statValue(u.categories_count)}</td>
-      <td class="num">${statValue(u.transactions_count)}</td>
-      <td class="num">${statValue(u.invoices_count)}</td>
-      <td class="num">${statValue(u.followers_count)}</td>
-      <td>${esc(u.governorate||"—")}<br><small class="muted">${esc([u.device_label,u.browser_name,u.os_name].filter(Boolean).join(" · ")||"جهاز غير مسجل")}</small></td>
-      <td>${esc(u.plan_code||"free")} · ${esc(u.subscription_status||"free")}${u.subscription_ends_at?"<br><small class=\"muted\">ينتهي "+statDate(u.subscription_ends_at)+"</small>":""}<br><small class="muted">حسابات: ${u.accounts_limit==null?"بلا حد":statValue(u.accounts_limit)} · فواتير: ${u.invoices_limit==null?"بلا حد":statValue(u.invoices_limit)}</small></td>
-      <td dir="ltr">${esc(u.signup_source_code||"—")}</td>
-      <td class="admin-actions">${u.is_admin ? '<span class="muted">حساب المالك محمي</span>' : `
-        <button type="button" data-user-action="toggle" data-user-id="${esc(u.user_id)}" data-disabled="${u.is_disabled ? "1" : ""}">${u.is_disabled ? "تفعيل" : "إيقاف"}</button>
-        <button type="button" data-user-action="subscription" data-user-id="${esc(u.user_id)}" data-plan="${esc(u.plan_code||"free")}">الاشتراك</button>
-        <button type="button" data-user-action="limits" data-user-id="${esc(u.user_id)}" data-plan="${esc(u.plan_code||"free")}">الحدود</button>
-        <button type="button" class="danger" data-user-action="delete" data-user-id="${esc(u.user_id)}" data-email="${esc(u.email)}">حذف</button>`}
-      </td>
-    </tr>`).join("") : '<tr><td colspan="13">لا توجد نتائج.</td></tr>';
+    renderUsers(users);
     msg.textContent = "";
     return true;
   } catch (error) {
@@ -124,23 +133,28 @@ function isMissingAdminFunction(error) {
 }
 
 
-function renderNewUsers(latest) {
+function renderNewUsers(latest, updateVisit = true) {
   const key = "band-admin-last-visit-" + (currentUser && currentUser.id || "");
   let last = "";
   try { last = localStorage.getItem(key) || ""; } catch (e) {}
-  const fresh = last ? latest.filter(u => new Date(u.created_at) > new Date(last)) : [];
+  const fresh = updateVisit
+    ? (last ? latest.filter(u => new Date(u.created_at) > new Date(last)) : [])
+    : (newUsersState && newUsersState.fresh || []);
+  newUsersState = { latest, fresh };
   const box = el("newUsersAlert");
   if (fresh.length) {
     box.classList.remove("hidden");
-    box.innerHTML = `<h3>🔔 ${fresh.length.toLocaleString("ar-EG")} مستخدم جديد منذ آخر زيارة</h3>` +
-      fresh.map(u => `<div class="row spread"><span dir="ltr">${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>`).join("");
+    box.innerHTML = `<h3>🔔 ${fresh.length.toLocaleString(adminLocale())} مستخدم جديد منذ آخر زيارة</h3>` +
+      fresh.map(u => `<div class="row spread"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>`).join("");
   } else {
     box.classList.remove("hidden");
     box.innerHTML = `<h3>أحدث التسجيلات</h3>` + (latest.length
-      ? latest.slice(0, 5).map(u => `<div class="row spread"><span dir="ltr">${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>`).join("")
+      ? latest.slice(0, 5).map(u => `<div class="row spread"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>`).join("")
       : '<p class="muted">لا توجد تسجيلات بعد.</p>');
   }
-  try { localStorage.setItem(key, new Date().toISOString()); } catch (e) {}
+  if (updateVisit) {
+    try { localStorage.setItem(key, new Date().toISOString()); } catch (e) {}
+  }
 }
 
 function renderChart(daily, loginEventsAvailable) {
@@ -165,8 +179,8 @@ function renderChart(daily, loginEventsAvailable) {
 function renderAnnouncements(items) {
   el("announcementsList").innerHTML = items.length ? items.map(a => `
     <div class="card" style="margin-top:10px">
-      <div class="row spread"><strong>${esc(a.title)}</strong><span>${a.is_active ? "✅ مفعّل" : "⏸ موقوف"}</span></div>
-      <p>${esc(a.body)}</p>
+      <div class="row spread"><strong data-no-translate>${esc(a.title)}</strong><span>${a.is_active ? "✅ مفعّل" : "⏸ موقوف"}</span></div>
+      <p data-no-translate>${esc(a.body)}</p>
       <p class="muted num">${statDate(a.created_at)}${a.ends_at ? " — ينتهي " + statDate(a.ends_at) : ""}</p>
       <div class="row">
         <button type="button" data-announcement-edit="${esc(a.id)}">تعديل</button>
@@ -177,13 +191,13 @@ function renderAnnouncements(items) {
 }
 
 function renderErrors(items, openCount) {
-  el("errorsCount").textContent = Number(openCount||0).toLocaleString("ar-EG") + " مفتوح";
+  el("errorsCount").textContent = Number(openCount||0).toLocaleString(adminLocale()) + " مفتوح";
   el("errorsList").innerHTML = items.length ? items.map(e => `
     <div class="card" style="margin-top:10px">
       <div class="row spread"><strong>${e.status === "open" ? "🔴 مفتوح" : "✅ محلول"}</strong><span class="num">${statDate(e.created_at)}</span></div>
-      <p>${esc(e.message)}</p>
-      <p class="muted">${esc(e.source || "app")} · ${esc(e.page_path || "")} · <span dir="ltr">${esc(e.user_email || "مستخدم محذوف")}</span></p>
-      ${e.stack ? `<details><summary>التفاصيل</summary><pre dir="ltr" style="white-space:pre-wrap;overflow:auto">${esc(e.stack)}</pre></details>` : ""}
+      <p data-no-translate>${esc(e.message)}</p>
+      <p class="muted"><span data-no-translate>${esc(e.source || "app")} · ${esc(e.page_path || "")}</span> · ${e.user_email?`<span dir="ltr" data-no-translate>${esc(e.user_email)}</span>`:"مستخدم محذوف"}</p>
+      ${e.stack ? `<details><summary>التفاصيل</summary><pre dir="ltr" data-no-translate style="white-space:pre-wrap;overflow:auto">${esc(e.stack)}</pre></details>` : ""}
       <div class="row">
         <button type="button" data-error-toggle="${esc(e.id)}" data-status="${esc(e.status)}">${e.status === "open" ? "تعليم كمحلول" : "إعادة فتح"}</button>
         <button type="button" class="danger" data-error-delete="${esc(e.id)}">حذف</button>
@@ -194,8 +208,8 @@ function renderErrors(items, openCount) {
 
 function renderAdminExtras(suite) {
   const alerts = suite.alerts || {};
-  const alertList = (title, items, dateKey) => `<h4>${title} (${(items||[]).length.toLocaleString("ar-EG")})</h4>` +
-    ((items||[]).length ? items.map(u=>`<div class="row spread"><span dir="ltr">${esc(u.email)}</span><span class="num">${statDate(u[dateKey])}</span></div>`).join("") : '<p class="muted">لا يوجد.</p>');
+  const alertList = (title, items, dateKey) => `<h4>${title} (${(items||[]).length.toLocaleString(adminLocale())})</h4>` +
+    ((items||[]).length ? items.map(u=>`<div class="row spread"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u[dateKey])}</span></div>`).join("") : '<p class="muted">لا يوجد.</p>');
   el("adminAlerts").innerHTML =
     alertList("⏳ سجل ولم يؤكد البريد", alerts.unconfirmed, "created_at") +
     alertList("⚪ خامل ٣٠ يومًا أو أكثر", alerts.inactive_30d, "last_sign_in_at");
@@ -205,7 +219,7 @@ function renderAdminExtras(suite) {
     <div class="kpi"><div class="muted">قاعدة البيانات</div><div class="v">${h.database_ok?"✅ تعمل":"⚠️ غير معروفة"}</div></div>
     <div class="kpi"><div class="muted">تخزين الفواتير الخاص</div><div class="v">${h.storage_bucket_ready?"✅ جاهز":"⚠️ غير جاهز"}</div></div>
     <div class="kpi"><div class="muted">ملفات الفواتير</div><div class="v num">${statValue(h.storage_files)}</div></div>
-    <div class="kpi"><div class="muted">حجم الملفات</div><div class="v num">${(bytes/1048576).toLocaleString("ar-EG",{maximumFractionDigits:2})} MB</div></div>
+    <div class="kpi"><div class="muted">حجم الملفات</div><div class="v num">${(bytes/1048576).toLocaleString(adminLocale(),{maximumFractionDigits:2})} MB</div></div>
     <div class="kpi"><div class="muted">آخر خطأ</div><div class="v num">${statDate(h.last_error_at)}</div></div>
     <div class="kpi"><div class="muted">آخر فحص</div><div class="v num">${statDate(h.checked_at)}</div></div>
   </div>`;
@@ -215,13 +229,13 @@ function renderAdminExtras(suite) {
       suite.tool_stats.map(t=>`<tr><td>${toolNames[t.tool]||esc(t.tool)}</td><td class="num">${statValue(t.total)}</td><td class="num">${statValue(t.last_7d)}</td><td class="num">${statValue(t.last_30d)}</td><td class="num">${statValue(t.users)}</td></tr>`).join("")}</tbody></table></div>`
     : '<p class="muted">لا توجد أحداث استخدام أدوات بعد؛ يبدأ العد بعد تشغيل SQL واستخدام الأدوات.</p>';
   el("governorateStats").innerHTML = (suite.governorates||[]).length
-    ? suite.governorates.map(g=>`<div class="row spread"><span>${esc(g.governorate)}</span><b class="num">${statValue(g.users)}</b></div>`).join("")
+    ? suite.governorates.map(g=>`<div class="row spread"><span data-no-translate>${esc(g.governorate)}</span><b class="num">${statValue(g.users)}</b></div>`).join("")
     : '<p class="muted">لم يكتب أي مستخدم محافظته بعد.</p>';
-  el("plansList").innerHTML = (suite.plans||[]).map(p=>`<div class="row spread"><span><b>${esc(p.name)}</b> <span dir="ltr">(${esc(p.code)})</span> ${p.is_active?"✅":"⏸"}</span><span class="muted">حسابات: ${p.accounts_limit==null?"بلا حد":statValue(p.accounts_limit)} · فواتير: ${p.invoices_limit==null?"بلا حد":statValue(p.invoices_limit)}</span></div>`).join("") || '<p class="muted">لا توجد باقات.</p>';
+  el("plansList").innerHTML = (suite.plans||[]).map(p=>`<div class="row spread"><span><b data-no-translate>${esc(p.name)}</b> <span dir="ltr" data-no-translate>(${esc(p.code)})</span> ${p.is_active?"✅":"⏸"}</span><span class="muted">حسابات: ${p.accounts_limit==null?"بلا حد":statValue(p.accounts_limit)} · فواتير: ${p.invoices_limit==null?"بلا حد":statValue(p.invoices_limit)}</span></div>`).join("") || '<p class="muted">لا توجد باقات.</p>';
   el("sourcesList").innerHTML = (suite.signup_sources||[]).map(src=>{
     const link = location.origin + location.pathname.replace(/admin\.html$/,"") + "?src=" + encodeURIComponent(src.code);
-    return `<div class="card" style="margin-top:10px"><div class="row spread"><b>${esc(src.label)}</b><span>${src.is_active?"✅ مفعّل":"⏸ موقوف"} · تسجيلات: <b class="num">${statValue(src.registrations)}</b></span></div>
-      <p dir="ltr" style="text-align:left;overflow-wrap:anywhere">${esc(link)}</p>
+    return `<div class="card" style="margin-top:10px"><div class="row spread"><b data-no-translate>${esc(src.label)}</b><span>${src.is_active?"✅ مفعّل":"⏸ موقوف"} · تسجيلات: <b class="num">${statValue(src.registrations)}</b></span></div>
+      <p dir="ltr" data-no-translate style="text-align:left;overflow-wrap:anywhere">${esc(link)}</p>
       <button type="button" data-copy-source="${esc(link)}">نسخ الرابط</button></div>`;
   }).join("") || '<p class="muted">لا توجد مصادر تسجيل بعد.</p>';
 
@@ -234,9 +248,9 @@ function renderAdminExtras(suite) {
   </div><p class="muted num">${statDate(weekly.from)} — ${statDate(weekly.to)}</p>`;
   el("supportList").innerHTML = (suite.support||[]).length ? suite.support.map(t=>`
     <div class="card" style="margin-top:10px">
-      <div class="row spread"><b>${esc(t.subject)}</b><span>${{open:"🔴 مفتوح",in_progress:"🟡 قيد المعالجة",closed:"✅ مغلق"}[t.status]||esc(t.status)}</span></div>
-      <p class="muted"><span dir="ltr">${esc(t.user_email)}</span> · <span class="num">${statDate(t.updated_at)}</span></p>
-      ${(t.messages||[]).map(m=>`<p><b>${m.sender_role==="admin"?"المالك":"المستخدم"}:</b> ${esc(m.body)}</p>`).join("")}
+      <div class="row spread"><b data-no-translate>${esc(t.subject)}</b><span>${{open:"🔴 مفتوح",in_progress:"🟡 قيد المعالجة",closed:"✅ مغلق"}[t.status]||esc(t.status)}</span></div>
+      <p class="muted"><span dir="ltr" data-no-translate>${esc(t.user_email)}</span> · <span class="num">${statDate(t.updated_at)}</span></p>
+      ${(t.messages||[]).map(m=>`<p><b>${m.sender_role==="admin"?"المالك":"المستخدم"}:</b> <span data-no-translate>${esc(m.body)}</span></p>`).join("")}
       <div class="row"><input data-support-reply="${esc(t.id)}" placeholder="اكتب الرد" style="flex:1">
       <button type="button" data-support-send="${esc(t.id)}">إرسال الرد</button>
       <select data-support-status="${esc(t.id)}">
@@ -247,7 +261,7 @@ function renderAdminExtras(suite) {
     </div>`).join("") : '<p class="muted">لا توجد طلبات دعم بعد.</p>';
   const fs = suite.feedback_summary || {};
   el("feedbackList").innerHTML = `<p>عدد التقييمات والاقتراحات: <b class="num">${statValue(fs.count)}</b> · متوسط النجوم: <b class="num">${fs.average_rating==null?"—":statValue(fs.average_rating)}</b></p>` +
-    ((suite.feedback||[]).length ? suite.feedback.map(f=>`<div class="card" style="margin-top:8px"><b>${f.rating?"⭐".repeat(f.rating):esc(f.category)}</b> <span dir="ltr">${esc(f.user_email||"")}</span><p>${esc(f.body||"")}</p><small class="muted num">${statDate(f.created_at)}</small></div>`).join("") : '<p class="muted">لا توجد تقييمات بعد.</p>');
+    ((suite.feedback||[]).length ? suite.feedback.map(f=>`<div class="card" style="margin-top:8px"><b>${f.rating?"⭐".repeat(f.rating):`<span data-no-translate>${esc(f.category)}</span>`}</b> <span dir="ltr" data-no-translate>${esc(f.user_email||"")}</span><p data-no-translate>${esc(f.body||"")}</p><small class="muted num">${statDate(f.created_at)}</small></div>`).join("") : '<p class="muted">لا توجد تقييمات بعد.</p>');
   const pageNames={home:"الرئيسية",person:"حساب شخص",category:"بند",reports:"التقارير",invoices:"الفواتير",support:"الدعم"};
   el("pageStats").innerHTML = (suite.page_stats||[]).length
     ? suite.page_stats.map(p=>`<div class="row spread"><span>${pageNames[p.page]||esc(p.page)}</span><span class="num">الإجمالي ${statValue(p.total)} · ٧ أيام ${statValue(p.last_7d)} · مستخدمون ${statValue(p.users)}</span></div>`).join("")
@@ -256,13 +270,13 @@ function renderAdminExtras(suite) {
   el("maintenanceEnabled").checked = !!settings.maintenance_enabled;
   el("maintenanceMessage").value = settings.maintenance_message || "";
   el("subscriptionsEnabled").checked = !!settings.subscriptions_enabled;
-  el("assistantsList").innerHTML = (suite.assistants||[]).map(a=>`<div class="row spread"><span dir="ltr">${esc(a.email)}</span><b>${{owner:"مالك كامل",user_manager:"مدير مستخدمين",viewer_stats:"مشاهد إحصاءات"}[a.role]||esc(a.role)}</b></div>`).join("");
-  el("flagsList").innerHTML = (suite.feature_flags||[]).map(f=>`<div class="row spread"><span><b>${esc(f.name)}</b> <span dir="ltr">(${esc(f.key)})</span></span><span>${f.is_enabled?"✅ مفعّلة":"⏸ موقوفة"} · ${f.beta_only?"تجريبي فقط":"إطلاق تدريجي "+statValue(f.rollout_percent)+"%"}</span></div>`).join("");
+  el("assistantsList").innerHTML = (suite.assistants||[]).map(a=>`<div class="row spread"><span dir="ltr" data-no-translate>${esc(a.email)}</span><b>${{owner:"مالك كامل",user_manager:"مدير مستخدمين",viewer_stats:"مشاهد إحصاءات"}[a.role]||esc(a.role)}</b></div>`).join("");
+  el("flagsList").innerHTML = (suite.feature_flags||[]).map(f=>`<div class="row spread"><span><b data-no-translate>${esc(f.name)}</b> <span dir="ltr" data-no-translate>(${esc(f.key)})</span></span><span>${f.is_enabled?"✅ مفعّلة":"⏸ موقوفة"} · ${f.beta_only?"تجريبي فقط":"إطلاق تدريجي "+statValue(f.rollout_percent)+"%"}</span></div>`).join("");
   el("betaUsersList").innerHTML = (suite.beta_users||[]).length
-    ? suite.beta_users.map(u=>`<div class="row spread"><span dir="ltr">${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>`).join("")
+    ? suite.beta_users.map(u=>`<div class="row spread"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>`).join("")
     : '<p class="muted">لا يوجد مستخدمون تجريبيون بعد.</p>';
   el("auditLog").innerHTML = (suite.audit_log||[]).length
-    ? suite.audit_log.map(a=>`<div class="row spread"><span>${esc(a.action)} · <span dir="ltr">${esc(a.admin_email||"")}</span>${a.target_email?` ← <span dir="ltr">${esc(a.target_email)}</span>`:""}</span><span class="num">${statDate(a.created_at)}</span></div>`).join("")
+    ? suite.audit_log.map(a=>`<div class="row spread"><span><span data-no-translate>${esc(a.action)}</span> · <span dir="ltr" data-no-translate>${esc(a.admin_email||"")}</span>${a.target_email?` ← <span dir="ltr" data-no-translate>${esc(a.target_email)}</span>`:""}</span><span class="num">${statDate(a.created_at)}</span></div>`).join("")
     : '<p class="muted">لا توجد إجراءات إدارية مسجلة بعد.</p>';
 }
 async function loadSuite() {
@@ -297,7 +311,7 @@ function downloadBlob(name, blob) {
 function userExportRows() {
   return adminUsers.map(u => [
     u.email, statDate(u.created_at), statDate(u.last_sign_in_at),
-    activityLabel(u).replace(/^[^\s]+\s/, ""), u.email_confirmed ? "مؤكد" : "غير مؤكد",
+    tr(activityLabel(u).replace(/^[^\s]+\s/, "")), tr(u.email_confirmed ? "مؤكد" : "غير مؤكد"),
     Number(u.accounts_count)||0, Number(u.categories_count)||0,
     Number(u.transactions_count)||0, Number(u.invoices_count)||0,
     Number(u.followers_count)||0,u.governorate||"",[u.device_label,u.browser_name,u.os_name].filter(Boolean).join(" · "),u.plan_code||"free",u.signup_source_code||""
@@ -397,12 +411,12 @@ el("refreshStatsBtn").onclick = async () => {
 el("usersFilter").onchange = loadUsers;
 el("exportUsersCsvBtn").onclick = () => {
   const cell = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const csv = "\ufeff" + [USER_EXPORT_HEADERS, ...userExportRows()].map(r => r.map(cell).join(",")).join("\r\n");
+  const csv = "\ufeff" + [USER_EXPORT_HEADERS.map(tr), ...userExportRows()].map(r => r.map(cell).join(",")).join("\r\n");
   downloadBlob("band-users.csv", new Blob([csv], {type:"text/csv;charset=utf-8"}));
 };
 el("exportUsersXlsxBtn").onclick = () => {
   const bytes = window.BandXlsx.buildBandRowsXlsx({
-    sheetName:"المستخدمون", headers:USER_EXPORT_HEADERS, rows:userExportRows(),
+    sheetName:tr("المستخدمون"), headers:USER_EXPORT_HEADERS.map(tr), rows:userExportRows(),
     widths:[34,20,20,18,14,10,10,10,10,10,16,24,14,16]
   });
   downloadBlob("band-users.xlsx", new Blob([bytes], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
@@ -414,10 +428,10 @@ el("usersRows").onclick = async event => {
   button.disabled = true;
   try {
     if (button.dataset.userAction === "subscription") {
-      const plan = prompt("كود الباقة:", button.dataset.plan || "free"); if (plan === null) return;
-      const status = prompt("الحالة: free / trial / active / past_due / cancelled / expired", "active"); if (status === null) return;
-      const days = prompt("مدة الاشتراك بالأيام من اليوم (فارغ = بلا تاريخ انتهاء):", "30"); if (days === null) return;
-      const note = prompt("ملاحظة دفع يدوية (اختيارية):", ""); if (note === null) return;
+      const plan = prompt(tr("كود الباقة:"), button.dataset.plan || "free"); if (plan === null) return;
+      const status = prompt(tr("الحالة: free / trial / active / past_due / cancelled / expired"), "active"); if (status === null) return;
+      const days = prompt(tr("مدة الاشتراك بالأيام من اليوم (فارغ = بلا تاريخ انتهاء):"), "30"); if (days === null) return;
+      const note = prompt(tr("ملاحظة دفع يدوية (اختيارية):"), ""); if (note === null) return;
       const ends = days.trim() === "" ? null : new Date(Date.now() + Number(days)*86400000).toISOString();
       const { error } = await sb.rpc("band_admin_set_subscription", {
         p_user_id:userId,p_plan_code:plan.trim().toLowerCase()||null,p_status:status.trim(),
@@ -427,11 +441,11 @@ el("usersRows").onclick = async event => {
       });
       if (error) throw error;
     } else if (button.dataset.userAction === "limits") {
-      const plan = prompt("كود الباقة:", button.dataset.plan || "free");
+      const plan = prompt(tr("كود الباقة:"), button.dataset.plan || "free");
       if (plan === null) return;
-      const accounts = prompt("حد الحسابات الخاص (اتركه فارغًا لاستخدام حد الباقة):", "");
+      const accounts = prompt(tr("حد الحسابات الخاص (اتركه فارغًا لاستخدام حد الباقة):"), "");
       if (accounts === null) return;
-      const invoices = prompt("حد الفواتير الخاص (اتركه فارغًا لاستخدام حد الباقة):", "");
+      const invoices = prompt(tr("حد الفواتير الخاص (اتركه فارغًا لاستخدام حد الباقة):"), "");
       if (invoices === null) return;
       const parseLimit = v => v.trim() === "" ? null : Number(v);
       if ([accounts,invoices].some(v => v.trim() !== "" && (!Number.isInteger(Number(v)) || Number(v) < 0))) {
@@ -445,18 +459,18 @@ el("usersRows").onclick = async event => {
       if (error) throw error;
     } else if (button.dataset.userAction === "toggle") {
       const disable = !button.dataset.disabled;
-      if (!confirm(disable ? "إيقاف هذا المستخدم ومنعه من دخول بند؟" : "تفعيل هذا المستخدم مرة أخرى؟")) return;
+      if (!confirm(tr(disable ? "إيقاف هذا المستخدم ومنعه من دخول بند؟" : "تفعيل هذا المستخدم مرة أخرى؟"))) return;
       const { error } = await sb.rpc("band_admin_set_user_disabled", {p_user_id:userId, p_disabled:disable});
       if (error) throw error;
     } else {
       const email = button.dataset.email;
-      const typed = prompt("سيُحذف المستخدم وكل بياناته نهائيًا. اكتب بريده للتأكيد:\n" + email);
+      const typed = prompt(tr("سيُحذف المستخدم وكل بياناته نهائيًا. اكتب بريده للتأكيد:") + "\n" + email);
       if (typed === null) return;
       if (typed.trim().toLowerCase() !== email.toLowerCase()) {
         el("usersMsg").textContent = "لم يُحذف المستخدم؛ البريد المكتوب لا يطابق بريده.";
         return;
       }
-      if (!confirm("تأكيد أخير: حذف " + email + " وكل بياناته نهائيًا؟")) return;
+      if (!confirm(tr("تأكيد أخير: حذف " + email + " وكل بياناته نهائيًا؟"))) return;
       const { error } = await sb.rpc("band_admin_delete_user", {p_user_id:userId, p_confirm_email:typed.trim()});
       if (error) throw error;
     }
@@ -526,7 +540,7 @@ el("announcementsList").onclick = async event => {
       if (error) throw error;
     }
     if (del) {
-      if (!confirm("حذف هذا الإشعار؟")) return;
+      if (!confirm(tr("حذف هذا الإشعار؟"))) return;
       const { error } = await sb.rpc("band_admin_delete_announcement", {p_id:del.dataset.announcementDelete});
       if (error) throw error;
     }
@@ -545,7 +559,7 @@ el("errorsList").onclick = async event => {
       if (error) throw error;
     }
     if (del) {
-      if (!confirm("حذف هذا الخطأ من السجل؟")) return;
+      if (!confirm(tr("حذف هذا الخطأ من السجل؟"))) return;
       const { error } = await sb.rpc("band_admin_delete_error", {p_id:del.dataset.errorDelete});
       if (error) throw error;
     }
@@ -606,17 +620,17 @@ el("sourcesList").onclick = async event => {
   const button = event.target.closest("[data-copy-source]");
   if (!button) return;
   try { await navigator.clipboard.writeText(button.dataset.copySource); button.textContent = "نُسخ ✅"; }
-  catch (e) { prompt("انسخ الرابط:", button.dataset.copySource); }
+  catch (e) { prompt(tr("انسخ الرابط:"), button.dataset.copySource); }
 };
 
 
 el("downloadWeeklyBtn").onclick = () => {
   const w = (adminSuite && adminSuite.weekly_report) || {};
-  const lines = ["تقرير بند الأسبوعي", `${w.from||""} — ${w.to||""}`,
-    `مستخدمون جدد: ${w.new_users||0}`,`نشطون: ${w.active_users||0}`,
-    `دعم مفتوح: ${w.support_open||0}`,`أخطاء مفتوحة: ${w.errors_open||0}`,
-    `تقييمات: ${w.feedback_count||0}`,`متوسط التقييم: ${w.average_rating??"—"}`,
-    `استخدام أدوات: ${w.tool_events||0}`,`فتح صفحات: ${w.page_events||0}`];
+  const lines = [tr("تقرير بند الأسبوعي"), `${w.from||""} — ${w.to||""}`,
+    tr(`مستخدمون جدد: ${w.new_users||0}`),tr(`نشطون: ${w.active_users||0}`),
+    tr(`دعم مفتوح: ${w.support_open||0}`),tr(`أخطاء مفتوحة: ${w.errors_open||0}`),
+    tr(`تقييمات: ${w.feedback_count||0}`),tr(`متوسط التقييم: ${w.average_rating??"—"}`),
+    tr(`استخدام أدوات: ${w.tool_events||0}`),tr(`فتح صفحات: ${w.page_events||0}`)];
   downloadBlob("band-weekly-report.txt", new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/plain;charset=utf-8"}));
 };
 el("supportList").onclick = async event => {
@@ -646,7 +660,7 @@ el("maintenanceForm").onsubmit = async event => {
   if (!error) await loadSuite();
 };
 el("saveSubscriptionsBtn").onclick = async () => {
-  if (el("subscriptionsEnabled").checked && !confirm("تفعيل حدود الاشتراكات قد يمنع إضافة حسابات/فواتير فوق حدود الباقات. هل تؤكد؟")) return;
+  if (el("subscriptionsEnabled").checked && !confirm(tr("تفعيل حدود الاشتراكات قد يمنع إضافة حسابات/فواتير فوق حدود الباقات. هل تؤكد؟"))) return;
   const { error } = await sb.rpc("band_admin_set_subscriptions_enabled",{p_enabled:el("subscriptionsEnabled").checked});
   el("maintenanceMsg").textContent = error ? "تعذر حفظ حالة الاشتراكات." : "حُفظت حالة الاشتراكات.";
 };
@@ -688,4 +702,16 @@ el("betaCodeForm").onsubmit = async event => {
   el("betaMsg").textContent = "حُفظ كود الرابط التجريبي.";
 };
 
+document.addEventListener("band-admin-langchange", () => {
+  if (lastStats) renderStats(lastStats);
+  if (adminUsers.length) renderUsers(adminUsers);
+  if (adminSuite) {
+    renderNewUsers(adminSuite.latest_users || [], false);
+    renderChart(adminSuite.daily || [], !!adminSuite.login_events_available);
+    renderAnnouncements(adminSuite.announcements || []);
+    renderErrors(adminSuite.errors || [], adminSuite.open_errors || 0);
+    renderAdminExtras(adminSuite);
+  }
+  if (window.BandAdminI18n) window.BandAdminI18n.apply(document.body);
+});
 boot();
