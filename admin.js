@@ -203,19 +203,35 @@ function renderChart(daily, loginEventsAvailable) {
     }).join("") + `</div>`;
 }
 
+function announcementState(a) {
+  const now = Date.now();
+  const starts = a.starts_at ? new Date(a.starts_at).getTime() : 0;
+  const ends = a.ends_at ? new Date(a.ends_at).getTime() : Infinity;
+  if (!a.is_active) return ["⏸ موقوف", "الإشعار ده موقوف ومش ظاهر للمستخدمين."];
+  if (starts > now) return ["🕒 مجدول", "الإشعار ده لسه ما ظهرش؛ هيظهر أعلى بند في وقت البدء."];
+  if (ends <= now) return ["⌛ منتهي", "الإشعار ده انتهى ومش ظاهر للمستخدمين؛ عدّل وقت الانتهاء أو اعمل إشعار جديد."];
+  return ["✅ ظاهر الآن", "الإشعار ده ظاهر الآن أعلى برنامج بند لكل المستخدمين، وكل مستخدم يقدر يقفله من عنده."];
+}
+function localDateTimeValue(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 function renderAnnouncements(items) {
-  el("announcementsList").innerHTML = items.length ? items.map(a => `
+  el("announcementsList").innerHTML = items.length ? items.map(a => { const state = announcementState(a); return `
     <div class="card" style="margin-top:10px">
-      <div class="row spread"><strong data-no-translate>${esc(a.title)}</strong><span>${a.is_active ? "✅ مفعّل" : "⏸ موقوف"}</span></div>
+      <div class="row spread"><strong data-no-translate>${esc(a.title)}</strong><span>${state[0]}</span></div>
       <p data-no-translate>${esc(a.body)}</p>
-      <p class="muted num">${statDate(a.created_at)}${a.ends_at ? " — ينتهي " + statDate(a.ends_at) : ""}</p>
-      ${cardHelp(a.is_active ? "الإشعار ده ظاهر للمستخدمين داخل بند في وقته." : "الإشعار ده موقوف ومش ظاهر للمستخدمين.")}
+      <p class="muted num">يبدأ ${statDate(a.starts_at)}${a.ends_at ? " — ينتهي " + statDate(a.ends_at) : " — بدون وقت انتهاء"}</p>
+      ${cardHelp(state[1])}
       <div class="row">
         <button type="button" data-announcement-edit="${esc(a.id)}">تعديل</button>
         <button type="button" data-announcement-toggle="${esc(a.id)}">${a.is_active ? "إيقاف" : "تفعيل"}</button>
         <button type="button" class="danger" data-announcement-delete="${esc(a.id)}">حذف</button>
       </div>
-    </div>`).join("") : '<p class="muted">لا توجد إشعارات بعد.</p>';
+    </div>`; }).join("") : '<p class="muted">لا توجد إشعارات بعد.</p>';
 }
 
 function renderErrors(items, openCount) {
@@ -534,6 +550,16 @@ el("announcementCancelBtn").onclick = resetAnnouncementForm;
 el("announcementForm").onsubmit = async event => {
   event.preventDefault();
   const ends = el("announcementEnds").value;
+  const starts = el("announcementStarts").value;
+  if (starts && ends && new Date(ends) <= new Date(starts)) {
+    el("announcementMsg").textContent = "وقت الانتهاء لازم يكون بعد وقت البدء، وإلا الإشعار مش هيظهر.";
+    return;
+  }
+  if (!starts && ends && new Date(ends) <= new Date()) {
+    el("announcementMsg").textContent = "وقت الانتهاء عدى خلاص، فالإشعار مش هيظهر. اختر وقتًا لاحقًا أو سيبه فاضي.";
+    return;
+  }
+  const wasActive = el("announcementActive").checked;
   try {
     const { error } = await sb.rpc("band_admin_save_announcement", {
       p_id: el("announcementId").value || null,
@@ -545,7 +571,7 @@ el("announcementForm").onsubmit = async event => {
     });
     if (error) throw error;
     resetAnnouncementForm();
-    el("announcementMsg").textContent = "حُفظ الإشعار.";
+    el("announcementMsg").textContent = wasActive && (!starts || new Date(starts) <= new Date()) ? "حُفظ الإشعار، وهيظهر أعلى بند للمستخدمين خلال ثوانٍ." : "حُفظ الإشعار، لكنه مش ظاهر الآن؛ راجع حالته تحت: مجدول أو موقوف.";
     await loadSuite();
   } catch (e) {
     el("announcementMsg").textContent = isMissingAdminFunction(e)
@@ -566,8 +592,8 @@ el("announcementsList").onclick = async event => {
       el("announcementTitle").value = a.title;
       el("announcementBody").value = a.body;
       el("announcementActive").checked = !!a.is_active;
-      el("announcementStarts").value = a.starts_at ? new Date(a.starts_at).toISOString().slice(0,16) : "";
-      el("announcementEnds").value = a.ends_at ? new Date(a.ends_at).toISOString().slice(0,16) : "";
+      el("announcementStarts").value = localDateTimeValue(a.starts_at);
+      el("announcementEnds").value = localDateTimeValue(a.ends_at);
       el("announcementTitle").focus();
       return;
     }

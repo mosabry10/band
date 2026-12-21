@@ -11,7 +11,7 @@ const adminI18nJs = fs.readFileSync(path.join(root, "admin-i18n.js"), "utf8");
 const stylesCss = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 const mainFiles = ["index.html", "app.js", "i18n.js"].map(name => fs.readFileSync(path.join(root, name), "utf8")).join("\n");
 assert.ok(!/get_band_admin_stats|لوحة إدارة البرنامج/.test(mainFiles), "main Band app has no admin dashboard");
-assert.ok(/get_my_band_access/.test(mainFiles), "main Band app checks access and announcements");
+assert.ok(/get_my_band_access/.test(mainFiles) && /data-announcement-close/.test(mainFiles), "main Band app checks access and announcements");
 assert.ok(adminHtml.includes('class="admin-page"') && adminHtml.includes('admin-users-table'), "admin readability classes");
 assert.ok(/\.admin-users-table\{min-width:1280px/.test(stylesCss), "users table keeps readable width and scrolls");
 assert.ok(/\.admin-page th\{white-space:nowrap/.test(stylesCss), "admin table headings do not break letter by letter");
@@ -215,6 +215,7 @@ async function login(dom, email) {
   a.$("usersFilter").value="active_today";
   a.$("usersFilter").dispatchEvent(new a.w.Event("change",{bubbles:true}));
   await waitFor(() => a.w.__usersArgs && a.w.__usersArgs.p_filter==="active_today", "users filter");
+  assert.ok(a.$("announcementsList").textContent.includes("ظاهر الآن"), "announcement visible-now state");
   a.$("announcementTitle").value="جديد";
   a.$("announcementBody").value="نص جديد";
   a.$("announcementForm").dispatchEvent(new a.w.Event("submit",{bubbles:true,cancelable:true}));

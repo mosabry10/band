@@ -54,8 +54,8 @@ window.supabase = { createClient() {
       },
     },
     from(table){ return builder(table); },
-    rpc(){ const q = { abortSignal(){return q;},
-      then(res,rej){ return Promise.resolve({data:0,error:null}).then(res,rej); } };
+    rpc(name){ const q = { abortSignal(){return q;},
+      then(res,rej){ const data=name==="get_my_band_access"?[{is_disabled:false,announcements:window.__announcements||[],governorate:"",maintenance:{enabled:false},beta:{},subscription:{}}]:0; return Promise.resolve({data,error:null}).then(res,rej); } };
       return q; },
   };
 }};`;
@@ -96,6 +96,14 @@ async function waitFor(fn, label, timeout = 5000) {
 
   // Simulated login opens home; back disabled; person card clearly openable.
   await login();
+  window.__announcements=[{id:"ann1",title:"إشعار تجريبي",body:"وصل للمستخدم",starts_at:new Date().toISOString(),ends_at:null}];
+  window.dispatchEvent(new window.Event("focus"));
+  await waitFor(() => text().includes("📣 إشعار من بند") && text().includes("وصل للمستخدم"), "announcement appears without relogin");
+  click(window.document.querySelector("[data-announcement-close]"));
+  assert.ok(!$("announcements").textContent.includes("وصل للمستخدم"), "announcement close hides it");
+  window.dispatchEvent(new window.Event("focus"));
+  await sleep(100);
+  assert.ok(!$("announcements").textContent.includes("وصل للمستخدم"), "closed announcement stays closed on refresh");
   assert.strictEqual($("backBtn"), null, "no back button on home");
   const card = window.document.querySelector("[data-person='p1']");
   assert.ok(card, "person card exists");
