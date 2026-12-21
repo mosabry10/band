@@ -444,5 +444,16 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(!css.includes(".kpi .v{overflow-wrap:anywhere}"));
   assert.ok(css.includes(".kpi .v{font-size:clamp(")&&css.includes("word-break:normal"));
   assert.ok((src.match(/data-no-translate/g)||[]).length>=30,"user data must be marked no-translate");
+  // Five-vulns checklist: no secret key in frontend, .env stays ignored.
+  const fs=require("fs"),path=require("path");
+  for(const f of ["app.js","accounting.js","admin.js","index.html","accounting.html","admin.html","experiment-config.js"]){
+    const body=fs.readFileSync(path.join(__dirname,"..",f),"utf8");
+    assert.ok(!/sb_secret_[A-Za-z0-9_-]{10,}/.test(body),f+" must not contain a secret key");
+    assert.ok(!/sk-(live|proj)-[A-Za-z0-9_-]{10,}/.test(body),f+" must not contain an API secret");
+    assert.ok(!body.includes("PRIVATE KEY-----"),f+" must not contain a private key");
+  }
+  const ignore=fs.readFileSync(path.join(__dirname,"..",".gitignore"),"utf8");
+  assert.ok(ignore.split(/\r?\n/).includes(".env"),".env must stay git-ignored");
+  console.log("FIVE_VULNS_STATIC_OK");
   console.log("DEFECT_LIST_REGRESSIONS_OK");
 }

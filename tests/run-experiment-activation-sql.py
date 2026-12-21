@@ -49,6 +49,7 @@ ACTIVATION_ORDER = [
     "sql/band-phases2-10.sql",
     "sql/band-self-service-subscriptions.sql",
     "sql/band-system-design-hardening.sql",
+    "sql/band-five-vulns-hardening.sql",
 ]
 
 SUPABASE_SIM = """
@@ -168,6 +169,18 @@ def main():
         assert all(design_checks), f"system design checks failed: {design_checks}"
         with conn.cursor() as cur:
             cur.execute((ROOT / "sql/band-system-design-hardening.sql").read_text())
+            cur.execute((ROOT / "sql/band-five-vulns-hardening.sql").read_text())
+            cur.execute(
+                "select exists(select 1 from information_schema.columns "
+                "where table_schema='public' and table_name='band_subscription_requests' "
+                "and column_name='price_minor_snapshot'),"
+                "pg_get_functiondef('public.band_journal_entry_org(uuid)'::regprocedure) like '%accounting.view%',"
+                "pg_get_functiondef('public.create_band_support_ticket(text,text)'::regprocedure) like '%BAND_RATE_LIMITED%',"
+                "pg_get_functiondef('public.request_my_band_subscription(text,text,text,text)'::regprocedure) like '%price_minor_snapshot%'"
+            )
+            vuln_checks=cur.fetchone()
+        assert all(vuln_checks), f"five-vulns checks failed: {vuln_checks}"
+        print("BAND_FIVE_VULNS_OK", vuln_checks)
         print("BAND_SYSTEM_DESIGN_RERUN_OK")
         print("BAND_SYSTEM_DESIGN_OK", design_checks)
         print("BAND_EXPERIMENT_ACTIVATION_OK", checks)
