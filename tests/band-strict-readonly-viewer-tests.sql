@@ -57,12 +57,16 @@ values (
   '[{"description":"OCR item","amountMinor":1000,"confirmed":true}]'::jsonb
 );
 
-insert into public.person_shares (person_id, owner_user_id, viewer_email)
-values (
-  'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1',
-  '11111111-1111-1111-1111-111111111111',
-  'viewer@example.invalid'
-);
+insert into public.person_shares (id, person_id, owner_user_id, viewer_email)
+values
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1',
+   '11111111-1111-1111-1111-111111111111',
+   'viewer@example.invalid'),
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2',
+   '11111111-1111-1111-1111-111111111111',
+   'viewer@example.invalid');
 
 create temporary table band_test_invite (id uuid, token text) on commit drop;
 insert into band_test_invite
@@ -80,9 +84,16 @@ declare
   v_token text;
   v_link_id uuid;
 begin
-  if public.claim_person_shares() <> 1 then
-    raise exception 'TEST FAILED: viewer claim did not activate one share';
+  if public.claim_person_shares() <> 0 then
+    raise exception 'TEST FAILED: bulk claim must be a no-op';
   end if;
+  select count(*) into v_n from public.shared_persons;
+  if v_n <> 0 then raise exception 'TEST FAILED: login bulk-claimed invites %', v_n; end if;
+  perform * from public.claim_person_share(
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', 'Shared account');
+  select count(*) into v_n from public.shared_persons
+  where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2';
+  if v_n <> 0 then raise exception 'TEST FAILED: first invite activated second account'; end if;
 
   -- 1-4: open/browse/view/search data source is SELECT-only and scoped.
   select count(*) into v_n from public.shared_persons;
@@ -314,9 +325,10 @@ select set_config('request.jwt.claims',
 do $$
 declare v_n integer;
 begin
-  if public.claim_person_shares() <> 1 then
-    raise exception 'TEST FAILED: other claim did not activate viewer-own share';
+  if public.claim_person_shares() <> 0 then
+    raise exception 'TEST FAILED: other bulk claim must be a no-op';
   end if;
+  perform * from public.claim_person_share(null, 'Viewer private account');
   select count(*) into v_n from public.shared_persons
   where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3';
   if v_n <> 1 then raise exception 'TEST FAILED: other cannot see viewer private account'; end if;
@@ -392,10 +404,32 @@ begin
   exception when others then
     if sqlerrm like 'TEST FAILED%' then raise; end if;
   end;
+  begin
+    perform * from public.claim_person_share(
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2', 'Unshared account');
+    raise exception 'TEST FAILED: anon executes claim_person_share';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
   raise notice 'TEST OK: anon denied';
 end;
 $$;
 reset role;
+
+-- Opening the second invite later adds only the second account.
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"22222222-2222-2222-2222-222222222222","email":"viewer@example.invalid","role":"authenticated"}', true);
+do $$
+declare v_n integer;
+begin
+  perform * from public.claim_person_share(
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2', 'Unshared account');
+  select count(*) into v_n from public.shared_persons;
+  if v_n <> 2 then raise exception 'TEST FAILED: both invites opened count %', v_n; end if;
+  raise notice 'TEST OK: second invite adds second account only';
+end;
+$$;
 
 -- 15: owner revoke cuts viewer access immediately.
 set local role authenticated;
@@ -410,13 +444,19 @@ select set_config('request.jwt.claims',
 do $$
 declare v_n integer;
 begin
-  select count(*) into v_n from public.shared_persons;
+  select count(*) into v_n from public.shared_persons
+  where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1';
   if v_n <> 0 then raise exception 'TEST FAILED: revoked viewer still sees account'; end if;
-  select count(*) into v_n from public.categories;
+  select count(*) into v_n from public.shared_persons
+  where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2';
+  if v_n <> 1 then raise exception 'TEST FAILED: revoking one invite removed the other'; end if;
+  select count(*) into v_n from public.categories
+  where person_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1';
   if v_n <> 0 then raise exception 'TEST FAILED: revoked viewer still sees categories'; end if;
-  select count(*) into v_n from public.transactions;
+  select count(*) into v_n from public.transactions
+  where person_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1';
   if v_n <> 0 then raise exception 'TEST FAILED: revoked viewer still sees transactions'; end if;
-  raise notice 'TEST OK: revoke cuts access immediately';
+  raise notice 'TEST OK: revoke cuts one access immediately, other remains';
 end;
 $$;
 

@@ -22,6 +22,7 @@
 - `sql/band-invite-links.sql` — روابط دعوة المتابعة.
 - `sql/band-invite-links-fix.sql` — إصلاح مسار `pgcrypto` في Supabase.
 - `sql/band-strict-readonly-viewer.sql` — فرض المتابعة للقراءة فقط والعزل الكامل.
+- `sql/band-scoped-invite-claim.sql` — تفعيل دعوة بريد واحدة محددة فقط وإيقاف التفعيل الجماعي عند الدخول؛ لم يُشغّل إنتاجيًا بعد.
 - `sql/band-admin-stats.sql` — إحصاءات مستخدمين مجمعة لصاحب البرنامج فقط، دون بريد أو بيانات مالية؛ لم يُشغّل إنتاجيًا بعد.
 - `sql/archive/band-viewer-permissions-fix.sql` — ملف مستبدل بملف strict-readonly؛ لا يُشغّل من جديد.
 

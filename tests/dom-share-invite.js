@@ -21,6 +21,7 @@ function makeStub(mode, opts = {}) {
   return `
 window.__copied = "";
 window.__claimCalls = 0;
+window.__scopedClaimCalls = [];
 window.__tokenClaimCalls = 0;
 window.__revokedLinks = [];
 window.__personsNeqCalls = 0;
@@ -64,7 +65,7 @@ window.supabase = { createClient() {
       maybeSingle(){return Promise.resolve({data:(window.__rows[table]||[])[0]||null,error:null});},
       single(){
         if (inserted) {
-          const row = {id:"s1",status:"pending",created_at:"2026-12-20",...inserted};
+          const row = {id:"11111111-1111-4111-8111-111111111111",status:"pending",created_at:"2026-12-20",...inserted};
           window.__rows[table].push(row);
           return Promise.resolve({data:row,error:null});
         }
@@ -117,7 +118,31 @@ window.supabase = { createClient() {
       window.__rpcCalls.push({name,args});
       const q = {abortSignal(){return q;}, then(res,rej){
         let result = {data:1,error:null};
-        if (name === "claim_person_shares") window.__claimCalls++;
+        if (name === "claim_person_shares") {
+          window.__claimCalls++;
+          // Simulate the old unsafe RPC: it would activate every invite.
+          for (const person of [
+            {id:"p1",owner_user_id:"owner1",name:"الحج علي",is_archived:false,created_at:"2026-12-20"},
+            {id:"p2",owner_user_id:"owner1",name:"الحج رمضان",is_archived:false,created_at:"2026-12-20"}
+          ]) if (!window.__rows.shared_persons.some(x=>x.id===person.id)) window.__rows.shared_persons.push(person);
+        }
+        if (name === "claim_person_share") {
+          window.__scopedClaimCalls.push(args);
+          const byShare = {
+            "11111111-1111-4111-8111-111111111111": {id:"p1",name:"شخص تجريبي"},
+            "22222222-2222-4222-8222-222222222222": {id:"p1",name:"الحج علي"},
+            "33333333-3333-4333-8333-333333333333": {id:"p2",name:"الحج رمضان"}
+          };
+          const byName = {"شخص تجريبي":byShare["11111111-1111-4111-8111-111111111111"],"الحج علي":byShare["22222222-2222-4222-8222-222222222222"],"الحج رمضان":byShare["33333333-3333-4333-8333-333333333333"]};
+          const target = byShare[args && args.p_share_id] || byName[args && args.p_account_name];
+          if (!target) result = {data:null,error:{message:"INVITE_NOT_FOUND"}};
+          else {
+            if (!window.__rows.shared_persons.some(x=>x.id===target.id)) {
+              window.__rows.shared_persons.push({id:target.id,owner_user_id:"owner1",name:target.name,is_archived:false,created_at:"2026-12-20"});
+            }
+            result = {data:[{person_id:target.id,account_name:target.name}],error:null};
+          }
+        }
         if (name === "create_person_invite_link") {
           const row = {id:"link1",person_id:args.p_person_id,owner_user_id:"owner1",expires_at:"2026-12-27T12:00:00",max_uses:1,used_count:0,revoked_at:null,last_used_at:null,created_at:"2026-12-20"};
           window.__rows.person_invite_links.push(row);
@@ -215,6 +240,7 @@ function openApp(url, mode, opts) {
   assert.strictEqual(parsed.searchParams.get("invite"), "1");
   assert.strictEqual(parsed.searchParams.get("email"), "viewer@example.com");
   assert.strictEqual(parsed.searchParams.get("account"), "شخص تجريبي");
+  assert.strictEqual(parsed.searchParams.get("share"), "11111111-1111-4111-8111-111111111111", "email invite link identifies only its own share");
   assert.ok(!link.includes("owner@example.com"), "owner email absent from invite link");
   assert.ok(!/amount|balance|token|2500/i.test(link), "no financial data or token in invite link");
   const message = od.querySelector("[data-invite-message]").value;
@@ -239,7 +265,8 @@ function openApp(url, mode, opts) {
   v$("authPassword").value = "12345678";
   v$("authForm").dispatchEvent(new vw.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => vd.body.textContent.includes("دفتر الحركات") && vd.body.textContent.includes("متابعة فقط"), "viewer lands on shared person");
-  assert.ok(vw.__claimCalls > 0, "claim_person_shares called");
+  assert.strictEqual(vw.__claimCalls, 0, "login never claims every pending invite");
+  assert.ok(vw.__scopedClaimCalls.length > 0 && vw.__scopedClaimCalls.every(x=>x.p_share_id==="11111111-1111-4111-8111-111111111111"), "only opened email invite is claimed");
   assert.ok(vd.body.textContent.includes("شخص تجريبي"), "shared account visible");
   assert.ok(!vd.body.textContent.includes("حساباتي"), "viewer does not land on owner home");
   assert.strictEqual(v$("addExpense"), null, "viewer cannot add expense");
@@ -317,6 +344,7 @@ function openApp(url, mode, opts) {
   t$("authForm").dispatchEvent(new tw.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => td.body.textContent.includes("دفتر الحركات") && td.body.textContent.includes("متابعة فقط"), "token viewer lands on shared person");
   assert.ok(tw.__tokenClaimCalls > 0, "claim_person_invite_link called");
+  assert.strictEqual(tw.__claimCalls, 0, "token invite does not claim other email invites");
   assert.strictEqual(t$("addExpense"), null, "token viewer cannot add expense");
   assert.strictEqual(t$("shareForm"), null, "token viewer cannot share further");
   assert.ok(!td.body.textContent.includes("permission denied for table persons"), "token viewer permission denial handled via shared_persons");
@@ -359,6 +387,7 @@ function openApp(url, mode, opts) {
   e$("authForm").dispatchEvent(new ew.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => ew.__signUpOptions && ew.__signUpOptions.data, "email invite stored in signup metadata");
   assert.strictEqual(ew.__signUpOptions.data.band_pending_invite_email, "viewer@example.com");
+  assert.strictEqual(ew.__signUpOptions.data.band_pending_invite_share_id, "11111111-1111-4111-8111-111111111111", "scoped share id bridged via metadata");
   const bridgedEmailData = ew.__signUpOptions.data;
   emailGmailDom.window.close();
   const emailConfirmDom = openApp("https://mosabry10.github.io/band/", "viewer", {metadata:bridgedEmailData});
@@ -407,6 +436,39 @@ function openApp(url, mode, opts) {
   u$("authForm").dispatchEvent(new uw.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => ud.body.textContent.includes("دفتر الحركات") && ud.body.textContent.includes("متابعة فقط"), "used token with existing access lands on shared account");
   usedDom.window.close();
+
+  // Two invites for the same viewer: opening Ali's invite must not
+  // activate Ramadan's; opening Ramadan's later adds only Ramadan.
+  const aliLink = "https://mosabry10.github.io/band/?invite=1&email=viewer%40example.com&account=" + encodeURIComponent("الحج علي") + "&share=22222222-2222-4222-8222-222222222222";
+  const aliDom = openApp(aliLink, "viewer");
+  const aw = aliDom.window, ad = aw.document, a$ = id => ad.getElementById(id);
+  aw.__rows.shared_persons = [];
+  await waitFor(() => !a$("authView").classList.contains("hidden"), "Ali invite auth");
+  a$("authPassword").value = "12345678";
+  a$("authForm").dispatchEvent(new aw.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => ad.body.textContent.includes("الحج علي") && ad.body.textContent.includes("متابعة فقط"), "Ali invite lands on Ali only");
+  assert.strictEqual(aw.__claimCalls, 0, "Ali login does not bulk-claim Ramadan");
+  ad.querySelector("[data-nav='home']").click();
+  await waitFor(() => ad.body.textContent.includes("حسابات أتابعها"), "Ali followed section");
+  assert.ok(ad.body.textContent.includes("الحج علي"), "Ali visible after first invite");
+  assert.ok(!ad.body.textContent.includes("الحج رمضان"), "Ramadan hidden until his invite is opened");
+  aliDom.window.close();
+
+  const ramadanLink = "https://mosabry10.github.io/band/?invite=1&email=viewer%40example.com&account=" + encodeURIComponent("الحج رمضان") + "&share=33333333-3333-4333-8333-333333333333";
+  const ramadanDom = openApp(ramadanLink, "viewer");
+  const rw = ramadanDom.window, rd = rw.document, r$ = id => rd.getElementById(id);
+  rw.__rows.shared_persons = [{id:"p1",owner_user_id:"owner1",name:"الحج علي",is_archived:false,created_at:"2026-12-20"}];
+  await waitFor(() => !r$("authView").classList.contains("hidden"), "Ramadan invite auth");
+  rd.querySelector("[data-auth-tab='login']").click();
+  r$("authEmail").value = "viewer@example.com";
+  r$("authPassword").value = "12345678";
+  r$("authForm").dispatchEvent(new rw.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => rd.body.textContent.includes("الحج رمضان") && rd.body.textContent.includes("متابعة فقط"), "Ramadan invite lands on Ramadan");
+  assert.strictEqual(rw.__claimCalls, 0, "Ramadan login does not bulk-claim");
+  rd.querySelector("[data-nav='home']").click();
+  await waitFor(() => rd.body.textContent.includes("حسابات أتابعها"), "both followed section");
+  assert.ok(rd.body.textContent.includes("الحج علي") && rd.body.textContent.includes("الحج رمضان"), "both visible after both invites opened");
+  ramadanDom.window.close();
 
   console.log("DOM_SHARE_INVITE_OK");
 })().catch(e => { console.error(e); process.exit(1); });

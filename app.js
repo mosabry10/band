@@ -486,12 +486,14 @@ function txMatchesSearch(tx,query){
 }
 function normalizeInviteEmail(email){return String(email||"").trim().toLowerCase();}
 function isValidInviteEmail(email){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeInviteEmail(email));}
-function inviteLinkFor(baseUrl,email,accountName){
+function isUuid(v){return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v||""));}
+function inviteLinkFor(baseUrl,email,accountName,shareId){
   const url=new URL(baseUrl);
   url.search="";url.hash="";
   url.searchParams.set("invite","1");
   url.searchParams.set("email",normalizeInviteEmail(email));
   if(accountName)url.searchParams.set("account",String(accountName).slice(0,80));
+  if(isUuid(shareId))url.searchParams.set("share",shareId);
   return url.toString();
 }
 function parseInviteParams(search){
@@ -503,7 +505,8 @@ function parseInviteParams(search){
   if(q.get("invite")!=="1")return null;
   const email=normalizeInviteEmail(q.get("email"));
   if(!isValidInviteEmail(email))return null;
-  return{type:"email",email,account:String(q.get("account")||"").slice(0,80)};
+  const shareId=q.get("share")||"";
+  return{type:"email",email,account:String(q.get("account")||"").slice(0,80),shareId:isUuid(shareId)?shareId:""};
 }
 function inviteRpcErrorText(error){
   const message=String(error&&error.message||error||"");
@@ -589,14 +592,14 @@ function pendingInviteSignupData(){
   const invite=state.pendingInvite;
   if(!invite)return undefined;
   if(invite.type==="link")return{band_pending_invite_token:invite.token};
-  return{band_pending_invite_email:invite.email,band_pending_invite_account:invite.account||""};
+  return{band_pending_invite_email:invite.email,band_pending_invite_account:invite.account||"",band_pending_invite_share_id:isUuid(invite.shareId)?invite.shareId:""};
 }
 function inviteFromUserMetadata(user){
   const meta=user&&user.user_metadata||{};
   const token=String(meta.band_pending_invite_token||"");
   if(/^[A-Za-z0-9_-]{43}$/.test(token))return{type:"link",token,fromMetadata:true};
   const email=normalizeInviteEmail(meta.band_pending_invite_email);
-  if(isValidInviteEmail(email))return{type:"email",email,account:String(meta.band_pending_invite_account||"").slice(0,80),fromMetadata:true};
+  if(isValidInviteEmail(email))return{type:"email",email,account:String(meta.band_pending_invite_account||"").slice(0,80),shareId:isUuid(meta.band_pending_invite_share_id)?meta.band_pending_invite_share_id:"",fromMetadata:true};
   return null;
 }
 function inviteFromStorage(){
@@ -605,7 +608,7 @@ function inviteFromStorage(){
     if(/^[A-Za-z0-9_-]{43}$/.test(token))return{type:"link",token};
     const raw=localStorage.getItem("band-pending-invite-email");
     if(raw){const x=JSON.parse(raw);const email=normalizeInviteEmail(x&&x.email);
-      if(isValidInviteEmail(email))return{type:"email",email,account:String(x.account||"").slice(0,80)};}
+      if(isValidInviteEmail(email))return{type:"email",email,account:String(x.account||"").slice(0,80),shareId:isUuid(x.shareId)?x.shareId:""};}
   }catch(e){}
   return null;
 }
@@ -616,9 +619,9 @@ function clearPendingInviteMetadata(user){
   const meta=user&&user.user_metadata||{};
   if(!meta.band_pending_invite_token&&!meta.band_pending_invite_email)return;
   state.clearingInviteMetadata=true;
-  Promise.resolve(sb.auth.updateUser({data:{band_pending_invite_token:null,band_pending_invite_email:null,band_pending_invite_account:null}}))
+  Promise.resolve(sb.auth.updateUser({data:{band_pending_invite_token:null,band_pending_invite_email:null,band_pending_invite_account:null,band_pending_invite_share_id:null}}))
     .catch(()=>{}).finally(()=>{state.clearingInviteMetadata=false;});
-  if(user.user_metadata){delete user.user_metadata.band_pending_invite_token;delete user.user_metadata.band_pending_invite_email;delete user.user_metadata.band_pending_invite_account;}
+  if(user.user_metadata){delete user.user_metadata.band_pending_invite_token;delete user.user_metadata.band_pending_invite_email;delete user.user_metadata.band_pending_invite_account;delete user.user_metadata.band_pending_invite_share_id;}
 }
 function applyInviteLanding(){
   const invite=state.pendingInvite;if(!invite)return;
@@ -630,7 +633,7 @@ function applyInviteLanding(){
     banner.innerHTML=`👁 دعوة لمتابعة حساب<br>سجّل ببريدك الإلكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب. بعد تأكيد البريد ستتمكن من متابعة الحساب المشترك فقط.`;
     return;
   }
-  try{localStorage.setItem("band-pending-invite-email",JSON.stringify({email:invite.email,account:invite.account||""}));}catch(e){}
+  try{localStorage.setItem("band-pending-invite-email",JSON.stringify({email:invite.email,account:invite.account||"",shareId:isUuid(invite.shareId)?invite.shareId:""}));}catch(e){}
   $("authEmail").value=invite.email;
   setAuthTab("signup");
   let banner=$("inviteBanner");
@@ -799,14 +802,12 @@ async function rpcWithTimeout(name,args,timeout=8000){
 async function fetchCoreDataOnce(user){
   const userId=user&&user.id;
   if(!userId)throw new Error("الجلسة غير متاحة لتحميل البيانات؛ سجّل دخولك وحاول مرة أخرى.");
-  try{
-    const claim=await rpcWithTimeout("claim_person_shares");
-    state.shareReady=!claim.error;
-  }catch(e){state.shareReady=false;}
+  // Privacy: never claim every pending email invite on login. Only the
+  // invite explicitly opened (token link or scoped email invite) is claimed.
   if(!state.pendingInvite)state.pendingInvite=inviteFromUserMetadata(user)||inviteFromStorage();
   state.claimedInvitePersonId=null;
   let pendingToken=state.pendingInvite&&state.pendingInvite.type==="link"?state.pendingInvite.token:"";
-  if(!pendingToken){const stored=inviteFromStorage();pendingToken=stored&&stored.type==="link"?stored.token:"";}
+  if(!pendingToken&&!state.pendingInvite){const stored=inviteFromStorage();pendingToken=stored&&stored.type==="link"?stored.token:"";}
   if(/^[A-Za-z0-9_-]{43}$/.test(pendingToken)){
     try{
       const claimed=await rpcWithTimeout("claim_person_invite_link",{p_token:pendingToken});
@@ -832,12 +833,37 @@ async function fetchCoreDataOnce(user){
         clearPendingInviteStorage();clearPendingInviteMetadata(user);
       }
     }
+  }else if(state.pendingInvite&&state.pendingInvite.type==="email"&&normalizeInviteEmail(user.email)===state.pendingInvite.email&&(isUuid(state.pendingInvite.shareId)||state.pendingInvite.account)){
+    try{
+      const claimed=await rpcWithTimeout("claim_person_share",{
+        p_share_id:isUuid(state.pendingInvite.shareId)?state.pendingInvite.shareId:null,
+        p_account_name:state.pendingInvite.account||null
+      });
+      if(claimed.error)throw claimed.error;
+      const row=Array.isArray(claimed.data)?claimed.data[0]:claimed.data;
+      state.claimedInvitePersonId=row&&row.person_id||null;
+      state.inviteClaimError="";
+      clearPendingInviteStorage();clearPendingInviteMetadata(user);
+    }catch(e){
+      const message=String(e&&e.message||e);
+      if(String(e&&e.code||"")==="PGRST202"||/schema cache|could not find the function/i.test(message)){
+        state.inviteClaimError="تفعيل دعوة البريد يحتاج تحديث قاعدة البيانات؛ اطلب من صاحب الحساب رابط دعوة جديدًا أو تحديث البرنامج.";
+      }else if(/EMAIL_NOT_CONFIRMED|email.*confirm/i.test(message)){
+        state.inviteClaimError="أكّد بريدك الإلكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.";
+      }else if(/INVITE_AMBIGUOUS/.test(message)){
+        state.inviteClaimError="رابط الدعوة القديم لا يحدد الحساب بدقة؛ اطلب رابط دعوة جديدًا لهذا الحساب.";
+        clearPendingInviteStorage();clearPendingInviteMetadata(user);
+      }else{
+        state.inviteClaimError="دعوة هذا الحساب غير متاحة؛ اطلب رابط دعوة جديدًا.";
+        clearPendingInviteStorage();clearPendingInviteMetadata(user);
+      }
+    }
   }
   const[p,c,t,sh,links]=await Promise.all([
     fetchPersons(userId),
     fetchAllPaged(()=>sb.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at")),
     fetchAllPaged(()=>sb.from("transactions").select("id,owner_user_id,person_id,category_id,draft_id,tx_type,amount_minor,description,notes,occurred_at,seq,source").order("occurred_at").order("seq")),
-    state.shareReady?fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at")):Promise.resolve({data:[],error:null}),
+    fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at")),
     fetchAllPaged(()=>sb.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at"))]);
   if(links.error)state.inviteLinkReady=false;else state.inviteLinkReady=true;
   return{p,c,t,sh,links};
@@ -921,14 +947,14 @@ function handleInviteAfterLoad(){
     if(state.view.name==="home")render();
     return;
   }
-  const target=shared.find(p=>invite.account&&p.name===invite.account)||(shared.length===1?shared[0]:null);
+  const target=shared.find(p=>p.id===state.claimedInvitePersonId)||shared.find(p=>invite.account&&p.name===invite.account)||(!state.inviteClaimError&&shared.length===1?shared[0]:null);
   if(target){finishInvite(target);return;}
-  if(shared.length){
+  if(shared.length&&!state.inviteClaimError){
     state.pendingInvite=null;state.inviteHandled=true;clearPendingInviteStorage();clearPendingInviteMetadata(state.user);
     inviteNoticeOnce("تم تفعيل الدعوة؛ اختر الحساب من «حسابات أتابعها» في الرئيسية.");
     if(state.view.name!=="home")navigate({name:"home"});else render();
   }else{
-    inviteNoticeOnce("لم تظهر الدعوة بعد؛ تأكد من تأكيد بريدك الشخصي واضغط «تحديث» في الرئيسية.");
+    inviteNoticeOnce(state.inviteClaimError||"لم تظهر الدعوة بعد؛ تأكد من تأكيد بريدك الشخصي واضغط «تحديث» في الرئيسية.");
     if(state.view.name==="home")render();
   }
 }
@@ -1236,16 +1262,16 @@ function bindLedger(){
     const{error}=await sb.from("transactions").delete().eq("id",b.dataset.delTx);
     if(error){toast(error.message);return;}toast("حُذفت");await loadAllKeepView();});
 }
-function inviteReadyHtml(p,email){
-  const link=inviteLinkFor(location.href,email,p.name);
+function inviteReadyHtml(p,email,shareId){
+  const link=inviteLinkFor(location.href,email,p.name,shareId);
   const message=inviteMessage(p.name,email,link);
   return `<div class="invite-ready" data-invite-ready="${esc(email)}">
     <p><b>الدعوة جاهزة للإرسال</b><br><span class="muted small">سيسجل المتابع ببريده الشخصي <span dir="ltr" data-no-translate>${esc(email)}</span>، وليس ببريدك أنت.</span></p>
     <label>رابط الدعوة<input readonly dir="ltr" value="${esc(link)}" data-invite-link></label>
     <label>نص جاهز للإرسال<textarea readonly rows="5" data-invite-message data-no-translate>${esc(message)}</textarea></label>
     <div class="row">
-      <button type="button" class="primary" data-copy-invite="${esc(email)}">نسخ رابط الدعوة</button>
-      <button type="button" data-copy-invite-message="${esc(email)}">نسخ النص</button>
+      <button type="button" class="primary" data-copy-invite="${esc(email)}" data-share-id="${esc(shareId||"")}">نسخ رابط الدعوة</button>
+      <button type="button" data-copy-invite-message="${esc(email)}" data-share-id="${esc(shareId||"")}">نسخ النص</button>
       <a class="button-link accent" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(message)}">إرسال عبر واتساب</a>
     </div>
   </div>`;
@@ -1282,8 +1308,8 @@ function accountViewersHtml(p,list,links){
       </div>
       <p class="muted small">${isActive?"لديه وصول للمتابعة فقط":"في انتظار تسجيله ببريده الشخصي"}</p>
       <div class="row">
-        ${isActive?"":`<button type="button" data-copy-invite="${esc(sh.viewer_email)}">نسخ رابط الدعوة</button>
-        <a class="button-link" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(inviteMessage(p.name,sh.viewer_email,inviteLinkFor(location.href,sh.viewer_email,p.name)))}">إرسال عبر واتساب</a>`}
+        ${isActive?"":`<button type="button" data-copy-invite="${esc(sh.viewer_email)}" data-share-id="${esc(sh.id)}">نسخ رابط الدعوة</button>
+        <a class="button-link" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(inviteMessage(p.name,sh.viewer_email,inviteLinkFor(location.href,sh.viewer_email,p.name,sh.id)))}">إرسال عبر واتساب</a>`}
         <button class="danger" data-revoke-share="${sh.id}">${isActive?"إلغاء الوصول":"إلغاء الدعوة"}</button>
       </div></div>`;
   const linkRow=link=>{
@@ -1310,7 +1336,7 @@ function shareSectionHtml(p){
     <p class="muted small">ميزة المشاركة غير مفعّلة بعد في قاعدة البيانات. شغّل ملف <b>band-share-viewer.sql</b> في Supabase SQL Editor مرة واحدة، ثم حدّث الصفحة.</p></div>`;
   const list=state.shares.filter(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id);
   const links=state.inviteLinks.filter(link=>link.person_id===p.id&&link.owner_user_id===state.user.id);
-  const ready=state.lastInvite&&state.lastInvite.personId===p.id?state.lastInvite.email:"";
+  const ready=state.lastInvite&&state.lastInvite.personId===p.id?state.lastInvite:null;
   return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
     ${accountViewersHtml(p,list,links)}
     <h4>إنشاء رابط دعوة</h4>
@@ -1324,7 +1350,7 @@ function shareSectionHtml(p){
       <button class="primary" type="submit">دعوة للمتابعة</button>
     </form>
     <p class="msg" id="shareMsg"></p>
-    <div id="inviteReady">${ready?inviteReadyHtml(p,ready):""}</div>
+    <div id="inviteReady">${ready?inviteReadyHtml(p,ready.email,ready.shareId):""}</div>
   </div>`;
 }
 async function copyText(text,okMessage){
@@ -1371,11 +1397,11 @@ function bindShareSection(p){
   const form=$("shareForm");if(!form)return;
   document.querySelectorAll("[data-copy-invite]").forEach(b=>b.onclick=()=>{
     const email=b.dataset.copyInvite;
-    copyText(inviteLinkFor(location.href,email,p.name),"تم نسخ رابط الدعوة؛ أرسله إلى المتابع");
+    copyText(inviteLinkFor(location.href,email,p.name,b.dataset.shareId),"تم نسخ رابط الدعوة؛ أرسله إلى المتابع");
   });
   document.querySelectorAll("[data-copy-invite-message]").forEach(b=>b.onclick=()=>{
     const email=b.dataset.copyInviteMessage;
-    copyText(inviteMessage(p.name,email,inviteLinkFor(location.href,email,p.name)),"تم نسخ نص الدعوة");
+    copyText(inviteMessage(p.name,email,inviteLinkFor(location.href,email,p.name,b.dataset.shareId)),"تم نسخ نص الدعوة");
   });
   form.onsubmit=async e=>{e.preventDefault();
     const email=normalizeInviteEmail($("shareEmail").value),msg=$("shareMsg");msg.className="msg";
@@ -1384,10 +1410,12 @@ function bindShareSection(p){
     msg.textContent="جارٍ إرسال الدعوة…";
     const{data,error}=await sb.from("person_shares")
       .insert({person_id:p.id,owner_user_id:state.user.id,viewer_email:email})
-      .select("status").single();
+      .select("id,status").single();
     if(error&&!/duplicate|unique/i.test(error.message)){
       msg.textContent=/SELF_SHARE/.test(error.message)?"هذا بريدك أنت؛ اكتب بريد المتابع الشخصي.":"لم تتم الدعوة: "+error.message;return;}
-    state.lastInvite={personId:p.id,email};
+    let shareId=data&&data.id||"";
+    if(!shareId){const existing=state.shares.find(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id&&normalizeInviteEmail(sh.viewer_email)===email);shareId=existing&&existing.id||"";}
+    state.lastInvite={personId:p.id,email,shareId};
     toast(error?"هذا البريد مدعو بالفعل، ورابط الدعوة جاهز في الأسفل":"تمت الدعوة؛ انسخ الرابط أو أرسله عبر واتساب");
     await loadAllKeepView();};
   document.querySelectorAll("[data-revoke-share]").forEach(b=>b.onclick=async()=>{
