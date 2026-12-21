@@ -7,7 +7,8 @@ const core=window.BandAccountingCore;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
-const state={user:null,lang:localStorage.getItem("band-lang")==="en"?"en":"ar",tab:"dashboard",orgId:localStorage.getItem("band-accounting-org")||"",orgs:[],members:[],permissions:new Set(),role:"",data:{},report:null,budgets:[],advances:[]};
+const storage={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
+const state={user:null,lang:storage.get("band-lang")==="en"?"en":"ar",tab:"dashboard",orgId:storage.get("band-accounting-org")||"",orgs:[],members:[],permissions:new Set(),role:"",data:{},report:null,budgets:[],advances:[]};
 const T={
  ar:{workspace:"مساحة العمل",dashboard:"لوحة المعلومات",members:"الأعضاء والصلاحيات",chart:"شجرة الحسابات",journals:"القيود اليومية",reports:"التقارير ودفتر الأستاذ",currencies:"العملات وأسعار الصرف",treasury:"الخزينة والبنوك",budgets:"الموازنات",reconciliations:"التسويات",documents:"مركز المستندات",audit:"سجل التدقيق",advances:"ملخص العُهد",save:"حفظ",add:"إضافة",search:"بحث",export:"تصدير CSV",print:"طباعة / PDF",incomplete:"الإعداد المحاسبي غير مكتمل بعد؛ لا تعتبر هذه النتائج قوائم نهائية.",readOnly:"صلاحيتك للقراءة فقط في هذا القسم."},
  en:{workspace:"Workspace",dashboard:"Dashboard",members:"Members & roles",chart:"Chart of accounts",journals:"Journal entries",reports:"Reports & ledger",currencies:"Currencies & rates",treasury:"Treasury & banks",budgets:"Budgets",reconciliations:"Reconciliations",documents:"Document center",audit:"Audit log",advances:"Advances summary",save:"Save",add:"Add",search:"Search",export:"Export CSV",print:"Print / PDF",incomplete:"Accounting setup is incomplete; do not treat these as final statements.",readOnly:"Your role is read-only in this section."}
@@ -23,6 +24,7 @@ function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>$
 function downloadCsv(name,rows){const csv=rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 function printHtml(title,body){$("printArea").innerHTML=`<div class="print-brand"><img src="assets/logo.png" alt=""><div><div class="print-brand-name">بند <span>Band</span></div><h1>${esc(title)}</h1><p>نسخة تجربة وتعديلات — ${esc((state.orgs.find(o=>o.id===state.orgId)||{}).name||"")} — ${new Date().toLocaleString(state.lang==="en"?"en-GB":"ar-EG")}</p></div></div>${body}<div class="print-footer">بند Band</div>`;window.print();}
 async function must(promise){const{data,error}=await promise;if(error)throw error;return data;}
+function withTimeout(promise,ms,message){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message)),ms);})]).finally(()=>clearTimeout(timer));}
 const referenceCache=new Map();let loadAllInFlight=null,loadAllOrg="";
 function invalidateReferenceCache(){referenceCache.clear();}
 document.addEventListener("submit",invalidateReferenceCache,true);
@@ -63,7 +65,17 @@ async function loadAllFresh(){
 async function boot(){
   document.documentElement.lang=state.lang;document.documentElement.dir=state.lang==="en"?"ltr":"rtl";
   $("langBtn").textContent=state.lang==="en"?"عربي":"English";
-  const{data:{session}}=await sb.auth.getSession();
+  $("loading").classList.remove("hidden");$("setupView").classList.add("hidden");
+  let session;
+  try{
+    const result=await withTimeout(sb.auth.getSession(),10000,"انتهت مهلة التحقق من الجلسة؛ تحقق من الاتصال وحاول مرة أخرى.");
+    if(result.error)throw result.error;
+    session=result.data&&result.data.session;
+  }catch(err){
+    $("loading").classList.add("hidden");$("setupView").classList.remove("hidden");
+    $("setupView").innerHTML=`<h2>تعذر التحقق من تسجيل الدخول</h2><p>تحقق من الاتصال ثم حاول مرة أخرى.</p><p class="msg" data-no-translate>${esc(err.message||err)}</p><div class="row"><button id="retryBootBtn" type="button">حاول مرة أخرى</button><a class="button-link" href="index.html">فتح بند</a></div>`;
+    $("retryBootBtn").onclick=boot;return;
+  }
   if(!session){$("loading").classList.add("hidden");$("setupView").classList.remove("hidden");
     $("setupView").innerHTML=`<h2>سجّل دخولك أولًا</h2><p>افتح بند وسجّل دخولك، ثم ارجع لصفحة المحاسبة في نسخة التجربة والتعديلات.</p><a class="button-link" href="index.html">فتح بند</a>`;return;}
   state.user=session.user;
@@ -74,7 +86,7 @@ async function boot(){
     const ids=[...new Set(memberships.map(m=>m.organization_id))];
     state.orgs=await must(sb.from("organizations").select("*").in("id",ids).order("created_at"));
     if(!state.orgs.some(o=>o.id===state.orgId))state.orgId=personal;
-    localStorage.setItem("band-accounting-org",state.orgId);
+    storage.set("band-accounting-org",state.orgId);
     await loadAll();
     $("loading").classList.add("hidden");$("workspaceBar").classList.remove("hidden");$("content").classList.remove("hidden");
     renderShell();render();
@@ -332,9 +344,9 @@ function renderAdvances(){
   ${table(["الشخص","المستلم","المصروفات","المتبقي","الحركات"],(state.advances||[]).map(a=>`<tr><td data-no-translate>${esc(a.person_name)}</td><td class="num">${money(a.received_minor)}</td><td class="num">${money(a.expenses_minor)}</td><td class="num">${money(a.balance_minor)}</td><td>${a.tx_count}</td></tr>`))}
   </section></div>`;
 }
-$("langBtn").onclick=()=>{state.lang=state.lang==="en"?"ar":"en";localStorage.setItem("band-lang",state.lang);boot();};
-$("themeBtn").onclick=()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=next;localStorage.setItem("band-theme",next);};
-$("workspaceSelect").onchange=async e=>{invalidateReferenceCache();state.orgId=e.target.value;localStorage.setItem("band-accounting-org",state.orgId);await loadAll();renderShell();render();};
+$("langBtn").onclick=()=>{state.lang=state.lang==="en"?"ar":"en";storage.set("band-lang",state.lang);boot();};
+$("themeBtn").onclick=()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=next;storage.set("band-theme",next);};
+$("workspaceSelect").onchange=async e=>{invalidateReferenceCache();state.orgId=e.target.value;storage.set("band-accounting-org",state.orgId);await loadAll();renderShell();render();};
 $("refreshBtn").onclick=async()=>{await loadAll();renderShell();render();toast("تم التحديث");};
 $("newWorkspaceBtn").onclick=async()=>{const name=prompt(state.lang==="en"?"Workspace name":"اسم مساحة العمل");if(!name)return;
   try{state.orgId=await must(sb.rpc("create_band_workspace",{p_name:name,p_base_currency:"EGP"}));await boot();}catch(err){toast(err.message);}};

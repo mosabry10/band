@@ -1,1 +1,9 @@
-try{var l=localStorage.getItem("band-lang");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}var t=localStorage.getItem("band-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;else if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.dataset.theme="dark";}catch(e){}
+(function(){
+  try{
+    var lang=localStorage.getItem("band-lang");
+    if(lang==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}
+    var theme=localStorage.getItem("band-theme");
+    if(theme==="dark"||theme==="light")document.documentElement.dataset.theme=theme;
+    else if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.dataset.theme="dark";
+  }catch(e){}
+})();
