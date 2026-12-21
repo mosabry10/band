@@ -1,0 +1,63 @@
+# بند Band — تفعيل نسخة تجربة وتعديلات على مشروع «التجربه»
+
+> **نسخة تجربة وتعديلات فقط.** كل ما هنا يخص مشروع Supabase المنفصل
+> «التجربه» (`xiftdvnqpasdclnvnkmh`) فقط. لا تشغّل أي ملف من هذه
+> القائمة على مشروع الإنتاج، ولا تضع رابط/مفتاح الإنتاج في هذه النسخة.
+
+- مشروع التجربة: https://supabase.com/dashboard/project/xiftdvnqpasdclnvnkmh
+- SQL Editor: https://supabase.com/dashboard/project/xiftdvnqpasdclnvnkmh/sql/new
+- رابط المشروع: `https://xiftdvnqpasdclnvnkmh.supabase.co`
+
+## قبل التشغيل
+
+1. سجّل حساب المالك أولًا في نسخة التجربة بنفس بريد حساب بند الأصلي،
+   لأن خطوة 7 (`band-admin-stats`) تزرع صلاحية المالك بمطابقة بصمة
+   البريد. لو شغّلت SQL قبل التسجيل، أعد تشغيل خطوة 7 بعد التسجيل.
+2. ضع المفتاح العام لمشروع «التجربه» في `experiment-config.js`
+   (Settings → API Keys → Publishable key) بدل
+   `REPLACE_WITH_EXPERIMENT_PUBLISHABLE_KEY`. هذا الملف هو المكان
+   الوحيد للرابط والمفتاح في نسخة التجربة.
+3. شغّل الملفات بالترتيب التالي واحدًا واحدًا في SQL Editor، وانتظر
+   نجاح كل ملف قبل التالي. روابط `.txt` هي نسخ مطابقة لملفات `.sql`
+   لسهولة النسخ في المتصفح.
+
+## ترتيب التشغيل
+
+| # | الملف | الرابط |
+|---|-------|--------|
+| 1 | الأساس للقاعدة الفاضية | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-experiment-bootstrap.txt |
+| 2 | إصلاحات التدقيق | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-audit-fixes.txt |
+| 3 | التقوية | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-hardening.txt |
+| 4 | روابط الدعوة | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-invite-links.txt |
+| 5 | إصلاح روابط الدعوة | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-invite-links-fix.txt |
+| 6 | المتابع للقراءة فقط | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-strict-readonly-viewer.txt |
+| 7 | إحصاءات الإدارة وزرع المالك | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-admin-stats.txt |
+| 8 | دعوة محددة الحساب | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-scoped-invite-claim.txt |
+| 9 | الفواتير والملفات الخاصة | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-invoices.txt |
+| 10 | لوحة الإدارة الكاملة | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-admin-suite.txt |
+| 11 | صلاحيات دوال RLS | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-rls-function-permissions-fix.txt |
+| 12 | إصلاحات الإدارة | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-admin-fix-all.txt |
+| 13 | الحالة الحية (صيانة/إشعار) | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-live-status-fix.txt |
+| 14 | صيانة وإشعارات عربي/إنجليزي | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-bilingual-maintenance-announcements.txt |
+| 15 | Phase 1 — مساحات العمل | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-phase1-workspace-foundation.txt |
+| 16 | Phases 2–10 — صلاحيات ومحاسبة | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-phases2-10.txt |
+| 17 | الاشتراكات الذاتية | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-self-service-subscriptions.txt |
+
+لا تشغّل `band-admin-users.sql` (خطوة 10 تستبدله)، ولا
+`band-accounting-workspaces.sql` (مسودة قديمة مستبدلة بالخطوتين 15 و16).
+
+## التحقق المحلي
+
+الترتيب كله مختبر من قاعدة فارغة محليًا (محاكاة auth/storage فقط):
+
+```bash
+BAND_PG_BIN=/path/to/postgresql/bin \
+  python3 tests/run-experiment-activation-sql.py
+# BAND_EXPERIMENT_ACTIVATION_OK
+```
+
+## بعد التفعيل
+
+- افتح `index.html` و`accounting.html` و`admin.html` من نسخة التجربة؛
+  كلها تحمل بانر «نسخة تجربة وتعديلات» وتتصل بمشروع «التجربه» فقط.
+- مشروع «التجربه» مؤقت للاختبار ويُحذف بعد انتهاء المراجعة.

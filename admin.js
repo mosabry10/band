@@ -1,6 +1,7 @@
 "use strict";
-const SUPABASE_URL = "https://zasvqsltdanapsktvrrh.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_DGHDcX7CTz79yyBL_eJGSQ_JdvTMDHi";
+const BAND_EXPERIMENT_CONFIG = globalThis.BAND_EXPERIMENT_CONFIG || { url: "https://xiftdvnqpasdclnvnkmh.supabase.co", publishableKey: "REPLACE_WITH_EXPERIMENT_PUBLISHABLE_KEY" };
+const SUPABASE_URL = BAND_EXPERIMENT_CONFIG.url;
+const SUPABASE_PUBLISHABLE_KEY = BAND_EXPERIMENT_CONFIG.publishableKey;
 
 const el = id => window.document.getElementById(id);
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
