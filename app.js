@@ -1258,15 +1258,30 @@ function render(){recordPageUse();crumbs();
   else if(v.name==="reports")renderReports(v.personId);
   else if(v.name==="invoices")renderInvoices(v.personId);
 }
+function personLastTx(pid){
+  return [...personTxs(pid)].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null;
+}
+function remainingPct(t){
+  if(!t.received)return t.balance<0?0:100;
+  return Math.max(0,Math.min(100,Math.round(t.balance/t.received*100)));
+}
 function personCard(p,shared){
   const t=computeTotals(personTxs(p.id));
-  return `<button type="button" class="card clickable card-btn ${shared?"shared-card":""}" data-person="${p.id}" aria-label="فتح حساب" title="اضغط لفتح الحساب">
-    <div class="row spread"><strong data-no-translate>${esc(p.name)}</strong>
-      ${shared?`<span class="badge-view">👁 متابعة فقط</span>`:""}
-      <span class="num ${t.balance<0?"expense":"income"}"><b>${t.balance<0?"عجز ":""}${fmt(Math.abs(t.balance))}</b></span></div>
-    <p class="muted small">المستلم <span class="num">${fmt(t.received)}</span> · مصروفات <span class="num">${fmt(t.expenses)}</span><br>
-    ${personCats(p.id).length} بند · ${personTxs(p.id).length} حركة</p>
-    <span class="open-person-hint">اضغط لفتح الحساب ←</span></button>`;
+  const pct=remainingPct(t),last=personLastTx(p.id);
+  const initial=String(p.name||"؟").trim().charAt(0)||"؟";
+  return `<article class="card wallet-card ${shared?"shared-card":""}" data-wallet-card="${p.id}">
+    <div class="row spread wallet-head">
+      <span class="wallet-name"><span class="wallet-avatar" data-no-translate aria-hidden="true">${esc(initial)}</span><strong data-no-translate>${esc(p.name)}</strong></span>
+      ${shared?`<span class="badge-view">👁 متابعة فقط</span>`:`<span class="wallet-state">${p.is_archived?"مؤرشفة":"مفتوحة"}</span>`}
+    </div>
+    <div class="wallet-money num ${t.balance<0?"expense":""}">${t.balance<0?"عجز ":""}${fmt(Math.abs(t.balance))}</div>
+    <div class="muted small">${t.balance<0?"عجز يحتاج تغطية":"جنيه متبقي"} · المستلم <span class="num">${fmt(t.received)}</span> · مصروفات <span class="num">${fmt(t.expenses)}</span></div>
+    <div class="bar wallet-bar" role="img" aria-label="نسبة المتبقي ${pct}%"><i class="${t.balance<0?"bar-red":pct<25?"bar-gold":""}" style="width:${pct}%"></i></div>
+    <p class="muted small wallet-last">${last?`آخر حركة: <span data-no-translate>${esc(last.description)}</span> · ${fmtDate(last.occurred_at)}`:"لا توجد حركات بعد"} · ${personCats(p.id).length} بند · ${personTxs(p.id).length} حركة</p>
+    <div class="row wallet-actions">
+      <button type="button" class="open-person-hint" data-person="${p.id}" aria-label="فتح حساب" title="اضغط لفتح الحساب">اضغط لفتح الحساب ←</button>
+      ${shared?"":`<button type="button" data-quick-expense="${p.id}">+ مصروف</button><button type="button" data-quick-cash="${p.id}">+ مستلم</button>`}
+    </div></article>`;
 }
 function dashboardActivityHtml(sourceTxs){
   const txs=[...(sourceTxs||ownTxs())].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
@@ -1514,6 +1529,170 @@ function subscriptionCheckoutModal(planCode){
     }catch(err){$("subscriptionCheckoutMsg").textContent="تعذر إرسال طلب الاشتراك؛ ربما عندك طلب قيد المراجعة لنفس الباقة.";}
   };
 }
+
+/* Integrated chosen designs 2,4,5,6,7,8,9,10,11,14 — experiment only, real data. */
+function reviewDismissed(){
+  try{return JSON.parse(localStorage.getItem("band-review-dismissed")||"{}");}catch(e){return {};}
+}
+function reviewItems(){
+  const items=[],now=new Date(),dismissed=reviewDismissed();
+  const push=item=>{const until=dismissed[item.key];if(!until||new Date(until)<=now)items.push(item);};
+  ownPersons().filter(p=>!p.is_archived).forEach(p=>{
+    const t=computeTotals(personTxs(p.id));
+    if(t.balance<0)push({key:"deficit:"+p.id+":"+t.balance,urgent:true,title:"حساب فيه عجز",note:p.name+" — العجز "+fmt(Math.abs(t.balance)),personId:p.id,view:"person"});
+    else if(t.received>0&&t.balance/t.received<0.1)push({key:"low:"+p.id+":"+t.balance,urgent:true,title:"حساب قرب يخلص",note:p.name+" — المتبقي أقل من 10% ("+fmt(t.balance)+")",personId:p.id,view:"person"});
+  });
+  state.invoices.filter(i=>state.user&&i.owner_user_id===state.user.id).forEach(inv=>{
+    const p=personById(inv.person_id),who=p?p.name:"";
+    if(inv.amount_minor==null)push({key:"inv-missing:"+inv.id,title:"فاتورة من غير مبلغ",note:(inv.supplier||"فاتورة")+" — "+who+"، راجعها وكمّل بياناتها",personId:inv.person_id,view:"invoices"});
+    else if(!inv.transaction_id)push({key:"inv-unlinked:"+inv.id,title:"فاتورة مش مربوطة بحركة",note:(inv.supplier||"فاتورة")+" — "+who+"، اربطها أو راجعها",personId:inv.person_id,view:"invoices"});
+    if(inv.status==="unpaid"&&inv.due_at){
+      const days=Math.ceil((new Date(inv.due_at+"T12:00:00")-now)/86400000);
+      if(days<=7)push({key:"inv-due:"+inv.id+":"+inv.due_at,urgent:days<0,title:days<0?"فاتورة عدّى استحقاقها":"فاتورة قرب استحقاقها",note:(inv.supplier||"فاتورة")+" — "+who+"، الاستحقاق "+invoiceDateText(inv.due_at),personId:inv.person_id,view:"invoices"});
+    }
+  });
+  state.inviteLinks.filter(l=>!l.revoked_at&&Number(l.used_count)<Number(l.max_uses)).forEach(link=>{
+    const days=Math.ceil((new Date(link.expires_at)-now)/86400000);
+    if(days>=0&&days<=2){const p=personById(link.person_id);
+      push({key:"invite:"+link.id,title:"دعوة متابع قربت تنتهي",note:(p?p.name:"")+" — باقي "+(days===0?"أقل من يوم":days+" يوم"),personId:link.person_id,view:"person"});}
+  });
+  return items.sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)).slice(0,8);
+}
+function tasksReviewHtml(){
+  const items=reviewItems();
+  return `<section class="card tasks-card" data-design="2-14" aria-label="مهام اليوم وصندوق المراجعة">
+    <div class="row spread"><h3>محتاجك النهاردة</h3><span class="muted small">صندوق المراجعة — الاستثناءات الأول</span></div>
+    ${items.length?items.map(item=>`<article class="task-row ${item.urgent?"urgent":""}" data-review-item="${esc(item.key)}">
+      <div class="task-text"><strong>${esc(item.title)}</strong><p class="muted small" data-no-translate>${esc(item.note)}</p></div>
+      <div class="row task-actions">
+        <button type="button" class="primary" data-review-open="${esc(item.key)}" data-review-person="${item.personId}" data-review-view="${item.view}">راجع</button>
+        <button type="button" data-review-snooze="${esc(item.key)}">أجّل لبكرة</button>
+        <button type="button" data-review-done="${esc(item.key)}">تمت مراجعتها</button>
+      </div></article>`).join("")
+    :`<p class="muted">مفيش حاجة محتاجة قرارك دلوقتي. كل الحسابات والفواتير تمام.</p>`}
+  </section>`;
+}
+function bindTasksReview(){
+  const save=(key,days)=>{
+    const all=reviewDismissed();all[key]=new Date(Date.now()+days*86400000).toISOString();
+    try{localStorage.setItem("band-review-dismissed",JSON.stringify(all));}catch(e){}
+    renderHome();
+  };
+  document.querySelectorAll("[data-review-open]").forEach(b=>b.onclick=()=>navigate({name:b.dataset.reviewView,personId:b.dataset.reviewPerson}));
+  document.querySelectorAll("[data-review-snooze]").forEach(b=>b.onclick=()=>save(b.dataset.reviewSnooze,1));
+  document.querySelectorAll("[data-review-done]").forEach(b=>b.onclick=()=>save(b.dataset.reviewDone,30));
+}
+function darkHeroHtml(tot,label){
+  const last=[...ownTxs()].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0];
+  return `<section class="dark-hero" data-design="4" aria-label="ملخص العُهد">
+    <div class="dark-hero-label">${esc(label||"المتبقي من كل العُهد")}</div>
+    <div class="dark-hero-money num">${tot.balance<0?"عجز ":""}${fmt(Math.abs(tot.balance))}</div>
+    <div class="dark-hero-kpis">
+      <div><span>استلمت</span><strong class="num">${fmt(tot.received)}</strong></div>
+      <div><span>صرفت</span><strong class="num">${fmt(tot.expenses)}</strong></div>
+      <div><span>آخر حركة</span><strong data-no-translate>${last?esc(last.description):"—"}</strong></div>
+    </div></section>`;
+}
+function timelineHtml(sourceTxs,limit){
+  const txs=[...sourceTxs].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0)).slice(0,limit||8);
+  if(!txs.length)return `<section class="card" data-design="6"><h3>خط الحركات</h3><p class="muted">لا توجد حركات بعد.</p></section>`;
+  return `<section class="card" data-design="6" aria-label="خط الحركات"><h3>خط الحركات</h3><div class="timeline">
+    ${txs.map(t=>{const p=personById(t.person_id),c=t.category_id?catById(t.category_id):null;
+      return `<article class="timeline-item ${t.tx_type==="expense"?"expense-item":"income-item"}">
+        <div class="timeline-text"><strong data-no-translate>${esc(t.description)}</strong>
+        <p class="muted small"><span data-no-translate>${esc(p?p.name:"")}</span>${c?` · <span data-no-translate>${esc(c.name)}</span>`:""} · ${fmtDate(t.occurred_at)}</p></div>
+        <b class="num ${t.tx_type==="cash_in"?"income":"expense"}">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</b></article>`;}).join("")}
+  </div></section>`;
+}
+function monthCategoriesHtml(){
+  const now=new Date(),groups=new Map();let total=0;
+  ownTxs().filter(t=>{const d=new Date(t.occurred_at);return t.tx_type==="expense"&&d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth();})
+    .forEach(t=>{const c=t.category_id?catById(t.category_id):null,name=c?c.name:"بدون بند";
+      groups.set(name,(groups.get(name)||0)+Number(t.amount_minor));total+=Number(t.amount_minor);});
+  const rows=[...groups.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6);
+  return `<section class="card" data-design="7" aria-label="البنود والميزانية">
+    <div class="row spread"><h3>البنود والميزانية</h3><span class="muted small">مصروف الشهر حسب البند</span></div>
+    <div class="month-total num">${fmt(total)}</div>
+    ${rows.length?rows.map(([name,value])=>{const pct=total?Math.round(value/total*100):0;
+      return `<article class="budget-row"><div class="row spread"><strong data-no-translate>${esc(name)}</strong><span class="num"><b>${fmt(value)}</b></span></div>
+      <div class="bar"><i class="${pct>=50?"bar-gold":""}" style="width:${pct}%"></i></div>
+      <p class="muted small">${pct}% من مصروف الشهر</p></article>`;}).join("")
+    :`<p class="muted">لا توجد مصروفات في الشهر الحالي بعد.</p>`}
+  </section>`;
+}
+function calendarHtml(sourceTxs,personId){
+  const now=new Date(),year=now.getFullYear(),month=now.getMonth();
+  const daysInMonth=new Date(year,month+1,0).getDate();
+  const firstOffset=(new Date(year,month,1).getDay()+1)%7;
+  const netByDay={},missingDays=new Set();
+  sourceTxs.forEach(t=>{const d=new Date(t.occurred_at);
+    if(d.getFullYear()===year&&d.getMonth()===month)
+      netByDay[d.getDate()]=(netByDay[d.getDate()]||0)+(t.tx_type==="cash_in"?Number(t.amount_minor):-Number(t.amount_minor));});
+  state.invoices.filter(i=>(!personId||i.person_id===personId)&&i.amount_minor==null&&i.issued_at).forEach(inv=>{
+    const d=new Date(inv.issued_at+"T12:00:00");
+    if(d.getFullYear()===year&&d.getMonth()===month)missingDays.add(d.getDate());});
+  const monthName=now.toLocaleDateString(window.BandI18n&&window.BandI18n.lang==="en"?"en-GB":"ar-EG",{month:"long",year:"numeric"});
+  const weekdays=["السبت","الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة"];
+  let cells=weekdays.map(d=>`<div class="cal-weekday">${d}</div>`).join("");
+  for(let i=0;i<firstOffset;i++)cells+=`<div class="cal-empty" aria-hidden="true"></div>`;
+  for(let day=1;day<=daysInMonth;day++){
+    const net=netByDay[day],cls=net>0?"cal-positive":net<0?"cal-negative":"";
+    const netText=net===undefined?"لا حركات":(net>0?"+":"−")+fmt(Math.abs(net));
+    cells+=`<button type="button" class="cal-day ${cls} ${day===now.getDate()?"cal-today":""}" data-cal-day="${day}" data-cal-net="${esc(netText)}" data-cal-missing="${missingDays.has(day)?"1":"0"}" aria-label="يوم ${day}، صافي الحركة ${esc(netText)}${missingDays.has(day)?"، وفيه فاتورة ناقصة":""}">${day}${missingDays.has(day)?'<span class="cal-dot" aria-hidden="true"></span>':""}</button>`;
+  }
+  return `<section class="card" data-design="11" aria-label="تقويم العهدة">
+    <div class="row spread"><h3>تقويم العهدة</h3><span class="muted small">${esc(monthName)} · النقطة الذهبي = فاتورة ناقصة</span></div>
+    <div class="cal-grid">${cells}</div>
+    <div class="cal-detail" data-cal-detail aria-live="polite"><p class="muted">اضغط أي يوم عشان تشوف صافي حركته هنا.</p></div>
+  </section>`;
+}
+function bindCalendars(){
+  document.querySelectorAll("[data-design='11']").forEach(section=>{
+    const detail=section.querySelector("[data-cal-detail]");
+    section.querySelectorAll("[data-cal-day]").forEach(btn=>btn.onclick=()=>{
+      section.querySelectorAll("[data-cal-day]").forEach(x=>x.classList.toggle("cal-selected",x===btn));
+      detail.innerHTML=`<strong>يوم ${btn.dataset.calDay} — صافي الحركة <span class="num">${esc(btn.dataset.calNet)}</span></strong><p class="muted small">${btn.dataset.calMissing==="1"?"فيه فاتورة ناقصة محتاجة مراجعة.":"مفيش فاتورة ناقصة في اليوم ده."}</p>`;
+    });
+  });
+}
+function workCenterHtml(persons){
+  return `<section class="card" data-design="8" aria-label="مركز الشغل">
+    <div class="row spread"><h3>مركز الشغل</h3>
+      <div class="row"><button type="button" class="primary" id="workNewBtn">حركة جديدة</button>
+      <button type="button" id="workReportsBtn">التقارير وExcel</button></div></div>
+    <label class="sr-only" for="workSearch">ابحث عن شخص</label>
+    <input id="workSearch" type="search" placeholder="ابحث عن شخص" data-no-translate>
+    <div class="table-wrap work-table-wrap"><table class="work-table">
+      <thead><tr><th>الشخص</th><th>استلم</th><th>صرف</th><th>المتبقي</th><th></th></tr></thead>
+      <tbody>${persons.map(p=>{const t=computeTotals(personTxs(p.id));
+        return `<tr data-work-row data-search="${esc(normalizeSearchText(p.name))}">
+          <td><strong data-no-translate>${esc(p.name)}</strong></td>
+          <td class="num">${fmt(t.received)}</td><td class="num">${fmt(t.expenses)}</td>
+          <td class="num"><b class="${t.balance<0?"expense":""}">${t.balance<0?"عجز ":""}${fmt(Math.abs(t.balance))}</b></td>
+          <td><button type="button" data-person="${p.id}">افتح</button></td></tr>`;}).join("")}
+      </tbody></table></div>
+    <p class="muted small hidden" id="workEmpty">مفيش نتيجة مطابقة للبحث.</p>
+  </section>`;
+}
+function bindWorkCenter(mine){
+  const search=$("workSearch");
+  if(search)search.oninput=()=>{
+    const q=normalizeSearchText(search.value);let visible=0;
+    document.querySelectorAll("[data-work-row]").forEach(row=>{
+      const show=!q||row.dataset.search.includes(q);
+      row.classList.toggle("hidden",!show);if(show)visible++;});
+    const empty=$("workEmpty");if(empty)empty.classList.toggle("hidden",visible>0);
+  };
+  const nb=$("workNewBtn");
+  if(nb)nb.onclick=()=>{
+    if(mine.length===1)txModal(mine[0].id,"expense");
+    else if(mine.length>1)toast("اختار حساب من محافظ العُهد واضغط + مصروف");
+    else personModal();
+  };
+  const rb=$("workReportsBtn");
+  if(rb)rb.onclick=()=>navigate({name:"reports",personId:mine[0]?mine[0].id:null});
+}
+
 function renderSubscriptionPaywall(){
   show("mainView");$("crumbs").innerHTML="";
   $("content").innerHTML=`<section class="card paywall"><h2>انتهت فترتك التجريبية أو اشتراكك</h2><p>اختار باقة علشان تكمل استخدام بند. بياناتك محفوظة ومش هتتمسح.</p>${subscriptionPlansHtml(state.subscriptionCatalog||demoSubscriptionCatalog())}<div class="row"><button id="paywallSupportBtn" type="button">الدعم والتقييم</button></div></section>`;
@@ -1536,10 +1715,16 @@ function renderHome(){
       <button id="plansBtn">الباقات والاشتراك</button><button id="supportBtn">الدعم والتقييم</button><button id="cloudBackupsBtn">نسخي والمحذوفات</button><button class="primary" id="addPersonBtn">+ شخص جديد</button></div></div>
     ${state.beta&&state.beta.flags&&state.beta.flags.beta_preview?'<div class="card shared-note">🧪 أنت في مجموعة اختبار النسخة الجديدة.</div>':""}
     ${state.subscription?`<div class="card shared-note">${esc(subscriptionStatusText(state.subscription))} <button id="plansStatusBtn" type="button">عرض الباقات</button></div>`:""}
+    ${darkHeroHtml(tot)}
     ${kpis(tot,`<div class="kpi"><div class="muted">عدد الأشخاص</div><div class="v num">${mine.length}</div></div>`)}
+    ${tasksReviewHtml()}
     ${inviteNoticeHtml}
+    <h2>محافظ العُهد</h2>
     ${following.length&&!mine.length?followingHtml+mineHtml:mineHtml+followingHtml}
     ${archived.length?`<h2>المؤرشفون</h2><div class="grid">${archived.map(p=>personCard(p,false)).join("")}</div>`:""}
+    ${mine.length?workCenterHtml(mine):""}
+    <div class="design-two-col">${timelineHtml(ownTxs(),8)}${monthCategoriesHtml()}</div>
+    ${calendarHtml(ownTxs(),null)}
     ${dashboardActivityHtml()}
     <section class="card" style="margin-top:14px">
       <h3>إعداداتي</h3>
@@ -1563,6 +1748,9 @@ function renderHome(){
     state.governorate=data||"";toast("حُفظت المحافظة");
   };
   document.querySelectorAll("[data-person]").forEach(el=>el.onclick=()=>navigate({name:"person",personId:el.dataset.person}));
+  document.querySelectorAll("[data-quick-expense]").forEach(el=>el.onclick=()=>txModal(el.dataset.quickExpense,"expense"));
+  document.querySelectorAll("[data-quick-cash]").forEach(el=>el.onclick=()=>txModal(el.dataset.quickCash,"cash_in"));
+  bindTasksReview();bindWorkCenter(mine);bindCalendars();
 }
 let lastFocus=null,scanObjectUrls=[];
 function modal(html){lastFocus=document.activeElement;document.body.style.overflow="hidden";$("app").inert=true;document.querySelector(".topbar").inert=true;$("modalBox").innerHTML=html;$("modal").classList.remove("hidden");
@@ -1904,6 +2092,7 @@ function renderPerson(pid){
       <button id="printBtn">كشف للطباعة / PDF</button>
       <button id="invoicesBtn">🧾 الفواتير</button>
       <button id="reportsBtn">${readOnly?"التقارير":"التقارير والنسخة الاحتياطية"}</button></div></div>
+    <div class="design-two-col">${timelineHtml(txs,6)}${calendarHtml(txs,pid)}</div>
     ${filtersHtml()}
     <div id="ledger">${ledgerHtml(filterTxs(txs),pid,readOnly)}</div>`;
   $("reportsBtn").onclick=()=>navigate({name:"reports",personId:pid});
@@ -1923,7 +2112,7 @@ function renderPerson(pid){
   document.querySelectorAll("[data-scan-cat]").forEach(b=>{b.onclick=()=>scanModal(pid,b.dataset.scanCat);b.onkeydown=e=>e.stopPropagation();});
   $("csvBtn").onclick=()=>exportExcel(pid,filterTxs(txs));
   $("printBtn").onclick=()=>printStatement(pid,filterTxs(txs));
-  bindFilters(()=>renderPerson(pid),()=>{$("ledger").innerHTML=ledgerHtml(filterTxs(txs),pid,readOnly);bindLedger();});bindLedger();
+  bindFilters(()=>renderPerson(pid),()=>{$("ledger").innerHTML=ledgerHtml(filterTxs(txs),pid,readOnly);bindLedger();});bindLedger();bindCalendars();
 }
 function renderCategory(pid,cid){
   const p=personById(pid),c=catById(cid);
@@ -2321,7 +2510,7 @@ function invoiceMatches(inv,q){
 function filteredInvoices(pid){
   const f=state.invoiceSearch[pid]||{q:"",status:"all",category:"all"};
   return personInvoices(pid).filter(inv=>
-    (f.status==="all"||(f.status==="unspecified"?!inv.status:inv.status===f.status))&&
+    (f.status==="all"||(f.status==="unspecified"?!inv.status:f.status==="missing"?inv.amount_minor==null:f.status==="linked"?!!inv.transaction_id:inv.status===f.status))&&
     (f.category==="all"||(f.category==="none"?!inv.category_id:inv.category_id===f.category))&&
     invoiceMatches(inv,f.q));
 }
@@ -2340,6 +2529,12 @@ function renderInvoices(pid){
         <span class="badge-view ${inv.status==="paid"?"invoice-paid":"invoice-unpaid"}">${invoiceStatusText(inv.status)}</span></div>
       <p class="muted small">رقم الفاتورة: <span data-no-translate>${esc(inv.invoice_number||"—")}</span> · التاريخ: ${invoiceDateText(inv.issued_at)}${inv.due_at?` · الاستحقاق: ${invoiceDateText(inv.due_at)}`:""}<br>
       البند: <span data-no-translate>${esc(cat)}</span>${inv.transaction_id?" · مرتبطة بحركة مصروف":" · غير مرتبطة بحركة"}</p>
+      <div class="invoice-paper" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="row invoice-badges">
+        ${inv.amount_minor==null?`<span class="badge-view invoice-unpaid">ناقص مبلغ</span>`:""}
+        <span class="badge-view">${inv.transaction_id?"مربوطة بحركة":"مش مربوطة"}</span>
+        ${inv.file_path?`<span class="badge-view">فيه ملف</span>`:`<span class="badge-view">من غير ملف</span>`}
+      </div>
       ${inv.description?`<p data-no-translate>${esc(inv.description)}</p>`:""}
       <div class="row spread"><b class="num">${invoiceAmountText(inv)}</b>
         <div class="row">
@@ -2365,6 +2560,9 @@ function renderInvoices(pid){
       <select id="invoiceCategory" aria-label="بند الفاتورة"><option value="all" ${f.category==="all"?"selected":""}>كل البنود</option><option value="none" ${f.category==="none"?"selected":""}>بدون بند</option>
       ${personCats(pid).map(c=>`<option data-no-translate value="${c.id}" ${f.category===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select>
     </div>
+    <div class="row invoice-chips" role="group" aria-label="فلترة سريعة للفواتير">
+      ${[["all","الكل"],["missing","ناقص مبلغ"],["linked","مربوطة"],["unpaid","غير مدفوعة"],["paid","مدفوعة"]].map(([value,label])=>`<button type="button" class="chip ${f.status===value?"active":""}" data-invoice-chip="${value}" aria-pressed="${f.status===value}">${label}</button>`).join("")}
+    </div>
     <p class="muted small">الظاهر: ${visible.length} من ${all.length} · مجموع الظاهر: <b class="num">${fmt(sum(visible))}</b></p>
     ${visible.length?`<div class="grid invoice-grid">${rows}</div>`:`<div class="card center muted">${all.length?"لا توجد فواتير مطابقة للبحث أو التصفية.":"لا توجد فواتير بعد."}</div>`}`;
   const setFilter=(key,value)=>{state.invoiceSearch[pid]={...f,[key]:value};renderInvoices(pid);
@@ -2372,6 +2570,7 @@ function renderInvoices(pid){
   $("invoiceQ").oninput=e=>{if(e.target.value.trim())recordToolUse("search");setFilter("q",e.target.value);};
   $("invoiceQClear").onclick=()=>setFilter("q","");
   $("invoiceStatus").onchange=e=>setFilter("status",e.target.value);
+  document.querySelectorAll("[data-invoice-chip]").forEach(b=>b.onclick=()=>setFilter("status",b.dataset.invoiceChip));
   $("invoiceCategory").onchange=e=>setFilter("category",e.target.value);
   const add=$("addInvoice");if(add)add.onclick=()=>invoiceModal(pid);
   const refresh=$("refreshInvoices");if(refresh)refresh.onclick=()=>loadAllKeepView();
