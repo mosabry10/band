@@ -1,0 +1,72 @@
+"use strict";
+/* DOM test: chosen design sections visible on an empty experiment account. */
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const { JSDOM } = require("jsdom");
+const root = path.join(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
+const appJs = fs.readFileSync(path.join(root, "app.js"), "utf8");
+const stub = `
+window.supabase = { createClient() {
+  const user = { id: "u1", email: "test@example.com" };
+  let session = null, cb = null;
+  const rows = { persons: [], shared_persons: [], categories: [], transactions: [],
+    invoices: [], person_shares: [], person_invite_links: [],
+    user_settings: [{numerals:"latn",theme:"light"}], scan_drafts: [] };
+  function builder(table) {
+    const b = { select(){return b;}, eq(){return b;}, neq(){return b;}, order(){return b;},
+      range(){return b;}, abortSignal(){return b;}, upsert(){return b;},
+      insert(){return b;}, update(){return b;}, delete(){return b;},
+      maybeSingle(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null});},
+      single(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null});},
+      then(res,rej){return Promise.resolve({data:rows[table]||[],error:null}).then(res,rej);} };
+    return b;
+  }
+  return {
+    auth: {
+      onAuthStateChange(fn){ cb = fn; setTimeout(()=>fn("INITIAL_SESSION", session), 0);
+        return { data: { subscription: { unsubscribe(){} } } }; },
+      async getSession(){ return { data: { session }, error: null }; },
+      async signInWithPassword(){ session = { user }; setTimeout(()=>cb && cb("SIGNED_IN", session), 0);
+        return { data: { user, session }, error: null }; },
+      async signOut(){ session = null; return { error: null }; },
+    },
+    from(table){ return builder(table); },
+    rpc(name){ const q = { abortSignal(){return q;},
+      then(res,rej){ const data=name==="get_my_band_access"?[{is_disabled:false,announcements:[],governorate:"",maintenance:{enabled:false},beta:{},subscription:{}}]:0;
+        return Promise.resolve({data,error:null}).then(res,rej); } };
+      return q; },
+    storage: { from(){ return { createSignedUrl(){ return Promise.resolve({data:{signedUrl:"https://example.com/x"},error:null}); } }; } },
+  };
+}};`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitFor(fn, label, timeout = 5000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) { if (fn()) return; await sleep(20); }
+  throw new Error("timeout waiting for " + label);
+}
+(async () => {
+  const dom = new JSDOM(html, { url: "http://localhost/band/", runScripts: "dangerously", pretendToBeVisual: true });
+  const { window } = dom;
+  window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener() {} }));
+  window.scrollTo = () => {};
+  window.eval(stub);
+  window.eval(appJs);
+  const $ = id => window.document.getElementById(id);
+  const text = () => window.document.body.textContent;
+  await waitFor(() => !$("authView").classList.contains("hidden"), "auth form");
+  assert.ok(text().includes("نسخة تجربة وتعديلات"), "experiment banner visible before login");
+  $("authEmail").value = "test@example.com";
+  $("authPassword").value = "12345678";
+  $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => window.document.querySelector("[data-design='2-14']"), "empty home");
+  for (const design of ["4", "2-14", "5-9", "8", "6", "7", "11"]) {
+    assert.ok(window.document.querySelector(`[data-design='${design}']`), "design section " + design + " visible on empty account");
+  }
+  assert.ok(text().includes("مركز الشغل") && text().includes("لا توجد حسابات بعد"), "work center empty state");
+  assert.ok(text().includes("تقويم العهدة"), "calendar visible");
+  assert.ok(text().includes("مفيش حاجة محتاجة قرارك"), "tasks empty state");
+  console.log("DOM_EMPTY_HOME_OK");
+  window.close();
+})().catch(e => { console.error(e); process.exit(1); });

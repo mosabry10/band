@@ -88,7 +88,7 @@ async function waitFor(fn, label, timeout = 5000) {
   $("authEmail").value = "test@example.com";
   $("authPassword").value = "12345678";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => text().includes("محتاجك النهاردة"), "home with tasks");
+  await waitFor(() => window.document.querySelector("[data-design='2-14']"), "home with tasks");
 
   // 4 dark hero + 2/14 tasks & review inbox with real exceptions
   assert.ok(window.document.querySelector("[data-design='4']"), "dark hero present");

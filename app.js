@@ -1664,12 +1664,13 @@ function workCenterHtml(persons){
     <input id="workSearch" type="search" placeholder="ابحث عن شخص" data-no-translate>
     <div class="table-wrap work-table-wrap"><table class="work-table">
       <thead><tr><th>الشخص</th><th>استلم</th><th>صرف</th><th>المتبقي</th><th></th></tr></thead>
-      <tbody>${persons.map(p=>{const t=computeTotals(personTxs(p.id));
+      <tbody>${persons.length?persons.map(p=>{const t=computeTotals(personTxs(p.id));
         return `<tr data-work-row data-search="${esc(normalizeSearchText(p.name))}">
           <td><strong data-no-translate>${esc(p.name)}</strong></td>
           <td class="num">${fmt(t.received)}</td><td class="num">${fmt(t.expenses)}</td>
           <td class="num"><b class="${t.balance<0?"expense":""}">${t.balance<0?"عجز ":""}${fmt(Math.abs(t.balance))}</b></td>
-          <td><button type="button" data-person="${p.id}">افتح</button></td></tr>`;}).join("")}
+          <td><button type="button" data-person="${p.id}">افتح</button></td></tr>`;}).join("")
+      :`<tr><td colspan="5" class="muted">لا توجد حسابات بعد. أضف أول شخص وسيظهر هنا في مركز الشغل.</td></tr>`}
       </tbody></table></div>
     <p class="muted small hidden" id="workEmpty">مفيش نتيجة مطابقة للبحث.</p>
   </section>`;
@@ -1706,8 +1707,8 @@ function renderHome(){
       <span class="muted small" data-last-refresh>${lastRefreshText()}</span><button id="refreshShared">↻ تحديث</button></div>
       <div class="grid">${following.map(p=>personCard(p,true)).join("")}</div></section>`:"" ;
   const inviteNoticeHtml=(!following.length&&state.pendingInvite&&!state.inviteHandled)?`<div class="card shared-note" data-invite-notice><b>👁 دعوة متابعة</b><p>${esc(state.inviteClaimError||"جارٍ ربط الدعوة بحسابك. إذا أكّدت بريدك للتو، اضغط تحديث.")}</p><button id="refreshInvite" type="button">↻ تحديث</button></div>`:"" ;
-  const mineHtml=mine.length?`<div class="grid">${mine.map(p=>personCard(p,false)).join("")}</div>`
-    :`<div class="card center"><p>لم تضف أي أشخاص بعد. ابدأ بإضافة أول شخص، ثم أضف النقدية المستلمة والمصروفات إلى حسابه التراكمي.</p>
+  const mineHtml=mine.length?`<div class="grid" data-design="5-9">${mine.map(p=>personCard(p,false)).join("")}</div>`
+    :`<div class="card center" data-design="5-9"><p>لم تضف أي أشخاص بعد. ابدأ بإضافة أول شخص، ثم أضف النقدية المستلمة والمصروفات إلى حسابه التراكمي.</p>
       <button class="primary" id="addPersonBtn2">+ إضافة أول شخص</button></div>`;
   $("content").innerHTML=`
     <div class="row spread"><h2>حساباتي</h2>
@@ -1722,7 +1723,7 @@ function renderHome(){
     <h2>محافظ العُهد</h2>
     ${following.length&&!mine.length?followingHtml+mineHtml:mineHtml+followingHtml}
     ${archived.length?`<h2>المؤرشفون</h2><div class="grid">${archived.map(p=>personCard(p,false)).join("")}</div>`:""}
-    ${mine.length?workCenterHtml(mine):""}
+    ${workCenterHtml(mine)}
     <div class="design-two-col">${timelineHtml(ownTxs(),8)}${monthCategoriesHtml()}</div>
     ${calendarHtml(ownTxs(),null)}
     ${dashboardActivityHtml()}
