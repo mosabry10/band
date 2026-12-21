@@ -541,7 +541,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uesc=s=>`<span data-no-translate>${esc(s)}</span>`;
 const state={user:null,persons:[],categories:[],transactions:[],invoices:[],invoicesReady:true,invoiceSearch:{},shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
-  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,lastRefreshAt:null,refreshInFlight:false,governorate:"",maintenance:null,announcements:[],beta:null,subscription:null};
+  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,lastRefreshAt:null,refreshInFlight:false,governorate:"",maintenance:null,announcements:[],beta:null,subscription:null,subscriptionCatalog:null,subscriptionPaywall:false};
 
 
 let bandAccessCheckedFor="";
@@ -624,6 +624,10 @@ async function checkBandAccess(user,force=false){
     state.maintenance=row&&row.maintenance||null;
     state.beta=row&&row.beta||null;
     state.subscription=row&&row.subscription||null;
+    const wasSubscriptionPaywall=state.subscriptionPaywall;
+    await loadSubscriptionCatalog();
+    if(wasSubscriptionPaywall&&!state.subscriptionPaywall)setTimeout(()=>loadAllKeepView(),0);
+    if(state.subscriptionPaywall){if(!$("content").querySelector(".paywall")){clearAccountState();show("mainView");renderSubscriptionPaywall();}return false;}
     const betaCode=new URLSearchParams(location.search).get("beta");
     if(betaCode)rpcWithTimeout("join_band_beta",{p_code:betaCode},8000).catch(()=>{});
     if(state.maintenance&&state.maintenance.enabled){
@@ -1357,6 +1361,110 @@ async function cloudBackupsModal(){
   loadLists();
 }
 $("maintenanceSupportBtn").onclick=()=>supportModal();
+
+function demoSubscriptionCatalog(){
+  const trialEnd=localStorage.getItem("band-experiment-trial-ends");
+  const pending=JSON.parse(localStorage.getItem("band-experiment-subscription-request")||"null");
+  return {demo:true,state:{enabled:true,require_subscription:true,trial_days:14,trial_plan_code:"pro",plan_code:trialEnd?"pro":"free",status:trialEnd?(new Date(trialEnd)>new Date()?"trial":"expired"):"free",trial_available:!trialEnd,trial_ends_at:trialEnd,access_allowed:!trialEnd||new Date(trialEnd)>new Date(),payment_instructions:"حوّل قيمة الباقة ثم اكتب رقم العملية هنا، وسيتم تفعيل اشتراكك بعد المراجعة.",payment_instructions_en:"Transfer the plan price, enter the transaction reference here, and your subscription will be activated after review."},
+  plans:[
+   {code:"free",name:"مجانية",name_en:"Free",description:"البداية الأساسية لإدارة الحسابات.",description_en:"The basics for managing accounts.",price_minor:0,currency:"EGP",billing_period_days:null,accounts_limit:3,invoices_limit:20,storage_mb_limit:50,is_paid:false,is_active:true},
+   {code:"pro",name:"احترافية",name_en:"Pro",description:"سعة أكبر للحسابات والفواتير والمساحة.",description_en:"More capacity for accounts, invoices, and storage.",price_minor:19900,currency:"EGP",billing_period_days:30,accounts_limit:50,invoices_limit:500,storage_mb_limit:500,is_paid:true,is_active:true}],
+  requests:pending?[pending]:[]};
+}
+async function loadSubscriptionCatalog(){
+  if(!state.user)return null;
+  try{
+    const {data,error}=await rpcWithTimeout("get_my_subscription_catalog",null,8000);
+    if(error)throw error;
+    if(!data||!Array.isArray(data.plans)||!data.state)throw new Error("subscription catalog unavailable");
+    state.subscriptionCatalog=data;
+  }catch(e){
+    // Experiment preview before its SQL is approved: local demo only, no production writes.
+    state.subscriptionCatalog=demoSubscriptionCatalog();
+  }
+  const st=state.subscriptionCatalog&&state.subscriptionCatalog.state||{};
+  state.subscription=st;
+  state.subscriptionPaywall=!!(st.require_subscription&&st.access_allowed===false);
+  return state.subscriptionCatalog;
+}
+function subscriptionStatusText(st){
+  const en=currentBandLang()==="en";
+  if(!st)return en?"No subscription yet":"لا يوجد اشتراك بعد";
+  if(st.status==="trial")return (en?"Free trial until ":"فترة تجريبية حتى ")+(st.trial_ends_at?fmtDate(st.trial_ends_at):"");
+  if(st.status==="active")return (en?"Active subscription":"اشتراك مفعّل")+(st.ends_at?(en?" until ":" حتى ")+fmtDate(st.ends_at):"");
+  if(st.status==="expired"||st.access_allowed===false)return en?"Your trial or subscription has ended":"انتهت فترتك التجريبية أو اشتراكك";
+  return en?"Free plan":"الباقة المجانية";
+}
+function planLimitText(v,en){return v==null?(en?"Unlimited":"بلا حد"):v;}
+function subscriptionPlansHtml(catalog){
+  const en=currentBandLang()==="en",st=catalog.state||{};
+  return `<div class="subscription-status"><b>${esc(subscriptionStatusText(st))}</b><br>${en?"Choose a plan yourself. After the trial ends, choose a paid plan to continue.":"اختار باقتك بنفسك. بعد انتهاء التجربة اختار باقة مدفوعة علشان تكمل."}</div>
+  ${st.trial_available?`<button class="primary big" id="startTrialBtn" type="button">${en?"Start":"ابدأ"} ${st.trial_days||14} ${en?"-day free trial":"يوم فترة تجريبية مجانية"}</button>`:""}
+  <div class="subscription-grid">${(catalog.plans||[]).map(plan=>`<article class="plan-card ${plan.is_paid?"featured":""}">
+    <h3 data-no-translate>${esc(en&&plan.name_en?plan.name_en:plan.name)}</h3>
+    <div class="plan-price">${plan.price_minor?esc((plan.price_minor/100).toLocaleString(en?"en-GB":"ar-EG"))+" "+esc(plan.currency||"EGP"):(en?"Free":"مجاني")}${plan.billing_period_days?`<small> / ${plan.billing_period_days} ${en?"days":"يوم"}</small>`:""}</div>
+    <p data-no-translate>${esc(en&&plan.description_en?plan.description_en:plan.description||"")}</p>
+    <ul><li>${en?"Accounts":"الحسابات"}: ${planLimitText(plan.accounts_limit,en)}</li><li>${en?"Invoices":"الفواتير"}: ${planLimitText(plan.invoices_limit,en)}</li><li>${en?"Storage":"المساحة"}: ${plan.storage_mb_limit==null?planLimitText(null,en):plan.storage_mb_limit+" MB"}</li></ul>
+    ${st.plan_code===plan.code&&st.access_allowed!==false?`<button type="button" disabled>${en?"Current plan":"باقتك الحالية"}</button>`:`<button class="primary" type="button" data-subscribe-plan="${esc(plan.code)}">${plan.is_paid?(en?"Subscribe now":"اشترك الآن"):(en?"Choose free plan":"اختر المجانية")}</button>`}
+  </article>`).join("")}</div>
+  ${(catalog.requests||[]).length?`<div class="subscription-status"><b>${en?"Latest subscription request":"آخر طلب اشتراك"}</b><br>${esc(catalog.requests[0].plan_code)} · ${esc(catalog.requests[0].status)}</div>`:""}
+  <p id="subscriptionMsg" class="msg" role="status"></p>`;
+}
+function bindSubscriptionActions(root=document){
+  const trial=root.querySelector("#startTrialBtn");
+  if(trial)trial.onclick=async()=>{
+    trial.disabled=true;
+    try{
+      if(state.subscriptionCatalog&&state.subscriptionCatalog.demo){
+        const end=new Date(Date.now()+14*864e5).toISOString();localStorage.setItem("band-experiment-trial-ends",end);
+      }else{
+        const {error}=await sb.rpc("start_my_band_trial");if(error)throw error;
+      }
+      const wasSubscriptionPaywall=state.subscriptionPaywall;
+    await loadSubscriptionCatalog();
+    if(wasSubscriptionPaywall&&!state.subscriptionPaywall)setTimeout(()=>loadAllKeepView(),0);toast("بدأت الفترة التجريبية");
+      if(state.subscriptionPaywall)renderSubscriptionPaywall();else if($("modal").classList.contains("hidden"))renderHome();else subscriptionModal();
+    }catch(e){const m=root.querySelector("#subscriptionMsg");if(m)m.textContent="تعذر بدء الفترة التجريبية؛ ربما استخدمتها قبل كده.";trial.disabled=false;}
+  };
+  root.querySelectorAll("[data-subscribe-plan]").forEach(btn=>btn.onclick=()=>subscriptionCheckoutModal(btn.dataset.subscribePlan));
+}
+async function subscriptionModal(){
+  if(!state.subscriptionCatalog)await loadSubscriptionCatalog();
+  modal(`<h3>الباقات والاشتراك</h3><p class="muted">🧪 نسخة تجربة وتعديلات</p>${subscriptionPlansHtml(state.subscriptionCatalog||demoSubscriptionCatalog())}<button type="button" data-close-modal>إغلاق</button>`);
+  bindSubscriptionActions($("modalBox"));
+}
+function subscriptionCheckoutModal(planCode){
+  const catalog=state.subscriptionCatalog||demoSubscriptionCatalog(),plan=(catalog.plans||[]).find(p=>p.code===planCode),st=catalog.state||{},en=currentBandLang()==="en";
+  modal(`<h3>${en?"Subscribe to":"الاشتراك في"} <span data-no-translate>${esc(en&&plan&&plan.name_en?plan.name_en:plan?plan.name:planCode)}</span></h3>
+  <p data-no-translate>${esc(en&&st.payment_instructions_en?st.payment_instructions_en:st.payment_instructions||"")}</p>
+  <form id="subscriptionCheckoutForm">
+    <label>${en?"Payment method":"طريقة الدفع"}<select id="subscriptionPaymentMethod"><option>InstaPay</option><option>Vodafone Cash</option><option>${en?"Cash":"نقدي"}</option><option>${en?"Other":"أخرى"}</option></select></label>
+    <label>${en?"Transaction reference":"رقم العملية"}<input id="subscriptionPaymentReference" data-no-translate required></label>
+    <label>${en?"Note (optional)":"ملاحظة اختيارية"}<textarea id="subscriptionNote" data-no-translate rows="3"></textarea></label>
+    <button class="primary big" type="submit">${en?"Send subscription request":"إرسال طلب الاشتراك"}</button>
+    <p id="subscriptionCheckoutMsg" class="msg" role="status"></p>
+  </form><button type="button" id="backToPlansBtn">${en?"Back to plans":"رجوع للباقات"}</button>`);
+  $("backToPlansBtn").onclick=()=>subscriptionModal();
+  $("subscriptionCheckoutForm").onsubmit=async e=>{e.preventDefault();
+    try{
+      if(catalog.demo){
+        localStorage.setItem("band-experiment-subscription-request",JSON.stringify({id:"demo",plan_code:planCode,status:"pending",payment_method:$("subscriptionPaymentMethod").value,payment_reference:$("subscriptionPaymentReference").value,created_at:new Date().toISOString()}));
+      }else{
+        const {error}=await sb.rpc("request_my_band_subscription",{p_plan_code:planCode,p_payment_method:$("subscriptionPaymentMethod").value,p_payment_reference:$("subscriptionPaymentReference").value,p_note:$("subscriptionNote").value});
+        if(error)throw error;
+      }
+      const wasSubscriptionPaywall=state.subscriptionPaywall;
+    await loadSubscriptionCatalog();
+    if(wasSubscriptionPaywall&&!state.subscriptionPaywall)setTimeout(()=>loadAllKeepView(),0);
+      modal(`<h3>تم إرسال طلب الاشتراك</h3><p>طلبك بانتظار مراجعة الدفع، وسيتم تفعيل الباقة بعد الموافقة.</p><button class="primary" type="button" data-close-modal>تمام</button>`);
+    }catch(err){$("subscriptionCheckoutMsg").textContent="تعذر إرسال طلب الاشتراك؛ ربما عندك طلب قيد المراجعة لنفس الباقة.";}
+  };
+}
+function renderSubscriptionPaywall(){
+  show("mainView");$("crumbs").innerHTML="";
+  $("content").innerHTML=`<section class="card paywall"><h2>انتهت فترتك التجريبية أو اشتراكك</h2><p>اختار باقة علشان تكمل استخدام بند. بياناتك محفوظة ومش هتتمسح.</p>${subscriptionPlansHtml(state.subscriptionCatalog||demoSubscriptionCatalog())}<div class="row"><button id="paywallSupportBtn" type="button">الدعم والتقييم</button></div></section>`;
+  bindSubscriptionActions($("content"));$("paywallSupportBtn").onclick=()=>supportModal();
+}
 function renderHome(){
   const mine=ownPersons().filter(p=>!p.is_archived),archived=ownPersons().filter(p=>p.is_archived),following=sharedPersons();
   document.body.dataset.role="owner";
@@ -1371,9 +1479,9 @@ function renderHome(){
   $("content").innerHTML=`
     <div class="row spread"><h2>حساباتي</h2>
       <div class="row"><button class="accent" id="backupBtn">النسخة الاحتياطية والتقارير</button>
-      <button id="supportBtn">الدعم والتقييم</button><button id="cloudBackupsBtn">نسخي والمحذوفات</button><button class="primary" id="addPersonBtn">+ شخص جديد</button></div></div>
+      <button id="accountingBtn">🧪 المحاسبة ومساحات العمل — نسخة تجربة وتعديلات</button><button id="plansBtn">الباقات والاشتراك</button><button id="supportBtn">الدعم والتقييم</button><button id="cloudBackupsBtn">نسخي والمحذوفات</button><button class="primary" id="addPersonBtn">+ شخص جديد</button></div></div>
     ${state.beta&&state.beta.flags&&state.beta.flags.beta_preview?'<div class="card shared-note">🧪 أنت في مجموعة اختبار النسخة الجديدة.</div>':""}
-    ${state.subscription&&state.subscription.enabled?`<div class="card shared-note">باقتك: ${esc(state.subscription.plan_code)} · الحالة: ${esc(state.subscription.status)}${state.subscription.ends_at?" · تنتهي "+fmtDate(state.subscription.ends_at):""}</div>`:""}
+    ${state.subscription?`<div class="card shared-note">${esc(subscriptionStatusText(state.subscription))} <button id="plansStatusBtn" type="button">عرض الباقات</button></div>`:""}
     ${kpis(tot,`<div class="kpi"><div class="muted">عدد الأشخاص</div><div class="v num">${mine.length}</div></div>`)}
     ${inviteNoticeHtml}
     ${following.length&&!mine.length?followingHtml+mineHtml:mineHtml+followingHtml}
@@ -1387,6 +1495,9 @@ function renderHome(){
     </section>`;
   $("addPersonBtn").onclick=()=>personModal();
   $("supportBtn").onclick=()=>supportModal();
+  $("plansBtn").onclick=()=>subscriptionModal();
+  $("accountingBtn").onclick=()=>{location.href="accounting.html";};
+  const psb=$("plansStatusBtn");if(psb)psb.onclick=()=>subscriptionModal();
   $("cloudBackupsBtn").onclick=()=>cloudBackupsModal();
   const b2=$("addPersonBtn2");if(b2)b2.onclick=()=>personModal();
   const rs=$("refreshShared");if(rs)rs.onclick=()=>loadAllKeepView();

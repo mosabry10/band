@@ -320,6 +320,19 @@ const EN={
 "أُلغي الحفظ لمراجعة المبلغ الكبير.":"Saving was cancelled so you can review the large amount.",
 "مبلغ كبير جدًا، سيُطلب تأكيد":"very large amount; confirmation will be required",
 "مبلغ كبير جدًا ومشكوك فيه، راجعه قبل التحديد":"very large and suspicious amount; review it before selecting it",
+"🧪 نسخة تجربة وتعديلات — ليست النسخة الأصلية ولا تصل للمستخدمين":"🧪 Experiment and edits version — not the original and not delivered to users",
+"🧪 نسخة تجربة وتعديلات":"🧪 Experiment and edits version",
+"الباقات والاشتراك":"Plans and subscription",
+"عرض الباقات":"View plans",
+"إغلاق":"Close",
+"تمام":"OK",
+"بدأت الفترة التجريبية":"Free trial started",
+"تعذر بدء الفترة التجريبية؛ ربما استخدمتها قبل كده.":"Could not start the free trial; you may have used it before.",
+"تم إرسال طلب الاشتراك":"Subscription request sent",
+"طلبك بانتظار مراجعة الدفع، وسيتم تفعيل الباقة بعد الموافقة.":"Your request is awaiting payment review. The plan will be activated after approval.",
+"تعذر إرسال طلب الاشتراك؛ ربما عندك طلب قيد المراجعة لنفس الباقة.":"Could not send the subscription request; you may already have a pending request for this plan.",
+"انتهت فترتك التجريبية أو اشتراكك":"Your trial or subscription has ended",
+"اختار باقة علشان تكمل استخدام بند. بياناتك محفوظة ومش هتتمسح.":"Choose a plan to continue using Band. Your data is saved and will not be deleted.",
 };
 const keys=Object.keys(EN).sort((a,b)=>b.length-a.length);
 let lang="ar";
@@ -360,7 +373,7 @@ function translateNode(node){
 function apply(root){
   document.documentElement.lang=lang;
   document.documentElement.dir=lang==="en"?"ltr":"rtl";
-  document.title=lang==="en"?"Band — Accounting and Expenses":"بند Band — المحاسبة والمصروفات";
+  document.title=lang==="en"?"Experiment and edits — Band":"نسخة تجربة وتعديلات — بند Band";
   const btn=document.getElementById("langBtn");
   if(btn){btn.textContent=lang==="en"?"عربي":"English";btn.title=lang==="en"?"التبديل إلى العربية":"Switch to English";btn.setAttribute("aria-label",btn.title);}
   translateNode(root||document.body);

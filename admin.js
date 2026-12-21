@@ -369,6 +369,12 @@ function renderAdminExtras(suite) {
   const now = Date.now(), starts = settings.maintenance_starts_at ? Date.parse(settings.maintenance_starts_at) : null, ends = settings.maintenance_ends_at ? Date.parse(settings.maintenance_ends_at) : null;
   el("maintenanceStatus").textContent = !settings.maintenance_enabled ? "الصيانة موقوفة الآن، والمستخدمون يدخلون عادي." : starts && starts > now ? "الصيانة مجدولة ولسه ما بدأتش؛ المستخدمون يدخلون لحد وقت البدء." : ends && ends <= now ? "وقت الصيانة انتهى؛ المستخدمون يدخلون عادي." : "الصيانة شغالة الآن: المستخدم العادي يشوف رسالة الصيانة ومش يدخل حساباته، والمالك والمساعدون والدعم شغالين.";
   el("subscriptionsEnabled").checked = !!settings.subscriptions_enabled;
+  el("trialDays").value = settings.trial_days ?? 14;
+  el("trialPlanCode").value = settings.trial_plan_code || "pro";
+  el("requireSubscription").checked = !!settings.require_subscription;
+  el("paymentInstructions").value = settings.payment_instructions || "";
+  el("paymentInstructionsEn").value = settings.payment_instructions_en || "";
+  renderSubscriptionRequests(suite.subscription_requests || []);
   el("assistantsList").innerHTML = (suite.assistants||[]).map(a=>`<div class="admin-item"><div class="row spread"><span dir="ltr" data-no-translate>${esc(a.email)}</span><b>${{owner:"مالك كامل",user_manager:"مدير مستخدمين",viewer_stats:"مشاهد إحصاءات"}[a.role]||esc(a.role)}</b></div>${cardHelp(a.role==="owner"?"يقدر يدير اللوحة كلها.":a.role==="user_manager"?"يقدر يدير المستخدمين والاشتراكات.":"يشوف الإحصاءات فقط من غير تحكم في المستخدمين.")}<div class="admin-item-actions"><button type="button" data-assistant-edit="${esc(a.email)}" data-assistant-role="${esc(a.role)}">تعديل الصلاحية</button>${currentUser && a.email.toLowerCase()===String(currentUser.email||"").toLowerCase() ? cardHelp("دي صلاحيتك الحالية ومحمية من الإزالة هنا.") : `<button type="button" class="danger" data-assistant-remove="${esc(a.email)}">إزالة الصلاحية</button>`}</div></div>`).join("");
   el("flagsList").innerHTML = (suite.feature_flags||[]).map(f=>`<div class="admin-item"><div class="row spread"><span><b data-no-translate>${esc(f.name)}</b> <span dir="ltr" data-no-translate>(${esc(f.key)})</span></span><span>${f.is_enabled?"✅ مفعّلة":"⏸ موقوفة"} · ${f.beta_only?"تجريبي فقط":"إطلاق تدريجي "+statValue(f.rollout_percent)+"%"}</span></div>${cardHelp(f.beta_only?"الميزة دي للمجموعة التجريبية فقط.":"الميزة دي بتتفتح تدريجيًا حسب النسبة المكتوبة.")}<div class="admin-item-actions"><button type="button" data-flag-edit="${esc(f.key)}">تعديل الميزة</button><button type="button" data-flag-toggle="${esc(f.key)}">${f.is_enabled?"إيقاف الميزة":"تفعيل الميزة"}</button></div></div>`).join("");
   el("betaUsersList").innerHTML = (suite.beta_users||[]).length
@@ -400,11 +406,20 @@ function renderAdminExtras(suite) {
     ? suite.audit_log.map(a=>`<div class="admin-item"><div class="row spread"><span><span>${esc(auditNames[a.action]||a.action)}</span> · <span dir="ltr" data-no-translate>${esc(a.admin_email||"")}</span>${a.target_email?` ← <span dir="ltr" data-no-translate>${esc(a.target_email)}</span>`:""}</span><span class="num">${statDate(a.created_at)}</span></div>${cardHelp("إجراء إداري اتسجل بوقته وصاحبه، والمستخدم المتأثر لو موجود.")}</div>`).join("")
     : '<p class="muted">لا توجد إجراءات إدارية مسجلة بعد.</p>';
 }
+function renderSubscriptionRequests(requests){
+  const box=el("subscriptionRequestsList");if(!box)return;
+  box.innerHTML=(requests||[]).length?requests.map(r=>`<div class="admin-item"><div class="row spread"><span dir="ltr" data-no-translate>${esc(r.user_email||"")}</span><b>${esc(r.plan_code)} · ${esc(r.status)}</b></div>
+  <p class="muted"><span data-no-translate>${esc(r.payment_method||"")}</span> · <span data-no-translate>${esc(r.payment_reference||"")}</span> · <span class="num">${statDate(r.created_at)}</span></p>
+  ${r.note?`<p data-no-translate>${esc(r.note)}</p>`:""}
+  ${r.status==="pending"?`<div class="admin-item-actions"><button class="primary" type="button" data-subscription-approve="${esc(r.id)}">موافقة وتفعيل الاشتراك</button><button class="danger" type="button" data-subscription-reject="${esc(r.id)}">رفض الطلب</button></div>`:cardHelp("الطلب ده اتراجع قبل كده.")}
+  </div>`).join(""):'<p class="muted">لا توجد طلبات اشتراك بعد.</p>';
+}
 async function loadSuite() {
   try {
     const { data, error } = await sb.rpc("get_band_admin_suite");
     if (error) throw error;
     adminSuite = data || {};
+    try{const req=await sb.rpc("band_admin_subscription_requests");if(!req.error)adminSuite.subscription_requests=req.data||[];}catch(e){}
     renderNewUsers(adminSuite.latest_users || []);
     renderChart(adminSuite.daily || [], !!adminSuite.login_events_available);
     renderAnnouncements(adminSuite.announcements || []);
@@ -833,6 +848,24 @@ el("maintenanceForm").onsubmit = async event => {
   el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ الصيانة.") : bilingualSqlMissing ? "حُفظت الرسالة العربية، ويلزم تشغيل ملف sql/band-bilingual-maintenance-announcements.sql في Supabase لحفظ الرسالة الإنجليزية." : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، هتظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يقدروا يدخلوا عادي.";
   if (!error) await loadSuite();
 };
+el("saveSubscriptionSettingsBtn").onclick = async () => {
+  const days=Number(el("trialDays").value);
+  if(!Number.isInteger(days)||days<0||days>365){el("subscriptionSettingsMsg").textContent="مدة التجربة لازم تكون من صفر إلى 365 يوم.";return;}
+  const {error}=await sb.rpc("band_admin_save_subscription_settings",{p_trial_days:days,p_trial_plan_code:el("trialPlanCode").value.trim().toLowerCase()||null,p_require_subscription:el("requireSubscription").checked,p_payment_instructions:el("paymentInstructions").value,p_payment_instructions_en:el("paymentInstructionsEn").value});
+  el("subscriptionSettingsMsg").textContent=error?adminError(error,"تعذر حفظ إعدادات الاشتراك والتجربة؛ تأكد أن ملف SQL الخاص بنسخة التجربة اتشغل عند النقل."):"حُفظت إعدادات الاشتراك والتجربة.";
+  if(!error)await loadSuite();
+};
+document.addEventListener("click",async event=>{
+  const approve=event.target.closest("[data-subscription-approve]");
+  const reject=event.target.closest("[data-subscription-reject]");
+  if(!approve&&!reject)return;
+  const id=(approve||reject).dataset.subscriptionApprove||(approve||reject).dataset.subscriptionReject;
+  if(approve&&!confirm(tr("تفعيل اشتراك المستخدم بعد مراجعة الدفع؟")))return;
+  if(reject&&!confirm(tr("رفض طلب الاشتراك؟")))return;
+  const {error}=await sb.rpc("band_admin_review_subscription_request",{p_id:id,p_approve:!!approve});
+  el("subscriptionSettingsMsg").textContent=error?adminError(error,"تعذر مراجعة طلب الاشتراك."):approve?"تمت الموافقة وتفعيل الاشتراك.":"تم رفض طلب الاشتراك.";
+  if(!error)await loadSuite();
+});
 el("saveSubscriptionsBtn").onclick = async () => {
   if (el("subscriptionsEnabled").checked && !confirm(tr("تفعيل حدود الاشتراكات قد يمنع إضافة حسابات/فواتير فوق حدود الباقات. هل تؤكد؟"))) return;
   const { error } = await sb.rpc("band_admin_set_subscriptions_enabled",{p_enabled:el("subscriptionsEnabled").checked});
