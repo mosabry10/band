@@ -1,0 +1,5 @@
+# Python dependencies for the SQL test runners (tests/run-*.py).
+# Install: python3 -m pip install -r tests/requirements.txt
+# PostgreSQL binaries (initdb, pg_ctl, postgres) are a system dependency;
+# see docs/PHASE1-VERIFICATION.md for BAND_PG_BIN configuration.
+psycopg2-binary>=2.9,<3

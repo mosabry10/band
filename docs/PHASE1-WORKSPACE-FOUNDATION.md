@@ -162,8 +162,11 @@ reconciliation, verified backup, and restore rehearsal.
 Phase 1 SQL suite:
 
 ```bash
-~/workspace/tools/venv/bin/python tests/run-phase1-sql.py
+npm run test:phase1-sql
 ```
+
+Setup and `BAND_PYTHON` / `BAND_PG_BIN` configuration:
+`docs/PHASE1-VERIFICATION.md`.
 
 Result:
 
