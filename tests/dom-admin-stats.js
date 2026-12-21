@@ -7,6 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const adminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
 const adminJs = fs.readFileSync(path.join(root, "admin.js"), "utf8");
+const adminI18nJs = fs.readFileSync(path.join(root, "admin-i18n.js"), "utf8");
 const stylesCss = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 const mainFiles = ["index.html", "app.js", "i18n.js"].map(name => fs.readFileSync(path.join(root, name), "utf8")).join("\n");
 assert.ok(!/get_band_admin_stats|لوحة إدارة البرنامج/.test(mainFiles), "main Band app has no admin dashboard");
@@ -102,13 +103,15 @@ window.supabase = { createClient() {
 }};`;
 }
 
-function openAdmin(mode) {
+function openAdmin(mode, seedLang) {
   const dom = new JSDOM(adminHtml, {
     url: "https://mosabry10.github.io/band/admin.html",
     runScripts: "dangerously",
     pretendToBeVisual: true
   });
+  if (seedLang) dom.window.localStorage.setItem("band-lang", seedLang);
   dom.window.eval(stub(mode));
+  dom.window.eval(adminI18nJs);
   dom.window.eval(adminJs);
   return dom;
 }
@@ -152,6 +155,27 @@ async function login(dom, email) {
   assert.ok(a.d.body.textContent.includes("التقييم والاقتراحات") && a.d.body.textContent.includes("ممتاز"), "feedback shown");
   assert.ok(a.d.body.textContent.includes("وضع الصيانة") && a.d.body.textContent.includes("مساعدو لوحة الإدارة"), "maintenance and assistants");
   assert.ok(a.d.body.textContent.includes("اختبار نسخة جديدة") && a.d.body.textContent.includes("التقرير الأسبوعي"), "beta and weekly report");
+  a.$("adminLangBtn").click();
+  await waitFor(() => a.d.documentElement.lang === "en" && a.d.documentElement.dir === "ltr" && a.d.body.textContent.includes("Registered users"), "admin English dashboard");
+  assert.strictEqual(a.w.localStorage.getItem("band-lang"), "en", "admin language choice saved");
+  assert.strictEqual(a.$("adminLangBtn").textContent, "عربي", "admin language toggle label");
+  assert.ok(a.d.body.textContent.includes("Program admin dashboard"), "English dashboard title");
+  assert.ok(a.d.body.textContent.includes("Registrations and sign-ins in the last 30 days"), "English chart heading");
+  assert.ok(a.d.body.textContent.includes("Email") && a.d.body.textContent.includes("Governorate and device") && a.d.body.textContent.includes("Actions"), "English users table headings");
+  assert.strictEqual(a.$("usersSearch").placeholder, "Search by email", "English search placeholder");
+  assert.ok(a.d.body.textContent.includes("All users") && a.d.body.textContent.includes("Active today"), "English user filters");
+  assert.ok(a.d.body.textContent.includes("User alerts") && a.d.body.textContent.includes("Program status") && a.d.body.textContent.includes("Tool usage"), "English admin sections");
+  assert.ok(a.d.body.textContent.includes("Plans and limits") && a.d.body.textContent.includes("User support") && a.d.body.textContent.includes("Maintenance mode and subscriptions"), "English admin forms");
+  assert.ok(a.d.body.textContent.includes("zeta@example.com") && a.d.body.textContent.includes("alpha@example.com"), "emails preserved in English mode");
+  assert.ok(a.d.body.textContent.includes("الدقهلية"), "governorate user data preserved");
+  assert.ok(a.d.body.textContent.includes("مشكلة") && a.d.body.textContent.includes("ساعدني"), "support user data preserved");
+  assert.ok(a.d.body.textContent.includes("ممتاز"), "feedback user data preserved");
+  assert.ok(a.d.body.textContent.includes("تنبيه") && a.d.body.textContent.includes("نص"), "announcement user data preserved");
+  assert.ok(a.d.body.textContent.includes("مجانية") && a.d.body.textContent.includes("فيسبوك") && a.d.body.textContent.includes("معاينة"), "plan/source/feature user data preserved");
+  a.$("adminLangBtn").click();
+  await waitFor(() => a.d.documentElement.lang === "ar" && a.d.documentElement.dir === "rtl" && a.d.body.textContent.includes("المستخدمون المسجلون"), "admin Arabic restored");
+  assert.strictEqual(a.w.localStorage.getItem("band-lang"), "ar", "admin Arabic choice saved");
+  assert.strictEqual(a.$("adminLangBtn").textContent, "English", "admin toggle back label");
   a.$("usersFilter").value="active_today";
   a.$("usersFilter").dispatchEvent(new a.w.Event("change",{bubbles:true}));
   await waitFor(() => a.w.__usersArgs && a.w.__usersArgs.p_filter==="active_today", "users filter");
@@ -167,6 +191,12 @@ async function login(dom, email) {
   await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_set_user_disabled", "disable user action");
   await sleep(150);
   adminDom.window.close();
+
+  const seeded = openAdmin("admin", "en");
+  assert.strictEqual(seeded.window.document.documentElement.lang, "en", "saved English applied on load");
+  assert.strictEqual(seeded.window.document.documentElement.dir, "ltr", "saved English direction on load");
+  await waitFor(() => seeded.window.document.body.textContent.includes("Sign in with the program owner's account only."), "English login on load");
+  seeded.window.close();
 
   for (const [mode, email] of [["normal", "normal@example.com"], ["viewer", "viewer@example.com"]]) {
     const dom = openAdmin(mode);

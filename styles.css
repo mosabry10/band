@@ -317,3 +317,9 @@ html{scroll-padding-top:92px}
   .admin-page .filters input[type="search"]{flex-basis:100%}
   .admin-page th,.admin-page td{padding:10px;font-size:14px}
 }
+
+/* Admin dashboard English LTR alignment. */
+html[dir="ltr"] .admin-page th{text-align:left}
+html[dir="ltr"] .admin-tools-table th:first-child,html[dir="ltr"] .admin-tools-table td:first-child{text-align:left}
+html[dir="ltr"] .admin-actions button{margin:0 7px 7px 0}
+html[dir="ltr"] .admin-page .filters input[type="search"]{text-align:left}
