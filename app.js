@@ -574,8 +574,8 @@ function recordToolUse(tool){
   bandToolReported[tool]=now;
   sb.rpc("record_band_tool_use",{p_tool:tool}).then(()=>{},()=>{});
 }
-async function checkBandAccess(user){
-  if(!user||bandAccessCheckedFor===user.id)return true;
+async function checkBandAccess(user,force=false){
+  if(!user||(!force&&bandAccessCheckedFor===user.id))return true;
   bandAccessCheckedFor=user.id;
   try{
     const{data,error}=await rpcWithTimeout("get_my_band_access",null,8000);
@@ -599,8 +599,10 @@ async function checkBandAccess(user){
       state.authGeneration++;state.loadToken++;
       clearAccountState();show("authView");
       $("authMsg").textContent=state.maintenance.message||"بند في صيانة مؤقتة، حاول بعد قليل.";
+      $("maintenanceSupportBtn").classList.remove("hidden");
       return false;
     }
+    $("maintenanceSupportBtn").classList.add("hidden");
     state.governorate=row&&row.governorate||"";
     const device=coarseDeviceInfo();
     rpcWithTimeout("record_band_login",{p_device_label:device.device,p_browser_name:device.browser,p_os_name:device.os,p_source_code:signupSourceCode()},8000).catch(()=>{});
@@ -610,6 +612,9 @@ async function checkBandAccess(user){
     return true;
   }
 }
+setInterval(()=>{if(state.user&&document.visibilityState==="visible")checkBandAccess(state.user,true);},15000);
+document.addEventListener("visibilitychange",()=>{if(state.user&&document.visibilityState==="visible")checkBandAccess(state.user,true);});
+window.addEventListener("focus",()=>{if(state.user)checkBandAccess(state.user,true);});
 function reportClientError(message,source,stack){
   if(!state.user||bandErrorReportCount>=5)return;
   const text=String(message||"").trim();
@@ -1306,6 +1311,7 @@ async function cloudBackupsModal(){
   };
   loadLists();
 }
+$("maintenanceSupportBtn").onclick=()=>supportModal();
 function renderHome(){
   const mine=ownPersons().filter(p=>!p.is_archived),archived=ownPersons().filter(p=>p.is_archived),following=sharedPersons();
   document.body.dataset.role="owner";
