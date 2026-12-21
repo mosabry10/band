@@ -1,0 +1,60 @@
+begin
+  if p_status not in ('open','in_progress','closed') then raise exception 'BAND_SUPPORT_STATUS_INVALID' using errcode='22023'; end if;
+  select user_id into v_owner from public.band_support_tickets where id=p_ticket_id;
+  if v_owner is null then return false; end if;
+  if v_uid<>v_owner then perform public.band_assert_admin('user_manager'); end if;
+  update public.band_support_tickets set status=p_status,updated_at=now() where id=p_ticket_id;
+  return true;
+end; $$;
+revoke all on function public.set_band_support_status(uuid,text) from public, anon, authenticated;
+grant execute on function public.set_band_support_status(uuid,text) to authenticated;
+
+create or replace function public.get_my_band_support()
+returns jsonb language plpgsql stable security definer set search_path=public,auth as $$
+declare v_uid uuid:=auth.uid(); v_result jsonb;
+begin
+  if v_uid is null then raise exception 'BAND_LOGIN_REQUIRED' using errcode='42501'; end if;
+  select coalesce(jsonb_agg(row_to_json(x)::jsonb order by x.updated_at desc),'[]'::jsonb) into v_result from (
+    select t.id,t.subject,t.status,t.created_at,t.updated_at,
+      coalesce((select jsonb_agg(row_to_json(m)::jsonb order by m.created_at) from (
+        select sender_role,body,created_at from public.band_support_messages where ticket_id=t.id order by created_at) m),'[]'::jsonb) as messages
+    from public.band_support_tickets t where t.user_id=v_uid order by t.updated_at desc limit 50) x;
+  return v_result;
+end; $$;
+revoke all on function public.get_my_band_support() from public, anon, authenticated;
+grant execute on function public.get_my_band_support() to authenticated;
+
+create or replace function public.submit_band_feedback(p_rating integer,p_category text,p_body text)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_uid uuid:=auth.uid();
+begin
+  if v_uid is null or public.band_user_is_disabled(v_uid) then return false; end if;
+  if p_category not in ('rating','suggestion','problem','other')
+     or (p_rating is not null and p_rating not between 1 and 5)
+     or char_length(coalesce(p_body,''))>2000 then return false; end if;
+  insert into public.band_feedback(user_id,rating,category,body)
+  values(v_uid,p_rating,p_category,nullif(trim(coalesce(p_body,'')),''));
+  return true;
+end; $$;
+revoke all on function public.submit_band_feedback(integer,text,text) from public, anon, authenticated;
+grant execute on function public.submit_band_feedback(integer,text,text) to authenticated;
+
+create or replace function public.record_band_page(p_page text)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_uid uuid:=auth.uid();
+begin
+  if v_uid is null or p_page not in ('home','person','category','reports','invoices','support') then return false; end if;
+  if exists(select 1 from public.band_page_events where user_id=v_uid and page=p_page and created_at>=now()-interval '1 minute') then return true; end if;
+  insert into public.band_page_events(user_id,page) values(v_uid,p_page);
+  return true;
+end; $$;
+revoke all on function public.record_band_page(text) from public, anon, authenticated;
+grant execute on function public.record_band_page(text) to authenticated;
+
+create or replace function public.save_my_band_backup(p_label text,p_data jsonb)
+returns uuid language plpgsql security definer set search_path=public,auth as $$
+declare v_uid uuid:=auth.uid(); v_id uuid; v_size integer:=octet_length(p_data::text);
+begin
+  if v_uid is null or public.band_user_is_disabled(v_uid) then raise exception 'BAND_LOGIN_REQUIRED' using errcode='42501'; end if;
+  if p_data is null or v_size>5242880 or coalesce(p_data->'meta'->>'app','')<>'band' then
+    raise exception 'BAND_BACKUP_INVALID' using errcode='22023'; end if;

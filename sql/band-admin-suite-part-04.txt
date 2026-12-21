@@ -1,0 +1,60 @@
+    case when p_sort = 'confirmed_first' then (u.email_confirmed_at is not null) end desc nulls last,
+    u.created_at desc nulls last,
+    lower(u.email) asc
+  limit v_limit
+  offset v_offset;
+end;
+$$;
+revoke all on function public.get_band_admin_users(text, text, integer, integer, text) from public, anon, authenticated;
+grant execute on function public.get_band_admin_users(text, text, integer, integer, text) to authenticated;
+
+create or replace function public.get_band_admin_suite()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_result jsonb;
+begin
+  perform public.band_assert_admin('viewer_stats');
+  select jsonb_build_object(
+    'daily', coalesce((
+      select jsonb_agg(row_to_json(d)::jsonb order by d.day)
+      from (
+        select
+          day::date as day,
+          (select count(*) from auth.users u
+            where u.deleted_at is null and coalesce(u.is_anonymous,false)=false
+              and (u.created_at at time zone 'Africa/Cairo')::date = day::date) as registrations,
+          (select count(*) from public.band_login_events e where e.login_date = day::date) as logins,
+          (select count(*) from auth.users u
+            where u.deleted_at is null and coalesce(u.is_anonymous,false)=false
+              and (u.last_sign_in_at at time zone 'Africa/Cairo')::date = day::date) as last_sign_in_users
+        from generate_series(
+          (now() at time zone 'Africa/Cairo')::date - 29,
+          (now() at time zone 'Africa/Cairo')::date,
+          interval '1 day'
+        ) as day
+      ) d
+    ), '[]'::jsonb),
+    'login_events_available', exists (select 1 from public.band_login_events),
+    'latest_users', coalesce((
+      select jsonb_agg(row_to_json(x)::jsonb order by x.created_at desc)
+      from (
+        select u.email, u.created_at, u.last_sign_in_at,
+               u.email_confirmed_at is not null as email_confirmed
+        from auth.users u
+        where u.deleted_at is null and coalesce(u.is_anonymous,false)=false and u.email is not null
+        order by u.created_at desc limit 10
+      ) x
+    ), '[]'::jsonb),
+    'errors', coalesce((
+      select jsonb_agg(row_to_json(x)::jsonb order by x.created_at desc)
+      from (
+        select e.id, u.email as user_email, e.message, e.source, e.stack,
+               e.page_path, e.user_agent, e.status, e.created_at, e.resolved_at
+        from public.band_client_errors e
+        left join auth.users u on u.id = e.user_id
+        order by e.created_at desc limit 100

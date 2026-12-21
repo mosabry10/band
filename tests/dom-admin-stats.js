@@ -76,7 +76,7 @@ window.supabase = { createClient() {
           tool_stats:[{tool:"excel",total:2,last_7d:2,last_30d:2,users:1}],
           governorates:[{governorate:"الدقهلية",users:1}],
           support:[{id:"t1",user_email:"zeta@example.com",subject:"مشكلة",status:"open",created_at:new Date().toISOString(),updated_at:new Date().toISOString(),messages:[{sender_role:"user",body:"ساعدني",created_at:new Date().toISOString()}]},{id:"t2",user_email:"zeta@example.com",subject:"مشكلة قديمة",status:"closed",created_at:new Date().toISOString(),updated_at:new Date().toISOString(),messages:[{sender_role:"user",body:"اتحلت",created_at:new Date().toISOString()}]}],
-          feedback:[{user_email:"zeta@example.com",rating:5,category:"rating",body:"ممتاز",created_at:new Date().toISOString()}],
+          feedback:[{id:"f1",user_email:"zeta@example.com",rating:5,category:"rating",body:"ممتاز",created_at:new Date().toISOString()}],
           feedback_summary:{count:1,average_rating:5},
           page_stats:[{page:"home",total:3,last_7d:3,users:1}],
           settings:{maintenance_enabled:false,maintenance_message:"صيانة",subscriptions_enabled:false},
@@ -85,7 +85,7 @@ window.supabase = { createClient() {
           beta_users:[{email:"zeta@example.com",created_at:new Date().toISOString()}],
           weekly_report:{from:new Date().toISOString(),to:new Date().toISOString(),new_users:1,active_users:1,support_open:1,errors_open:1,feedback_count:1,average_rating:5,tool_events:2,page_events:3}},error:null};
       }
-      if (["band_admin_set_user_disabled","band_admin_delete_user","band_admin_save_announcement","band_admin_delete_announcement","band_admin_set_error_status","band_admin_delete_error","band_admin_save_plan","band_admin_set_user_limits","band_admin_save_signup_source","reply_band_support_ticket","set_band_support_status","band_admin_set_maintenance","band_admin_set_assistant","band_admin_save_feature_flag","band_admin_set_beta_user","band_admin_save_plan_pricing","band_admin_set_subscription","band_admin_set_beta_join_code","band_admin_set_subscriptions_enabled"].includes(name)) {
+      if (["band_admin_set_user_disabled","band_admin_delete_user","band_admin_save_announcement","band_admin_delete_announcement","band_admin_set_error_status","band_admin_delete_error","band_admin_save_plan","band_admin_set_user_limits","band_admin_save_signup_source","reply_band_support_ticket","set_band_support_status","band_admin_set_maintenance","band_admin_set_assistant","band_admin_save_feature_flag","band_admin_set_beta_user","band_admin_save_plan_pricing","band_admin_set_subscription","band_admin_set_beta_join_code","band_admin_set_subscriptions_enabled","band_admin_delete_feedback"].includes(name)) {
         window.__adminAction={name,args}; return {data:true,error:null};
       }
       if (name === "get_band_admin_backup") return {data:{generated_at:new Date().toISOString(),users:[]},error:null};
@@ -143,6 +143,11 @@ async function login(dom, email) {
   assert.ok(a.$("usersRows").textContent.includes("مؤكد") && a.$("usersRows").textContent.includes("غير مؤكد"), "confirmation states");
   assert.ok(a.d.querySelectorAll(".admin-help").length >= 25, "every admin section has a simple explanation");
   assert.ok(a.d.querySelectorAll(".admin-card-help").length >= 25, "admin cards and items have explanations");
+  assert.ok(a.$("adminRoleNote").textContent.includes("مالك كامل"), "owner role explained");
+  assert.ok(a.$("toolStats").textContent.includes("المسح") && a.$("pageStats").textContent.includes("التقارير"), "zero tool and page rows shown");
+  assert.ok(a.d.querySelector('[data-feedback-delete="f1"]'), "feedback delete control");
+  a.d.querySelector('[data-support-send="t1"]').click();
+  assert.ok(a.$("supportMsg").textContent.includes("اكتب الرد"), "empty support reply blocked with explanation");
   assert.ok(a.d.body.textContent.includes("أزرار التحكم السريعة") && a.d.body.textContent.includes("النسخ الاحتياطي وسلة المهملات"), "quick controls and backups section");
   assert.ok(a.d.querySelector('[data-admin-jump="usersSection"]') && a.$("exportStatsCsvBtn") && a.$("downloadBackupBtn2"), "actual admin control buttons");
   a.$("exportStatsCsvBtn").click();

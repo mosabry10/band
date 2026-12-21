@@ -1,0 +1,60 @@
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  perform public.band_assert_admin();
+  delete from public.band_announcements where id = p_id;
+  return found;
+end;
+$$;
+revoke all on function public.band_admin_delete_announcement(uuid) from public, anon, authenticated;
+grant execute on function public.band_admin_delete_announcement(uuid) to authenticated;
+
+create or replace function public.band_admin_set_error_status(
+  p_id uuid,
+  p_status text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_admin uuid := public.band_assert_admin();
+begin
+  if p_status not in ('open','resolved') then
+    raise exception 'BAND_ERROR_STATUS_INVALID' using errcode = '22023';
+  end if;
+  update public.band_client_errors
+  set status = p_status,
+      resolved_at = case when p_status = 'resolved' then now() else null end,
+      resolved_by = case when p_status = 'resolved' then v_admin else null end
+  where id = p_id;
+  return found;
+end;
+$$;
+revoke all on function public.band_admin_set_error_status(uuid, text) from public, anon, authenticated;
+grant execute on function public.band_admin_set_error_status(uuid, text) to authenticated;
+
+create or replace function public.band_admin_delete_error(p_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  perform public.band_assert_admin();
+  delete from public.band_client_errors where id = p_id;
+  return found;
+end;
+$$;
+revoke all on function public.band_admin_delete_error(uuid) from public, anon, authenticated;
+grant execute on function public.band_admin_delete_error(uuid) to authenticated;
+
+create or replace function public.get_my_band_access()
+returns table (is_disabled boolean, announcements jsonb, governorate text, maintenance jsonb, beta jsonb, subscription jsonb)
+language plpgsql
+stable
+security definer
+set search_path = public, auth

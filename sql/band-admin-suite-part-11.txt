@@ -1,0 +1,60 @@
+         left(nullif(trim(p_os_name),''),40),now(),v_source,now())
+  on conflict(user_id) do update set
+    device_label=coalesce(excluded.device_label,public.band_user_profiles.device_label),
+    browser_name=coalesce(excluded.browser_name,public.band_user_profiles.browser_name),
+    os_name=coalesce(excluded.os_name,public.band_user_profiles.os_name),
+    last_device_at=now(),
+    signup_source_code=coalesce(public.band_user_profiles.signup_source_code,excluded.signup_source_code),
+    updated_at=now();
+  return true;
+end;
+$$;
+revoke all on function public.record_band_login(text,text,text,text) from public, anon, authenticated;
+grant execute on function public.record_band_login(text,text,text,text) to authenticated;
+
+create or replace function public.report_band_client_error(
+  p_message text,
+  p_source text default 'app',
+  p_stack text default null,
+  p_page_path text default null,
+  p_user_agent text default null
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_message text;
+  v_stack text;
+begin
+  if v_uid is null or public.band_user_is_disabled(v_uid) then
+    return false;
+  end if;
+  if (select count(*) from public.band_client_errors
+      where user_id = v_uid and created_at >= now() - interval '1 hour') >= 20 then
+    return false;
+  end if;
+  v_message := left(regexp_replace(
+    regexp_replace(coalesce(p_message,''), '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '[email]', 'g'),
+    '[0-9]{7,}', '[number]', 'g'
+  ), 500);
+  v_stack := left(regexp_replace(
+    regexp_replace(coalesce(p_stack,''), '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '[email]', 'g'),
+    '[0-9]{7,}', '[number]', 'g'
+  ), 2000);
+  if trim(v_message) = '' then return false; end if;
+  insert into public.band_client_errors (
+    user_id, message, source, stack, page_path, user_agent
+  ) values (
+    v_uid,
+    trim(v_message),
+    left(coalesce(nullif(trim(p_source),''),'app'), 80),
+    nullif(trim(v_stack),''),
+    left(split_part(coalesce(p_page_path,''), '?', 1), 200),
+    left(coalesce(p_user_agent,''), 300)
+  );
+  return true;
+end;
+$$;

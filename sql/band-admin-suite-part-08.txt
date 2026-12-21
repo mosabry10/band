@@ -1,0 +1,60 @@
+  delete from public.band_login_events where user_id = p_user_id;
+  delete from public.band_client_errors where user_id = p_user_id;
+  delete from public.band_tool_events where user_id = p_user_id;
+  delete from public.band_user_limits where user_id = p_user_id;
+  delete from public.band_user_profiles where user_id = p_user_id;
+  delete from public.band_user_controls where user_id = p_user_id;
+  update public.band_announcements set created_by = null where created_by = p_user_id;
+  perform public.band_admin_log(v_admin,'delete_user',p_user_id,v_email,'{}'::jsonb);
+  delete from auth.users where id = p_user_id;
+  return true;
+end;
+$$;
+revoke all on function public.band_admin_delete_user(uuid, text) from public, anon, authenticated;
+grant execute on function public.band_admin_delete_user(uuid, text) to authenticated;
+
+create or replace function public.band_admin_save_announcement(
+  p_id uuid,
+  p_title text,
+  p_body text,
+  p_is_active boolean default true,
+  p_ends_at timestamptz default null,
+  p_starts_at timestamptz default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_admin uuid := public.band_assert_admin();
+  v_id uuid;
+begin
+  if char_length(trim(coalesce(p_title,''))) not between 1 and 120
+     or char_length(trim(coalesce(p_body,''))) not between 1 and 2000 then
+    raise exception 'BAND_ANNOUNCEMENT_INVALID' using errcode = '22023';
+  end if;
+  if p_id is null then
+    insert into public.band_announcements (title, body, is_active, starts_at, ends_at, created_by)
+    values (trim(p_title), trim(p_body), coalesce(p_is_active,true), coalesce(p_starts_at,now()), p_ends_at, v_admin)
+    returning id into v_id;
+  else
+    update public.band_announcements
+    set title = trim(p_title), body = trim(p_body),
+        is_active = coalesce(p_is_active,true), starts_at = coalesce(p_starts_at,starts_at), ends_at = p_ends_at,
+        updated_at = now()
+    where id = p_id
+    returning id into v_id;
+    if v_id is null then
+      raise exception 'BAND_ANNOUNCEMENT_NOT_FOUND' using errcode = 'P0002';
+    end if;
+  end if;
+  perform public.band_admin_log(v_admin,'save_announcement',null,null,jsonb_build_object('id',v_id,'active',coalesce(p_is_active,true)));
+  return v_id;
+end;
+$$;
+revoke all on function public.band_admin_save_announcement(uuid, text, text, boolean, timestamptz, timestamptz) from public, anon, authenticated;
+grant execute on function public.band_admin_save_announcement(uuid, text, text, boolean, timestamptz, timestamptz) to authenticated;
+
+create or replace function public.band_admin_delete_announcement(p_id uuid)
+returns boolean

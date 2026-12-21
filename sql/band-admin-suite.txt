@@ -110,12 +110,11 @@ stable
 security definer
 set search_path = public, auth
 as $$
-  select exists (
-    select 1 from public.band_user_controls c
-    where c.user_id = p_user_id and c.disabled_at is not null
-  );
+  select (p_user_id = auth.uid() or exists (select 1 from public.band_admins a where a.user_id = auth.uid()))
+    and exists (select 1 from public.band_user_controls c
+      where c.user_id = p_user_id and c.disabled_at is not null);
 $$;
-revoke all on function public.band_user_is_disabled(uuid) from public, anon, authenticated;
+revoke all on function public.band_user_is_disabled(uuid) from public, anon; grant execute on function public.band_user_is_disabled(uuid) to authenticated;
 
 -- A disabled user is blocked at the database too, not only in the UI.
 -- Restrictive policies are added beside the existing permissive RLS policies.
@@ -353,7 +352,7 @@ begin
       from public.band_support_tickets t join auth.users u on u.id=t.user_id
       order by t.updated_at desc limit 100) x),'[]'::jsonb),
     'feedback', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.created_at desc) from (
-      select u.email as user_email,f.rating,f.category,f.body,f.created_at
+      select f.id,u.email as user_email,f.rating,f.category,f.body,f.created_at
       from public.band_feedback f left join auth.users u on u.id=f.user_id
       order by f.created_at desc limit 100) x),'[]'::jsonb),
     'feedback_summary', jsonb_build_object(
@@ -364,6 +363,8 @@ begin
         count(distinct user_id) as users from public.band_page_events group by page) x),'[]'::jsonb),
     'settings', (select to_jsonb(s)-'beta_join_code' from public.band_settings s where id=true),
     'beta_join_code_set', exists(select 1 from public.band_settings where id=true and beta_join_code is not null),
+    'beta_join_code', case when exists(select 1 from public.band_admins where user_id=auth.uid() and role='owner') then (select beta_join_code from public.band_settings where id=true) else null end,
+    'my_role', (select role from public.band_admins where user_id=auth.uid()),
     'assistants', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.email) from (
       select u.email,a.role from public.band_admins a join auth.users u on u.id=a.user_id order by u.email) x),'[]'::jsonb),
     'feature_flags', coalesce((select jsonb_agg(to_jsonb(f)) from public.band_feature_flags f),'[]'::jsonb),
@@ -1056,9 +1057,9 @@ end $$;
 
 create or replace function public.band_is_admin(p_user uuid)
 returns boolean language sql stable security definer set search_path=public,auth as $$
-  select exists(select 1 from public.band_admins where user_id=p_user);
+  select (p_user=auth.uid() or exists(select 1 from public.band_admins where user_id=auth.uid())) and exists(select 1 from public.band_admins where user_id=p_user);
 $$;
-revoke all on function public.band_is_admin(uuid) from public, anon, authenticated;
+revoke all on function public.band_is_admin(uuid) from public, anon; grant execute on function public.band_is_admin(uuid) to authenticated;
 
 create or replace function public.band_maintenance_active()
 returns boolean language sql stable security definer set search_path=public,auth as $$
@@ -1067,7 +1068,7 @@ returns boolean language sql stable security definer set search_path=public,auth
     and (maintenance_ends_at is null or maintenance_ends_at>now())
     from public.band_settings where id=true),false);
 $$;
-revoke all on function public.band_maintenance_active() from public, anon, authenticated;
+revoke all on function public.band_maintenance_active() from public, anon; grant execute on function public.band_maintenance_active() to authenticated;
 
 -- Replace the disabled-only restrictive policies with disabled + maintenance.
 -- Admins bypass maintenance; support RPCs are security-definer and stay open.

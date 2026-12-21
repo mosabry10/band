@@ -1,0 +1,60 @@
+  insert into public.band_user_backups(user_id,label,data,size_bytes)
+  values(v_uid,left(coalesce(nullif(trim(p_label),''),'نسخة احتياطية'),80),p_data,v_size) returning id into v_id;
+  delete from public.band_user_backups where user_id=v_uid and id not in (
+    select id from public.band_user_backups where user_id=v_uid order by created_at desc limit 5);
+  return v_id;
+end; $$;
+revoke all on function public.save_my_band_backup(text,jsonb) from public, anon, authenticated;
+grant execute on function public.save_my_band_backup(text,jsonb) to authenticated;
+
+create or replace function public.list_my_band_backups()
+returns table(id uuid,label text,size_bytes integer,created_at timestamptz)
+language plpgsql stable security definer set search_path=public,auth as $$
+begin
+  if auth.uid() is null then raise exception 'BAND_LOGIN_REQUIRED' using errcode='42501'; end if;
+  return query select b.id,b.label,b.size_bytes,b.created_at from public.band_user_backups b
+   where b.user_id=auth.uid() order by b.created_at desc;
+end; $$;
+revoke all on function public.list_my_band_backups() from public, anon, authenticated;
+grant execute on function public.list_my_band_backups() to authenticated;
+
+create or replace function public.get_my_band_backup(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path=public,auth as $$
+declare v_data jsonb;
+begin
+  select data into v_data from public.band_user_backups where id=p_id and user_id=auth.uid();
+  return v_data;
+end; $$;
+revoke all on function public.get_my_band_backup(uuid) from public, anon, authenticated;
+grant execute on function public.get_my_band_backup(uuid) to authenticated;
+
+create or replace function public.delete_my_band_backup(p_id uuid)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+begin
+  delete from public.band_user_backups where id=p_id and user_id=auth.uid();
+  return found;
+end; $$;
+revoke all on function public.delete_my_band_backup(uuid) from public, anon, authenticated;
+grant execute on function public.delete_my_band_backup(uuid) to authenticated;
+
+create or replace function public.list_my_band_trash()
+returns table(id uuid,table_name text,row_id uuid,deleted_at timestamptz,expires_at timestamptz)
+language plpgsql security definer set search_path=public,auth as $$
+begin
+  if auth.uid() is null then raise exception 'BAND_LOGIN_REQUIRED' using errcode='42501'; end if;
+  delete from public.band_trash bt where bt.expires_at<=now();
+  return query select t.id,t.table_name,t.row_id,t.deleted_at,t.expires_at
+   from public.band_trash t where t.user_id=auth.uid() order by t.deleted_at desc limit 200;
+end; $$;
+revoke all on function public.list_my_band_trash() from public, anon, authenticated;
+grant execute on function public.list_my_band_trash() to authenticated;
+
+create or replace function public.restore_my_band_trash(p_id uuid)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_row public.band_trash%rowtype;
+begin
+  select * into v_row from public.band_trash where id=p_id and user_id=auth.uid() and expires_at>now();
+  if not found then return false; end if;
+  if v_row.table_name='persons' then
+    insert into public.persons select * from jsonb_populate_record(null::public.persons,v_row.row_data)
+    on conflict(id) do nothing;

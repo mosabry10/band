@@ -1,0 +1,60 @@
+      ) x
+    ), '[]'::jsonb),
+    'open_errors', (select count(*) from public.band_client_errors where status = 'open'),
+    'announcements', coalesce((
+      select jsonb_agg(row_to_json(x)::jsonb order by x.created_at desc)
+      from (
+        select id, title, body, is_active, starts_at, ends_at, created_at, updated_at
+        from public.band_announcements
+        order by created_at desc limit 50
+      ) x
+    ), '[]'::jsonb),
+    'alerts', jsonb_build_object(
+      'unconfirmed', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.created_at desc) from (
+        select email,created_at from auth.users where deleted_at is null and coalesce(is_anonymous,false)=false
+        and email_confirmed_at is null order by created_at desc limit 50) x),'[]'::jsonb),
+      'inactive_30d', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.last_sign_in_at nulls first) from (
+        select email,created_at,last_sign_in_at from auth.users where deleted_at is null and coalesce(is_anonymous,false)=false
+        and (last_sign_in_at is null or last_sign_in_at < now()-interval '30 days')
+        order by last_sign_in_at nulls first limit 50) x),'[]'::jsonb)
+    ),
+    'health', jsonb_build_object(
+      'database_ok', true,
+      'checked_at', now(),
+      'storage_bucket_ready', exists(select 1 from storage.buckets where id='band-invoices' and public=false),
+      'storage_files', (select count(*) from storage.objects where bucket_id='band-invoices'),
+      'storage_bytes', coalesce((select sum((metadata->>'size')::bigint) from storage.objects where bucket_id='band-invoices'),0),
+      'last_error_at', (select max(created_at) from public.band_client_errors),
+      'last_login_event_at', (select max(first_seen_at) from public.band_login_events)
+    ),
+    'audit_log', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.created_at desc) from (
+      select admin_email,action,target_email,details,created_at from public.band_admin_audit_log
+      order by created_at desc limit 100) x),'[]'::jsonb),
+    'plans', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.code) from (
+      select code,name,accounts_limit,invoices_limit,is_active,price_minor,currency,billing_period_days,storage_mb_limit,is_paid from public.band_plans order by code) x),'[]'::jsonb),
+    'signup_sources', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.created_at desc) from (
+      select s.code,s.label,s.is_active,s.created_at,
+        (select count(*) from public.band_user_profiles pr where pr.signup_source_code=s.code) as registrations
+      from public.band_signup_sources s order by s.created_at desc) x),'[]'::jsonb),
+    'tool_stats', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.tool) from (
+      select tool,count(*) as total,
+        count(*) filter(where created_at>=now()-interval '7 days') as last_7d,
+        count(*) filter(where created_at>=now()-interval '30 days') as last_30d,
+        count(distinct user_id) as users
+      from public.band_tool_events group by tool) x),'[]'::jsonb),
+    'governorates', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.users desc) from (
+      select governorate,count(*) as users from public.band_user_profiles
+      where governorate is not null and trim(governorate)<>'' group by governorate) x),'[]'::jsonb),
+    'support', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.updated_at desc) from (
+      select t.id,u.email as user_email,t.subject,t.status,t.created_at,t.updated_at,
+        coalesce((select jsonb_agg(row_to_json(m)::jsonb order by m.created_at) from (
+          select sender_role,body,created_at from public.band_support_messages where ticket_id=t.id order by created_at) m),'[]'::jsonb) as messages
+      from public.band_support_tickets t join auth.users u on u.id=t.user_id
+      order by t.updated_at desc limit 100) x),'[]'::jsonb),
+    'feedback', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.created_at desc) from (
+      select f.id,u.email as user_email,f.rating,f.category,f.body,f.created_at
+      from public.band_feedback f left join auth.users u on u.id=f.user_id
+      order by f.created_at desc limit 100) x),'[]'::jsonb),
+    'feedback_summary', jsonb_build_object(
+      'count',(select count(*) from public.band_feedback),
+      'average_rating',(select round(avg(rating)::numeric,2) from public.band_feedback where rating is not null)),

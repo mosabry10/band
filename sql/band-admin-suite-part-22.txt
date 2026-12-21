@@ -1,0 +1,60 @@
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_admin uuid:=public.band_assert_admin('owner');
+begin
+  update public.band_settings set subscriptions_enabled=coalesce(p_enabled,false),updated_by=v_admin,updated_at=now() where id=true;
+  perform public.band_admin_log(v_admin,'set_subscriptions_enabled',null,null,jsonb_build_object('enabled',p_enabled));
+  return true;
+end; $$;
+revoke all on function public.band_admin_set_subscriptions_enabled(boolean) from public, anon, authenticated;
+grant execute on function public.band_admin_set_subscriptions_enabled(boolean) to authenticated;
+
+create or replace function public.band_admin_set_subscription(
+  p_user_id uuid,p_plan_code text,p_status text,p_starts_at timestamptz,p_ends_at timestamptz,
+  p_last_payment_at timestamptz,p_payment_note text,p_auto_renew boolean)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_admin uuid:=public.band_assert_admin('user_manager');
+begin
+  if p_status not in ('free','trial','active','past_due','cancelled','expired') then
+    raise exception 'BAND_SUBSCRIPTION_STATUS_INVALID' using errcode='22023'; end if;
+  insert into public.band_user_limits(user_id,plan_code,subscription_status,subscription_starts_at,
+    subscription_ends_at,last_payment_at,payment_note,auto_renew,updated_by,updated_at)
+  values(p_user_id,p_plan_code,p_status,p_starts_at,p_ends_at,p_last_payment_at,left(p_payment_note,500),coalesce(p_auto_renew,false),v_admin,now())
+  on conflict(user_id) do update set plan_code=excluded.plan_code,subscription_status=excluded.subscription_status,
+    subscription_starts_at=excluded.subscription_starts_at,subscription_ends_at=excluded.subscription_ends_at,
+    last_payment_at=excluded.last_payment_at,payment_note=excluded.payment_note,
+    auto_renew=excluded.auto_renew,updated_by=v_admin,updated_at=now();
+  perform public.band_admin_log(v_admin,'set_subscription',p_user_id,
+    (select email from auth.users where id=p_user_id),
+    jsonb_build_object('plan',p_plan_code,'status',p_status,'ends_at',p_ends_at));
+  return true;
+end; $$;
+revoke all on function public.band_admin_set_subscription(uuid,text,text,timestamptz,timestamptz,timestamptz,text,boolean) from public, anon, authenticated;
+grant execute on function public.band_admin_set_subscription(uuid,text,text,timestamptz,timestamptz,timestamptz,text,boolean) to authenticated;
+
+create or replace function public.band_admin_save_feature_flag(
+  p_key text,p_name text,p_is_enabled boolean,p_beta_only boolean,p_rollout_percent integer)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_admin uuid:=public.band_assert_admin('owner');
+begin
+  insert into public.band_feature_flags(key,name,is_enabled,beta_only,rollout_percent,updated_by,updated_at)
+  values(lower(trim(p_key)),trim(p_name),coalesce(p_is_enabled,false),coalesce(p_beta_only,true),
+    least(greatest(coalesce(p_rollout_percent,0),0),100),v_admin,now())
+  on conflict(key) do update set name=excluded.name,is_enabled=excluded.is_enabled,
+    beta_only=excluded.beta_only,rollout_percent=excluded.rollout_percent,updated_by=v_admin,updated_at=now();
+  perform public.band_admin_log(v_admin,'save_feature_flag',null,null,jsonb_build_object('key',lower(trim(p_key))));
+  return true;
+end; $$;
+revoke all on function public.band_admin_save_feature_flag(text,text,boolean,boolean,integer) from public, anon, authenticated;
+grant execute on function public.band_admin_save_feature_flag(text,text,boolean,boolean,integer) to authenticated;
+
+create or replace function public.band_admin_set_beta_user(p_email text,p_enabled boolean)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_admin uuid:=public.band_assert_admin('owner'); v_target uuid;
+begin
+  select id into v_target from auth.users where lower(email)=lower(trim(p_email)) and deleted_at is null;
+  if v_target is null then raise exception 'BAND_USER_NOT_FOUND' using errcode='P0002'; end if;
+  if p_enabled then
+    insert into public.band_beta_users(user_id,added_by) values(v_target,v_admin) on conflict(user_id) do nothing;
+  else delete from public.band_beta_users where user_id=v_target; end if;
+  perform public.band_admin_log(v_admin,'set_beta_user',v_target,lower(trim(p_email)),jsonb_build_object('enabled',p_enabled));
+  return true;

@@ -1,0 +1,60 @@
+  elsif v_row.table_name='categories' then
+    insert into public.categories select * from jsonb_populate_record(null::public.categories,v_row.row_data)
+    on conflict(id) do nothing;
+  elsif v_row.table_name='transactions' then
+    insert into public.transactions select * from jsonb_populate_record(null::public.transactions,v_row.row_data)
+    on conflict(id) do nothing;
+  elsif v_row.table_name='invoices' then
+    insert into public.invoices select * from jsonb_populate_record(null::public.invoices,v_row.row_data)
+    on conflict(id) do nothing;
+  end if;
+  delete from public.band_trash where id=p_id;
+  return true;
+end; $$;
+revoke all on function public.restore_my_band_trash(uuid) from public, anon, authenticated;
+grant execute on function public.restore_my_band_trash(uuid) to authenticated;
+
+create or replace function public.delete_my_band_trash(p_id uuid)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+begin
+  delete from public.band_trash where id=p_id and user_id=auth.uid();
+  return found;
+end; $$;
+revoke all on function public.delete_my_band_trash(uuid) from public, anon, authenticated;
+grant execute on function public.delete_my_band_trash(uuid) to authenticated;
+
+create or replace function public.band_admin_set_assistant(p_email text,p_role text)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_admin uuid:=public.band_assert_admin('owner'); v_target uuid;
+begin
+  select id into v_target from auth.users where lower(email)=lower(trim(p_email)) and deleted_at is null;
+  if v_target is null then raise exception 'BAND_USER_NOT_FOUND' using errcode='P0002'; end if;
+  if v_target=v_admin then raise exception 'BAND_ADMIN_PROTECTED' using errcode='42501'; end if;
+  if p_role is null or p_role='' then
+    delete from public.band_admins where user_id=v_target;
+  elsif p_role in ('viewer_stats','user_manager','owner') then
+    insert into public.band_admins(user_id,role) values(v_target,p_role)
+    on conflict(user_id) do update set role=excluded.role;
+  else raise exception 'BAND_ROLE_INVALID' using errcode='22023'; end if;
+  perform public.band_admin_log(v_admin,'set_assistant_role',v_target,lower(trim(p_email)),jsonb_build_object('role',p_role));
+  return true;
+end; $$;
+revoke all on function public.band_admin_set_assistant(text,text) from public, anon, authenticated;
+grant execute on function public.band_admin_set_assistant(text,text) to authenticated;
+
+create or replace function public.band_admin_set_maintenance(
+  p_enabled boolean,p_message text,p_starts_at timestamptz,p_ends_at timestamptz)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_admin uuid:=public.band_assert_admin('owner');
+begin
+  update public.band_settings set maintenance_enabled=coalesce(p_enabled,false),
+    maintenance_message=left(coalesce(nullif(trim(p_message),''),'بند في صيانة مؤقتة، حاول بعد قليل.'),500),
+    maintenance_starts_at=p_starts_at,maintenance_ends_at=p_ends_at,
+    updated_by=v_admin,updated_at=now() where id=true;
+  perform public.band_admin_log(v_admin,'set_maintenance',null,null,jsonb_build_object('enabled',p_enabled));
+  return true;
+end; $$;
+revoke all on function public.band_admin_set_maintenance(boolean,text,timestamptz,timestamptz) from public, anon, authenticated;
+grant execute on function public.band_admin_set_maintenance(boolean,text,timestamptz,timestamptz) to authenticated;
+
+create or replace function public.band_admin_set_subscriptions_enabled(p_enabled boolean)
