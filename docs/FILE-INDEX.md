@@ -28,6 +28,8 @@
 - `sql/band-admin-users.sql` — قائمة المستخدمين الأولى؛ يستبدلها `band-admin-suite.sql` ولا تُشغّل بعده.
 - `sql/band-admin-suite.sql` و`.txt` — لوحة الإدارة الكاملة والدعم والصيانة والصلاحيات والنسخ والمحذوفات والاشتراكات المستقبلية؛ لم يُشغّل إنتاجيًا بعد.
 - `sql/archive/band-viewer-permissions-fix.sql` — ملف مستبدل بملف strict-readonly؛ لا يُشغّل من جديد.
+- `sql/band-phase1-workspace-foundation.sql` — Phase 1 في نسخة تجربة وتعديلات فقط: أساس مساحات العمل والمحاسبة دون قيود أو تحويل حركات تاريخية؛ لم يُشغّل على الإنتاج.
+- `sql/band-phase1-workspace-foundation-rollback.sql` — رجوع Phase 1 فقط مع الحفاظ على بيانات العُهد.
 
 ## الاختبارات
 - `tests/run-tests.js` — اختبارات Node للحسابات والمبالغ والترجمة وExcel والعيوب.
@@ -44,11 +46,15 @@
 - `tests/band-admin-stats-tests.sql` — اختبارات دالة إحصاءات الإدارة ورفض غير المالك وanon محليًا.
 - `tests/band-admin-suite-tests.sql` — اختبارات PostgreSQL محلية للوحة الإدارة الكاملة وأدوار المساعدين.
 - `tests/band-strict-readonly-viewer-tests.sql` — اختبارات RLS محلية.
+- `tests/run-phase1-sql.py` — تشغيل Phase 1 وrollback وإعادة التطبيق على PostgreSQL محلي مؤقت.
+- `tests/band-phase1-*.sql` — fixture وseed واختبارات مساحات العمل وRLS والمتابع والعزل والرجوع.
 
 ## التوثيق
 - `README.md` — شرح المشروع والتشغيل والاختبارات بالعربية والإنجليزية.
 - `docs/FILE-INDEX.md` — هذا الفهرس.
 - `docs/CHANGELOG.md` — سجل التعديلات.
 - `docs/PRE-RELEASE-CHECKLIST.md` — ما اختُبر وما يزال يحتاج اختبارًا حقيقيًا.
+- `docs/PHASE0-AUDIT-AND-PLAN.md` — تدقيق وخطة تطوير بند في نسخة تجربة وتعديلات.
+- `docs/PHASE1-WORKSPACE-FOUNDATION.md` — تقرير تسليم Phase 1 وحدودها وطريقة الرجوع.
 - `sql/README.md` — ترتيب ملفات SQL وحالتها.
 - `tests/README.md` — طريقة تشغيل الاختبارات وحدودها.
