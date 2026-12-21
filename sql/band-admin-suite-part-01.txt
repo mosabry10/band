@@ -50,11 +50,10 @@ stable
 security definer
 set search_path = public, auth
 as $$
-  select exists (
-    select 1 from public.band_user_controls c
-    where c.user_id = p_user_id and c.disabled_at is not null
-  );
+  select (p_user_id = auth.uid() or exists (select 1 from public.band_admins a where a.user_id = auth.uid()))
+    and exists (select 1 from public.band_user_controls c
+      where c.user_id = p_user_id and c.disabled_at is not null);
 $$;
-revoke all on function public.band_user_is_disabled(uuid) from public, anon, authenticated;
+revoke all on function public.band_user_is_disabled(uuid) from public, anon; grant execute on function public.band_user_is_disabled(uuid) to authenticated;
 
 -- A disabled user is blocked at the database too, not only in the UI.
