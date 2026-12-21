@@ -443,3 +443,23 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok((src.match(/data-no-translate/g)||[]).length>=30,"user data must be marked no-translate");
   console.log("DEFECT_LIST_REGRESSIONS_OK");
 }
+
+// Five-vulnerability hardening (2026-12-22): frontend keys, IDOR, server
+// price, rate limiting, .env.
+{
+  const fs=require("fs"),path=require("path");
+  const root=path.join(__dirname,"..");
+  const app=fs.readFileSync(path.join(root,"app.js"),"utf8");
+  const admin=fs.readFileSync(path.join(root,"admin.js"),"utf8");
+  const sql=fs.readFileSync(path.join(root,"sql","band-five-vulns-hardening.sql"),"utf8");
+  const txt=fs.readFileSync(path.join(root,"sql","band-five-vulns-hardening.txt"),"utf8");
+  const ignore=fs.readFileSync(path.join(root,".gitignore"),"utf8");
+  assert.ok(app.includes("sb_publishable_")&&admin.includes("sb_publishable_"),"publishable key only in frontend");
+  assert.ok(!/sb_secret_|service_role\s*[:=]/.test(app+admin),"no secret key in frontend");
+  assert.ok(sql.includes("BAND_TICKET_NOT_FOUND")&&sql.includes("a.role in ('owner','user_manager')"),"support IDOR does not leak existence");
+  assert.ok((sql.match(/BAND_RATE_LIMITED/g)||[]).length>=3,"rate limits on support/reply/backup");
+  assert.ok(sql.includes("pg_advisory_xact_lock"),"rate-limit counts are race-safe");
+  assert.strictEqual(sql,txt,"sql/txt copies match");
+  assert.ok(ignore.split(/\r?\n/).includes(".env")&&ignore.includes(".env.*"),".env gitignored");
+  console.log("FIVE_VULNS_HARDENING_OK");
+}
