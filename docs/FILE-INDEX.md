@@ -23,6 +23,7 @@
 - `sql/band-invite-links-fix.sql` — إصلاح مسار `pgcrypto` في Supabase.
 - `sql/band-strict-readonly-viewer.sql` — فرض المتابعة للقراءة فقط والعزل الكامل.
 - `sql/band-scoped-invite-claim.sql` — تفعيل دعوة بريد واحدة محددة فقط وإيقاف التفعيل الجماعي عند الدخول؛ لم يُشغّل إنتاجيًا بعد.
+- `sql/band-invoices.sql` — فواتير لكل حساب وملفات خاصة؛ لم يُشغّل إنتاجيًا بعد.
 - `sql/band-admin-stats.sql` — إحصاءات مستخدمين مجمعة لصاحب البرنامج فقط، دون بريد أو بيانات مالية؛ لم يُشغّل إنتاجيًا بعد.
 - `sql/archive/band-viewer-permissions-fix.sql` — ملف مستبدل بملف strict-readonly؛ لا يُشغّل من جديد.
 
@@ -36,6 +37,8 @@
 - `tests/dom-language.js` — العربية/الإنجليزية وعدم ترجمة بيانات المستخدم.
 - `tests/dom-category-print.js` — طباعة بند واحد فقط والمتابع للقراءة فقط.
 - `tests/dom-admin-stats.js` — لوحة الإدارة المنفصلة للمالك فقط، ورفض المستخدم العادي والمتابع، وغياب الإدارة عن برنامج بند الأساسي.
+- `tests/dom-invoices.js` — فاتورة بصورة فقط وفاتورة كاملة ومتابع للقراءة فقط.
+- `tests/band-invoices-tests.sql` — RLS الفواتير والملفات الخاصة محليًا.
 - `tests/band-admin-stats-tests.sql` — اختبارات دالة إحصاءات الإدارة ورفض غير المالك وanon محليًا.
 - `tests/band-strict-readonly-viewer-tests.sql` — اختبارات RLS محلية.
 

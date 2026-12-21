@@ -167,8 +167,8 @@ function popNavHistory(history,current,isValid){
   return{history:out,target:null};
 }
 function unpackCoreData(core){
-  if(Array.isArray(core))return{p:core[0],c:core[1],t:core[2],sh:core[3],links:core[4]};
-  return{p:core&&core.p,c:core&&core.c,t:core&&core.t,sh:core&&core.sh,links:core&&core.links};
+  if(Array.isArray(core))return{p:core[0],c:core[1],t:core[2],sh:core[3],links:core[4],inv:core[5]};
+  return{p:core&&core.p,c:core&&core.c,t:core&&core.t,sh:core&&core.sh,links:core&&core.links,inv:core&&core.inv};
 }
 function minorToMajor(m){return (Number(m||0)/100);}
 function formatMoney(minor,numerals,lang){
@@ -540,7 +540,7 @@ const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uesc=s=>`<span data-no-translate>${esc(s)}</span>`;
-const state={user:null,persons:[],categories:[],transactions:[],shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
+const state={user:null,persons:[],categories:[],transactions:[],invoices:[],invoicesReady:true,invoiceSearch:{},shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
   view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,lastRefreshAt:null,refreshInFlight:false};
 
 function toast(msg){const t=$("toast");t.textContent=window.BandI18n?window.BandI18n.translateString(msg):msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3500);}
@@ -646,7 +646,7 @@ function resetNavigation(){
   state.view={name:"home"};state.navStack=nav.stack;state.navIndex=nav.index;
 }
 function clearAccountState(){
-  state.persons=[];state.categories=[];state.transactions=[];state.shares=[];state.inviteLinks=[];state.lastInvite=null;state.lastInviteLink=null;
+  state.persons=[];state.categories=[];state.transactions=[];state.invoices=[];state.shares=[];state.inviteLinks=[];state.lastInvite=null;state.lastInviteLink=null;
   resetNavigation();
   state.filter={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};state.ledgerLimit=20;
   $("content").innerHTML="";$("crumbs").innerHTML="";$("printArea").innerHTML="";closeModal();
@@ -859,14 +859,16 @@ async function fetchCoreDataOnce(user){
       }
     }
   }
-  const[p,c,t,sh,links]=await Promise.all([
+  const[p,c,t,sh,links,inv]=await Promise.all([
     fetchPersons(userId),
     fetchAllPaged(()=>sb.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at")),
     fetchAllPaged(()=>sb.from("transactions").select("id,owner_user_id,person_id,category_id,draft_id,tx_type,amount_minor,description,notes,occurred_at,seq,source").order("occurred_at").order("seq")),
     fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at")),
-    fetchAllPaged(()=>sb.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at"))]);
+    fetchAllPaged(()=>sb.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at")),
+    fetchAllPaged(()=>sb.from("invoices").select("id,owner_user_id,person_id,category_id,transaction_id,invoice_number,supplier,description,amount_minor,issued_at,due_at,status,file_path,file_name,file_mime,file_size,created_at,updated_at").order("issued_at",{ascending:false}).order("created_at",{ascending:false}))]);
   if(links.error)state.inviteLinkReady=false;else state.inviteLinkReady=true;
-  return{p,c,t,sh,links};
+  state.invoicesReady=!inv.error;
+  return{p,c,t,sh,links,inv};
 }
 async function fetchCoreData(user){
   const first=await fetchCoreDataOnce(user);
@@ -893,11 +895,11 @@ async function loadAll(user,generation=state.authGeneration){
   const token=++state.loadToken;$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
   try{
     const settingsPromise=withTimeout(sb.from("user_settings").select("numerals,theme").eq("owner_user_id",user.id).maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات").catch(()=>({data:null}));
-    const{p,c,t,sh,links}=unpackCoreData(await fetchCoreData(user));
+    const{p,c,t,sh,links,inv}=unpackCoreData(await fetchCoreData(user));
     const s=await settingsPromise;
     if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return false;
     for(const r of[p,c,t]) if(r.error)throw new Error(r.error.message);
-    state.persons=p.data;state.categories=c.data;state.transactions=t.data;
+    state.persons=p.data;state.categories=c.data;state.transactions=t.data;state.invoices=inv&&!inv.error?(inv.data||[]):[];
     state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
     state.inviteLinks=links&&!links.error?(links.data||[]):[];
     if(s.data){state.settings={numerals:s.data.numerals,theme:s.data.theme};applyTheme();try{localStorage.setItem("band-theme",state.settings.theme);}catch(e){}}
@@ -980,6 +982,7 @@ const isSharedPerson=p=>!!p&&!!state.user&&p.owner_user_id!==state.user.id;
 const ownPersons=()=>state.persons.filter(isOwnPerson);
 const sharedPersons=()=>state.persons.filter(isSharedPerson);
 const ownTxs=()=>state.transactions.filter(t=>state.user&&t.owner_user_id===state.user.id);
+const personInvoices=pid=>state.invoices.filter(i=>i.person_id===pid);
 const canManagePerson=p=>isOwnPerson(p);
 const denyReadOnly=()=>{toast("هذا حساب للمتابعة فقط، ولا يمكنك تعديله أو إدارته");return false;};
 
@@ -987,7 +990,7 @@ function isValidView(v){
   if(!v||v.name==="home")return true;
   if(v.personId&&!personById(v.personId))return false;
   if(v.name==="category"&&(!v.categoryId||!catById(v.categoryId)))return false;
-  return ["person","category","reports"].includes(v.name);
+  return ["person","category","reports","invoices"].includes(v.name);
 }
 function currentNav(){return{stack:state.navStack,index:state.navIndex};}
 function applyNav(nav){
@@ -1036,6 +1039,7 @@ function crumbs(){
   if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="person" data-no-translate>${esc(p?p.name:"")}</button>${isSharedPerson(p)?` <span class="badge-view">👁 متابعة فقط</span>`:""}`;}
   if(v.name==="category"&&v.categoryId){const c=catById(v.categoryId);h+=` ← <span data-no-translate>${esc(c?c.name:"")}</span>`;}
   if(v.name==="reports")h+=` ← التقارير والنسخة الاحتياطية`;
+  if(v.name==="invoices")h+=` ← الفواتير`;
   h+=`</span>`;
   $("crumbs").innerHTML=h;
   const back=$("backBtn");if(back)back.onclick=()=>goBack();
@@ -1057,6 +1061,7 @@ function render(){crumbs();
   else if(v.name==="person")renderPerson(v.personId);
   else if(v.name==="category")renderCategory(v.personId,v.categoryId);
   else if(v.name==="reports")renderReports(v.personId);
+  else if(v.name==="invoices")renderInvoices(v.personId);
 }
 function personCard(p,shared){
   const t=computeTotals(personTxs(p.id));
@@ -1156,23 +1161,23 @@ function personModal(person){if(person&&!canManagePerson(person)){denyReadOnly()
 }
 async function loadAllKeepView(options={}){
   const user=state.user;if(!user)return;
-  const before=JSON.stringify([state.persons,state.categories,state.transactions,state.shares,state.inviteLinks]);
+  const before=JSON.stringify([state.persons,state.categories,state.transactions,state.invoices,state.shares,state.inviteLinks]);
   if(loadingPromise)await loadingPromise;
   if(!state.user||state.user.id!==user.id)return;
   const generation=state.authGeneration;
   const token=++state.loadToken;
-  let p,c,t,sh,links;
-  try{({p,c,t,sh,links}=unpackCoreData(await fetchCoreData(user)));}
+  let p,c,t,sh,links,inv;
+  try{({p,c,t,sh,links,inv}=unpackCoreData(await fetchCoreData(user)));}
   catch(e){if(token===state.loadToken&&generation===state.authGeneration)toast("تعذر تحديث البيانات الآن: "+(e&&e.message||e));return;}
   if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return;
   if(p.error||c.error||t.error){const bad=[p,c,t].find(r=>r.error);toast("تعذر تحديث البيانات الآن: "+bad.error.message);return;}
-  state.persons=p.data;state.categories=c.data;state.transactions=t.data;
+  state.persons=p.data;state.categories=c.data;state.transactions=t.data;state.invoices=inv&&!inv.error?(inv.data||[]):[];
   state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
   state.inviteLinks=links&&!links.error?(links.data||[]):[];
   state.lastRefreshAt=new Date();
   if(state.view.personId&&!personById(state.view.personId))resetNavigation();
   pruneNavHistory();
-  const after=JSON.stringify([state.persons,state.categories,state.transactions,state.shares,state.inviteLinks]);
+  const after=JSON.stringify([state.persons,state.categories,state.transactions,state.invoices,state.shares,state.inviteLinks]);
   if(options.silent&&before===after){
     document.querySelectorAll("[data-last-refresh]").forEach(el=>el.textContent=lastRefreshText());
     return;
@@ -1455,10 +1460,12 @@ function renderPerson(pid){
     <div class="row spread"><h2>دفتر الحركات</h2>
       <div class="row"><button id="csvBtn">تصدير Excel</button>
       <button id="printBtn">كشف للطباعة / PDF</button>
+      <button id="invoicesBtn">🧾 الفواتير</button>
       <button id="reportsBtn">${readOnly?"التقارير":"التقارير والنسخة الاحتياطية"}</button></div></div>
     ${filtersHtml()}
     <div id="ledger">${ledgerHtml(filterTxs(txs),pid,readOnly)}</div>`;
   $("reportsBtn").onclick=()=>navigate({name:"reports",personId:pid});
+  $("invoicesBtn").onclick=()=>navigate({name:"invoices",personId:pid});
   if(readOnly){$("refreshBtn").onclick=()=>loadAllKeepView();}
   else{
     $("editPerson").onclick=()=>personModal(p);
@@ -1858,6 +1865,257 @@ function printStatement(pid,txs){
   if(window.BandI18n)window.BandI18n.apply($("printArea"));
   window.print();
 }
+const INVOICE_BUCKET="band-invoices";
+const INVOICE_MAX_FILE=10*1024*1024;
+function invoiceStatusText(status){return status==="paid"?"مدفوعة":status==="unpaid"?"غير مدفوعة":"لم تُحدد الحالة";}
+function invoiceAmountText(inv){return inv.amount_minor==null?"بدون مبلغ":fmt(inv.amount_minor);}
+function invoiceDateText(value){return value?fmtDate(value+"T12:00:00"):"—";}
+function invoiceMatches(inv,q){
+  if(!q)return true;
+  const cat=inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"";
+  const hay=normalizeSearchText([inv.invoice_number,inv.supplier,inv.description,cat,inv.issued_at,inv.due_at,invoiceStatusText(inv.status),String(Number(inv.amount_minor)/100)].join(" "));
+  return hay.includes(normalizeSearchText(q));
+}
+function filteredInvoices(pid){
+  const f=state.invoiceSearch[pid]||{q:"",status:"all",category:"all"};
+  return personInvoices(pid).filter(inv=>
+    (f.status==="all"||(f.status==="unspecified"?!inv.status:inv.status===f.status))&&
+    (f.category==="all"||(f.category==="none"?!inv.category_id:inv.category_id===f.category))&&
+    invoiceMatches(inv,f.q));
+}
+function renderInvoices(pid){
+  const p=personById(pid);if(!p){replaceView({name:"home"});return;}
+  const readOnly=isSharedPerson(p);
+  const all=personInvoices(pid),visible=filteredInvoices(pid);
+  const f=state.invoiceSearch[pid]||{q:"",status:"all",category:"all"};
+  const sum=list=>list.reduce((a,i)=>a+Number(i.amount_minor||0),0);
+  const paid=all.filter(i=>i.status==="paid"),unpaid=all.filter(i=>i.status==="unpaid");
+  const setupHtml=state.invoicesReady?"":`<div class="card shared-note" data-invoices-setup><b>الفواتير غير مفعّلة بعد</b></div>`;
+  const rows=visible.map(inv=>{
+    const cat=inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"بدون بند";
+    return `<div class="card invoice-card" data-invoice-card="${inv.id}">
+      <div class="row spread"><strong data-no-translate>${esc(inv.supplier||"فاتورة")}</strong>
+        <span class="badge-view ${inv.status==="paid"?"invoice-paid":"invoice-unpaid"}">${invoiceStatusText(inv.status)}</span></div>
+      <p class="muted small">رقم الفاتورة: <span data-no-translate>${esc(inv.invoice_number||"—")}</span> · التاريخ: ${invoiceDateText(inv.issued_at)}${inv.due_at?` · الاستحقاق: ${invoiceDateText(inv.due_at)}`:""}<br>
+      البند: <span data-no-translate>${esc(cat)}</span>${inv.transaction_id?" · مرتبطة بحركة مصروف":" · غير مرتبطة بحركة"}</p>
+      ${inv.description?`<p data-no-translate>${esc(inv.description)}</p>`:""}
+      <div class="row spread"><b class="num">${invoiceAmountText(inv)}</b>
+        <div class="row">
+          ${inv.file_path?`<button type="button" data-invoice-view="${inv.id}">عرض الملف</button><button type="button" data-invoice-download="${inv.id}">تحميل الملف</button>`:""}
+          ${readOnly?"":`<button type="button" data-invoice-edit="${inv.id}">تعديل</button><button type="button" class="danger" data-invoice-delete="${inv.id}">حذف</button>`}
+        </div></div>
+      ${inv.file_name?`<p class="muted small" data-no-translate>${esc(inv.file_name)}</p>`:""}
+    </div>`;
+  }).join("");
+  $("content").innerHTML=`
+    <div class="row spread"><h2>🧾 الفواتير — <span data-no-translate>${esc(p.name)}</span> ${readOnly?`<span class="badge-view">👁 متابعة فقط</span>`:""}</h2>
+      <div class="row">${readOnly?`<button id="refreshInvoices">↻ تحديث</button>`:`<button class="primary" id="addInvoice" ${state.invoicesReady?"":"disabled"}>+ إضافة فاتورة</button>`}
+      <button id="printInvoices">طباعة القائمة</button><button id="exportInvoices">تصدير Excel</button></div></div>
+    ${setupHtml}
+    <div class="kpis">
+      <div class="kpi"><div class="muted">إجمالي الفواتير</div><div class="v num">${fmt(sum(all))}</div><small class="muted">${all.length} فاتورة</small></div>
+      <div class="kpi"><div class="muted">مدفوعة</div><div class="v num income">${fmt(sum(paid))}</div><small class="muted">${paid.length} فاتورة</small></div>
+      <div class="kpi gold-top"><div class="muted">غير مدفوعة</div><div class="v num expense">${fmt(sum(unpaid))}</div><small class="muted">${unpaid.length} فاتورة</small></div>
+    </div>
+    <div class="filters no-print">
+      <div class="search-box"><span aria-hidden="true">🔍</span><input id="invoiceQ" data-no-translate type="search" value="${esc(f.q)}" placeholder="ابحث برقم الفاتورة أو المورّد أو الوصف" aria-label="بحث في الفواتير"><button type="button" id="invoiceQClear" aria-label="مسح البحث" title="مسح البحث">✕</button></div>
+      <select id="invoiceStatus" aria-label="حالة الفاتورة"><option value="all" ${f.status==="all"?"selected":""}>كل الحالات</option><option value="paid" ${f.status==="paid"?"selected":""}>مدفوعة</option><option value="unpaid" ${f.status==="unpaid"?"selected":""}>غير مدفوعة</option><option value="unspecified" ${f.status==="unspecified"?"selected":""}>لم تُحدد الحالة</option></select>
+      <select id="invoiceCategory" aria-label="بند الفاتورة"><option value="all" ${f.category==="all"?"selected":""}>كل البنود</option><option value="none" ${f.category==="none"?"selected":""}>بدون بند</option>
+      ${personCats(pid).map(c=>`<option data-no-translate value="${c.id}" ${f.category===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select>
+    </div>
+    <p class="muted small">الظاهر: ${visible.length} من ${all.length} · مجموع الظاهر: <b class="num">${fmt(sum(visible))}</b></p>
+    ${visible.length?`<div class="grid invoice-grid">${rows}</div>`:`<div class="card center muted">${all.length?"لا توجد فواتير مطابقة للبحث أو التصفية.":"لا توجد فواتير بعد."}</div>`}`;
+  const setFilter=(key,value)=>{state.invoiceSearch[pid]={...f,[key]:value};renderInvoices(pid);
+    if(key==="q"){const input=$("invoiceQ");input.focus();try{input.setSelectionRange(input.value.length,input.value.length);}catch(e){}}};
+  $("invoiceQ").oninput=e=>setFilter("q",e.target.value);
+  $("invoiceQClear").onclick=()=>setFilter("q","");
+  $("invoiceStatus").onchange=e=>setFilter("status",e.target.value);
+  $("invoiceCategory").onchange=e=>setFilter("category",e.target.value);
+  const add=$("addInvoice");if(add)add.onclick=()=>invoiceModal(pid);
+  const refresh=$("refreshInvoices");if(refresh)refresh.onclick=()=>loadAllKeepView();
+  $("printInvoices").onclick=()=>printInvoices(pid,visible);
+  $("exportInvoices").onclick=()=>exportInvoicesCsv(pid,visible);
+  document.querySelectorAll("[data-invoice-view]").forEach(b=>b.onclick=()=>openInvoiceFile(b.dataset.invoiceView,false));
+  document.querySelectorAll("[data-invoice-download]").forEach(b=>b.onclick=()=>openInvoiceFile(b.dataset.invoiceDownload,true));
+  document.querySelectorAll("[data-invoice-edit]").forEach(b=>b.onclick=()=>{
+    const inv=state.invoices.find(i=>i.id===b.dataset.invoiceEdit);
+    if(inv)invoiceModal(pid,inv);});
+  document.querySelectorAll("[data-invoice-delete]").forEach(b=>b.onclick=()=>deleteInvoice(pid,b.dataset.invoiceDelete));
+}
+async function signedInvoiceUrl(inv,downloadFile){
+  if(!inv||!inv.file_path)throw new Error("لا يوجد ملف لهذه الفاتورة");
+  const options=downloadFile?{download:inv.file_name||true}:undefined;
+  const{data,error}=await sb.storage.from(INVOICE_BUCKET).createSignedUrl(inv.file_path,300,options);
+  if(error)throw error;
+  return data.signedUrl;
+}
+async function openInvoiceFile(id,downloadFile){
+  const inv=state.invoices.find(i=>i.id===id);
+  try{
+    const url=await signedInvoiceUrl(inv,downloadFile);
+    window.open(url,"_blank","noopener");
+  }catch(e){toast("تعذر فتح ملف الفاتورة: "+(e&&e.message||e));}
+}
+function safeInvoiceFileName(name){
+  const clean=String(name||"invoice").normalize("NFKD").replace(/[^\w.-]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"");
+  return (clean||"invoice").slice(0,120);
+}
+function validateInvoiceFile(file){
+  if(!file)return "";
+  const allowed=["image/jpeg","image/png","image/webp","image/heic","image/heif","application/pdf"];
+  if(!allowed.includes(file.type))return "اختر صورة JPG أو PNG أو WebP أو HEIC أو ملف PDF.";
+  if(file.size>INVOICE_MAX_FILE)return "حجم ملف الفاتورة أكبر من 10 ميغابايت.";
+  return "";
+}
+function invoiceModal(pid,invoice){
+  const p=personById(pid);
+  if(!p||!canManagePerson(p)){denyReadOnly();return;}
+  if(!state.invoicesReady){toast("فعّل قسم الفواتير في قاعدة البيانات أولًا");return;}
+  const cats=personCats(pid);
+  const linkedIds=new Set(state.invoices.filter(i=>i.transaction_id&&(!invoice||i.id!==invoice.id)).map(i=>i.transaction_id));
+  const expenseOptions=personTxs(pid).filter(t=>t.tx_type==="expense"&&!linkedIds.has(t.id))
+    .sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at));
+  modal(`<h3>${invoice?"تعديل فاتورة":"إضافة فاتورة"} — <span data-no-translate>${esc(p.name)}</span></h3>
+  <form id="invoiceForm">
+    <div class="form-grid">
+      <label>رقم الفاتورة<input id="invNumber" data-no-translate maxlength="120" value="${esc(invoice?invoice.invoice_number:"")}"></label>
+      <label>المورّد / الجهة<input id="invSupplier" data-no-translate maxlength="200" value="${esc(invoice?invoice.supplier:"")}"></label>
+      <label>المبلغ (جنيه، اختياري)<input id="invAmount" inputmode="decimal" value="${invoice&&invoice.amount_minor!=null?minorToMajor(invoice.amount_minor):""}"><small class="muted" id="invAmountParsed"></small></label>
+      <label>الحالة<select id="invStatus"><option value="" ${!invoice||!invoice.status?"selected":""}>لم تُحدد الحالة</option><option value="unpaid" ${invoice&&invoice.status==="unpaid"?"selected":""}>غير مدفوعة</option><option value="paid" ${invoice&&invoice.status==="paid"?"selected":""}>مدفوعة</option></select></label>
+      <label>تاريخ الفاتورة (اختياري)<input id="invIssued" type="date" value="${invoice&&invoice.issued_at?invoice.issued_at:""}"></label>
+      <label>تاريخ الاستحقاق (اختياري)<input id="invDue" type="date" value="${invoice&&invoice.due_at?invoice.due_at:""}"></label>
+      <label>البند<select id="invCategory"><option value="">بدون بند</option>
+        ${cats.map(c=>`<option data-no-translate value="${c.id}" ${invoice&&invoice.category_id===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select></label>
+      <label>الربط بحركة مصروف<select id="invLink">
+        <option value="none" ${!invoice||!invoice.transaction_id?"selected":""}>فاتورة فقط — لا تغيّر الرصيد</option>
+        ${invoice&&invoice.transaction_id?"":`<option value="create">إنشاء حركة مصروف جديدة وربطها</option>`}
+        ${expenseOptions.map(t=>`<option data-no-translate value="${t.id}" ${invoice&&invoice.transaction_id===t.id?"selected":""}>${esc(fmtDate(t.occurred_at)+" · "+t.description+" · "+fmt(t.amount_minor))}</option>`).join("")}
+      </select></label>
+    </div>
+    <label>وصف<textarea id="invDescription" data-no-translate rows="3" maxlength="1000">${esc(invoice?invoice.description:"")}</textarea></label>
+    <div class="invoice-file-actions">
+      <label class="button-link accent">📷 صوّر الفاتورة<input id="invCamera" class="hidden-file" type="file" accept="image/*" capture="environment"></label>
+      <label class="button-link">اختر صورة أو ملف PDF<input id="invFile" class="hidden-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"></label>
+      <span class="muted small" id="invFileName"></span>
+    </div>
+    ${invoice&&invoice.file_path?`<label class="check-row"><input id="invRemoveFile" type="checkbox"> حذف الملف الحالي <span data-no-translate>(${esc(invoice.file_name)})</span></label>`:""}
+    <div class="row"><button class="primary" type="submit">حفظ الفاتورة</button>
+    <button type="button" data-close-modal>إلغاء</button></div>
+    <p class="msg" id="invMsg"></p>
+  </form>`);
+  const showParsed=()=>{const m=parseAmountToMinor($("invAmount").value);$("invAmountParsed").textContent=$("invAmount").value?("المبلغ = "+(m?fmt(m):"تحقق من الرقم")):"";};
+  $("invAmount").oninput=showParsed;showParsed();
+  const showFileName=()=>{const f=$("invCamera").files[0]||$("invFile").files[0];$("invFileName").textContent=f?f.name:"";};
+  $("invCamera").onchange=showFileName;$("invFile").onchange=showFileName;
+  $("invoiceForm").onsubmit=async e=>{
+    e.preventDefault();
+    const msg=$("invMsg");
+    const amountText=$("invAmount").value.trim();
+    const minor=amountText?parseAmountToMinor(amountText):null;
+    if(amountText&&!minor){msg.textContent="تحقق من مبلغ الفاتورة أولًا، أو اتركه فارغًا لحفظ الصورة فقط.";return;}
+    if(minor&&!confirmLargeAmount(minor,"مبلغ الفاتورة")){msg.textContent="أُلغي الحفظ لمراجعة المبلغ الكبير.";return;}
+    const issued=$("invIssued").value||null,due=$("invDue").value||null;
+    if(due&&issued&&due<issued){msg.textContent="تاريخ الاستحقاق لا يمكن أن يكون قبل تاريخ الفاتورة.";return;}
+    const file=$("invCamera").files[0]||$("invFile").files[0]||null;
+    const fileError=validateInvoiceFile(file);
+    if(fileError){msg.textContent=fileError;return;}
+    const willHaveFile=!!file||!!(invoice&&invoice.file_path&&!($("invRemoveFile")&&$("invRemoveFile").checked));
+    if(!minor&&!willHaveFile){msg.textContent="صوّر الفاتورة أو اختر صورتها، أو اكتب المبلغ.";return;}
+    if(!minor&&$("invLink").value!=="none"){msg.textContent="الفاتورة دون مبلغ لا تُربط بحركة مصروف ولا تؤثر في الحسابات.";return;}
+    const invoiceId=invoice?invoice.id:(crypto.randomUUID?crypto.randomUUID():null);
+    if(!invoiceId){msg.textContent="المتصفح لا يدعم إنشاء معرف الفاتورة؛ حدّث المتصفح وحاول مرة أخرى.";return;}
+    let uploadedPath=null,createdTxId=null;
+    try{
+      let fileFields=invoice&&invoice.file_path?{
+        file_path:invoice.file_path,file_name:invoice.file_name,file_mime:invoice.file_mime,file_size:invoice.file_size
+      }:{file_path:null,file_name:"",file_mime:"",file_size:null};
+      if(file){
+        uploadedPath=`${state.user.id}/${pid}/${invoiceId}/${safeInvoiceFileName(file.name)}`;
+        const up=await sb.storage.from(INVOICE_BUCKET).upload(uploadedPath,file,{contentType:file.type,upsert:false});
+        if(up.error)throw up.error;
+        fileFields={file_path:uploadedPath,file_name:file.name,file_mime:file.type,file_size:file.size};
+      }else if(invoice&&$("invRemoveFile")&&$("invRemoveFile").checked){
+        fileFields={file_path:null,file_name:"",file_mime:"",file_size:null};
+      }
+      let transactionId=invoice?invoice.transaction_id:null;
+      const link=$("invLink").value;
+      if(link==="create"){
+        const txRow={person_id:pid,tx_type:"expense",amount_minor:minor,
+          description:($("invSupplier").value.trim()||"فاتورة")+($("invNumber").value.trim()?" — "+$("invNumber").value.trim():""),
+          notes:$("invDescription").value.trim(),
+          category_id:$("invCategory").value||null,
+          occurred_at:occurredAtForDate(issued||todayInput()),source:"invoice"};
+        const txInsert=await sb.from("transactions").insert(txRow).select("id").single();
+        if(txInsert.error)throw txInsert.error;
+        createdTxId=txInsert.data.id;transactionId=createdTxId;
+      }else if(link==="none"){
+        transactionId=null;
+      }else{
+        transactionId=link;
+      }
+      const row={id:invoiceId,owner_user_id:state.user.id,person_id:pid,
+        category_id:$("invCategory").value||null,transaction_id:transactionId,
+        invoice_number:$("invNumber").value.trim(),supplier:$("invSupplier").value.trim(),
+        description:$("invDescription").value.trim(),amount_minor:minor,
+        issued_at:issued,due_at:due,status:$("invStatus").value||null,...fileFields};
+      const q=invoice?sb.from("invoices").update(row).eq("id",invoice.id):sb.from("invoices").insert(row);
+      const{error}=await q;
+      if(error)throw error;
+      if(invoice&&invoice.file_path&&fileFields.file_path!==invoice.file_path){
+        await sb.storage.from(INVOICE_BUCKET).remove([invoice.file_path]);
+      }
+      closeModal();toast("تم حفظ الفاتورة");await loadAllKeepView();
+    }catch(err){
+      if(uploadedPath)await sb.storage.from(INVOICE_BUCKET).remove([uploadedPath]).catch(()=>{});
+      if(createdTxId)await sb.from("transactions").delete().eq("id",createdTxId);
+      msg.textContent="تعذر حفظ الفاتورة: "+(err&&err.message||err);
+    }
+  };
+}
+async function deleteInvoice(pid,id){
+  const p=personById(pid),inv=state.invoices.find(i=>i.id===id);
+  if(!p||!inv||!canManagePerson(p)){denyReadOnly();return;}
+  if(!confirm("هل تريد حذف هذه الفاتورة وملفها؟ حركة المصروف المرتبطة بها ستبقى ولن تُحذف."))return;
+  const{error}=await sb.from("invoices").delete().eq("id",id);
+  if(error){toast(error.message);return;}
+  if(inv.file_path)await sb.storage.from(INVOICE_BUCKET).remove([inv.file_path]).catch(()=>{});
+  toast("حُذفت الفاتورة");await loadAllKeepView();
+}
+function exportInvoicesCsv(pid,list){
+  const p=personById(pid);
+  const head=["رقم الفاتورة","المورّد / الجهة","التاريخ","تاريخ الاستحقاق","البند","الحالة","المبلغ","الوصف","مرتبطة بحركة مصروف","اسم الملف"];
+  const rows=list.map(inv=>[inv.invoice_number,inv.supplier,inv.issued_at,inv.due_at||"",
+    inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"بدون بند",
+    invoiceStatusText(inv.status),inv.amount_minor==null?"":(Number(inv.amount_minor)/100).toFixed(2),inv.description,
+    inv.transaction_id?"نعم":"لا",inv.file_name||""]);
+  const csv="\ufeff"+[head,...rows].map(r=>r.map(csvCell).join(",")).join("\r\n");
+  const safeName=String(p?p.name:"band").replace(/[\\/:*?"<>|]/g," ").trim()||"band";
+  download("band-invoices-"+safeName+"-"+todayInput()+".csv",csv,"text/csv;charset=utf-8");
+  toast("تم تنزيل قائمة الفواتير");
+}
+function printInvoices(pid,list){
+  const p=personById(pid);if(!p)return;
+  const total=list.reduce((a,i)=>a+Number(i.amount_minor||0),0);
+  const paid=list.filter(i=>i.status==="paid").reduce((a,i)=>a+Number(i.amount_minor||0),0);
+  $("printArea").innerHTML=`
+    <div class="print-brand"><img src="assets/logo.png?v=20261221-invoices" alt="بند Band">
+      <div><div class="print-brand-name">بند <span>Band</span></div><h1>قائمة الفواتير</h1></div></div>
+    <p>الحساب: <b data-no-translate>${esc(p.name)}</b> · تاريخ الطباعة: ${fmtDate(new Date().toISOString())}</p>
+    <table><tr><th>عدد الفواتير</th><th>الإجمالي</th><th>مدفوعة</th><th>غير مدفوعة</th></tr>
+    <tr><td>${list.length}</td><td><b>${fmt(total)}</b></td><td>${fmt(paid)}</td><td>${fmt(total-paid)}</td></tr></table>
+    <table><thead><tr><th>رقم الفاتورة</th><th>المورّد / الجهة</th><th>التاريخ</th><th>البند</th><th>الحالة</th><th>المبلغ</th><th>الوصف</th></tr></thead>
+    <tbody>${list.length?list.map(inv=>`<tr>
+      <td data-no-translate>${esc(inv.invoice_number||"—")}</td>
+      <td data-no-translate>${esc(inv.supplier||"—")}</td>
+      <td>${invoiceDateText(inv.issued_at)}</td>
+      <td data-no-translate>${esc(inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"بدون بند")}</td>
+      <td>${invoiceStatusText(inv.status)}</td><td>${invoiceAmountText(inv)}</td>
+      <td data-no-translate>${esc(inv.description||"—")}</td></tr>`).join(""):`<tr><td colspan="7">لا توجد فواتير.</td></tr>`}</tbody></table>
+    <p class="print-footer">بند Band — قائمة فواتير <span data-no-translate>${esc(p.name)}</span></p>`;
+  if(window.BandI18n)window.BandI18n.apply($("printArea"));
+  window.print();
+}
+
 function renderReports(pid){
   const accessible=state.persons;
   const selected=accessible.find(p=>p.id===pid)||accessible[0]||null;

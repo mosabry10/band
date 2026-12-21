@@ -249,3 +249,14 @@ html{scroll-padding-top:92px}
   .brand strong{display:none}
   .top-actions button{padding:7px 6px;font-size:12px}
 }
+
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form-grid label,.modal-box form>label{display:grid;gap:6px;font-weight:700}
+.invoice-grid{align-items:start}
+.invoice-card p{overflow-wrap:anywhere}
+.invoice-paid{color:var(--income)}
+.invoice-unpaid{color:var(--expense)}
+.invoice-file-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.hidden-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.check-row{display:flex!important;gap:8px;align-items:center}
+@media(max-width:640px){.form-grid{grid-template-columns:minmax(0,1fr)}.invoice-file-actions>*{flex:1 1 150px}}
