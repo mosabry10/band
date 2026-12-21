@@ -20,6 +20,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 try:
@@ -128,6 +129,79 @@ class PgRunner:
         )
 
 
+def run_period_concurrency_test(tmp, port):
+    """Two independent connections inserting overlapping periods in one
+    workspace must not both succeed; a different workspace must not block."""
+    def connect():
+        return psycopg2.connect(
+            host=str(tmp), port=port, user="postgres", dbname="postgres"
+        )
+
+    setup = connect()
+    setup.autocommit = True
+    with setup.cursor() as cur:
+        cur.execute(
+            "select id from public.organizations order by created_at, id limit 2"
+        )
+        orgs = [row[0] for row in cur.fetchall()]
+    setup.close()
+    if len(orgs) < 2:
+        raise RuntimeError("concurrency test needs two organizations")
+    org_a, org_b = orgs
+    insert = (
+        "insert into public.accounting_periods"
+        "(organization_id,name,starts_on,ends_on) values (%s,%s,%s,%s)"
+    )
+    first = connect()
+    with first.cursor() as cur:
+        cur.execute(insert, (org_a, "concurrency-a", "2099-01-01", "2099-12-31"))
+    # A different workspace must not be blocked by the first transaction.
+    other = connect()
+    other.autocommit = True
+    with other.cursor() as cur:
+        cur.execute("set lock_timeout = '2s'")
+        cur.execute(insert, (org_b, "concurrency-other", "2099-01-01", "2099-12-31"))
+    other.close()
+    # An overlapping insert in the same workspace must wait for the first
+    # transaction, then fail the overlap check once it commits.
+    outcome = {}
+
+    def second_insert():
+        second = connect()
+        try:
+            with second.cursor() as cur:
+                cur.execute(
+                    insert, (org_a, "concurrency-b", "2099-06-01", "2100-05-31")
+                )
+            second.commit()
+            outcome["result"] = "committed"
+        except Exception as exc:  # expected: ACCOUNTING_PERIOD_OVERLAP
+            second.rollback()
+            outcome["result"] = str(exc)
+        finally:
+            second.close()
+
+    thread = threading.Thread(target=second_insert)
+    thread.start()
+    thread.join(timeout=2)
+    if not thread.is_alive():
+        first.rollback()
+        first.close()
+        raise RuntimeError(
+            f"overlapping insert was not blocked: {outcome.get('result')}"
+        )
+    first.commit()
+    first.close()
+    thread.join(timeout=10)
+    if thread.is_alive() or "ACCOUNTING_PERIOD_OVERLAP" not in outcome.get(
+        "result", ""
+    ):
+        raise RuntimeError(
+            f"overlapping insert did not fail after commit: {outcome.get('result')}"
+        )
+    print("BAND_PHASE1_PERIOD_CONCURRENCY_OK")
+
+
 def main():
     runner = PgRunner(find_pg_bin())
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="band-pg-"))
@@ -161,21 +235,29 @@ def main():
         if conn is None:
             raise RuntimeError((tmp / "pg.log").read_text(errors="ignore"))
         conn.autocommit = True
-        with conn.cursor() as cur:
-            for rel in [
-                "tests/band-phase1-fixture.sql",
-                "tests/band-phase1-seed.sql",
-                "sql/band-phase1-workspace-foundation.sql",
-                "sql/band-phase1-workspace-foundation.sql",
-                "tests/band-phase1-tests.sql",
-                "sql/band-phase1-workspace-foundation-rollback.sql",
-                "tests/band-phase1-rollback-tests.sql",
-                "sql/band-phase1-workspace-foundation.sql",
-                "tests/band-phase1-reapply-tests.sql",
-            ]:
+
+        def run_sql(rel):
+            with conn.cursor() as cur:
                 cur.execute((ROOT / rel).read_text())
                 if cur.description:
                     print(rel, cur.fetchall())
+
+        for rel in [
+            "tests/band-phase1-fixture.sql",
+            "tests/band-phase1-seed.sql",
+            "sql/band-phase1-workspace-foundation.sql",
+            "sql/band-phase1-workspace-foundation.sql",
+            "tests/band-phase1-tests.sql",
+        ]:
+            run_sql(rel)
+        run_period_concurrency_test(tmp, port)
+        for rel in [
+            "sql/band-phase1-workspace-foundation-rollback.sql",
+            "tests/band-phase1-rollback-tests.sql",
+            "sql/band-phase1-workspace-foundation.sql",
+            "tests/band-phase1-reapply-tests.sql",
+        ]:
+            run_sql(rel)
         conn.close()
         print("BAND_PHASE1_SQL_OK")
     finally:

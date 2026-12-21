@@ -95,3 +95,29 @@ unapproved. No production data or settings were touched.
   experiment files; they are not part of Phase 1 approval and must not be
   run together with the Phase 1 migration.
 - Phase 2 has not started and waits for explicit approval.
+
+## Phase 1 hardening (2026-12-21)
+
+- `band_phase1_guard_period_overlap()` now takes a transaction-scoped
+  advisory lock keyed by `organization_id`
+  (`pg_advisory_xact_lock(hashtextextended('band_phase1_period:'||org,0))`)
+  before the overlap check, on both insert and update. On an organization
+  change both workspaces are locked in a stable (least/greatest) order.
+  Different organizations use different keys and do not block each other.
+- Migration and rollback guards now consistently check all four later-phase
+  tables: `journal_entries`, `journal_lines`, `roles`, `permissions`
+  (`journal_lines` was missing from both guards).
+- New concurrency regression test in `tests/run-phase1-sql.py` uses two
+  independent PostgreSQL connections: an overlapping insert in the same
+  workspace blocks while the first transaction is open, then fails with
+  `ACCOUNTING_PERIOD_OVERLAP` after it commits; an insert in a different
+  workspace succeeds without blocking.
+- Commands executed 2026-12-21: `npm ci --ignore-scripts` (passed),
+  `npm test` (passed), `npm run test:dom` (11 DOM suites passed),
+  `BAND_PYTHON=… BAND_PG_BIN=… npm run test:phase1-sql` (passed:
+  `BAND_PHASE1_TESTS_OK`, `BAND_PHASE1_PERIOD_CONCURRENCY_OK`,
+  `BAND_PHASE1_ROLLBACK_TESTS_OK`, `BAND_PHASE1_REAPPLY_TESTS_OK`,
+  `BAND_PHASE1_SQL_OK`).
+- Still experiment branch only; no production migration, no Phase 2.
+  Production schema snapshot, verified backup, and restore rehearsal remain
+  separate prerequisites before any production run.

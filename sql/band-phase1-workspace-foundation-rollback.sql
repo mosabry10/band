@@ -9,6 +9,7 @@ begin;
 do $$
 begin
   if to_regclass('public.journal_entries') is not null
+     or to_regclass('public.journal_lines') is not null
      or to_regclass('public.roles') is not null
      or to_regclass('public.permissions') is not null then
     raise exception 'PHASE1_ROLLBACK_BLOCKED: later-phase accounting schema exists';

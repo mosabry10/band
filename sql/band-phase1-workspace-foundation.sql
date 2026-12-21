@@ -11,6 +11,7 @@ begin;
 do $$
 begin
   if to_regclass('public.journal_entries') is not null
+     or to_regclass('public.journal_lines') is not null
      or to_regclass('public.roles') is not null
      or to_regclass('public.permissions') is not null then
     raise exception 'PHASE1_SUPERSEDED_SCHEMA_PRESENT: later-phase accounting schema already exists; do not mix migrations';
@@ -262,6 +263,19 @@ revoke all on function public.band_phase1_guard_chart_parent() from public,anon,
 create or replace function public.band_phase1_guard_period_overlap()
 returns trigger language plpgsql security definer set search_path=public as $$
 begin
+  -- Serialize period writes per workspace for the whole transaction, so two
+  -- concurrent inserts/updates cannot both pass the overlap check below.
+  -- Different organizations use different keys and do not block each other.
+  -- On an organization change, lock both workspaces in a stable order.
+  if tg_op='UPDATE' and old.organization_id is distinct from new.organization_id then
+    perform pg_advisory_xact_lock(
+      hashtextextended('band_phase1_period:'||least(old.organization_id::text,new.organization_id::text),0));
+    perform pg_advisory_xact_lock(
+      hashtextextended('band_phase1_period:'||greatest(old.organization_id::text,new.organization_id::text),0));
+  else
+    perform pg_advisory_xact_lock(
+      hashtextextended('band_phase1_period:'||new.organization_id::text,0));
+  end if;
   if exists (
     select 1 from public.accounting_periods p
     where p.organization_id=new.organization_id and p.id<>new.id
