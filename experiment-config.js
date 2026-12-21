@@ -5,5 +5,5 @@
    Settings → API Keys → Publishable key. */
 window.BAND_EXPERIMENT_CONFIG = {
   url: "https://xiftdvnqpasdclnvnkmh.supabase.co",
-  publishableKey: "REPLACE_WITH_EXPERIMENT_PUBLISHABLE_KEY"
+  publishableKey: "sb_publishable_tZExjTILY7_IqOBCqcfBvQ_fM_3M4IY"
 };
