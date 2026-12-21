@@ -304,6 +304,11 @@ function renderAdminExtras(suite) {
   const settings = suite.settings || {};
   el("maintenanceEnabled").checked = !!settings.maintenance_enabled;
   el("maintenanceMessage").value = settings.maintenance_message || "";
+  const localInput = value => { if(!value) return ""; const d=new Date(value); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); };
+  el("maintenanceStarts").value = localInput(settings.maintenance_starts_at);
+  el("maintenanceEnds").value = localInput(settings.maintenance_ends_at);
+  const now = Date.now(), starts = settings.maintenance_starts_at ? Date.parse(settings.maintenance_starts_at) : null, ends = settings.maintenance_ends_at ? Date.parse(settings.maintenance_ends_at) : null;
+  el("maintenanceStatus").textContent = !settings.maintenance_enabled ? "الصيانة موقوفة الآن، والمستخدمون يدخلون عادي." : starts && starts > now ? "الصيانة مجدولة ولسه ما بدأتش؛ المستخدمون يدخلون لحد وقت البدء." : ends && ends <= now ? "وقت الصيانة انتهى؛ المستخدمون يدخلون عادي." : "الصيانة شغالة الآن: المستخدم العادي يشوف رسالة الصيانة ومش يدخل حساباته، والمالك والمساعدون والدعم شغالين.";
   el("subscriptionsEnabled").checked = !!settings.subscriptions_enabled;
   el("assistantsList").innerHTML = (suite.assistants||[]).map(a=>`<div class="admin-item"><div class="row spread"><span dir="ltr" data-no-translate>${esc(a.email)}</span><b>${{owner:"مالك كامل",user_manager:"مدير مستخدمين",viewer_stats:"مشاهد إحصاءات"}[a.role]||esc(a.role)}</b></div>${cardHelp(a.role==="owner"?"يقدر يدير اللوحة كلها.":a.role==="user_manager"?"يقدر يدير المستخدمين والاشتراكات.":"يشوف الإحصاءات فقط من غير تحكم في المستخدمين.")}<div class="admin-item-actions"><button type="button" data-assistant-edit="${esc(a.email)}" data-assistant-role="${esc(a.role)}">تعديل الصلاحية</button>${currentUser && a.email.toLowerCase()===String(currentUser.email||"").toLowerCase() ? cardHelp("دي صلاحيتك الحالية ومحمية من الإزالة هنا.") : `<button type="button" class="danger" data-assistant-remove="${esc(a.email)}">إزالة الصلاحية</button>`}</div></div>`).join("");
   el("flagsList").innerHTML = (suite.feature_flags||[]).map(f=>`<div class="admin-item"><div class="row spread"><span><b data-no-translate>${esc(f.name)}</b> <span dir="ltr" data-no-translate>(${esc(f.key)})</span></span><span>${f.is_enabled?"✅ مفعّلة":"⏸ موقوفة"} · ${f.beta_only?"تجريبي فقط":"إطلاق تدريجي "+statValue(f.rollout_percent)+"%"}</span></div>${cardHelp(f.beta_only?"الميزة دي للمجموعة التجريبية فقط.":"الميزة دي بتتفتح تدريجيًا حسب النسبة المكتوبة.")}<div class="admin-item-actions"><button type="button" data-flag-edit="${esc(f.key)}">تعديل الميزة</button><button type="button" data-flag-toggle="${esc(f.key)}">${f.is_enabled?"إيقاف الميزة":"تفعيل الميزة"}</button></div></div>`).join("");
@@ -696,7 +701,7 @@ el("maintenanceForm").onsubmit = async event => {
   const { error } = await sb.rpc("band_admin_set_maintenance",{
     p_enabled:el("maintenanceEnabled").checked,p_message:el("maintenanceMessage").value.trim(),
     p_starts_at:dt("maintenanceStarts"),p_ends_at:dt("maintenanceEnds")});
-  el("maintenanceMsg").textContent = error ? "تعذر حفظ الصيانة." : "حُفظ وضع الصيانة.";
+  el("maintenanceMsg").textContent = error ? "تعذر حفظ الصيانة." : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، هتظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يقدروا يدخلوا عادي.";
   if (!error) await loadSuite();
 };
 el("saveSubscriptionsBtn").onclick = async () => {
@@ -1011,6 +1016,8 @@ el("clearFlagBtn").onclick = () => {
 };
 el("stopMaintenanceBtn").onclick = () => {
   el("maintenanceEnabled").checked = false;
+  el("maintenanceStarts").value = "";
+  el("maintenanceEnds").value = "";
   el("maintenanceForm").dispatchEvent(new Event("submit", {bubbles:true, cancelable:true}));
 };
 el("copyBetaLinkBtn").onclick = async () => {
