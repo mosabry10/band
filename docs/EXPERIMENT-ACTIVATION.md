@@ -47,6 +47,17 @@
 لا تشغّل `band-admin-users.sql` (خطوة 10 تستبدله)، ولا
 `band-accounting-workspaces.sql` (مسودة قديمة مستبدلة بالخطوتين 15 و16).
 
+## إعداد روابط تأكيد البريد
+
+في مشروع «التجربه» فقط: Authentication → URL Configuration.
+
+- Site URL: `https://raw.githack.com/mosabry10/band/experiment-edits/index.html`
+- Redirect URLs: أضف الرابط نفسه تمامًا.
+
+من غير الخطوة دي Supabase بيرجع للعنوان الافتراضي `localhost:3000`،
+خصوصًا لو التسجيل اتعمل من ملف محلي `file://`. الكود نفسه بيبعت
+رابط التجربة في `emailRedirectTo` وروابط استعادة كلمة المرور.
+
 ## التحقق المحلي
 
 الترتيب كله مختبر من قاعدة فارغة محليًا (محاكاة auth/storage فقط):
