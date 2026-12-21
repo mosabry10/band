@@ -15,6 +15,21 @@ let supportFilter = "all";
 let errorsFilter = "all";
 let betaLinkValue = "";
 let adminRole = "owner";
+function applyAdminTheme(theme) {
+  const next = theme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  const btn = el("adminThemeBtn");
+  if (btn) {
+    const en = window.BandAdminI18n && window.BandAdminI18n.lang === "en";
+    btn.textContent = next === "dark" ? "☀️" : "🌙";
+    btn.title = en ? (next === "dark" ? "Light mode" : "Dark mode") : (next === "dark" ? "الوضع النهاري" : "الوضع الليلي");
+    btn.setAttribute("aria-label", en ? "Toggle dark and light mode" : "تبديل الوضع الليلي والنهاري");
+    btn.setAttribute("aria-pressed", next === "dark" ? "true" : "false");
+  }
+  try { localStorage.setItem("band-theme", next); } catch (e) {}
+}
+applyAdminTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+if (el("adminThemeBtn")) el("adminThemeBtn").onclick = () => applyAdminTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 const adminLocale = () => window.BandAdminI18n ? window.BandAdminI18n.locale : "ar-EG";
 const tr = value => window.BandAdminI18n ? window.BandAdminI18n.translateString(value) : value;
 const roleRank = role => ({viewer_stats:1,user_manager:2,owner:3}[role] || 0);
@@ -1149,6 +1164,7 @@ el("deleteResolvedErrorsBtn").onclick = async event => {
 };
 
 document.addEventListener("band-admin-langchange", () => {
+  applyAdminTheme(document.documentElement.dataset.theme);
   if (lastStats) renderStats(lastStats);
   if (adminUsers.length) renderUsers(adminUsers);
   if (adminSuite) {
