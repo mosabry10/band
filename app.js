@@ -546,11 +546,24 @@ const state={user:null,persons:[],categories:[],transactions:[],invoices:[],invo
 
 let bandAccessCheckedFor="";
 let bandErrorReportCount=0;
+function announcementKey(a){
+  return [state.user&&state.user.id||"",a.id||"",a.starts_at||"",a.ends_at||"",a.title||"",a.body||""].join("|");
+}
+function dismissedAnnouncements(){
+  try{return new Set(JSON.parse(localStorage.getItem("band-dismissed-announcements")||"[]"));}catch(e){return new Set();}
+}
 function renderAnnouncements(items){
   const box=$("announcements");
-  const list=Array.isArray(items)?items:[];
+  const dismissed=dismissedAnnouncements();
+  const list=(Array.isArray(items)?items:[]).filter(a=>a&&a.id&&!dismissed.has(announcementKey(a)));
   box.classList.toggle("hidden",!list.length);
-  box.innerHTML=list.map(a=>`<div class="card shared-note" style="margin-bottom:12px"><strong>${esc(a.title)}</strong><p>${esc(a.body)}</p></div>`).join("");
+  box.innerHTML=list.map(a=>`<div class="card announcement-note" role="status"><button type="button" class="announcement-close" data-announcement-close="${esc(announcementKey(a))}" aria-label="إغلاق الإشعار" title="إغلاق الإشعار">×</button><small class="announcement-label">📣 إشعار من بند</small><strong data-no-translate>${esc(a.title)}</strong><p data-no-translate>${esc(a.body)}</p></div>`).join("");
+  box.querySelectorAll("[data-announcement-close]").forEach(btn=>btn.onclick=()=>{
+    const next=dismissedAnnouncements();next.add(btn.dataset.announcementClose);
+    try{localStorage.setItem("band-dismissed-announcements",JSON.stringify([...next].slice(-50)));}catch(e){}
+    btn.closest(".announcement-note").remove();
+    box.classList.toggle("hidden",!box.children.length);
+  });
 }
 function signupSourceCode(){
   try{
@@ -612,9 +625,10 @@ async function checkBandAccess(user,force=false){
     return true;
   }
 }
-setInterval(()=>{if(state.user&&document.visibilityState==="visible")checkBandAccess(state.user,true);},15000);
+setInterval(()=>{if(state.user&&document.visibilityState==="visible")checkBandAccess(state.user,true);},10000);
 document.addEventListener("visibilitychange",()=>{if(state.user&&document.visibilityState==="visible")checkBandAccess(state.user,true);});
 window.addEventListener("focus",()=>{if(state.user)checkBandAccess(state.user,true);});
+window.addEventListener("online",()=>{if(state.user)checkBandAccess(state.user,true);});
 function reportClientError(message,source,stack){
   if(!state.user||bandErrorReportCount>=5)return;
   const text=String(message||"").trim();

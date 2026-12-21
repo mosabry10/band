@@ -1,6 +1,7 @@
 "use strict";
 (function(){
 const EN={
+"📣 إشعار من بند":"📣 Announcement from Band","إغلاق الإشعار":"Close announcement",
 "🧾 الفواتير":"🧾 Invoices",
 "الفواتير":"Invoices",
 "+ إضافة فاتورة":"+ Add invoice",

@@ -343,3 +343,9 @@ html[dir="ltr"] .admin-page .filters input[type="search"]{text-align:left}
   .admin-page .admin-item-actions>*{flex:1 1 130px}
   .admin-page .admin-help{font-size:14.5px}
 }
+
+.announcement-note{position:relative;border:2px solid var(--accent);margin:12px 0;line-height:1.8;padding-inline-end:52px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.announcement-label{display:block;font-weight:800;color:var(--brand);margin-bottom:4px}
+.announcement-note strong{display:block;font-size:19px}
+.announcement-note p{margin:4px 0 0;white-space:pre-wrap}
+.announcement-close{position:absolute;inset-inline-end:10px;top:10px;width:36px;height:36px;border-radius:50%;font-size:24px;line-height:1;padding:0}
