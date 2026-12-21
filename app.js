@@ -538,7 +538,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uesc=s=>`<span data-no-translate>${esc(s)}</span>`;
 const state={user:null,persons:[],categories:[],transactions:[],shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
-  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",lastRefreshAt:null,refreshInFlight:false};
+  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,lastRefreshAt:null,refreshInFlight:false};
 
 function toast(msg){const t=$("toast");t.textContent=window.BandI18n?window.BandI18n.translateString(msg):msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3500);}
 function fmt(m){return formatMoney(m,state.settings.numerals,window.BandI18n&&window.BandI18n.lang);}
@@ -585,6 +585,41 @@ function setAuthTab(tab){
   else{$("authPassword").removeAttribute("minlength");$("authPassword").autocomplete="current-password";}
   $("authSubmit").textContent=tab==="login"?"تسجيل الدخول":tab==="signup"?"إنشاء الحساب":"إرسال رابط الاستعادة";
 }
+function pendingInviteSignupData(){
+  const invite=state.pendingInvite;
+  if(!invite)return undefined;
+  if(invite.type==="link")return{band_pending_invite_token:invite.token};
+  return{band_pending_invite_email:invite.email,band_pending_invite_account:invite.account||""};
+}
+function inviteFromUserMetadata(user){
+  const meta=user&&user.user_metadata||{};
+  const token=String(meta.band_pending_invite_token||"");
+  if(/^[A-Za-z0-9_-]{43}$/.test(token))return{type:"link",token,fromMetadata:true};
+  const email=normalizeInviteEmail(meta.band_pending_invite_email);
+  if(isValidInviteEmail(email))return{type:"email",email,account:String(meta.band_pending_invite_account||"").slice(0,80),fromMetadata:true};
+  return null;
+}
+function inviteFromStorage(){
+  try{
+    const token=localStorage.getItem("band-pending-invite-token")||"";
+    if(/^[A-Za-z0-9_-]{43}$/.test(token))return{type:"link",token};
+    const raw=localStorage.getItem("band-pending-invite-email");
+    if(raw){const x=JSON.parse(raw);const email=normalizeInviteEmail(x&&x.email);
+      if(isValidInviteEmail(email))return{type:"email",email,account:String(x.account||"").slice(0,80)};}
+  }catch(e){}
+  return null;
+}
+function clearPendingInviteStorage(){
+  try{localStorage.removeItem("band-pending-invite-token");localStorage.removeItem("band-pending-invite-email");}catch(e){}
+}
+function clearPendingInviteMetadata(user){
+  const meta=user&&user.user_metadata||{};
+  if(!meta.band_pending_invite_token&&!meta.band_pending_invite_email)return;
+  state.clearingInviteMetadata=true;
+  Promise.resolve(sb.auth.updateUser({data:{band_pending_invite_token:null,band_pending_invite_email:null,band_pending_invite_account:null}}))
+    .catch(()=>{}).finally(()=>{state.clearingInviteMetadata=false;});
+  if(user.user_metadata){delete user.user_metadata.band_pending_invite_token;delete user.user_metadata.band_pending_invite_email;delete user.user_metadata.band_pending_invite_account;}
+}
 function applyInviteLanding(){
   const invite=state.pendingInvite;if(!invite)return;
   if(invite.type==="link"){
@@ -595,6 +630,7 @@ function applyInviteLanding(){
     banner.innerHTML=`👁 دعوة لمتابعة حساب<br>سجّل ببريدك الإلكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب. بعد تأكيد البريد ستتمكن من متابعة الحساب المشترك فقط.`;
     return;
   }
+  try{localStorage.setItem("band-pending-invite-email",JSON.stringify({email:invite.email,account:invite.account||""}));}catch(e){}
   $("authEmail").value=invite.email;
   setAuthTab("signup");
   let banner=$("inviteBanner");
@@ -626,10 +662,10 @@ $("authForm").onsubmit=async e=>{e.preventDefault();
   msg.className="msg";msg.textContent="جارٍ التنفيذ…";
   try{
     if(state.authTab==="signup"){
-      const{data,error}=await withTimeout(sb.auth.signUp({email,password,options:{emailRedirectTo:cleanAppUrl(location.href)}}),20000,"انتهت مهلة إنشاء الحساب؛ تحقق من الاتصال وحاول مرة أخرى.");
+      const{data,error}=await withTimeout(sb.auth.signUp({email,password,options:{emailRedirectTo:cleanAppUrl(location.href),data:pendingInviteSignupData()}}),20000,"انتهت مهلة إنشاء الحساب؛ تحقق من الاتصال وحاول مرة أخرى.");
       if(error)throw error;
       if(data.session){msg.textContent="تم إنشاء الحساب. جارٍ تحميل بياناتك…";await beginFreshLogin(data.session.user);msg.textContent="";}
-      else{msg.className="msg ok";msg.textContent="تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك من هنا.";}
+      else{msg.className="msg ok";msg.textContent=state.pendingInvite?"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك؛ سيظهر لك الحساب المشترك تلقائيًا حتى لو فُتح التأكيد في متصفح آخر.":"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك من هنا.";}
     }else if(state.authTab==="reset"){
       const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:cleanAppUrl(location.href)});
       if(error)throw error;
@@ -702,6 +738,7 @@ sb.auth.onAuthStateChange((event,session)=>{
       return;
     }
     if(session&&session.user&&(event==="TOKEN_REFRESHED"||event==="USER_UPDATED")){
+      if(state.clearingInviteMetadata){state.user=session.user;return;}
       state.user=session.user;
       if(!loadingPromise&&!state.persons.length&&!state.transactions.length)startLoad(session.user);
     }
@@ -742,7 +779,7 @@ async function fetchPersons(userId){
   if(shared.error)state.shareReady=false;
   const sharedRows=shared.error?[]:shared.data;
   if(own.error){
-    if(isPermissionDenied(own.error)&&(sharedRows.length||state.claimedInvitePersonId)){
+    if(isPermissionDenied(own.error)&&(sharedRows.length||state.claimedInvitePersonId||state.pendingInvite||state.inviteClaimError)){
       state.ownPersonsUnavailable=true;
       return{data:sharedRows.map(x=>({...x,note:""})),error:null};
     }
@@ -766,8 +803,10 @@ async function fetchCoreDataOnce(user){
     const claim=await rpcWithTimeout("claim_person_shares");
     state.shareReady=!claim.error;
   }catch(e){state.shareReady=false;}
+  if(!state.pendingInvite)state.pendingInvite=inviteFromUserMetadata(user)||inviteFromStorage();
+  state.claimedInvitePersonId=null;
   let pendingToken=state.pendingInvite&&state.pendingInvite.type==="link"?state.pendingInvite.token:"";
-  if(!pendingToken){try{pendingToken=localStorage.getItem("band-pending-invite-token")||"";}catch(e){}}
+  if(!pendingToken){const stored=inviteFromStorage();pendingToken=stored&&stored.type==="link"?stored.token:"";}
   if(/^[A-Za-z0-9_-]{43}$/.test(pendingToken)){
     try{
       const claimed=await rpcWithTimeout("claim_person_invite_link",{p_token:pendingToken});
@@ -776,7 +815,7 @@ async function fetchCoreDataOnce(user){
       state.claimedInvitePersonId=row&&row.person_id||null;
       state.inviteClaimError="";
       state.inviteLinkReady=true;
-      try{localStorage.removeItem("band-pending-invite-token");}catch(e){}
+      clearPendingInviteStorage();clearPendingInviteMetadata(user);
     }catch(e){
       const message=String(e&&e.message||e);
       if(String(e&&e.code||"")==="PGRST202"||/schema cache|could not find the function/i.test(message)){
@@ -790,7 +829,7 @@ async function fetchCoreDataOnce(user){
           /INVITE_USED/.test(message)?"استُخدم رابط الدعوة بالفعل؛ اطلب رابطًا جديدًا.":
           /SELF_SHARE/.test(message)?"هذا رابط دعوة أنشأته أنت؛ أرسله إلى المتابع ليفتحه من حسابه.":
           "رابط الدعوة غير صالح؛ اطلب رابطًا جديدًا.";
-        try{localStorage.removeItem("band-pending-invite-token");}catch(_){}
+        clearPendingInviteStorage();clearPendingInviteMetadata(user);
       }
     }
   }
@@ -806,13 +845,22 @@ async function fetchCoreDataOnce(user){
 async function fetchCoreData(user){
   const first=await fetchCoreDataOnce(user);
   const denied=[first.p,first.c,first.t].some(r=>r&&isPermissionDenied(r.error));
-  if(!denied||!sb.auth.refreshSession)return first;
-  try{
-    const refreshed=await withTimeout(sb.auth.refreshSession(),10000,"انتهت مهلة تحديث الجلسة");
-    if(refreshed&&refreshed.error)return first;
-    if(refreshed&&refreshed.data&&refreshed.data.user&&refreshed.data.user.id===user.id)state.user=refreshed.data.user;
-  }catch(e){return first;}
-  return fetchCoreDataOnce(user);
+  const rows=first.p&&Array.isArray(first.p.data)?first.p.data:[];
+  const sharedVisible=rows.some(p=>p.owner_user_id!==user.id);
+  const claimedMissing=!!state.claimedInvitePersonId&&!rows.some(p=>p.id===state.claimedInvitePersonId);
+  const emailInviteExpected=!!state.pendingInvite&&state.pendingInvite.type==="email"&&normalizeInviteEmail(user.email)===state.pendingInvite.email&&!sharedVisible;
+  if(!denied&&!claimedMissing&&!emailInviteExpected)return first;
+  if(denied&&sb.auth.refreshSession){
+    try{
+      const refreshed=await withTimeout(sb.auth.refreshSession(),10000,"انتهت مهلة تحديث الجلسة");
+      if(refreshed&&refreshed.data&&refreshed.data.user&&refreshed.data.user.id===user.id)state.user=refreshed.data.user;
+    }catch(e){}
+  }
+  await new Promise(r=>setTimeout(r,800));
+  const claimedBefore=state.claimedInvitePersonId;
+  const second=await fetchCoreDataOnce(user);
+  if(!state.claimedInvitePersonId&&claimedBefore)state.claimedInvitePersonId=claimedBefore;
+  return second;
 }
 async function loadAll(user,generation=state.authGeneration){
   state.user=user;state.sessionUserId=user.id;resetNavigation();show("mainView");crumbs();
@@ -836,40 +884,58 @@ async function loadAll(user,generation=state.authGeneration){
     return false;
   }
 }
+function inviteNoticeOnce(msg){
+  const key=(state.user?state.user.id:"")+":"+msg;
+  if(state.inviteNoticeShown===key)return;
+  state.inviteNoticeShown=key;toast(msg);
+}
+function finishInvite(target){
+  try{history.replaceState(null,"",location.pathname);}catch(e){}
+  state.pendingInvite=null;state.inviteHandled=true;state.inviteClaimError="";
+  clearPendingInviteStorage();clearPendingInviteMetadata(state.user);
+  navigate({name:"person",personId:target.id});
+  toast("هذه صفحة المتابعة الخاصة بك؛ ستتمكن من رؤية هذا الحساب فقط، وسيظهر هنا كل جديد.");
+}
 function handleInviteAfterLoad(){
-  const invite=state.pendingInvite;
-  if(!invite||state.inviteHandled||!state.user)return;
-  state.inviteHandled=true;
+  if(!state.user||state.inviteHandled)return;
+  const invite=state.pendingInvite||(state.claimedInvitePersonId?{type:"link"}:null);
+  if(!invite)return;
+  const shared=sharedPersons();
   if(invite.type==="link"){
-    if(state.inviteClaimError){toast(state.inviteClaimError);return;}
-    const target=sharedPersons().find(p=>p.id===state.claimedInvitePersonId)||(sharedPersons().length===1?sharedPersons()[0]:null);
-    if(target){
-      try{history.replaceState(null,"",location.pathname);}catch(e){}
-      state.pendingInvite=null;
-      navigate({name:"person",personId:target.id});
-      toast("هذه صفحة المتابعة الخاصة بك؛ ستتمكن من رؤية هذا الحساب فقط، وسيظهر هنا كل جديد.");
-    }else toast("لم تظهر الدعوة بعد؛ تأكد من تأكيد بريدك الشخصي واضغط «تحديث».");
+    const target=shared.find(p=>p.id===state.claimedInvitePersonId)||(shared.length===1?shared[0]:null);
+    if(target){finishInvite(target);return;}
+    if(shared.length){
+      state.pendingInvite=null;state.inviteHandled=true;clearPendingInviteStorage();clearPendingInviteMetadata(state.user);
+      inviteNoticeOnce("تم تفعيل الدعوة؛ اختر الحساب من «حسابات أتابعها» في الرئيسية.");
+      if(state.view.name!=="home")navigate({name:"home"});else render();
+      return;
+    }
+    inviteNoticeOnce(state.inviteClaimError||"لم تظهر الدعوة بعد؛ تأكد من تأكيد بريدك الشخصي واضغط «تحديث» في الرئيسية.");
+    if(state.view.name==="home")render();
     return;
   }
   const mine=normalizeInviteEmail(state.user.email);
-  if(mine!==invite.email){toast("هذه الدعوة مخصصة لبريد المتابع الشخصي؛ سجّل الخروج وادخل ببريد الدعوة نفسه.");return;}
-  const shared=sharedPersons();
+  if(mine!==invite.email){
+    clearPendingInviteMetadata(state.user);
+    inviteNoticeOnce("هذه الدعوة مخصصة لبريد المتابع الشخصي؛ سجّل الخروج وادخل ببريد الدعوة نفسه.");
+    if(state.view.name==="home")render();
+    return;
+  }
   const target=shared.find(p=>invite.account&&p.name===invite.account)||(shared.length===1?shared[0]:null);
-  if(target){
-    try{history.replaceState(null,"",location.pathname);}catch(e){}
-    state.pendingInvite=null;
-    navigate({name:"person",personId:target.id});
-    toast("هذه صفحة المتابعة الخاصة بك؛ ستتمكن من رؤية هذا الحساب فقط، وسيظهر هنا كل جديد.");
-  }else if(shared.length){
-    toast("تم تفعيل الدعوة؛ اختر الحساب من «حسابات أتابعها».");
+  if(target){finishInvite(target);return;}
+  if(shared.length){
+    state.pendingInvite=null;state.inviteHandled=true;clearPendingInviteStorage();clearPendingInviteMetadata(state.user);
+    inviteNoticeOnce("تم تفعيل الدعوة؛ اختر الحساب من «حسابات أتابعها» في الرئيسية.");
+    if(state.view.name!=="home")navigate({name:"home"});else render();
   }else{
-    toast("لم تظهر الدعوة بعد؛ تأكد من تأكيد بريدك الشخصي واضغط «تحديث».");
+    inviteNoticeOnce("لم تظهر الدعوة بعد؛ تأكد من تأكيد بريدك الشخصي واضغط «تحديث» في الرئيسية.");
+    if(state.view.name==="home")render();
   }
 }
 function sharedRefreshDue(){
   const current=state.view&&state.view.personId?personById(state.view.personId):null;
   const shareEmail=$("shareEmail");
-  return !!state.user&&(sharedPersons().length>0||canManagePerson(current))&&document.visibilityState!=="hidden"&&$("modal").classList.contains("hidden")&&!state.refreshInFlight&&!loadingPromise&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))&&!(shareEmail&&shareEmail.value.trim());
+  return !!state.user&&(sharedPersons().length>0||canManagePerson(current)||!!state.pendingInvite)&&document.visibilityState!=="hidden"&&$("modal").classList.contains("hidden")&&!state.refreshInFlight&&!loadingPromise&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))&&!(shareEmail&&shareEmail.value.trim());
 }
 async function refreshSharedSilently(){
   if(!sharedRefreshDue())return;
@@ -1002,22 +1068,26 @@ function renderHome(){
   const mine=ownPersons().filter(p=>!p.is_archived),archived=ownPersons().filter(p=>p.is_archived),following=sharedPersons();
   document.body.dataset.role="owner";
   const tot=computeTotals(ownTxs());
+  const followingHtml=following.length?`<section data-following-section><div class="row spread"><h2>👁 حسابات أتابعها</h2>
+      <span class="muted small" data-last-refresh>${lastRefreshText()}</span><button id="refreshShared">↻ تحديث</button></div>
+      <div class="grid">${following.map(p=>personCard(p,true)).join("")}</div></section>`:"" ;
+  const inviteNoticeHtml=(!following.length&&state.pendingInvite&&!state.inviteHandled)?`<div class="card shared-note" data-invite-notice><b>👁 دعوة متابعة</b><p>${esc(state.inviteClaimError||"جارٍ ربط الدعوة بحسابك. إذا أكّدت بريدك للتو، اضغط تحديث.")}</p><button id="refreshInvite" type="button">↻ تحديث</button></div>`:"" ;
+  const mineHtml=mine.length?`<div class="grid">${mine.map(p=>personCard(p,false)).join("")}</div>`
+    :`<div class="card center"><p>لم تضف أي أشخاص بعد. ابدأ بإضافة أول شخص، ثم أضف النقدية المستلمة والمصروفات إلى حسابه التراكمي.</p>
+      <button class="primary" id="addPersonBtn2">+ إضافة أول شخص</button></div>`;
   $("content").innerHTML=`
     <div class="row spread"><h2>حساباتي</h2>
       <div class="row"><button class="accent" id="backupBtn">النسخة الاحتياطية والتقارير</button>
       <button class="primary" id="addPersonBtn">+ شخص جديد</button></div></div>
     ${kpis(tot,`<div class="kpi"><div class="muted">عدد الأشخاص</div><div class="v num">${mine.length}</div></div>`)}
-    ${mine.length?`<div class="grid">${mine.map(p=>personCard(p,false)).join("")}</div>`
-    :`<div class="card center"><p>لم تضف أي أشخاص بعد. ابدأ بإضافة أول شخص، ثم أضف النقدية المستلمة والمصروفات إلى حسابه التراكمي.</p>
-      <button class="primary" id="addPersonBtn2">+ إضافة أول شخص</button></div>`}
+    ${inviteNoticeHtml}
+    ${following.length&&!mine.length?followingHtml+mineHtml:mineHtml+followingHtml}
     ${archived.length?`<h2>المؤرشفون</h2><div class="grid">${archived.map(p=>personCard(p,false)).join("")}</div>`:""}
-    ${dashboardActivityHtml()}
-    ${following.length?`<div class="row spread"><h2>👁 حسابات أتابعها</h2>
-      <span class="muted small" data-last-refresh>${lastRefreshText()}</span><button id="refreshShared">↻ تحديث</button></div>
-      <div class="grid">${following.map(p=>personCard(p,true)).join("")}</div>`:""}`;
+    ${dashboardActivityHtml()}`;
   $("addPersonBtn").onclick=()=>personModal();
   const b2=$("addPersonBtn2");if(b2)b2.onclick=()=>personModal();
   const rs=$("refreshShared");if(rs)rs.onclick=()=>loadAllKeepView();
+  const ri=$("refreshInvite");if(ri)ri.onclick=()=>loadAllKeepView();
   $("backupBtn").onclick=()=>navigate({name:"reports",personId:mine[0]?mine[0].id:null});
   document.querySelectorAll("[data-person]").forEach(el=>el.onclick=()=>navigate({name:"person",personId:el.dataset.person}));
 }
@@ -1081,7 +1151,7 @@ async function loadAllKeepView(options={}){
     document.querySelectorAll("[data-last-refresh]").forEach(el=>el.textContent=lastRefreshText());
     return;
   }
-  render();
+  render();handleInviteAfterLoad();
 }
 function lastRefreshText(){
   if(!state.lastRefreshAt)return "لم يُحدّث بعد";

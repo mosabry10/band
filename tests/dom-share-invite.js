@@ -17,7 +17,7 @@ async function waitFor(fn, label, timeout = 5000) {
   throw new Error("timeout waiting for " + label);
 }
 
-function makeStub(mode) {
+function makeStub(mode, opts = {}) {
   return `
 window.__copied = "";
 window.__claimCalls = 0;
@@ -27,8 +27,10 @@ window.__personsNeqCalls = 0;
 window.__refreshCalls = 0;
 window.__mutations = [];
 window.__rpcCalls = [];
+window.__signUpOptions = null;
+window.__updateUserCalls = [];
 window.__rows = {
-  persons: ${mode === "owner" ? `[{id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",note:"",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
+  persons: ${mode === "owner" ? `[{id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",note:"",is_archived:false,created_at:"2026-12-20"}]` : opts.ownPersons ? `[{id:"own1",owner_user_id:"viewer1",name:"حسابي الخاص",note:"",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
   shared_persons: ${mode === "viewer" ? `[{id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
   categories: [{id:"c1",owner_user_id:"owner1",person_id:"p1",name:"المصروفات",color:null,sort_order:0,created_at:"2026-12-20"}],
   transactions: [{id:"t1",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:250000,description:"أسمنت",notes:"",occurred_at:"2026-12-20T12:00:00",seq:1,source:"manual"}],
@@ -47,8 +49,8 @@ window.__rows = {
 };
 window.supabase = { createClient() {
   const user = ${mode === "owner"
-    ? `{id:"owner1",email:"owner@example.com"}`
-    : `{id:"viewer1",email:"viewer@example.com"}`};
+    ? `{id:"owner1",email:"owner@example.com",user_metadata:{}}`
+    : `{id:"viewer1",email:"viewer@example.com",user_metadata:${JSON.stringify(opts.metadata || {})}}`};
   let session = null, cb = null;
   function builder(table) {
     let inserted = null, deleteId = null;
@@ -72,7 +74,7 @@ window.supabase = { createClient() {
         if (deleteId && window.__mutations.some(m=>m.table===table&&m.op==="delete"&&m.id===deleteId)) {
           window.__rows[table] = (window.__rows[table]||[]).filter(r=>r.id!==deleteId);
         }
-        const denied = ${mode === "viewer" ? "true" : "false"} && table === "persons";
+        const denied = ${mode === "viewer" && !opts.ownPersons ? "true" : "false"} && table === "persons";
         const result = denied
           ? {data:null,error:{code:"42501",message:"permission denied for table persons"}}
           : {data:window.__rows[table]||[],error:null};
@@ -87,14 +89,26 @@ window.supabase = { createClient() {
       async getSession(){ return {data:{session},error:null}; },
       async refreshSession(){ window.__refreshCalls++; return {data:{session,user},error:null}; },
       async signInWithPassword({email}){
-        if (email !== user.email) return {data:null,error:{message:"Invalid login credentials"}};
+        if (email !== user.email && email !== "another@example.com") return {data:null,error:{message:"Invalid login credentials"}};
         session = {user}; setTimeout(()=>cb && cb("SIGNED_IN",session),0);
         return {data:{user,session},error:null};
       },
-      async signUp({email}){
+      async signUp({email,options}){
+        window.__signUpOptions = options || {};
         if (email !== user.email && email !== "another@example.com") return {data:null,error:{message:"unexpected email"}};
+        if (${opts.signupNoSession ? "true" : "false"}) return {data:{user,session:null},error:null};
         session = {user}; setTimeout(()=>cb && cb("SIGNED_IN",session),0);
         return {data:{user,session},error:null};
+      },
+      async updateUser(payload){
+        window.__updateUserCalls.push(payload);
+        if (payload && payload.data) {
+          user.user_metadata = user.user_metadata || {};
+          for (const [k,v] of Object.entries(payload.data)) {
+            if (v === null) delete user.user_metadata[k]; else user.user_metadata[k] = v;
+          }
+        }
+        return {data:{user},error:null};
       },
       async signOut(){ session = null; return {error:null}; }
     },
@@ -111,7 +125,11 @@ window.supabase = { createClient() {
         }
         if (name === "claim_person_invite_link") {
           window.__tokenClaimCalls++;
-          result = {data:[{person_id:"p1",account_name:"شخص تجريبي"}],error:null};
+          ${opts.claimError ? `result = {data:null,error:{message:${JSON.stringify(opts.claimError)}}};` : `
+          if (!window.__rows.shared_persons.some(x=>x.id==="p1")) {
+            window.__rows.shared_persons.push({id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",is_archived:false,created_at:"2026-12-20"});
+          }
+          result = {data:[{person_id:"p1",account_name:"شخص تجريبي"}],error:null};`}
         }
         if (name === "revoke_person_invite_link") {
           window.__revokedLinks.push(args.p_link_id);
@@ -127,7 +145,7 @@ window.supabase = { createClient() {
 }};`;
 }
 
-function openApp(url, mode) {
+function openApp(url, mode, opts) {
   const dom = new JSDOM(html, { url, runScripts: "dangerously", pretendToBeVisual: true });
   const { window } = dom;
   window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener() {} }));
@@ -138,7 +156,7 @@ function openApp(url, mode) {
     value: { writeText: async text => { window.__copied = text; } }
   });
   window.__BAND_SHARED_REFRESH_MS__ = 60;
-  window.eval(makeStub(mode));
+  window.eval(makeStub(mode, opts));
   window.eval(appJs);
   return dom;
 }
@@ -269,6 +287,8 @@ function openApp(url, mode) {
   vd.querySelector("[data-nav='home']").click();
   await waitFor(() => vd.body.textContent.includes("حسابات أتابعها") && vd.body.textContent.includes("حساباتي"), "viewer normal home plus followed accounts");
   assert.ok(v$("addPersonBtn") && v$("backupBtn"), "viewer can use own private workspace normally");
+  assert.ok(vd.querySelector("[data-following-section]"), "followed accounts section is explicit on home");
+  assert.ok(vd.body.innerHTML.indexOf("حسابات أتابعها") < vd.body.innerHTML.indexOf("إضافة أول شخص"), "followed account appears before empty own workspace");
   vw.__mutations.length = 0;
   v$("themeBtn").click();
   v$("numeralsBtn").click();
@@ -302,6 +322,91 @@ function openApp(url, mode) {
   assert.ok(!td.body.textContent.includes("permission denied for table persons"), "token viewer permission denial handled via shared_persons");
   assert.strictEqual(tw.__personsNeqCalls, 0, "token viewer never falls back to persons neq query");
   tokenViewerDom.window.close();
+
+  // Token signup inside Gmail, confirmation/login in a different browser:
+  // signup stores the token in user metadata; clean confirmation URL claims it.
+  const gmailDom = openApp(tokenLink, "viewer", {signupNoSession:true});
+  const gw = gmailDom.window, gd = gw.document, g$ = id => gd.getElementById(id);
+  await waitFor(() => !g$("authView").classList.contains("hidden"), "gmail token auth");
+  g$("authEmail").value = "viewer@example.com";
+  g$("authPassword").value = "12345678";
+  g$("authForm").dispatchEvent(new gw.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => gw.__signUpOptions && gw.__signUpOptions.data, "token stored in signup metadata");
+  assert.strictEqual(gw.__signUpOptions.data.band_pending_invite_token, "A".repeat(43), "invite token bridged via account metadata");
+  assert.ok(!gw.__signUpOptions.emailRedirectTo.includes("token"), "confirmation redirect stays clean");
+  await waitFor(() => gd.body.textContent.includes("حتى لو فُتح التأكيد في متصفح آخر"), "confirmation guidance shown");
+  const bridgedToken = gw.__signUpOptions.data.band_pending_invite_token;
+  gmailDom.window.close();
+
+  const confirmDom = openApp("https://mosabry10.github.io/band/", "viewer", {metadata:{band_pending_invite_token:bridgedToken}});
+  const cw = confirmDom.window, cd = cw.document, c$ = id => cd.getElementById(id);
+  cw.__rows.shared_persons = [];
+  await waitFor(() => !c$("authView").classList.contains("hidden"), "confirmation browser auth");
+  c$("authEmail").value = "viewer@example.com";
+  c$("authPassword").value = "12345678";
+  c$("authForm").dispatchEvent(new cw.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => cd.body.textContent.includes("دفتر الحركات") && cd.body.textContent.includes("متابعة فقط"), "metadata token claims and lands on shared account");
+  assert.ok(cw.__tokenClaimCalls > 0, "metadata token claim RPC called");
+  assert.strictEqual(c$("addExpense"), null, "bridged viewer remains read-only");
+  await waitFor(() => cw.__updateUserCalls.some(x=>x.data && x.data.band_pending_invite_token === null), "metadata token cleared after claim");
+  confirmDom.window.close();
+
+  // Email invite signup, then confirmation/login in another browser.
+  const emailGmailDom = openApp(link, "viewer", {signupNoSession:true});
+  const ew = emailGmailDom.window, ed = ew.document, e$ = id => ed.getElementById(id);
+  await waitFor(() => !e$("authView").classList.contains("hidden"), "gmail email invite auth");
+  e$("authPassword").value = "12345678";
+  e$("authForm").dispatchEvent(new ew.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => ew.__signUpOptions && ew.__signUpOptions.data, "email invite stored in signup metadata");
+  assert.strictEqual(ew.__signUpOptions.data.band_pending_invite_email, "viewer@example.com");
+  const bridgedEmailData = ew.__signUpOptions.data;
+  emailGmailDom.window.close();
+  const emailConfirmDom = openApp("https://mosabry10.github.io/band/", "viewer", {metadata:bridgedEmailData});
+  const ecw = emailConfirmDom.window, ecd = ecw.document, ec$ = id => ecd.getElementById(id);
+  await waitFor(() => !ec$("authView").classList.contains("hidden"), "email confirmation browser auth");
+  ec$("authEmail").value = "viewer@example.com";
+  ec$("authPassword").value = "12345678";
+  ec$("authForm").dispatchEvent(new ecw.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => ecd.body.textContent.includes("دفتر الحركات") && ecd.body.textContent.includes("شخص تجريبي"), "email invite lands on shared account after confirmation");
+  emailConfirmDom.window.close();
+
+  // Existing viewer with own accounts: token login lands on shared account,
+  // and home keeps both own workspace and followed section.
+  const ownDom = openApp(tokenLink, "viewer", {ownPersons:true});
+  const ow2 = ownDom.window, od2 = ow2.document, o2$ = id => od2.getElementById(id);
+  ow2.__rows.shared_persons = [];
+  await waitFor(() => !o2$("authView").classList.contains("hidden"), "existing viewer auth");
+  od2.querySelector("[data-auth-tab='login']").click();
+  o2$("authEmail").value = "viewer@example.com";
+  o2$("authPassword").value = "12345678";
+  o2$("authForm").dispatchEvent(new ow2.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => od2.body.textContent.includes("دفتر الحركات") && od2.body.textContent.includes("متابعة فقط"), "existing viewer lands on shared account");
+  od2.querySelector("[data-nav='home']").click();
+  await waitFor(() => od2.body.textContent.includes("حسابي الخاص") && od2.querySelector("[data-following-section]"), "own and followed accounts both on home");
+  ownDom.window.close();
+
+  // Expired token: clear notice + refresh, no shared account invented.
+  const expiredDom = openApp(tokenLink, "viewer", {claimError:"INVITE_EXPIRED: Invitation link has expired"});
+  const xw = expiredDom.window, xd = xw.document, x$ = id => xd.getElementById(id);
+  xw.__rows.shared_persons = [];
+  await waitFor(() => !x$("authView").classList.contains("hidden"), "expired token auth");
+  x$("authEmail").value = "viewer@example.com";
+  x$("authPassword").value = "12345678";
+  x$("authForm").dispatchEvent(new xw.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => xd.querySelector("[data-invite-notice]") && xd.body.textContent.includes("انتهت صلاحية رابط الدعوة"), "expired token notice");
+  assert.ok(x$("refreshInvite"), "expired invite has refresh action");
+  assert.ok(!xd.body.textContent.includes("دفتر الحركات"), "expired token does not open shared account");
+  expiredDom.window.close();
+
+  // Used token but this same viewer already has access: land on shared account.
+  const usedDom = openApp(tokenLink, "viewer", {claimError:"INVITE_USED: Invitation link has already been used"});
+  const uw = usedDom.window, ud = uw.document, u$ = id => ud.getElementById(id);
+  await waitFor(() => !u$("authView").classList.contains("hidden"), "used token auth");
+  u$("authEmail").value = "viewer@example.com";
+  u$("authPassword").value = "12345678";
+  u$("authForm").dispatchEvent(new uw.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => ud.body.textContent.includes("دفتر الحركات") && ud.body.textContent.includes("متابعة فقط"), "used token with existing access lands on shared account");
+  usedDom.window.close();
 
   console.log("DOM_SHARE_INVITE_OK");
 })().catch(e => { console.error(e); process.exit(1); });
