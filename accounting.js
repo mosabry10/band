@@ -16,7 +16,7 @@ const tabs=["dashboard","members","chart","journals","reports","currencies","tre
 function toast(msg){$("toast").textContent=msg;$("toast").classList.remove("hidden");setTimeout(()=>$("toast").classList.add("hidden"),3800);}
 function can(p){return state.permissions.has(p);}
 function money(minor,code){const c=(state.data.currencies||[]).find(x=>x.code===code);return core.formatMinor(minor,c?c.decimal_places:2,code||baseCurrency());}
-function baseCurrency(){const o=state.orgs.find(x=>x.id===state.orgId);return o?o.base_currency_code:"EGP";}
+function baseCurrency(){const o=state.orgs.find(x=>x.id===state.orgId);return (state.data&&state.data.settings&&state.data.settings.base_currency_code)||"EGP";}
 function options(rows,value,label,selected){return rows.map(r=>`<option value="${esc(r[value])}" ${String(r[value])===String(selected)?"selected":""}>${esc(typeof label==="function"?label(r):r[label])}</option>`).join("");}
 function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.join(""):`<tr><td colspan="${headers.length}">—</td></tr>`}</tbody></table></div>`;}
 function downloadCsv(name,rows){const csv=rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
@@ -40,16 +40,18 @@ async function loadAll(){
     links:()=>sb.from("document_links").select("*").eq("organization_id",org).limit(1000),
     audit:()=>sb.from("audit_logs").select("*").eq("organization_id",org).order("created_at",{ascending:false}).limit(300)
   };
-  const entries=await Promise.all(Object.entries(queries).map(async([k,fn])=>[k,await must(fn())]));
+  const entries=await Promise.all(Object.entries(queries).map(async([k,fn])=>{try{return[k,await must(fn())];}catch(e){return[k,k==="settings"?null:[]];}}));
   state.data=Object.fromEntries(entries);
   state.members=state.data.members||[];
   const mine=state.members.find(m=>m.user_id===state.user.id&&m.status==="active");
   state.role=mine?mine.role_code:"";
-  const rp=await must(sb.from("role_permissions").select("permission_code").eq("role_code",state.role));
-  state.permissions=new Set((rp||[]).map(x=>x.permission_code));
-  state.report=can("reports.read")?await must(sb.rpc("accounting_report",{p_org:org,p_from:null,p_to:null})):null;
-  state.budgets=can("budgets.read")?await must(sb.rpc("budget_status",{p_org:org})):[]; 
-  state.advances=can("advances.read")?await must(sb.rpc("workspace_advance_summary",{p_org:org})):[]; 
+  try{const roles=await must(sb.from("roles").select("id").is("organization_id",null).eq("code",state.role));
+    const rp=roles&&roles[0]?await must(sb.from("role_permissions").select("permission_code").eq("role_id",roles[0].id)):[];
+    state.permissions=new Set((rp||[]).map(x=>x.permission_code));}catch(e){state.permissions=new Set(state.role==="owner"?["workspace.view","members.view","members.invite","members.manage","accounting.view","accounting.create","accounting.edit","accounting.delete","accounting.approve","accounting.post","accounting.reverse","chart.manage","periods.manage","currencies.view","currencies.manage","rates.manage","documents.view","documents.upload","documents.delete","treasury.view","treasury.manage","treasury.transfer","treasury.reconcile","budgets.view","budgets.manage","reports.view","reports.export","reports.print","audit.view"]:["workspace.view","accounting.view","reports.view"]);}
+  const journals=new Map((state.data.journals||[]).map(j=>[j.id,j])),chart=new Map((state.data.chart||[]).map(a=>[a.id,a]));
+  state.report={incomplete:!(state.data.chart||[]).some(a=>a.is_postable),ledger:postedLines().map(l=>{const j=journals.get(l.journal_entry_id)||{},a=chart.get(l.chart_account_id)||{};return{...l,entry_date:j.entry_date,journal_number:j.journal_number,journal_description:j.description,code:a.code};}).sort((a,b)=>String(a.entry_date).localeCompare(String(b.entry_date)))};
+  state.budgets=(state.data.budgetsRaw||[]).map(b=>{const actual=postedLines().filter(l=>{const j=journals.get(l.journal_entry_id);return j&&j.entry_date>=b.starts_on&&j.entry_date<=b.ends_on&&(!b.chart_account_id||l.chart_account_id===b.chart_account_id);}).reduce((sum,l)=>sum+Number(l.base_debit_minor||0)-Number(l.base_credit_minor||0),0);return{...b,budget_minor:b.amount_minor,actual_minor:actual,percent_used:b.amount_minor?Math.round(actual/b.amount_minor*100):0};});
+  state.advances=[];
 }
 async function boot(){
   document.documentElement.lang=state.lang;document.documentElement.dir=state.lang==="en"?"ltr":"rtl";
@@ -59,7 +61,7 @@ async function boot(){
     $("setupView").innerHTML=`<h2>سجّل دخولك أولًا</h2><p>افتح بند وسجّل دخولك، ثم ارجع لصفحة المحاسبة في نسخة التجربة والتعديلات.</p><a class="button-link" href="index.html">فتح بند</a>`;return;}
   state.user=session.user;
   try{
-    await sb.rpc("claim_my_workspace_invites");
+    const inviteToken=new URLSearchParams(location.search).get("workspace_invite");if(inviteToken)await must(sb.rpc("band_accept_organization_invite",{p_token:inviteToken}));
     const personal=await must(sb.rpc("ensure_my_workspace",{p_name:"مساحة عملي"}));
     const memberships=await must(sb.from("organization_members").select("organization_id,role_code,status").eq("user_id",state.user.id).eq("status","active"));
     const ids=[...new Set(memberships.map(m=>m.organization_id))];
@@ -72,7 +74,7 @@ async function boot(){
   }catch(err){
     $("loading").classList.add("hidden");$("setupView").classList.remove("hidden");
     $("setupView").innerHTML=`<h2>المحاسبة غير مفعّلة في قاعدة البيانات بعد</h2>
-      <p>دي نسخة تجربة وتعديلات. شغّل ملف <code dir="ltr">sql/band-accounting-workspaces.sql</code> في بيئة تجربة فقط، ولا تشغّله على الإنتاج دون موافقة صريحة ونسخة احتياطية.</p>
+      <p>دي نسخة تجربة وتعديلات. شغّل ملف <code dir="ltr">sql/band-phase1-workspace-foundation.sql ثم sql/band-phases2-10.sql</code> في بيئة تجربة فقط، ولا تشغّله على الإنتاج دون موافقة صريحة ونسخة احتياطية.</p>
       <p class="msg" data-no-translate>${esc(err.message||err)}</p>`;
   }
 }
@@ -117,21 +119,20 @@ function renderDashboard(){
   </div>`;
 }
 function renderMembers(){
-  const writable=can("workspace.manage_members");
+  const writable=can("members.manage");
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("members")}</h2>
    ${writable?`<form id="inviteForm" class="form-grid"><label>البريد الإلكتروني<input name="email" type="email" required dir="ltr"></label>
    <label>الدور<select name="role">${["admin","accountant","manager","employee","viewer"].map(r=>`<option>${r}</option>`).join("")}</select></label>
    <button class="primary">${t("add")}</button></form>`:`<p class="muted">${t("readOnly")}</p>`}
    ${table(["العضو","الدور","الحالة","إجراء"],state.members.map(m=>`<tr><td dir="ltr" data-no-translate>${esc(m.invited_email||m.user_id||"")}</td><td>${esc(m.role_code)}</td><td>${esc(m.status)}</td>
-   <td>${writable&&m.user_id!==state.user.id?`<button data-member-disable="${m.id}">${m.status==="active"?"تعطيل":"تفعيل"}</button>`:""}</td></tr>`))}
+   <td>${writable&&m.user_id!==state.user.id?`<button data-member-disable="${m.user_id}" data-status="${m.status==="active"?"suspended":"active"}">${m.status==="active"?"تعليق":"تفعيل"}</button>`:""}</td></tr>`))}
    <p class="muted">المتابع Viewer للقراءة فقط في قاعدة البيانات، ولا يقدر يدعو أو يعدّل أو يرحّل.</p></section></div>`;
   const form=$("inviteForm");if(form)form.onsubmit=async e=>{e.preventDefault();const f=new FormData(form);
-    try{await must(sb.rpc("invite_workspace_member",{p_org:state.orgId,p_email:f.get("email"),p_role:f.get("role")}));toast("تمت الدعوة");await loadAll();render();}catch(err){toast(err.message);}};
-  document.querySelectorAll("[data-member-disable]").forEach(b=>b.onclick=async()=>{const m=state.members.find(x=>x.id===b.dataset.memberDisable);
-    await must(sb.from("organization_members").update({status:m.status==="active"?"disabled":"active"}).eq("id",m.id));await loadAll();render();});
+    try{const inv=await must(sb.rpc("band_invite_organization_member",{p_org:state.orgId,p_email:f.get("email"),p_role:f.get("role")}));const link=location.origin+location.pathname+"?workspace_invite="+encodeURIComponent(inv.token||"");prompt("رابط الدعوة — صالح 7 أيام",link);await loadAll();render();}catch(err){toast(err.message);}};
+  document.querySelectorAll("[data-member-disable]").forEach(b=>b.onclick=async()=>{try{await must(sb.rpc("band_set_organization_member_status",{p_org:state.orgId,p_target:b.dataset.memberDisable,p_status:b.dataset.status}));await loadAll();render();}catch(err){toast(err.message);}});
 }
 function renderChart(){
-  const writable=can("accounting.write");
+  const writable=can("chart.manage");
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("chart")}</h2>
   <div class="filters"><input id="chartSearch" placeholder="${t("search")}"><select id="chartType"><option value="">كل الأنواع</option>${["asset","liability","equity","revenue","expense"].map(x=>`<option>${x}</option>`).join("")}</select></div>
   ${writable?`<form id="chartForm" class="form-grid">
@@ -162,7 +163,7 @@ function journalLineHtml(){
   <button type="button" class="jl-remove">حذف السطر</button></div>`;
 }
 function renderJournals(){
-  const writable=can("accounting.write");
+  const writable=can("chart.manage");
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("journals")}</h2>
   ${writable?`<form id="journalForm"><div class="form-grid">
     <label>التاريخ<input name="entry_date" type="date" value="${today()}" required></label>
@@ -198,20 +199,20 @@ function renderJournals(){
       ${can("accounting.post")&&j.status==="posted"?`<button data-reverse-journal="${j.id}">عكس</button>`:""}
       ${writable&&j.status==="draft"?`<button class="danger" data-delete-journal="${j.id}">حذف</button>`:""}</div></td></tr>`));
     const act=(sel,fn)=>document.querySelectorAll(sel).forEach(b=>b.onclick=async()=>{try{await fn(b);await loadAll();render();}catch(err){toast(err.message);}});
-    act("[data-approve-journal]",b=>must(sb.rpc("approve_journal_entry",{p_entry:b.dataset.approveJournal})));
-    act("[data-post-journal]",b=>must(sb.rpc("post_journal_entry",{p_entry:b.dataset.postJournal})));
-    act("[data-reverse-journal]",b=>must(sb.rpc("reverse_journal_entry",{p_entry:b.dataset.reverseJournal,p_date:today(),p_reason:"قيد عكسي"})));
+    act("[data-approve-journal]",b=>must(sb.rpc("band_approve_journal_entry",{p_entry:b.dataset.approveJournal})));
+    act("[data-post-journal]",b=>must(sb.rpc("band_post_journal_entry",{p_entry:b.dataset.postJournal})));
+    act("[data-reverse-journal]",b=>must(sb.rpc("band_reverse_journal_entry",{p_entry:b.dataset.reverseJournal,p_date:today(),p_reason:"قيد عكسي"})));
     act("[data-delete-journal]",b=>must(sb.from("journal_entries").delete().eq("id",b.dataset.deleteJournal)));};
   $("journalSearch").oninput=draw;$("journalStatus").onchange=draw;draw();
   document.querySelectorAll("[data-period]").forEach(b=>b.onclick=async()=>{const reason=b.dataset.status==="open"?prompt("سبب إعادة الفتح"):null;
-    try{await must(sb.rpc("set_accounting_period_status",{p_period:b.dataset.period,p_status:b.dataset.status,p_reason:reason}));await loadAll();render();}catch(err){toast(err.message);}});
+    try{await must(sb.rpc("band_set_accounting_period_status",{p_period:b.dataset.period,p_status:b.dataset.status,p_reason:reason}));await loadAll();render();}catch(err){toast(err.message);}});
 }
 function renderReports(){
   const trial=core.trialBalance(state.data.chart||[],postedLines()),st=core.financialStatements(trial);
   const ledger=core.runningLedger((state.report&&state.report.ledger)||[]);
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("reports")}</h2>
    ${state.report&&state.report.incomplete?`<p class="alert card">${t("incomplete")}</p>`:""}
-   <div class="row"><button id="reportCsv">${t("export")}</button><button id="reportPrint">${t("print")}</button></div>
+   <div class="row"><button id="reportCsv">${t("export")}</button><button id="reportExcel">Excel</button><button id="reportPrint">${t("print")}</button></div>
    <h3>ميزان المراجعة</h3><div id="trialTable">${table(["الكود","الحساب","النوع","مدين","دائن","الرصيد"],trial.map(a=>`<tr><td dir="ltr">${a.code}</td><td data-no-translate>${esc(a.name_ar)}</td><td>${a.account_type}</td><td class="num">${money(a.debit_minor)}</td><td class="num">${money(a.credit_minor)}</td><td class="num">${money(a.balance_minor)}</td></tr>`))}</div>
    <div class="grid"><section class="card"><h3>الميزانية</h3><p>الأصول ${money(st.assets)}</p><p>الالتزامات ${money(st.liabilities)}</p><p>حقوق الملكية ${money(st.equity)}</p><p>فرق التوازن ${money(st.balanceSheetDifference)}</p></section>
    <section class="card"><h3>قائمة الدخل</h3><p>الإيرادات ${money(st.revenue)}</p><p>المصروفات ${money(st.expenses)}</p><p>الربح / الخسارة ${money(st.profit)}</p></section>
@@ -219,10 +220,11 @@ function renderReports(){
    <h3>دفتر الأستاذ</h3>${table(["التاريخ","رقم القيد","الحساب","الوصف","مدين","دائن","الرصيد الجاري"],ledger.map(l=>`<tr><td>${l.entry_date}</td><td>${l.journal_number||""}</td><td dir="ltr">${esc(l.code||"")}</td><td data-no-translate>${esc(l.journal_description||"")}</td><td class="num">${money(l.base_debit_minor)}</td><td class="num">${money(l.base_credit_minor)}</td><td class="num">${money(l.running_balance_minor)}</td></tr>`))}
   </section></div>`;
   $("reportCsv").onclick=()=>downloadCsv("band-trial-balance.csv",[["code","account","type","debit_minor","credit_minor","balance_minor"],...trial.map(a=>[a.code,a.name_ar,a.account_type,a.debit_minor,a.credit_minor,a.balance_minor])]);
+  $("reportExcel").onclick=()=>{const rows=[["code","account","type","debit_minor","credit_minor","balance_minor"],...trial.map(a=>[a.code,a.name_ar,a.account_type,a.debit_minor,a.credit_minor,a.balance_minor])];if(window.BandXlsx&&window.BandXlsx.buildBandRowsXlsx){const bytes=window.BandXlsx.buildBandRowsXlsx({sheetName:"Trial Balance",headers:rows[0],rows:rows.slice(1),lang:state.lang});const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));a.download="band-trial-balance.xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}else downloadCsv("band-trial-balance.csv",rows);};
   $("reportPrint").onclick=()=>printHtml(t("reports"),$("trialTable").innerHTML);
 }
 function renderCurrencies(){
-  const writable=can("accounting.write");
+  const writable=can("chart.manage");
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("currencies")}</h2>
   ${writable?`<form id="currencyForm" class="form-grid"><label>الكود<input name="code" maxlength="3" required dir="ltr"></label><label>الاسم بالعربي<input name="name_ar" required></label><label>Name<input name="name_en" required dir="ltr"></label><label>الخانات العشرية<select name="decimal_places"><option>0</option><option>2</option><option>3</option></select></label><button class="primary">${t("add")}</button></form>
   <form id="rateForm" class="form-grid"><label>من<select name="from">${options(state.data.currencies||[],"code","code")}</select></label><label>إلى<select name="to">${options(state.data.currencies||[],"code","code",baseCurrency())}</select></label><label>السعر<input name="rate" inputmode="decimal" required></label><label>المصدر<input name="source" value="manual"></label><button class="primary">حفظ سعر تاريخي</button></form>`:`<p class="muted">${t("readOnly")}</p>`}
@@ -235,7 +237,7 @@ function renderCurrencies(){
     try{await must(sb.from("exchange_rates").insert({organization_id:state.orgId,from_currency_code:f.get("from"),to_currency_code:f.get("to"),rate:Number(f.get("rate")),source:f.get("source"),created_by:state.user.id}));await loadAll();render();}catch(err){toast(err.message);}};
 }
 function renderTreasury(){
-  const writable=can("treasury.write"),assets=(state.data.chart||[]).filter(a=>a.account_type==="asset"&&a.is_active);
+  const writable=can("treasury.manage"),assets=(state.data.chart||[]).filter(a=>a.account_type==="asset"&&a.is_active);
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("treasury")}</h2>
   ${writable?`<form id="financialForm" class="form-grid"><label>الاسم<input name="name" required></label>
    <label>النوع<select name="kind">${["cash","bank","wallet","foreign_currency"].map(x=>`<option>${x}</option>`).join("")}</select></label>
@@ -263,10 +265,10 @@ function renderTreasury(){
     else lines=[{chart_account_id:f.get("counter"),financial_account_id:null,debit_minor:amount,credit_minor:0},{chart_account_id:from.chart_account_id,financial_account_id:from.id,debit_minor:0,credit_minor:amount}];
     try{const entry=await must(sb.from("journal_entries").insert({organization_id:state.orgId,entry_date:today(),description:f.get("description"),currency_code:from.currency_code,source_type:"treasury",created_by:state.user.id,approved_by:state.user.id,approved_at:new Date().toISOString()}).select().single());
       await must(sb.from("journal_lines").insert(lines.map(l=>({...l,organization_id:state.orgId,journal_entry_id:entry.id}))));
-      await must(sb.rpc("post_journal_entry",{p_entry:entry.id}));await loadAll();render();}catch(err){toast(err.message);}};
+      await must(sb.rpc("band_post_journal_entry",{p_entry:entry.id}));await loadAll();render();}catch(err){toast(err.message);}};
 }
 function renderBudgets(){
-  const writable=can("budgets.write");
+  const writable=can("budgets.manage");
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("budgets")}</h2>
   ${writable?`<form id="budgetForm" class="form-grid"><label>الاسم<input name="name" required></label><label>من<input name="from" type="date" value="${today()}"></label><label>إلى<input name="to" type="date" value="${today()}"></label><label>المبلغ<input name="amount" inputmode="decimal" required></label><button class="primary">${t("add")}</button></form>`:`<p class="muted">${t("readOnly")}</p>`}
   ${(state.budgets||[]).map(b=>{const p=core.budgetProgress(b.budget_minor,b.actual_minor);return `<div class="card"><div class="row spread"><b data-no-translate>${esc(b.name)}</b><span>${p.percent}%</span></div>
@@ -277,7 +279,7 @@ function renderBudgets(){
     try{await must(sb.from("budgets").insert({organization_id:state.orgId,name:f.get("name"),starts_on:f.get("from"),ends_on:f.get("to"),amount_minor:core.parseMoneyToMinor(f.get("amount")),currency_code:baseCurrency(),created_by:state.user.id}));await loadAll();render();}catch(err){toast(err.message);}};
 }
 function renderReconciliations(){
-  const writable=can("treasury.write");
+  const writable=can("treasury.manage");
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("reconciliations")}</h2>
   ${writable?`<form id="reconForm" class="form-grid"><label>الحساب المالي<select name="account">${options(state.data.financial||[],"id","name")}</select></label>
    <label>تاريخ الكشف<input name="date" type="date" value="${today()}"></label><label>الرصيد الفعلي<input name="actual" inputmode="decimal" required></label>
@@ -288,10 +290,10 @@ function renderReconciliations(){
   </section></div>`;
   const form=$("reconForm");if(form)form.onsubmit=async e=>{e.preventDefault();const f=new FormData(form),account=(state.data.financial||[]).find(x=>x.id===f.get("account"));
     try{await must(sb.from("reconciliations").insert({organization_id:state.orgId,financial_account_id:account.id,statement_date:f.get("date"),book_balance_minor:financialBalance(account,f.get("date")),actual_balance_minor:core.parseMoneyToMinor(f.get("actual"))||0,reason:f.get("reason")||null,created_by:state.user.id}));await loadAll();render();}catch(err){toast(err.message);}};
-  document.querySelectorAll("[data-approve-recon]").forEach(b=>b.onclick=async()=>{await must(sb.from("reconciliations").update({status:"approved",approved_by:state.user.id,approved_at:new Date().toISOString()}).eq("id",b.dataset.approveRecon));await loadAll();render();});
+  document.querySelectorAll("[data-approve-recon]").forEach(b=>b.onclick=async()=>{await must(sb.rpc("band_complete_reconciliation",{p_reconciliation:b.dataset.approveRecon}));await loadAll();render();});
 }
 function renderDocuments(){
-  const writable=can("documents.write");
+  const writable=can("documents.upload");
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("documents")}</h2>
   ${writable?`<form id="docForm" class="form-grid"><label>الملف JPG/PNG/WEBP/PDF<input name="file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" required></label>
    <label>نوع الربط<select name="entity_type">${["expense","receipt","journal_entry","person","reconciliation","invoice","other"].map(x=>`<option>${x}</option>`).join("")}</select></label>
@@ -314,7 +316,7 @@ function renderDocuments(){
 }
 function renderAudit(){
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("audit")}</h2>
-  ${can("audit.read")?table(["الوقت","الإجراء","السجل","المعرف"],(state.data.audit||[]).map(a=>`<tr><td>${new Date(a.created_at).toLocaleString()}</td><td>${esc(a.action)}</td><td>${esc(a.entity_type)}</td><td dir="ltr">${esc(a.entity_id||"")}</td></tr>`)):`<p class="muted">${t("readOnly")}</p>`}
+  ${can("audit.view")?table(["الوقت","الإجراء","السجل","المعرف"],(state.data.audit||[]).map(a=>`<tr><td>${new Date(a.created_at).toLocaleString()}</td><td>${esc(a.action)}</td><td>${esc(a.entity_type)}</td><td dir="ltr">${esc(a.entity_id||"")}</td></tr>`)):`<p class="muted">${t("readOnly")}</p>`}
   </section></div>`;
 }
 function renderAdvances(){

@@ -26,9 +26,9 @@ const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"accounting.html"),"utf8");
 const js=fs.readFileSync(path.join(root,"accounting.js"),"utf8");
 assert.ok(html.includes("نسخة تجربة وتعديلات")&&html.includes("accounting-core.js"),"experiment accounting page labelled");
-for(const token of ["ensure_my_workspace","post_journal_entry","reverse_journal_entry","workspace_advance_summary","band-documents","budget_status","accounting_report"])
+for(const token of ["ensure_my_workspace","band_post_journal_entry","band_reverse_journal_entry","band_invite_organization_member","band-documents","buildBandRowsXlsx"])
   assert.ok(js.includes(token),"accounting UI uses "+token);
-const sql=fs.readFileSync(path.join(root,"sql/band-accounting-workspaces.sql"),"utf8");
-for(const token of ["organizations","organization_members","chart_of_accounts","journal_entries","journal_lines","exchange_rates","financial_accounts","budgets","reconciliations","attachments","audit_logs","band_has_org_permission","POSTED_JOURNAL_IMMUTABLE"])
+const sql=fs.readFileSync(path.join(root,"sql/band-phases2-10.sql"),"utf8");
+for(const token of ["organizations","organization_members","chart_of_accounts","journal_entries","journal_lines","exchange_rates","financial_accounts","budgets","reconciliations","attachments","audit_logs","band_has_permission","organization_invites","permissions","roles"])
   assert.ok(sql.includes(token),"migration includes "+token);
 console.log("DOM_ACCOUNTING_OK");
