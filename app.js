@@ -1489,7 +1489,7 @@ function renderHome(){
   $("content").innerHTML=`
     <div class="row spread"><h2>حساباتي</h2>
       <div class="row"><button class="accent" id="backupBtn">النسخة الاحتياطية والتقارير</button>
-      <button id="accountingBtn">🧪 المحاسبة ومساحات العمل — نسخة تجربة وتعديلات</button><button id="plansBtn">الباقات والاشتراك</button><button id="supportBtn">الدعم والتقييم</button><button id="cloudBackupsBtn">نسخي والمحذوفات</button><button class="primary" id="addPersonBtn">+ شخص جديد</button></div></div>
+      <button id="plansBtn">الباقات والاشتراك</button><button id="supportBtn">الدعم والتقييم</button><button id="cloudBackupsBtn">نسخي والمحذوفات</button><button class="primary" id="addPersonBtn">+ شخص جديد</button></div></div>
     ${state.beta&&state.beta.flags&&state.beta.flags.beta_preview?'<div class="card shared-note">🧪 أنت في مجموعة اختبار النسخة الجديدة.</div>':""}
     ${state.subscription?`<div class="card shared-note">${esc(subscriptionStatusText(state.subscription))} <button id="plansStatusBtn" type="button">عرض الباقات</button></div>`:""}
     ${kpis(tot,`<div class="kpi"><div class="muted">عدد الأشخاص</div><div class="v num">${mine.length}</div></div>`)}
@@ -1506,7 +1506,6 @@ function renderHome(){
   $("addPersonBtn").onclick=()=>personModal();
   $("supportBtn").onclick=()=>supportModal();
   $("plansBtn").onclick=()=>subscriptionModal();
-  $("accountingBtn").onclick=()=>{location.href="accounting.html";};
   const psb=$("plansStatusBtn");if(psb)psb.onclick=()=>subscriptionModal();
   $("cloudBackupsBtn").onclick=()=>cloudBackupsModal();
   const b2=$("addPersonBtn2");if(b2)b2.onclick=()=>personModal();
