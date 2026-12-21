@@ -185,7 +185,6 @@ set public = false,
     file_size_limit = excluded.file_size_limit,
     allowed_mime_types = excluded.allowed_mime_types;
 
-alter table storage.objects enable row level security;
 
 drop policy if exists "band_invoice_files_select_own_or_shared_viewer" on storage.objects;
 drop policy if exists "band_invoice_files_insert_own" on storage.objects;
