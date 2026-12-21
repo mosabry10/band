@@ -809,39 +809,83 @@ function beginFreshLogin(user){
   clearAccountState();
   return startLoad(user);
 }
+// Login spec (docs/LOGIN-SPEC.md): validate first, one request at a time,
+// generic errors, and a 15-minute UI lock after 5 failed sign-ins.
+// The UI lock is a deterrent only; server-side enforcement is Supabase
+// Auth rate limits / CAPTCHA (the password-verification hook that could
+// lock server-side is not on the Free plan), so never claim otherwise.
+const AUTH_MAX_FAILURES=5,AUTH_LOCK_MS=15*60*1000,AUTH_EMAIL_COOLDOWN_MS=60*1000;
+function authGuardKey(email){let h=5381;for(const c of normalizeInviteEmail(email))h=((h<<5)+h+c.charCodeAt(0))>>>0;return "band-auth-guard-"+h.toString(36);}
+function authGuardRead(email){try{const x=JSON.parse(localStorage.getItem(authGuardKey(email))||"null");if(x&&Number.isFinite(x.failures)&&Number.isFinite(x.lockedUntil))return x;}catch(e){}return{failures:0,lockedUntil:0,cooldownUntil:0};}
+function authGuardWrite(email,g){try{localStorage.setItem(authGuardKey(email),JSON.stringify(g));}catch(e){}}
+function authGuardClear(email){try{localStorage.removeItem(authGuardKey(email));}catch(e){}}
+function authMinutesLeft(until){return Math.max(1,Math.ceil((until-Date.now())/60000));}
+function authLockMessage(g){return "محاولات تسجيل دخول فاشلة كثيرة. انتظر "+authMinutesLeft(g.lockedUntil)+" دقيقة ثم حاول مرة أخرى، أو استعد كلمة المرور من «نسيت كلمة المرور».";}
+function validateAuthInput(tab,email,password){
+  if(!email)return{field:"authEmail",message:"اكتب البريد الإلكتروني."};
+  if(email.length>254||!isValidInviteEmail(email))return{field:"authEmail",message:"اكتب البريد الإلكتروني بصورة صحيحة، مثل name@example.com."};
+  if(tab==="reset")return null;
+  if(!password)return{field:"authPassword",message:"اكتب كلمة المرور."};
+  if(password.length>128)return{field:"authPassword",message:"كلمة المرور طويلة جدًا؛ الحد الأقصى ١٢٨ رمزًا."};
+  if(tab==="signup"&&password.length<8)return{field:"authPassword",message:"يجب أن تكون كلمة المرور الجديدة ٨ رموز على الأقل؛ ويمكن أن تتكون من أرقام فقط أو حروف أو رموز أو مزيج منها."};
+  return null;
+}
+function setAuthBusy(busy){
+  try{
+    for(const id of["authEmail","authPassword"])$(id).disabled=busy;
+    document.querySelectorAll("[data-auth-tab]").forEach(b=>b.disabled=busy);
+  }catch(e){}
+}
 $("authForm").onsubmit=async e=>{e.preventDefault();
-  const email=$("authEmail").value.trim(),password=$("authPassword").value,msg=$("authMsg");
-  if(state.authTab==="login"&&!password){msg.textContent="اكتب كلمة المرور لتسجيل الدخول.";return;}
-  if(state.authTab==="signup"&&password.length<8){msg.textContent="يجب أن تكون كلمة المرور الجديدة ٨ رموز على الأقل؛ ويمكن أن تتكون من أرقام فقط أو حروف أو رموز أو مزيج منها.";return;}
-  msg.className="msg";msg.textContent="جارٍ التنفيذ…";
+  const email=normalizeInviteEmail($("authEmail").value),password=$("authPassword").value,msg=$("authMsg");
+  $("authEmail").value=email;
+  for(const id of["authEmail","authPassword"])$(id).removeAttribute("aria-invalid");
+  const invalid=validateAuthInput(state.authTab,email,password);
+  if(invalid){msg.className="msg";msg.textContent=invalid.message;$(invalid.field).setAttribute("aria-invalid","true");$(invalid.field).focus();return;}
+  const guard=authGuardRead(email);
+  if(state.authTab==="login"&&guard.lockedUntil>Date.now()){msg.className="msg";msg.textContent=authLockMessage(guard);return;}
+  if(state.authTab!=="login"&&guard.cooldownUntil>Date.now()){msg.className="msg";msg.textContent="انتظر "+Math.max(1,Math.ceil((guard.cooldownUntil-Date.now())/1000))+" ثانية قبل إعادة المحاولة.";return;}
+  msg.className="msg";msg.textContent="جارٍ التنفيذ…";setAuthBusy(true);
   try{
     if(state.authTab==="signup"){
       const{data,error}=await withTimeout(sb.auth.signUp({email,password,options:{emailRedirectTo:authRedirectUrl(location.href),data:pendingInviteSignupData()}}),20000,"انتهت مهلة إنشاء الحساب؛ تحقق من الاتصال وحاول مرة أخرى.");
       if(error)throw error;
+      guard.cooldownUntil=Date.now()+AUTH_EMAIL_COOLDOWN_MS;authGuardWrite(email,guard);
       if(data.session){msg.textContent="تم إنشاء الحساب. جارٍ تحميل بياناتك…";await beginFreshLogin(data.session.user);msg.textContent="";}
       else{msg.className="msg ok";msg.textContent=state.pendingInvite?"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك؛ سيظهر لك الحساب المشترك تلقائيًا حتى لو فُتح التأكيد في متصفح آخر.":"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك من هنا.";}
     }else if(state.authTab==="reset"){
-      const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:authRedirectUrl(location.href)});
+      const{error}=await withTimeout(sb.auth.resetPasswordForEmail(email,{redirectTo:authRedirectUrl(location.href)}),20000,"انتهت مهلة إرسال رابط الاستعادة؛ تحقق من الاتصال وحاول مرة أخرى.");
       if(error)throw error;
+      guard.cooldownUntil=Date.now()+AUTH_EMAIL_COOLDOWN_MS;authGuardWrite(email,guard);
       msg.className="msg ok";msg.textContent="إذا كان البريد مسجلًا، فسيصلك رابط لاستعادة كلمة المرور. افتحه واكتب كلمة مرور جديدة.";
     }else{
       const{data,error}=await withTimeout(sb.auth.signInWithPassword({email,password}),20000,"انتهت مهلة تسجيل الدخول؛ تحقق من الاتصال وحاول مرة أخرى.");
       if(error)throw error;
+      authGuardClear(email);
       msg.textContent="تم تسجيل الدخول. جارٍ تحميل بياناتك…";
       await beginFreshLogin(data&&data.user);
       msg.textContent="";
     }
-  }catch(err){msg.textContent=authErrorAr(err);}
+  }catch(err){
+    const m=String(err&&err.message||err);
+    if(state.authTab==="login"&&/invalid login credentials/i.test(m)){
+      guard.failures=(guard.failures||0)+1;
+      if(guard.failures>=AUTH_MAX_FAILURES){guard.lockedUntil=Date.now()+AUTH_LOCK_MS;guard.failures=0;authGuardWrite(email,guard);msg.textContent=authLockMessage(guard);}
+      else{authGuardWrite(email,guard);msg.textContent=authErrorAr(err)+" تبقّى "+(AUTH_MAX_FAILURES-guard.failures)+" محاولات قبل إيقاف المحاولة مؤقتًا.";}
+    }else if(/rate|too many/i.test(m)){
+      guard.cooldownUntil=Date.now()+AUTH_EMAIL_COOLDOWN_MS;authGuardWrite(email,guard);msg.textContent=authErrorAr(err);
+    }else msg.textContent=authErrorAr(err);
+  }finally{setAuthBusy(false);}
 };
 function authErrorAr(err){
   const m=String(err&&err.message||err);
   if(/invalid login credentials/i.test(m))return "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد من رابط التأكيد.";
   if(/email not confirmed/i.test(m))return "لم تؤكد بريدك الإلكتروني بعد. افتح رابط التأكيد الذي وصلك في البريد أولًا.";
-  if(/already registered/i.test(m))return "هذا البريد مسجل من قبل. سجّل دخولك أو استعد كلمة المرور.";
+  if(/already registered/i.test(m))return "تعذر إنشاء الحساب بهذا البريد. جرّب تسجيل الدخول أو استعادة كلمة المرور.";
   if(/password/i.test(m)&&/least|short|weak/i.test(m)){const n=(m.match(/\d+/)||[])[0];return "كلمة المرور قصيرة؛ اجعلها "+(n||"٨")+" رموز على الأقل. يمكنك كتابة ما تريد: أرقامًا أو حروفًا عربية أو إنجليزية أو رموزًا أو مزيجًا منها، دون أي شروط أخرى.";}
   if(/rate|too many/i.test(m))return "محاولات كثيرة في وقت قصير؛ انتظر قليلًا وحاول مرة أخرى.";
   if(/failed to fetch|network/i.test(m))return "تعذر الوصول إلى الخادم؛ تحقق من اتصال الإنترنت وحاول مرة أخرى.";
-  return "حدثت مشكلة: "+m;
+  return "حدثت مشكلة غير متوقعة؛ حاول مرة أخرى بعد قليل.";
 }
 $("recoveryForm").onsubmit=async e=>{e.preventDefault();if($("newPassword").value.length<8){$("recoveryMsg").textContent="يجب أن تكون كلمة المرور ٨ رموز على الأقل؛ ويمكن أن تتكون من أرقام فقط.";return;}
   const{error}=await sb.auth.updateUser({password:$("newPassword").value});
