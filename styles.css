@@ -323,3 +323,23 @@ html[dir="ltr"] .admin-page th{text-align:left}
 html[dir="ltr"] .admin-tools-table th:first-child,html[dir="ltr"] .admin-tools-table td:first-child{text-align:left}
 html[dir="ltr"] .admin-actions button{margin:0 7px 7px 0}
 html[dir="ltr"] .admin-page .filters input[type="search"]{text-align:left}
+
+/* Admin explanations and controls */
+.admin-page .admin-section,.admin-page .admin-nav{scroll-margin-top:92px}
+.admin-page .admin-help{color:var(--muted);font-size:15px;line-height:1.85;margin:6px 0 14px;max-width:980px}
+.admin-page .admin-controls{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:12px 0}
+.admin-page .admin-controls button,.admin-page .admin-controls .button-link{white-space:normal;text-align:center;line-height:1.55;min-height:44px}
+.admin-page .admin-nav{margin-top:18px}
+.admin-page .admin-card-help{display:block;color:var(--muted);font-size:13.5px;line-height:1.7;margin-top:8px}
+.admin-page .admin-item{border:1px solid var(--border);border-radius:14px;padding:13px 14px;margin-top:10px;background:var(--bg)}
+.admin-page .admin-item .admin-help{margin-bottom:8px}
+.admin-page .admin-item-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.admin-page .admin-item-actions button{white-space:normal;min-height:42px}
+.admin-page [data-chart-mode].active,.admin-page [data-support-filter].active,.admin-page [data-errors-filter].active{background:var(--brand);color:var(--brand-text);border-color:var(--brand);font-weight:800}
+.admin-page .kpi{display:flex;flex-direction:column}
+.admin-page .kpi .admin-controls{margin-top:auto;padding-top:12px}
+@media(max-width:640px){
+  .admin-page .admin-controls>*{flex:1 1 150px}
+  .admin-page .admin-item-actions>*{flex:1 1 130px}
+  .admin-page .admin-help{font-size:14.5px}
+}

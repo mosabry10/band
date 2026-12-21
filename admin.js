@@ -10,9 +10,34 @@ let adminUsers = [];
 let adminSuite = null;
 let lastStats = null;
 let newUsersState = null;
+let chartMode = "both";
+let supportFilter = "all";
+let errorsFilter = "all";
+let betaLinkValue = "";
 const adminLocale = () => window.BandAdminI18n ? window.BandAdminI18n.locale : "ar-EG";
 const tr = value => window.BandAdminI18n ? window.BandAdminI18n.translateString(value) : value;
 
+function cardHelp(text) {
+  return `<small class="admin-card-help">${text}</small>`;
+}
+function downloadCsv(name, headers, rows) {
+  const cell = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const csv = "\ufeff" + [headers.map(tr), ...rows].map(r => r.map(cell).join(",")).join("\r\n");
+  downloadBlob(name, new Blob([csv], {type:"text/csv;charset=utf-8"}));
+}
+async function copyAdminText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) { prompt(tr("انسخ النص:"), text); return false; }
+}
+function jumpAdmin(id) {
+  const target = el(id);
+  if (target) target.scrollIntoView({behavior:"smooth", block:"start"});
+}
+async function refreshAdmin(button) {
+  if (button) button.disabled = true;
+  try { await loadStats(); }
+  finally { if (button) button.disabled = false; }
+}
 function show(view) {
   for (const id of ["loginView", "deniedView", "dashboardView"]) {
     el(id).classList.toggle("hidden", id !== view);
@@ -39,25 +64,25 @@ function statDate(value) {
 function renderStats(stats) {
   lastStats = stats;
   const cards = [
-    ["عدد المستخدمين المسجلين", stats.total_users],
-    ["حسابات مؤكدة البريد", stats.confirmed_users],
-    ["حسابات غير مؤكدة البريد", stats.unconfirmed_users],
-    ["مستخدمون جدد اليوم", stats.new_users_today],
-    ["مستخدمون جدد في آخر ٧ أيام", stats.new_users_7d],
-    ["مستخدمون جدد في آخر ٣٠ يومًا", stats.new_users_30d],
-    ["نشطون في آخر ٧ أيام", stats.active_users_7d],
-    ["نشطون في آخر ٣٠ يومًا", stats.active_users_30d]
+    ["عدد المستخدمين المسجلين", stats.total_users, "كل الحسابات المسجلة في بند من أول يوم."],
+    ["حسابات مؤكدة البريد", stats.confirmed_users, "ناس أكدت بريدها وتقدر تدخل بند."],
+    ["حسابات غير مؤكدة البريد", stats.unconfirmed_users, "سجلوا ولسه ما أكدوش البريد؛ دول في التنبيهات."],
+    ["مستخدمون جدد اليوم", stats.new_users_today, "تسجيلات جديدة من بداية اليوم."],
+    ["مستخدمون جدد في آخر ٧ أيام", stats.new_users_7d, "نمو التسجيلات خلال أسبوع."],
+    ["مستخدمون جدد في آخر ٣٠ يومًا", stats.new_users_30d, "نمو التسجيلات خلال شهر."],
+    ["نشطون في آخر ٧ أيام", stats.active_users_7d, "دخلوا بند مرة على الأقل خلال أسبوع."],
+    ["نشطون في آخر ٣٠ يومًا", stats.active_users_30d, "دخلوا بند مرة على الأقل خلال شهر."]
   ];
-  el("statsCards").innerHTML = cards.map(([label, value]) =>
-    `<div class="kpi"><div class="muted">${label}</div><div class="v num">${statValue(value)}</div></div>`
+  el("statsCards").innerHTML = cards.map(([label, value, help]) =>
+    `<div class="kpi"><div class="muted">${label}</div><div class="v num">${statValue(value)}</div>${cardHelp(help)}</div>`
   ).join("");
   const dates = [
-    ["أحدث تسجيل", stats.latest_registered_at],
-    ["أحدث تسجيل دخول", stats.latest_sign_in_at],
-    ["وقت تحديث الإحصاءات", stats.generated_at]
+    ["أحدث تسجيل", stats.latest_registered_at, "وقت آخر حساب جديد اتعمل.", "created_desc", "فتح أحدث المستخدمين"],
+    ["أحدث تسجيل دخول", stats.latest_sign_in_at, "وقت آخر دخول معروف لأي مستخدم.", "last_sign_in_desc", "فتح الأحدث دخولًا"],
+    ["وقت تحديث الإحصاءات", stats.generated_at, "الوقت اللي الأرقام دي اتحسبت فيه.", "", "تحديث الآن"]
   ];
-  el("statsDates").innerHTML = dates.map(([label, value]) =>
-    `<div class="card"><h3>${label}</h3><p class="num">${statDate(value)}</p></div>`
+  el("statsDates").innerHTML = dates.map(([label, value, help, sort, action]) =>
+    `<div class="card"><h3>${label}</h3><p class="num">${statDate(value)}</p>${cardHelp(help)}<div class="admin-controls">${sort ? `<button type="button" data-stat-users-sort="${sort}">${action}</button>` : `<button type="button" data-refresh-admin>${action}</button>`}</div></div>`
   ).join("");
 }
 
@@ -85,11 +110,12 @@ function renderUsers(users) {
       <td><span data-no-translate>${esc(u.governorate||"—")}</span><br><small class="muted">${u.device_label||u.browser_name||u.os_name?`<span data-no-translate>${esc([u.device_label,u.browser_name,u.os_name].filter(Boolean).join(" · "))}</span>`:"جهاز غير مسجل"}</small></td>
       <td>${esc(u.plan_code||"free")} · ${esc(u.subscription_status||"free")}${u.subscription_ends_at?"<br><small class=\"muted\">ينتهي "+statDate(u.subscription_ends_at)+"</small>":""}<br><small class="muted">حسابات: ${u.accounts_limit==null?"بلا حد":statValue(u.accounts_limit)} · فواتير: ${u.invoices_limit==null?"بلا حد":statValue(u.invoices_limit)}</small></td>
       <td dir="ltr" data-no-translate>${esc(u.signup_source_code||"—")}</td>
-      <td class="admin-actions">${u.is_admin ? '<span class="muted">حساب المالك محمي</span>' : `
+      <td class="admin-actions">${u.is_admin ? `<span class="muted">حساب المالك محمي</span>${cardHelp("لا يمكن إيقاف المالك أو حذفه من اللوحة.")}<div class="admin-item-actions"><a class="button-link" href="./">فتح برنامج بند</a><button type="button" data-refresh-admin>تحديث</button></div>` : `
         <button type="button" data-user-action="toggle" data-user-id="${esc(u.user_id)}" data-disabled="${u.is_disabled ? "1" : ""}">${u.is_disabled ? "تفعيل" : "إيقاف"}</button>
         <button type="button" data-user-action="subscription" data-user-id="${esc(u.user_id)}" data-plan="${esc(u.plan_code||"free")}">الاشتراك</button>
         <button type="button" data-user-action="limits" data-user-id="${esc(u.user_id)}" data-plan="${esc(u.plan_code||"free")}">الحدود</button>
-        <button type="button" class="danger" data-user-action="delete" data-user-id="${esc(u.user_id)}" data-email="${esc(u.email)}">حذف</button>`}
+        <button type="button" class="danger" data-user-action="delete" data-user-id="${esc(u.user_id)}" data-email="${esc(u.email)}">حذف</button>
+        ${cardHelp("إيقاف يمنع الدخول، والاشتراك يغير الباقة، والحدود تخصص السعة، وحذف يمسح المستخدم وبياناته نهائيًا.")}`}
       </td>
     </tr>`).join("") : '<tr><td colspan="13">لا توجد نتائج.</td></tr>';
 }
@@ -144,11 +170,11 @@ function renderNewUsers(latest, updateVisit = true) {
   const box = el("newUsersAlert");
   if (fresh.length) {
     box.classList.remove("hidden");
-    box.innerHTML = `<h3>🔔 ${fresh.length.toLocaleString(adminLocale())} مستخدم جديد منذ آخر زيارة</h3>` +
+    box.innerHTML = `<h3>🔔 ${fresh.length.toLocaleString(adminLocale())} مستخدم جديد منذ آخر زيارة</h3><p class="admin-help">دول سجلوا بعد آخر مرة فتحت فيها اللوحة. افتح جدول المستخدمين لو عاوز تتحكم في حساب أي واحد منهم.</p><div class="admin-controls"><button type="button" data-stat-users-sort="created_desc">فتح أحدث المستخدمين</button><button type="button" data-refresh-admin>تحديث التسجيلات</button></div>` +
       fresh.map(u => `<div class="row spread"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>`).join("");
   } else {
     box.classList.remove("hidden");
-    box.innerHTML = `<h3>أحدث التسجيلات</h3>` + (latest.length
+    box.innerHTML = `<h3>أحدث التسجيلات</h3><p class="admin-help">آخر ناس عملت حساب في بند ووقت تسجيل كل واحد. التحكم فيهم من جدول المستخدمين.</p><div class="admin-controls"><button type="button" data-stat-users-sort="created_desc">فتح أحدث المستخدمين</button><button type="button" data-refresh-admin>تحديث التسجيلات</button></div>` + (latest.length
       ? latest.slice(0, 5).map(u => `<div class="row spread"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>`).join("")
       : '<p class="muted">لا توجد تسجيلات بعد.</p>');
   }
@@ -158,6 +184,7 @@ function renderNewUsers(latest, updateVisit = true) {
 }
 
 function renderChart(daily, loginEventsAvailable) {
+  document.querySelectorAll("[data-chart-mode]").forEach(b => b.classList.toggle("active", b.dataset.chartMode === chartMode));
   const rows = Array.isArray(daily) ? daily : [];
   const max = Math.max(1, ...rows.flatMap(d => [Number(d.registrations)||0, Number(d.logins)||0, Number(d.last_sign_in_users)||0]));
   el("chartNote").textContent = loginEventsAvailable
@@ -170,8 +197,8 @@ function renderChart(daily, loginEventsAvailable) {
       const day = String(d.day||"").slice(5);
       return `<div title="${esc(d.day)} — تسجيلات ${reg}، دخول ${logins}" style="min-width:18px;flex:1;text-align:center">
         <div style="display:flex;align-items:end;justify-content:center;gap:2px;height:118px">
-          <span style="display:block;width:7px;height:${Math.max(2,reg/max*112)}px;background:var(--brand);border-radius:3px 3px 0 0"></span>
-          <span style="display:block;width:7px;height:${Math.max(2,logins/max*112)}px;background:var(--accent);border-radius:3px 3px 0 0"></span>
+          ${chartMode !== "logins" ? `<span style="display:block;width:7px;height:${Math.max(2,reg/max*112)}px;background:var(--brand);border-radius:3px 3px 0 0"></span>` : ""}
+          ${chartMode !== "registrations" ? `<span style="display:block;width:7px;height:${Math.max(2,logins/max*112)}px;background:var(--accent);border-radius:3px 3px 0 0"></span>` : ""}
         </div><small class="num">${esc(day)}</small></div>`;
     }).join("") + `</div>`;
 }
@@ -182,6 +209,7 @@ function renderAnnouncements(items) {
       <div class="row spread"><strong data-no-translate>${esc(a.title)}</strong><span>${a.is_active ? "✅ مفعّل" : "⏸ موقوف"}</span></div>
       <p data-no-translate>${esc(a.body)}</p>
       <p class="muted num">${statDate(a.created_at)}${a.ends_at ? " — ينتهي " + statDate(a.ends_at) : ""}</p>
+      ${cardHelp(a.is_active ? "الإشعار ده ظاهر للمستخدمين داخل بند في وقته." : "الإشعار ده موقوف ومش ظاهر للمستخدمين.")}
       <div class="row">
         <button type="button" data-announcement-edit="${esc(a.id)}">تعديل</button>
         <button type="button" data-announcement-toggle="${esc(a.id)}">${a.is_active ? "إيقاف" : "تفعيل"}</button>
@@ -191,37 +219,40 @@ function renderAnnouncements(items) {
 }
 
 function renderErrors(items, openCount) {
+  document.querySelectorAll("[data-errors-filter]").forEach(b => b.classList.toggle("active", b.dataset.errorsFilter === errorsFilter));
+  const visible = errorsFilter === "all" ? items : items.filter(e => e.status === errorsFilter);
   el("errorsCount").textContent = Number(openCount||0).toLocaleString(adminLocale()) + " مفتوح";
-  el("errorsList").innerHTML = items.length ? items.map(e => `
+  el("errorsList").innerHTML = visible.length ? visible.map(e => `
     <div class="card" style="margin-top:10px">
       <div class="row spread"><strong>${e.status === "open" ? "🔴 مفتوح" : "✅ محلول"}</strong><span class="num">${statDate(e.created_at)}</span></div>
       <p data-no-translate>${esc(e.message)}</p>
       <p class="muted"><span data-no-translate>${esc(e.source || "app")} · ${esc(e.page_path || "")}</span> · ${e.user_email?`<span dir="ltr" data-no-translate>${esc(e.user_email)}</span>`:"مستخدم محذوف"}</p>
       ${e.stack ? `<details><summary>التفاصيل</summary><pre dir="ltr" data-no-translate style="white-space:pre-wrap;overflow:auto">${esc(e.stack)}</pre></details>` : ""}
+      ${cardHelp(e.status === "open" ? "الخطأ ده لسه محتاج إصلاح أو متابعة." : "الخطأ ده اتعلم كمحلول؛ تقدر تعيد فتحه لو رجع.")}
       <div class="row">
         <button type="button" data-error-toggle="${esc(e.id)}" data-status="${esc(e.status)}">${e.status === "open" ? "تعليم كمحلول" : "إعادة فتح"}</button>
         <button type="button" class="danger" data-error-delete="${esc(e.id)}">حذف</button>
       </div>
-    </div>`).join("") : '<p class="muted">لا توجد أخطاء مسجلة.</p>';
+    </div>`).join("") : '<p class="muted">لا توجد أخطاء في هذا الاختيار.</p>';
 }
 
 
 function renderAdminExtras(suite) {
   const alerts = suite.alerts || {};
-  const alertList = (title, items, dateKey) => `<h4>${title} (${(items||[]).length.toLocaleString(adminLocale())})</h4>` +
-    ((items||[]).length ? items.map(u=>`<div class="row spread"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u[dateKey])}</span></div>`).join("") : '<p class="muted">لا يوجد.</p>');
+  const alertList = (title, items, dateKey, help, filter, action) => `<div class="admin-item"><h4>${title} (${(items||[]).length.toLocaleString(adminLocale())})</h4><p class="admin-help">${help}</p><div class="admin-controls"><button type="button" data-alert-filter="${filter}">${action}</button></div>` +
+    ((items||[]).length ? items.map(u=>`<div class="row spread"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u[dateKey])}</span></div>`).join("") : '<p class="muted">لا يوجد.</p>') + `</div>`;
   el("adminAlerts").innerHTML =
-    alertList("⏳ سجل ولم يؤكد البريد", alerts.unconfirmed, "created_at") +
-    alertList("⚪ خامل ٣٠ يومًا أو أكثر", alerts.inactive_30d, "last_sign_in_at");
+    alertList("⏳ سجل ولم يؤكد البريد", alerts.unconfirmed, "created_at", "دول عملوا حساب ولسه ما ضغطوش رابط تأكيد البريد، فممكن ما يقدروش يدخلوا.", "unconfirmed", "عرض غير المؤكدين في المستخدمين") +
+    alertList("⚪ خامل ٣٠ يومًا أو أكثر", alerts.inactive_30d, "last_sign_in_at", "دول ما دخلوش بند من شهر أو أكثر، أو لم يسجل لهم دخول معروف.", "inactive", "عرض الخاملين في المستخدمين");
   const h = suite.health || {};
   const bytes = Number(h.storage_bytes)||0;
   el("healthStatus").innerHTML = `<div class="kpis">
-    <div class="kpi"><div class="muted">قاعدة البيانات</div><div class="v">${h.database_ok?"✅ تعمل":"⚠️ غير معروفة"}</div></div>
-    <div class="kpi"><div class="muted">تخزين الفواتير الخاص</div><div class="v">${h.storage_bucket_ready?"✅ جاهز":"⚠️ غير جاهز"}</div></div>
-    <div class="kpi"><div class="muted">ملفات الفواتير</div><div class="v num">${statValue(h.storage_files)}</div></div>
-    <div class="kpi"><div class="muted">حجم الملفات</div><div class="v num">${(bytes/1048576).toLocaleString(adminLocale(),{maximumFractionDigits:2})} MB</div></div>
-    <div class="kpi"><div class="muted">آخر خطأ</div><div class="v num">${statDate(h.last_error_at)}</div></div>
-    <div class="kpi"><div class="muted">آخر فحص</div><div class="v num">${statDate(h.checked_at)}</div></div>
+    <div class="kpi"><div class="muted">قاعدة البيانات</div><div class="v">${h.database_ok?"✅ تعمل":"⚠️ غير معروفة"}</div>${cardHelp("مكان حسابات المستخدمين وبيانات بند الأساسية.")}</div>
+    <div class="kpi"><div class="muted">تخزين الفواتير الخاص</div><div class="v">${h.storage_bucket_ready?"✅ جاهز":"⚠️ غير جاهز"}</div>${cardHelp("مكان صور وملفات الفواتير، ومش مفتوح للعامة.")}</div>
+    <div class="kpi"><div class="muted">ملفات الفواتير</div><div class="v num">${statValue(h.storage_files)}</div>${cardHelp("عدد ملفات الفواتير المحفوظة لكل المستخدمين.")}</div>
+    <div class="kpi"><div class="muted">حجم الملفات</div><div class="v num">${(bytes/1048576).toLocaleString(adminLocale(),{maximumFractionDigits:2})} MB</div>${cardHelp("المساحة اللي ملفات الفواتير واخداها.")}</div>
+    <div class="kpi"><div class="muted">آخر خطأ</div><div class="v num">${statDate(h.last_error_at)}</div>${cardHelp("وقت أحدث خطأ واجهة اتسجل؛ افتح قسم الأخطاء للتفاصيل.")}<div class="admin-controls"><button type="button" data-admin-jump="errorsSection">فتح الأخطاء</button></div></div>
+    <div class="kpi"><div class="muted">آخر فحص</div><div class="v num">${statDate(h.checked_at)}</div>${cardHelp("وقت آخر مرة اللوحة فحصت الحالة دي.")}<div class="admin-controls"><button type="button" data-refresh-admin>فحص الآن</button></div></div>
   </div>`;
   const toolNames={invoices:"الفواتير",scan:"المسح",excel:"Excel",print:"الطباعة",search:"البحث"};
   el("toolStats").innerHTML = (suite.tool_stats||[]).length
@@ -231,26 +262,30 @@ function renderAdminExtras(suite) {
   el("governorateStats").innerHTML = (suite.governorates||[]).length
     ? suite.governorates.map(g=>`<div class="row spread"><span data-no-translate>${esc(g.governorate)}</span><b class="num">${statValue(g.users)}</b></div>`).join("")
     : '<p class="muted">لم يكتب أي مستخدم محافظته بعد.</p>';
-  el("plansList").innerHTML = (suite.plans||[]).map(p=>`<div class="row spread"><span><b data-no-translate>${esc(p.name)}</b> <span dir="ltr" data-no-translate>(${esc(p.code)})</span> ${p.is_active?"✅":"⏸"}</span><span class="muted">حسابات: ${p.accounts_limit==null?"بلا حد":statValue(p.accounts_limit)} · فواتير: ${p.invoices_limit==null?"بلا حد":statValue(p.invoices_limit)}</span></div>`).join("") || '<p class="muted">لا توجد باقات.</p>';
+  el("plansList").innerHTML = (suite.plans||[]).map(p=>`<div class="admin-item"><div class="row spread"><span><b data-no-translate>${esc(p.name)}</b> <span dir="ltr" data-no-translate>(${esc(p.code)})</span> ${p.is_active?"✅ مفعّلة":"⏸ موقوفة"}</span><span class="muted">حسابات: ${p.accounts_limit==null?"بلا حد":statValue(p.accounts_limit)} · فواتير: ${p.invoices_limit==null?"بلا حد":statValue(p.invoices_limit)}</span></div>${cardHelp(p.is_paid ? "باقة مدفوعة مجهزة للاشتراكات المستقبلية." : "باقة مجانية للمستخدمين الحاليين والجدد.")}<div class="admin-item-actions"><button type="button" data-plan-edit="${esc(p.code)}">تعديل الباقة</button><button type="button" data-plan-toggle="${esc(p.code)}">${p.is_active?"إيقاف الباقة":"تفعيل الباقة"}</button><button type="button" data-admin-jump="usersSection">تعيينها لمستخدم</button></div></div>`).join("") || '<p class="muted">لا توجد باقات.</p>';
   el("sourcesList").innerHTML = (suite.signup_sources||[]).map(src=>{
     const link = location.origin + location.pathname.replace(/admin\.html$/,"") + "?src=" + encodeURIComponent(src.code);
-    return `<div class="card" style="margin-top:10px"><div class="row spread"><b data-no-translate>${esc(src.label)}</b><span>${src.is_active?"✅ مفعّل":"⏸ موقوف"} · تسجيلات: <b class="num">${statValue(src.registrations)}</b></span></div>
+    return `<div class="admin-item"><div class="row spread"><b data-no-translate>${esc(src.label)}</b><span>${src.is_active?"✅ مفعّل":"⏸ موقوف"} · تسجيلات: <b class="num">${statValue(src.registrations)}</b></span></div>
+      ${cardHelp("انشر الرابط ده في مكانه، وكل تسجيل ييجي منه يتحسب هنا.")}
       <p dir="ltr" data-no-translate style="text-align:left;overflow-wrap:anywhere">${esc(link)}</p>
-      <button type="button" data-copy-source="${esc(link)}">نسخ الرابط</button></div>`;
+      <div class="admin-item-actions"><button type="button" data-copy-source="${esc(link)}">نسخ الرابط</button><button type="button" data-source-edit="${esc(src.code)}">تعديل المصدر</button><button type="button" data-source-toggle="${esc(src.code)}">${src.is_active?"إيقاف المصدر":"تفعيل المصدر"}</button></div></div>`;
   }).join("") || '<p class="muted">لا توجد مصادر تسجيل بعد.</p>';
 
   const weekly = suite.weekly_report || {};
   el("weeklyReport").innerHTML = `<div class="kpis">
-    ${[["مستخدمون جدد",weekly.new_users],["نشطون",weekly.active_users],["دعم مفتوح",weekly.support_open],
-       ["أخطاء مفتوحة",weekly.errors_open],["تقييمات",weekly.feedback_count],
-       ["متوسط التقييم",weekly.average_rating],["استخدام أدوات",weekly.tool_events],["فتح صفحات",weekly.page_events]]
-      .map(([label,value])=>`<div class="kpi"><div class="muted">${label}</div><div class="v num">${value==null?"—":statValue(value)}</div></div>`).join("")}
+    ${[["مستخدمون جدد",weekly.new_users,"سجلوا خلال آخر ٧ أيام."],["نشطون",weekly.active_users,"دخلوا بند خلال آخر ٧ أيام."],["دعم مفتوح",weekly.support_open,"طلبات لسه ما اتقفلتش ومحتاجة رد أو متابعة."],
+       ["أخطاء مفتوحة",weekly.errors_open,"أخطاء لسه ما اتعلمتش كمحلولة."],["تقييمات",weekly.feedback_count,"نجوم واقتراحات وصلت خلال الأسبوع."],
+       ["متوسط التقييم",weekly.average_rating,"متوسط النجوم من واحد لخمسة."],["استخدام أدوات",weekly.tool_events,"مرات استخدام الفواتير والمسح وExcel والطباعة والبحث."],["فتح صفحات",weekly.page_events,"مرات فتح صفحات بند الأساسية."]]
+      .map(([label,value,help])=>`<div class="kpi"><div class="muted">${label}</div><div class="v num">${value==null?"—":statValue(value)}</div>${cardHelp(help)}</div>`).join("")}
   </div><p class="muted num">${statDate(weekly.from)} — ${statDate(weekly.to)}</p>`;
-  el("supportList").innerHTML = (suite.support||[]).length ? suite.support.map(t=>`
-    <div class="card" style="margin-top:10px">
+  document.querySelectorAll("[data-support-filter]").forEach(b => b.classList.toggle("active", b.dataset.supportFilter === supportFilter));
+  const visibleSupport = (suite.support||[]).filter(t => supportFilter === "all" || t.status === supportFilter);
+  el("supportList").innerHTML = visibleSupport.length ? visibleSupport.map(t=>`
+    <div class="card" style="margin-top:10px" data-support-card="${esc(t.status)}">
       <div class="row spread"><b data-no-translate>${esc(t.subject)}</b><span>${{open:"🔴 مفتوح",in_progress:"🟡 قيد المعالجة",closed:"✅ مغلق"}[t.status]||esc(t.status)}</span></div>
       <p class="muted"><span dir="ltr" data-no-translate>${esc(t.user_email)}</span> · <span class="num">${statDate(t.updated_at)}</span></p>
       ${(t.messages||[]).map(m=>`<p><b>${m.sender_role==="admin"?"المالك":"المستخدم"}:</b> <span data-no-translate>${esc(m.body)}</span></p>`).join("")}
+      ${cardHelp("اكتب الرد واضغط إرسال الرد، وبعد حل المشكلة غيّر الحالة لمغلق.")}
       <div class="row"><input data-support-reply="${esc(t.id)}" placeholder="اكتب الرد" style="flex:1">
       <button type="button" data-support-send="${esc(t.id)}">إرسال الرد</button>
       <select data-support-status="${esc(t.id)}">
@@ -258,25 +293,25 @@ function renderAdminExtras(suite) {
         <option value="in_progress" ${t.status==="in_progress"?"selected":""}>قيد المعالجة</option>
         <option value="closed" ${t.status==="closed"?"selected":""}>مغلق</option>
       </select></div>
-    </div>`).join("") : '<p class="muted">لا توجد طلبات دعم بعد.</p>';
+    </div>`).join("") : '<p class="muted">لا توجد طلبات دعم في هذا الاختيار.</p>';
   const fs = suite.feedback_summary || {};
-  el("feedbackList").innerHTML = `<p>عدد التقييمات والاقتراحات: <b class="num">${statValue(fs.count)}</b> · متوسط النجوم: <b class="num">${fs.average_rating==null?"—":statValue(fs.average_rating)}</b></p>` +
-    ((suite.feedback||[]).length ? suite.feedback.map(f=>`<div class="card" style="margin-top:8px"><b>${f.rating?"⭐".repeat(f.rating):`<span data-no-translate>${esc(f.category)}</span>`}</b> <span dir="ltr" data-no-translate>${esc(f.user_email||"")}</span><p data-no-translate>${esc(f.body||"")}</p><small class="muted num">${statDate(f.created_at)}</small></div>`).join("") : '<p class="muted">لا توجد تقييمات بعد.</p>');
+  el("feedbackList").innerHTML = `<p>عدد التقييمات والاقتراحات: <b class="num">${statValue(fs.count)}</b> · متوسط النجوم: <b class="num">${fs.average_rating==null?"—":statValue(fs.average_rating)}</b></p>${cardHelp("العدد كل التقييمات والاقتراحات، والمتوسط من النجوم فقط.")}` +
+    ((suite.feedback||[]).length ? suite.feedback.map(f=>`<div class="card" style="margin-top:8px"><b>${f.rating?"⭐".repeat(f.rating):`<span data-no-translate>${esc(f.category)}</span>`}</b> <span dir="ltr" data-no-translate>${esc(f.user_email||"")}</span><p data-no-translate>${esc(f.body||"")}</p><small class="muted num">${statDate(f.created_at)}</small>${cardHelp("ده رأي المستخدم كما بعته؛ تقدر تنزله مع كل التقييمات من زر CSV.")}</div>`).join("") : '<p class="muted">لا توجد تقييمات بعد.</p>');
   const pageNames={home:"الرئيسية",person:"حساب شخص",category:"بند",reports:"التقارير",invoices:"الفواتير",support:"الدعم"};
   el("pageStats").innerHTML = (suite.page_stats||[]).length
-    ? suite.page_stats.map(p=>`<div class="row spread"><span>${pageNames[p.page]||esc(p.page)}</span><span class="num">الإجمالي ${statValue(p.total)} · ٧ أيام ${statValue(p.last_7d)} · مستخدمون ${statValue(p.users)}</span></div>`).join("")
+    ? suite.page_stats.map(p=>`<div class="admin-item"><div class="row spread"><span>${pageNames[p.page]||esc(p.page)}</span><span class="num">الإجمالي ${statValue(p.total)} · ٧ أيام ${statValue(p.last_7d)} · مستخدمون ${statValue(p.users)}</span></div>${cardHelp("الإجمالي كل مرات الفتح، و٧ أيام الفتح الحديث، ومستخدمون عدد الناس المختلفة.")}</div>`).join("")
     : '<p class="muted">لا توجد إحصاءات صفحات بعد.</p>';
   const settings = suite.settings || {};
   el("maintenanceEnabled").checked = !!settings.maintenance_enabled;
   el("maintenanceMessage").value = settings.maintenance_message || "";
   el("subscriptionsEnabled").checked = !!settings.subscriptions_enabled;
-  el("assistantsList").innerHTML = (suite.assistants||[]).map(a=>`<div class="row spread"><span dir="ltr" data-no-translate>${esc(a.email)}</span><b>${{owner:"مالك كامل",user_manager:"مدير مستخدمين",viewer_stats:"مشاهد إحصاءات"}[a.role]||esc(a.role)}</b></div>`).join("");
-  el("flagsList").innerHTML = (suite.feature_flags||[]).map(f=>`<div class="row spread"><span><b data-no-translate>${esc(f.name)}</b> <span dir="ltr" data-no-translate>(${esc(f.key)})</span></span><span>${f.is_enabled?"✅ مفعّلة":"⏸ موقوفة"} · ${f.beta_only?"تجريبي فقط":"إطلاق تدريجي "+statValue(f.rollout_percent)+"%"}</span></div>`).join("");
+  el("assistantsList").innerHTML = (suite.assistants||[]).map(a=>`<div class="admin-item"><div class="row spread"><span dir="ltr" data-no-translate>${esc(a.email)}</span><b>${{owner:"مالك كامل",user_manager:"مدير مستخدمين",viewer_stats:"مشاهد إحصاءات"}[a.role]||esc(a.role)}</b></div>${cardHelp(a.role==="owner"?"يقدر يدير اللوحة كلها.":a.role==="user_manager"?"يقدر يدير المستخدمين والاشتراكات.":"يشوف الإحصاءات فقط من غير تحكم في المستخدمين.")}<div class="admin-item-actions"><button type="button" data-assistant-edit="${esc(a.email)}" data-assistant-role="${esc(a.role)}">تعديل الصلاحية</button>${currentUser && a.email.toLowerCase()===String(currentUser.email||"").toLowerCase() ? cardHelp("دي صلاحيتك الحالية ومحمية من الإزالة هنا.") : `<button type="button" class="danger" data-assistant-remove="${esc(a.email)}">إزالة الصلاحية</button>`}</div></div>`).join("");
+  el("flagsList").innerHTML = (suite.feature_flags||[]).map(f=>`<div class="admin-item"><div class="row spread"><span><b data-no-translate>${esc(f.name)}</b> <span dir="ltr" data-no-translate>(${esc(f.key)})</span></span><span>${f.is_enabled?"✅ مفعّلة":"⏸ موقوفة"} · ${f.beta_only?"تجريبي فقط":"إطلاق تدريجي "+statValue(f.rollout_percent)+"%"}</span></div>${cardHelp(f.beta_only?"الميزة دي للمجموعة التجريبية فقط.":"الميزة دي بتتفتح تدريجيًا حسب النسبة المكتوبة.")}<div class="admin-item-actions"><button type="button" data-flag-edit="${esc(f.key)}">تعديل الميزة</button><button type="button" data-flag-toggle="${esc(f.key)}">${f.is_enabled?"إيقاف الميزة":"تفعيل الميزة"}</button></div></div>`).join("");
   el("betaUsersList").innerHTML = (suite.beta_users||[]).length
-    ? suite.beta_users.map(u=>`<div class="row spread"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>`).join("")
+    ? suite.beta_users.map(u=>`<div class="admin-item"><div class="row spread"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>${cardHelp("المستخدم ده يقدر يشوف الميزات التجريبية المفعّلة للمجموعة.")}<div class="admin-item-actions"><button type="button" data-beta-remove="${esc(u.email)}">إزالة من التجربة</button></div></div>`).join("")
     : '<p class="muted">لا يوجد مستخدمون تجريبيون بعد.</p>';
   el("auditLog").innerHTML = (suite.audit_log||[]).length
-    ? suite.audit_log.map(a=>`<div class="row spread"><span><span data-no-translate>${esc(a.action)}</span> · <span dir="ltr" data-no-translate>${esc(a.admin_email||"")}</span>${a.target_email?` ← <span dir="ltr" data-no-translate>${esc(a.target_email)}</span>`:""}</span><span class="num">${statDate(a.created_at)}</span></div>`).join("")
+    ? suite.audit_log.map(a=>`<div class="admin-item"><div class="row spread"><span><span data-no-translate>${esc(a.action)}</span> · <span dir="ltr" data-no-translate>${esc(a.admin_email||"")}</span>${a.target_email?` ← <span dir="ltr" data-no-translate>${esc(a.target_email)}</span>`:""}</span><span class="num">${statDate(a.created_at)}</span></div>${cardHelp("إجراء إداري اتسجل بوقته وصاحبه، والمستخدم المتأثر لو موجود.")}</div>`).join("")
     : '<p class="muted">لا توجد إجراءات إدارية مسجلة بعد.</p>';
 }
 async function loadSuite() {
@@ -568,19 +603,24 @@ el("errorsList").onclick = async event => {
 };
 
 
-el("downloadBackupBtn").onclick = async () => {
+async function downloadAdminBackup() {
   try {
     const { data, error } = await sb.rpc("get_band_admin_backup");
     if (error) throw error;
     downloadBlob("band-admin-backup-" + new Date().toISOString().slice(0,10) + ".json",
       new Blob([JSON.stringify(data,null,2)], {type:"application/json"}));
     el("backupMsg").textContent = "نزلت النسخة الإدارية الفورية.";
+    if (el("backupMsg2")) el("backupMsg2").textContent = "نزلت النسخة الإدارية الفورية.";
   } catch (e) {
-    el("backupMsg").textContent = isMissingAdminFunction(e)
+    const message = isMissingAdminFunction(e)
       ? "يلزم تشغيل ملف sql/band-admin-suite.sql في Supabase أولًا."
       : "تعذر تنزيل النسخة الآن.";
+    el("backupMsg").textContent = message;
+    if (el("backupMsg2")) el("backupMsg2").textContent = message;
   }
-};
+}
+el("downloadBackupBtn").onclick = downloadAdminBackup;
+if (el("downloadBackupBtn2")) el("downloadBackupBtn2").onclick = downloadAdminBackup;
 el("planForm").onsubmit = async event => {
   event.preventDefault();
   const limit = id => el(id).value === "" ? null : Number(el(id).value);
@@ -698,8 +738,307 @@ el("betaCodeForm").onsubmit = async event => {
   const { error } = await sb.rpc("band_admin_set_beta_join_code",{p_code:code});
   if (error) { el("betaMsg").textContent="تعذر حفظ كود الرابط."; return; }
   const link = location.origin + location.pathname.replace(/admin\.html$/,"") + "?beta=" + encodeURIComponent(code);
-  el("betaLink").textContent = code ? link : "";
+  betaLinkValue = code ? link : "";
+  el("betaLink").textContent = betaLinkValue;
   el("betaMsg").textContent = "حُفظ كود الرابط التجريبي.";
+};
+
+
+function weeklySummaryText() {
+  const w = (adminSuite && adminSuite.weekly_report) || {};
+  return [tr("تقرير بند الأسبوعي"), `${w.from||""} — ${w.to||""}`,
+    tr(`مستخدمون جدد: ${w.new_users||0}`),tr(`نشطون: ${w.active_users||0}`),
+    tr(`دعم مفتوح: ${w.support_open||0}`),tr(`أخطاء مفتوحة: ${w.errors_open||0}`),
+    tr(`تقييمات: ${w.feedback_count||0}`),tr(`متوسط التقييم: ${w.average_rating??"—"}`),
+    tr(`استخدام أدوات: ${w.tool_events||0}`),tr(`فتح صفحات: ${w.page_events||0}`)].join("\n");
+}
+function clearAdminForm(ids, checks = {}) {
+  ids.forEach(id => { if (el(id)) el(id).value = ""; });
+  Object.entries(checks).forEach(([id, value]) => { if (el(id)) el(id).checked = value; });
+}
+async function savePlanObject(plan, active) {
+  const first = await sb.rpc("band_admin_save_plan", {
+    p_code:plan.code, p_name:plan.name,
+    p_accounts_limit:plan.accounts_limit ?? null, p_invoices_limit:plan.invoices_limit ?? null,
+    p_is_active:active
+  });
+  if (first.error) throw first.error;
+  const pricing = await sb.rpc("band_admin_save_plan_pricing", {
+    p_code:plan.code, p_price_minor:plan.price_minor || 0,
+    p_currency:plan.currency || "EGP",
+    p_billing_period_days:plan.billing_period_days ?? null,
+    p_storage_mb_limit:plan.storage_mb_limit ?? null,
+    p_is_paid:!!plan.is_paid
+  });
+  if (pricing.error) throw pricing.error;
+}
+
+document.addEventListener("click", async event => {
+  const jump = event.target.closest("[data-admin-jump]");
+  if (jump) { jumpAdmin(jump.dataset.adminJump); return; }
+  const refresh = event.target.closest("[data-refresh-admin]");
+  if (refresh) { await refreshAdmin(refresh); return; }
+  const statSort = event.target.closest("[data-stat-users-sort]");
+  if (statSort) {
+    el("usersSort").value = statSort.dataset.statUsersSort;
+    el("usersFilter").value = "all";
+    await loadUsers();
+    jumpAdmin("usersSection");
+    return;
+  }
+  const alertFilter = event.target.closest("[data-alert-filter]");
+  if (alertFilter) {
+    el("usersFilter").value = alertFilter.dataset.alertFilter;
+    el("usersSearch").value = "";
+    await loadUsers();
+    jumpAdmin("usersSection");
+    return;
+  }
+  const chartButton = event.target.closest("[data-chart-mode]");
+  if (chartButton) {
+    chartMode = chartButton.dataset.chartMode;
+    if (adminSuite) renderChart(adminSuite.daily || [], !!adminSuite.login_events_available);
+    if (window.BandAdminI18n) window.BandAdminI18n.apply(document.body);
+    return;
+  }
+  const supportButton = event.target.closest("[data-support-filter]");
+  if (supportButton) {
+    supportFilter = supportButton.dataset.supportFilter;
+    document.querySelectorAll("[data-support-filter]").forEach(b => b.classList.toggle("active", b === supportButton));
+    let visible = 0;
+    document.querySelectorAll("[data-support-card]").forEach(card => {
+      const showCard = supportFilter === "all" || card.dataset.supportCard === supportFilter;
+      card.classList.toggle("hidden", !showCard);
+      if (showCard) visible++;
+    });
+    el("supportMsg").textContent = visible ? "" : "لا توجد طلبات دعم في هذا الاختيار.";
+    return;
+  }
+  const errorsButton = event.target.closest("[data-errors-filter]");
+  if (errorsButton) {
+    errorsFilter = errorsButton.dataset.errorsFilter;
+    if (adminSuite) renderErrors(adminSuite.errors || [], adminSuite.open_errors || 0);
+    if (window.BandAdminI18n) window.BandAdminI18n.apply(document.body);
+    return;
+  }
+
+  const suite = adminSuite || {};
+  const planEdit = event.target.closest("[data-plan-edit]");
+  if (planEdit) {
+    const plan = (suite.plans || []).find(x => x.code === planEdit.dataset.planEdit);
+    if (!plan) return;
+    el("planCode").value = plan.code || "";
+    el("planName").value = plan.name || "";
+    el("planAccounts").value = plan.accounts_limit ?? "";
+    el("planInvoices").value = plan.invoices_limit ?? "";
+    el("planPrice").value = plan.price_minor ? plan.price_minor / 100 : "";
+    el("planPeriod").value = plan.billing_period_days ?? "";
+    el("planStorage").value = plan.storage_mb_limit ?? "";
+    el("planPaid").checked = !!plan.is_paid;
+    el("planActive").checked = !!plan.is_active;
+    jumpAdmin("plansSection"); el("planName").focus();
+    return;
+  }
+  const planToggle = event.target.closest("[data-plan-toggle]");
+  if (planToggle) {
+    const plan = (suite.plans || []).find(x => x.code === planToggle.dataset.planToggle);
+    if (!plan) return;
+    planToggle.disabled = true;
+    try { await savePlanObject(plan, !plan.is_active); await loadSuite(); }
+    catch (e) { el("planMsg").textContent = "تعذر تغيير حالة الباقة."; }
+    finally { planToggle.disabled = false; }
+    return;
+  }
+  const sourceEdit = event.target.closest("[data-source-edit]");
+  if (sourceEdit) {
+    const src = (suite.signup_sources || []).find(x => x.code === sourceEdit.dataset.sourceEdit);
+    if (!src) return;
+    el("sourceCode").value = src.code || "";
+    el("sourceLabel").value = src.label || "";
+    el("sourceActive").checked = !!src.is_active;
+    jumpAdmin("sourcesSection"); el("sourceLabel").focus();
+    return;
+  }
+  const sourceToggle = event.target.closest("[data-source-toggle]");
+  if (sourceToggle) {
+    const src = (suite.signup_sources || []).find(x => x.code === sourceToggle.dataset.sourceToggle);
+    if (!src) return;
+    sourceToggle.disabled = true;
+    const { error } = await sb.rpc("band_admin_save_signup_source", {
+      p_code:src.code, p_label:src.label, p_is_active:!src.is_active
+    });
+    if (error) el("sourceMsg").textContent = "تعذر تغيير حالة المصدر.";
+    else await loadSuite();
+    sourceToggle.disabled = false;
+    return;
+  }
+  const assistantEdit = event.target.closest("[data-assistant-edit]");
+  if (assistantEdit) {
+    el("assistantEmail").value = assistantEdit.dataset.assistantEdit;
+    el("assistantRole").value = assistantEdit.dataset.assistantRole;
+    jumpAdmin("assistantsSection"); el("assistantRole").focus();
+    return;
+  }
+  const assistantRemove = event.target.closest("[data-assistant-remove]");
+  if (assistantRemove) {
+    if (!confirm(tr("إزالة صلاحية الإدارة من هذا الحساب؟"))) return;
+    assistantRemove.disabled = true;
+    const { error } = await sb.rpc("band_admin_set_assistant", {
+      p_email:assistantRemove.dataset.assistantRemove, p_role:null
+    });
+    if (error) el("assistantMsg").textContent = "تعذر إزالة الصلاحية.";
+    else await loadSuite();
+    assistantRemove.disabled = false;
+    return;
+  }
+  const flagEdit = event.target.closest("[data-flag-edit]");
+  if (flagEdit) {
+    const flag = (suite.feature_flags || []).find(x => x.key === flagEdit.dataset.flagEdit);
+    if (!flag) return;
+    el("flagKey").value = flag.key || "";
+    el("flagName").value = flag.name || "";
+    el("flagRollout").value = flag.rollout_percent ?? 0;
+    el("flagEnabled").checked = !!flag.is_enabled;
+    el("flagBetaOnly").checked = !!flag.beta_only;
+    jumpAdmin("betaSection"); el("flagName").focus();
+    return;
+  }
+  const flagToggle = event.target.closest("[data-flag-toggle]");
+  if (flagToggle) {
+    const flag = (suite.feature_flags || []).find(x => x.key === flagToggle.dataset.flagToggle);
+    if (!flag) return;
+    flagToggle.disabled = true;
+    const { error } = await sb.rpc("band_admin_save_feature_flag", {
+      p_key:flag.key, p_name:flag.name, p_is_enabled:!flag.is_enabled,
+      p_beta_only:!!flag.beta_only, p_rollout_percent:Number(flag.rollout_percent) || 0
+    });
+    if (error) el("flagMsg").textContent = "تعذر تغيير حالة الميزة.";
+    else await loadSuite();
+    flagToggle.disabled = false;
+    return;
+  }
+  const betaRemove = event.target.closest("[data-beta-remove]");
+  if (betaRemove) {
+    betaRemove.disabled = true;
+    const { error } = await sb.rpc("band_admin_set_beta_user", {
+      p_email:betaRemove.dataset.betaRemove, p_enabled:false
+    });
+    if (error) el("betaMsg").textContent = "تعذر إزالة المستخدم من التجربة.";
+    else await loadSuite();
+    betaRemove.disabled = false;
+    return;
+  }
+});
+
+el("clearUsersFiltersBtn").onclick = async () => {
+  el("usersSearch").value = "";
+  el("usersSort").value = "created_desc";
+  el("usersFilter").value = "all";
+  await loadUsers();
+};
+el("refreshUsersBtn").onclick = async event => {
+  event.currentTarget.disabled = true;
+  try { await loadUsers(); } finally { event.currentTarget.disabled = false; }
+};
+el("exportStatsCsvBtn").onclick = () => {
+  const st = lastStats || {};
+  downloadCsv("band-admin-stats.csv", ["البند","القيمة"], [
+    [tr("عدد المستخدمين المسجلين"), st.total_users ?? ""],
+    [tr("حسابات مؤكدة البريد"), st.confirmed_users ?? ""],
+    [tr("حسابات غير مؤكدة البريد"), st.unconfirmed_users ?? ""],
+    [tr("مستخدمون جدد اليوم"), st.new_users_today ?? ""],
+    [tr("مستخدمون جدد في آخر ٧ أيام"), st.new_users_7d ?? ""],
+    [tr("مستخدمون جدد في آخر ٣٠ يومًا"), st.new_users_30d ?? ""],
+    [tr("نشطون في آخر ٧ أيام"), st.active_users_7d ?? ""],
+    [tr("نشطون في آخر ٣٠ يومًا"), st.active_users_30d ?? ""]
+  ]);
+};
+el("exportChartCsvBtn").onclick = () => {
+  const rows = ((adminSuite && adminSuite.daily) || []).map(d => [
+    d.day || "", Number(d.registrations) || 0,
+    Number(adminSuite.login_events_available ? d.logins : d.last_sign_in_users) || 0
+  ]);
+  downloadCsv("band-admin-chart.csv", ["اليوم","التسجيلات","الدخول"], rows);
+};
+el("exportToolsCsvBtn").onclick = () => {
+  const names = {invoices:"الفواتير",scan:"المسح",excel:"Excel",print:"الطباعة",search:"البحث"};
+  downloadCsv("band-tool-usage.csv", ["الأداة","الإجمالي","٧ أيام","٣٠ يومًا","مستخدمون"],
+    ((adminSuite && adminSuite.tool_stats) || []).map(t => [tr(names[t.tool] || t.tool), t.total, t.last_7d, t.last_30d, t.users]));
+};
+el("exportGovernoratesCsvBtn").onclick = () => {
+  downloadCsv("band-governorates.csv", ["المحافظة","مستخدمون"],
+    ((adminSuite && adminSuite.governorates) || []).map(g => [g.governorate, g.users]));
+};
+el("exportAuditCsvBtn").onclick = () => {
+  downloadCsv("band-admin-audit.csv", ["الإجراء","المسؤول","المستخدم المتأثر","الوقت"],
+    ((adminSuite && adminSuite.audit_log) || []).map(a => [a.action, a.admin_email || "", a.target_email || "", statDate(a.created_at)]));
+};
+el("exportFeedbackCsvBtn").onclick = () => {
+  downloadCsv("band-feedback.csv", ["البريد الإلكتروني","التقييم","النوع","النص","الوقت"],
+    ((adminSuite && adminSuite.feedback) || []).map(f => [f.user_email || "", f.rating || "", f.category || "", f.body || "", statDate(f.created_at)]));
+};
+el("exportPagesCsvBtn").onclick = () => {
+  const names = {home:"الرئيسية",person:"حساب شخص",category:"بند",reports:"التقارير",invoices:"الفواتير",support:"الدعم"};
+  downloadCsv("band-page-stats.csv", ["الصفحة","الإجمالي","٧ أيام","مستخدمون"],
+    ((adminSuite && adminSuite.page_stats) || []).map(p => [tr(names[p.page] || p.page), p.total, p.last_7d, p.users]));
+};
+el("copyWeeklyBtn").onclick = async () => {
+  await copyAdminText(weeklySummaryText());
+};
+el("clearPlanBtn").onclick = () => {
+  clearAdminForm(["planCode","planName","planAccounts","planInvoices","planPrice","planPeriod","planStorage"], {planPaid:false,planActive:true});
+  el("planMsg").textContent = "";
+  el("planCode").focus();
+};
+el("clearSourceBtn").onclick = () => {
+  clearAdminForm(["sourceCode","sourceLabel"], {sourceActive:true});
+  el("sourceMsg").textContent = "";
+  el("sourceCode").focus();
+};
+el("clearAssistantBtn").onclick = () => {
+  clearAdminForm(["assistantEmail"]);
+  el("assistantRole").value = "viewer_stats";
+  el("assistantMsg").textContent = "";
+  el("assistantEmail").focus();
+};
+el("clearFlagBtn").onclick = () => {
+  clearAdminForm(["flagKey","flagName"]);
+  el("flagRollout").value = "0";
+  el("flagEnabled").checked = true;
+  el("flagBetaOnly").checked = true;
+  el("flagMsg").textContent = "";
+  el("flagKey").focus();
+};
+el("stopMaintenanceBtn").onclick = () => {
+  el("maintenanceEnabled").checked = false;
+  el("maintenanceForm").dispatchEvent(new Event("submit", {bubbles:true, cancelable:true}));
+};
+el("copyBetaLinkBtn").onclick = async () => {
+  const link = betaLinkValue || el("betaLink").textContent.trim();
+  if (!link) {
+    el("betaMsg").textContent = "اكتب كود رابط واحفظه الأول، وبعدين انسخ الرابط.";
+    el("betaJoinCode").focus();
+    return;
+  }
+  if (await copyAdminText(link)) el("betaMsg").textContent = "نُسخ رابط التجربة.";
+};
+el("deleteResolvedErrorsBtn").onclick = async event => {
+  const resolved = ((adminSuite && adminSuite.errors) || []).filter(e => e.status === "resolved");
+  if (!resolved.length) {
+    el("errorsMsg").textContent = "لا توجد أخطاء محلولة لحذفها.";
+    return;
+  }
+  if (!confirm(tr("حذف كل الأخطاء المحلولة من السجل؟"))) return;
+  event.currentTarget.disabled = true;
+  try {
+    for (const item of resolved) {
+      const { error } = await sb.rpc("band_admin_delete_error", {p_id:item.id});
+      if (error) throw error;
+    }
+    await loadSuite();
+  } catch (e) {
+    el("errorsMsg").textContent = "تعذر حذف كل الأخطاء المحلولة.";
+  } finally { event.currentTarget.disabled = false; }
 };
 
 document.addEventListener("band-admin-langchange", () => {
