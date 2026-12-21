@@ -7,9 +7,13 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const adminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
 const adminJs = fs.readFileSync(path.join(root, "admin.js"), "utf8");
+const stylesCss = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 const mainFiles = ["index.html", "app.js", "i18n.js"].map(name => fs.readFileSync(path.join(root, name), "utf8")).join("\n");
 assert.ok(!/get_band_admin_stats|لوحة إدارة البرنامج/.test(mainFiles), "main Band app has no admin dashboard");
 assert.ok(/get_my_band_access/.test(mainFiles), "main Band app checks access and announcements");
+assert.ok(adminHtml.includes('class="admin-page"') && adminHtml.includes('admin-users-table'), "admin readability classes");
+assert.ok(/\.admin-users-table\{min-width:1280px/.test(stylesCss), "users table keeps readable width and scrolls");
+assert.ok(/\.admin-page th\{white-space:nowrap/.test(stylesCss), "admin table headings do not break letter by letter");
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(fn, label, timeout = 5000) {

@@ -81,7 +81,7 @@ async function loadUsers() {
     adminUsers = users;
     el("usersCount").textContent = users.length.toLocaleString("ar-EG") + " مستخدم";
     el("usersRows").innerHTML = users.length ? users.map(u => `<tr>
-      <td dir="ltr" style="text-align:left">${esc(u.email)}${u.is_admin ? " 👑" : ""}</td>
+      <td class="admin-email" dir="ltr">${esc(u.email)}${u.is_admin ? " 👑" : ""}</td>
       <td class="num">${statDate(u.created_at)}</td>
       <td class="num">${statDate(u.last_sign_in_at)}</td>
       <td>${activityLabel(u)}<br>${u.email_confirmed ? "✅ مؤكد" : "⏳ غير مؤكد"}</td>
@@ -93,7 +93,7 @@ async function loadUsers() {
       <td>${esc(u.governorate||"—")}<br><small class="muted">${esc([u.device_label,u.browser_name,u.os_name].filter(Boolean).join(" · ")||"جهاز غير مسجل")}</small></td>
       <td>${esc(u.plan_code||"free")} · ${esc(u.subscription_status||"free")}${u.subscription_ends_at?"<br><small class=\"muted\">ينتهي "+statDate(u.subscription_ends_at)+"</small>":""}<br><small class="muted">حسابات: ${u.accounts_limit==null?"بلا حد":statValue(u.accounts_limit)} · فواتير: ${u.invoices_limit==null?"بلا حد":statValue(u.invoices_limit)}</small></td>
       <td dir="ltr">${esc(u.signup_source_code||"—")}</td>
-      <td>${u.is_admin ? '<span class="muted">حساب المالك محمي</span>' : `
+      <td class="admin-actions">${u.is_admin ? '<span class="muted">حساب المالك محمي</span>' : `
         <button type="button" data-user-action="toggle" data-user-id="${esc(u.user_id)}" data-disabled="${u.is_disabled ? "1" : ""}">${u.is_disabled ? "تفعيل" : "إيقاف"}</button>
         <button type="button" data-user-action="subscription" data-user-id="${esc(u.user_id)}" data-plan="${esc(u.plan_code||"free")}">الاشتراك</button>
         <button type="button" data-user-action="limits" data-user-id="${esc(u.user_id)}" data-plan="${esc(u.plan_code||"free")}">الحدود</button>
@@ -211,7 +211,7 @@ function renderAdminExtras(suite) {
   </div>`;
   const toolNames={invoices:"الفواتير",scan:"المسح",excel:"Excel",print:"الطباعة",search:"البحث"};
   el("toolStats").innerHTML = (suite.tool_stats||[]).length
-    ? `<div class="table-wrap"><table><thead><tr><th>الأداة</th><th>الإجمالي</th><th>٧ أيام</th><th>٣٠ يومًا</th><th>مستخدمون</th></tr></thead><tbody>${
+    ? `<div class="table-wrap admin-table-wrap"><table class="admin-tools-table"><thead><tr><th>الأداة</th><th>الإجمالي</th><th>٧ أيام</th><th>٣٠ يومًا</th><th>مستخدمون</th></tr></thead><tbody>${
       suite.tool_stats.map(t=>`<tr><td>${toolNames[t.tool]||esc(t.tool)}</td><td class="num">${statValue(t.total)}</td><td class="num">${statValue(t.last_7d)}</td><td class="num">${statValue(t.last_30d)}</td><td class="num">${statValue(t.users)}</td></tr>`).join("")}</tbody></table></div>`
     : '<p class="muted">لا توجد أحداث استخدام أدوات بعد؛ يبدأ العد بعد تشغيل SQL واستخدام الأدوات.</p>';
   el("governorateStats").innerHTML = (suite.governorates||[]).length
