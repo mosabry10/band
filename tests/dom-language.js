@@ -70,6 +70,7 @@ window.supabase = { createClient() {
     rpc(name,args){
       const q = {abortSignal(){return q;}, then(res,rej){
         let result = {data:1,error:null};
+        if (name === "get_my_band_access") result = {data:[{is_disabled:false,announcements:[{id:"a1",title:"تنبيه عربي",body:"نص عربي",title_en:"English notice",body_en:"English announcement body",starts_at:new Date().toISOString(),ends_at:null}],governorate:"",maintenance:window.__maintenance||{enabled:false},beta:{},subscription:{}}],error:null};
         if (name === "create_person_invite_link") {
           const row = {id:"link1",person_id:args.p_person_id,owner_user_id:"owner1",expires_at:"2026-12-27T12:00:00",max_uses:1,used_count:0,revoked_at:null,last_used_at:null,created_at:"2026-12-20"};
           window.__rows.person_invite_links.push(row);
@@ -105,6 +106,7 @@ window.supabase = { createClient() {
   assert.strictEqual(document.documentElement.lang, "en");
   assert.strictEqual(window.localStorage.getItem("band-lang"), "en");
   assert.ok(document.body.textContent.includes("Email"));
+  assert.ok(!document.body.textContent.includes("items Band"), "Band brand must never translate to items");
   assert.ok(document.body.textContent.includes("Password"));
   assert.strictEqual($("langBtn").textContent, "عربي");
 
@@ -121,6 +123,8 @@ window.supabase = { createClient() {
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => document.body.textContent.includes("My accounts"), "English home");
   assert.ok(document.body.textContent.includes("Total received"));
+  assert.ok(document.body.textContent.includes("English notice") && document.body.textContent.includes("English announcement body"), "English announcement shown");
+  assert.ok(document.body.textContent.includes("Support and rating"), "support button translated");
   assert.ok(document.body.textContent.includes("EGP"));
 
   document.querySelector("[data-person='p1']").click();
@@ -162,8 +166,27 @@ window.supabase = { createClient() {
   assert.strictEqual(document.documentElement.lang, "ar");
   assert.strictEqual(window.localStorage.getItem("band-lang"), "ar");
   assert.ok(document.body.textContent.includes("جمع مبالغ قديمة"));
+  assert.ok(document.body.textContent.includes("تنبيه عربي") && document.body.textContent.includes("نص عربي"), "Arabic announcement shown after toggle");
   assert.strictEqual($("langBtn").textContent, "English");
 
   window.close();
+
+  const dom2 = new JSDOM(html, { url: "https://mosabry10.github.io/band/", runScripts: "dangerously", pretendToBeVisual: true });
+  const w2 = dom2.window, d2 = w2.document, $2 = id => d2.getElementById(id);
+  w2.matchMedia = w2.matchMedia || (() => ({ matches: false, addEventListener() {} }));
+  w2.scrollTo = () => {};
+  w2.eval(stub);
+  w2.__maintenance = {enabled:true,message:"رسالة صيانة عربية",message_en:"English maintenance message"};
+  w2.eval(i18nJs); w2.BandI18n.apply(d2.body); w2.BandI18n.observe(); w2.eval(appJs);
+  await waitFor(() => !$2("authView").classList.contains("hidden"), "maintenance auth");
+  $2("authEmail").value = "owner@example.com"; $2("authPassword").value = "123456";
+  $2("authForm").dispatchEvent(new w2.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => $2("maintenanceMsg").textContent === "رسالة صيانة عربية", "Arabic maintenance message");
+  assert.strictEqual($2("maintenanceSupportBtn").textContent, "الدعم والتقييم");
+  $2("langBtn").click();
+  await waitFor(() => $2("maintenanceMsg").textContent === "English maintenance message", "English maintenance message");
+  assert.strictEqual($2("maintenanceSupportBtn").textContent, "Support and rating");
+  assert.ok(!d2.body.textContent.includes("items Band"), "maintenance screen brand stays Band");
+  w2.close();
   console.log("DOM_LANGUAGE_OK");
 })().catch(e => { console.error(e); process.exit(1); });

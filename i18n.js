@@ -1,7 +1,7 @@
 "use strict";
 (function(){
 const EN={
-"📣 إشعار من بند":"📣 Announcement from Band","إغلاق الإشعار":"Close announcement",
+"📣 إشعار من بند":"📣 Announcement from Band","إغلاق الإشعار":"Close announcement","الدعم والتقييم":"Support and rating","بند في صيانة مؤقتة، حاول بعد قليل.":"Band is temporarily under maintenance. Please try again shortly.",
 "🧾 الفواتير":"🧾 Invoices",
 "الفواتير":"Invoices",
 "+ إضافة فاتورة":"+ Add invoice",
@@ -247,7 +247,7 @@ const EN={
 "يوجد":"There are","بند يشبه حركة موجودة بالفعل بالوصف والمبلغ والتاريخ أنفسهم. هل تريد الحفظ رغم ذلك؟":"items similar to existing transactions with the same description, amount and date. Save anyway?",
 "لم تُحفظ المسودة:":"Draft was not saved:",
 "تأكيد المسح الضوئي الآمن غير مفعّل بعد في قاعدة البيانات. شغّل ملف band-audit-fixes.sql في Supabase SQL Editor مرة واحدة، ثم حاول مرة أخرى.":"Safe scan confirmation is not enabled in the database yet. Run band-audit-fixes.sql in the Supabase SQL Editor once, then try again.",
-"لم يتم الحفظ:":"Save failed:","حُفظ":"Saved","بند":"items",
+"لم يتم الحفظ:":"Save failed:","حُفظ":"Saved",
 "يوجد أكثر من رقم في السطر؛ اخترنا الأكبر احتمالًا، فراجع المبلغ.":"There is more than one number on the line; the largest was chosen as a possibility, so review the amount.",
 "يوجد رقمان متساويان في السطر؛ فراجع المبلغ والتاريخ.":"There are two equal numbers on the line; review the amount and date.",
 "المبلغ كبير جدًا ومشكوك في صحته؛ فراجعه قبل تحديده.":"The amount is very large and suspicious; review it before selecting it.",
@@ -330,6 +330,7 @@ function translateString(value){
   if(!/[\u0600-\u06ff]/.test(s))return s;
   const trimmed=s.trim();
   if(EN[trimmed])return s.replace(trimmed,EN[trimmed]);
+  s=s.replace(/^(\d+) بند ·/,"$1 categories ·").replace(/(\d+) بند،/g,"$1 categories,").replace(/^حُفظ (\d+) بند$/,"Saved $1 items");
   for(const k of keys){if(s.includes(k))s=s.split(k).join(EN[k]);}
   return s;
 }

@@ -541,23 +541,41 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uesc=s=>`<span data-no-translate>${esc(s)}</span>`;
 const state={user:null,persons:[],categories:[],transactions:[],invoices:[],invoicesReady:true,invoiceSearch:{},shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
-  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,lastRefreshAt:null,refreshInFlight:false,governorate:"",maintenance:null,beta:null,subscription:null};
+  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,lastRefreshAt:null,refreshInFlight:false,governorate:"",maintenance:null,announcements:[],beta:null,subscription:null};
 
 
 let bandAccessCheckedFor="";
 let bandErrorReportCount=0;
+function currentBandLang(){return window.BandI18n&&window.BandI18n.lang==="en"?"en":"ar";}
+function localizedText(ar,en){return currentBandLang()==="en"&&String(en||"").trim()?en:ar;}
 function announcementKey(a){
-  return [state.user&&state.user.id||"",a.id||"",a.starts_at||"",a.ends_at||"",a.title||"",a.body||""].join("|");
+  return [state.user&&state.user.id||"",a.id||"",a.starts_at||"",a.ends_at||"",a.title||"",a.body||"",a.title_en||"",a.body_en||""].join("|");
+}
+function maintenanceMessage(m){
+  if(!m)return currentBandLang()==="en"?"Band is temporarily under maintenance. Please try again shortly.":"بند في صيانة مؤقتة، حاول بعد قليل.";
+  if(currentBandLang()==="en"){
+    if(String(m.message_en||"").trim())return m.message_en;
+    if(!m.message||m.message==="بند في صيانة مؤقتة، حاول بعد قليل.")return "Band is temporarily under maintenance. Please try again shortly.";
+  }
+  return m.message||"بند في صيانة مؤقتة، حاول بعد قليل.";
+}
+function renderMaintenanceMessage(){
+  const box=$("maintenanceMsg");if(!box)return;
+  const active=!!(state.maintenance&&state.maintenance.enabled);
+  box.textContent=active?maintenanceMessage(state.maintenance):"";
+  box.classList.toggle("hidden",!active);
+  $("maintenanceSupportBtn").classList.toggle("hidden",!active);
 }
 function dismissedAnnouncements(){
   try{return new Set(JSON.parse(localStorage.getItem("band-dismissed-announcements")||"[]"));}catch(e){return new Set();}
 }
 function renderAnnouncements(items){
+  state.announcements=Array.isArray(items)?items:[];
   const box=$("announcements");
   const dismissed=dismissedAnnouncements();
   const list=(Array.isArray(items)?items:[]).filter(a=>a&&a.id&&!dismissed.has(announcementKey(a)));
   box.classList.toggle("hidden",!list.length);
-  box.innerHTML=list.map(a=>`<div class="card announcement-note" role="status"><button type="button" class="announcement-close" data-announcement-close="${esc(announcementKey(a))}" aria-label="إغلاق الإشعار" title="إغلاق الإشعار">×</button><small class="announcement-label">📣 إشعار من بند</small><strong data-no-translate>${esc(a.title)}</strong><p data-no-translate>${esc(a.body)}</p></div>`).join("");
+  box.innerHTML=list.map(a=>`<div class="card announcement-note" role="status"><button type="button" class="announcement-close" data-announcement-close="${esc(announcementKey(a))}" aria-label="إغلاق الإشعار" title="إغلاق الإشعار">×</button><small class="announcement-label">📣 إشعار من بند</small><strong data-no-translate>${esc(localizedText(a.title,a.title_en))}</strong><p data-no-translate>${esc(localizedText(a.body,a.body_en))}</p></div>`).join("");
   box.querySelectorAll("[data-announcement-close]").forEach(btn=>btn.onclick=()=>{
     const next=dismissedAnnouncements();next.add(btn.dataset.announcementClose);
     try{localStorage.setItem("band-dismissed-announcements",JSON.stringify([...next].slice(-50)));}catch(e){}
@@ -611,11 +629,10 @@ async function checkBandAccess(user,force=false){
     if(state.maintenance&&state.maintenance.enabled){
       state.authGeneration++;state.loadToken++;
       clearAccountState();show("authView");
-      $("authMsg").textContent=state.maintenance.message||"بند في صيانة مؤقتة، حاول بعد قليل.";
-      $("maintenanceSupportBtn").classList.remove("hidden");
+      renderMaintenanceMessage();
       return false;
     }
-    $("maintenanceSupportBtn").classList.add("hidden");
+    renderMaintenanceMessage();
     state.governorate=row&&row.governorate||"";
     const device=coarseDeviceInfo();
     rpcWithTimeout("record_band_login",{p_device_label:device.device,p_browser_name:device.browser,p_os_name:device.os,p_source_code:signupSourceCode()},8000).catch(()=>{});
@@ -634,7 +651,7 @@ async function checkBandAccess(user,force=false){
         $("maintenanceSupportBtn").classList.remove("hidden");
         return false;
       }
-      $("maintenanceSupportBtn").classList.add("hidden");
+      renderMaintenanceMessage();
       return true;
     }catch(_){return true;}
   }
@@ -824,7 +841,7 @@ $("logoutBtn").onclick=async()=>{
   await sb.auth.signOut();
   if(!state.sessionUserId)show("authView");
 };
-$("langBtn").onclick=()=>{const next=window.BandI18n.lang==="en"?"ar":"en";window.BandI18n.setLang(next);setAuthTab(state.authTab);applyInviteLanding();if(state.user)render();};
+$("langBtn").onclick=()=>{const next=window.BandI18n.lang==="en"?"ar":"en";window.BandI18n.setLang(next);renderAnnouncements(state.announcements);renderMaintenanceMessage();setAuthTab(state.authTab);applyInviteLanding();if(state.user)render();};
 $("themeBtn").onclick=async()=>{state.settings.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme();await saveSettings();};
 $("numeralsBtn").onclick=async()=>{state.settings.numerals=state.settings.numerals==="arab"?"latn":"arab";applyTheme();await saveSettings();if(state.user)render();};
 async function saveSettings(){try{localStorage.setItem("band-theme",state.settings.theme);localStorage.setItem("band-numerals",state.settings.numerals);}catch(e){}

@@ -5,7 +5,9 @@ const path = require("path");
 const { JSDOM } = require("jsdom");
 
 const root = path.join(__dirname, "..");
-const adminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
+const rawAdminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8");
+const adminHtml = rawAdminHtml.replace(/<script[^>]*><\/script>/g, "");
+assert.ok(rawAdminHtml.includes('admin.js?v=20261221-bilingual') && rawAdminHtml.includes('admin-i18n.js?v=20261221-bilingual'), "bilingual scripts bypass stale cache");
 const adminJs = fs.readFileSync(path.join(root, "admin.js"), "utf8");
 const adminI18nJs = fs.readFileSync(path.join(root, "admin-i18n.js"), "utf8");
 const stylesCss = fs.readFileSync(path.join(root, "styles.css"), "utf8");
@@ -67,7 +69,7 @@ window.supabase = { createClient() {
         return {data:{daily:[{day:today,registrations:1,logins:1,last_sign_in_users:1}],login_events_available:true,
           latest_users:[{email:"zeta@example.com",created_at:new Date().toISOString(),last_sign_in_at:new Date().toISOString(),email_confirmed:true}],
           errors:[{id:"e1",user_email:"zeta@example.com",message:"test error",source:"app",stack:"",page_path:"/",status:"open",created_at:new Date().toISOString()},{id:"e2",user_email:"zeta@example.com",message:"resolved error",source:"app",stack:"",page_path:"/",status:"resolved",created_at:new Date().toISOString()}],open_errors:1,
-          announcements:[{id:"a1",title:"تنبيه",body:"نص",is_active:true,starts_at:new Date().toISOString(),ends_at:null,created_at:new Date().toISOString()}],
+          announcements:[{id:"a1",title:"تنبيه",body:"نص",title_en:"Notice",body_en:"English body",is_active:true,starts_at:new Date().toISOString(),ends_at:null,created_at:new Date().toISOString()}],
           alerts:{unconfirmed:[{email:"alpha@example.com",created_at:"2026-12-19T00:00:00Z"}],inactive_30d:[]},
           health:{database_ok:true,checked_at:new Date().toISOString(),storage_bucket_ready:true,storage_files:1,storage_bytes:1024,last_error_at:new Date().toISOString()},
           audit_log:[{admin_email:"admin@example.com",action:"save_plan",target_email:null,details:{},created_at:new Date().toISOString()}],
@@ -79,10 +81,10 @@ window.supabase = { createClient() {
           feedback:[{id:"f1",user_email:"zeta@example.com",rating:5,category:"rating",body:"ممتاز",created_at:new Date().toISOString()}],
           feedback_summary:{count:1,average_rating:5},
           page_stats:[{page:"home",total:3,last_7d:3,users:1}],
-          settings:{maintenance_enabled:false,maintenance_message:"صيانة",subscriptions_enabled:false},
+          settings:{maintenance_enabled:false,maintenance_message:"صيانة",maintenance_message_en:"Maintenance",subscriptions_enabled:false},
           assistants:[{email:"admin@example.com",role:"owner"},{email:"helper@example.com",role:"viewer_stats"}],
           feature_flags:[{key:"beta_preview",name:"معاينة",is_enabled:true,beta_only:true,rollout_percent:0}],
-          beta_users:[{email:"zeta@example.com",created_at:new Date().toISOString()}],
+          beta_users:[{email:"zeta@example.com",created_at:new Date().toISOString()}],beta_join_code:"test-beta-code",beta_join_code_set:true,
           weekly_report:{from:new Date().toISOString(),to:new Date().toISOString(),new_users:1,active_users:1,support_open:1,errors_open:1,feedback_count:1,average_rating:5,tool_events:2,page_events:3}},error:null};
       }
       if (["band_admin_set_user_disabled","band_admin_delete_user","band_admin_save_announcement","band_admin_delete_announcement","band_admin_set_error_status","band_admin_delete_error","band_admin_save_plan","band_admin_set_user_limits","band_admin_save_signup_source","reply_band_support_ticket","set_band_support_status","band_admin_set_maintenance","band_admin_set_assistant","band_admin_save_feature_flag","band_admin_set_beta_user","band_admin_save_plan_pricing","band_admin_set_subscription","band_admin_set_beta_join_code","band_admin_set_subscriptions_enabled","band_admin_delete_feedback"].includes(name)) {
@@ -193,10 +195,20 @@ async function login(dom, email) {
   assert.ok(a.d.body.textContent.includes("التقييم والاقتراحات") && a.d.body.textContent.includes("ممتاز"), "feedback shown");
   assert.ok(a.d.body.textContent.includes("وضع الصيانة") && a.d.body.textContent.includes("مساعدو لوحة الإدارة"), "maintenance and assistants");
   assert.ok(a.d.body.textContent.includes("اختبار نسخة جديدة") && a.d.body.textContent.includes("التقرير الأسبوعي"), "beta and weekly report");
+  assert.ok(a.$("adminThemeBtn"), "admin theme button");
+  a.$("adminThemeBtn").click();
+  assert.strictEqual(a.d.documentElement.dataset.theme, "dark", "admin dark mode");
+  assert.strictEqual(a.w.localStorage.getItem("band-theme"), "dark", "admin theme choice saved");
+  assert.strictEqual(a.$("adminThemeBtn").textContent, "☀️", "admin light-mode icon in dark mode");
   a.$("adminLangBtn").click();
   await waitFor(() => a.d.documentElement.lang === "en" && a.d.documentElement.dir === "ltr" && a.d.body.textContent.includes("Registered users"), "admin English dashboard");
   assert.strictEqual(a.w.localStorage.getItem("band-lang"), "en", "admin language choice saved");
   assert.strictEqual(a.$("adminLangBtn").textContent, "عربي", "admin language toggle label");
+  assert.strictEqual(a.$("adminThemeBtn").title, "Light mode", "English theme button title");
+  a.$("adminThemeBtn").click();
+  assert.strictEqual(a.d.documentElement.dataset.theme, "light", "admin light mode");
+  assert.strictEqual(a.w.localStorage.getItem("band-theme"), "light", "admin light choice saved");
+  assert.strictEqual(a.$("adminThemeBtn").title, "Dark mode", "English dark-mode title");
   assert.ok(a.d.body.textContent.includes("Program admin dashboard"), "English dashboard title");
   assert.ok(a.d.body.textContent.includes("Registrations and sign-ins in the last 30 days"), "English chart heading");
   assert.ok(a.d.body.textContent.includes("Email") && a.d.body.textContent.includes("Governorate and device") && a.d.body.textContent.includes("Actions"), "English users table headings");
@@ -221,14 +233,24 @@ async function login(dom, email) {
   a.$("usersFilter").dispatchEvent(new a.w.Event("change",{bubbles:true}));
   await waitFor(() => a.w.__usersArgs && a.w.__usersArgs.p_filter==="active_today", "users filter");
   assert.ok(a.$("announcementsList").textContent.includes("ظاهر الآن"), "announcement visible-now state");
+  assert.strictEqual(a.$("maintenanceMessageEn").value,"Maintenance","English maintenance field loaded");
   a.$("announcementTitle").value="جديد";
+  a.$("announcementTitleEn").value="New notice";
   a.$("announcementBody").value="نص جديد";
+  a.$("announcementBodyEn").value="New English body";
   a.$("announcementForm").dispatchEvent(new a.w.Event("submit",{bubbles:true,cancelable:true}));
   await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_save_announcement", "announcement save");
+  assert.strictEqual(a.w.__adminAction.args.p_title_en,"New notice","English announcement title saved");
+  assert.strictEqual(a.w.__adminAction.args.p_body_en,"New English body","English announcement body saved");
   a.$("usersSearch").value="";
   a.$("usersSearch").dispatchEvent(new a.w.Event("input",{bubbles:true}));
   await waitFor(() => a.d.querySelector('[data-user-action="toggle"]'), "user actions after search reset");
+  assert.strictEqual(a.$("betaJoinCode").value, "test-beta-code", "beta code shown to owner");
+  assert.strictEqual(a.$("deleteBetaCodeBtn").disabled, false, "beta delete enabled for owner");
   a.w.confirm=()=>true;
+  a.$("deleteBetaCodeBtn").click();
+  await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_set_beta_join_code" && a.w.__adminAction.args.p_code==="", "beta code delete action");
+  await waitFor(() => a.$("betaMsg").textContent.includes("اتحذف كود رابط التجربة"), "beta code delete message");
   a.d.querySelector('[data-user-action="toggle"]').click();
   await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_set_user_disabled", "disable user action");
   await sleep(150);

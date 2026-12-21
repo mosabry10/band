@@ -15,6 +15,21 @@ let supportFilter = "all";
 let errorsFilter = "all";
 let betaLinkValue = "";
 let adminRole = "owner";
+function applyAdminTheme(theme) {
+  const next = theme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  const btn = el("adminThemeBtn");
+  if (btn) {
+    const en = window.BandAdminI18n && window.BandAdminI18n.lang === "en";
+    btn.textContent = next === "dark" ? "☀️" : "🌙";
+    btn.title = en ? (next === "dark" ? "Light mode" : "Dark mode") : (next === "dark" ? "الوضع النهاري" : "الوضع الليلي");
+    btn.setAttribute("aria-label", en ? "Toggle dark and light mode" : "تبديل الوضع الليلي والنهاري");
+    btn.setAttribute("aria-pressed", next === "dark" ? "true" : "false");
+  }
+  try { localStorage.setItem("band-theme", next); } catch (e) {}
+}
+applyAdminTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+if (el("adminThemeBtn")) el("adminThemeBtn").onclick = () => applyAdminTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 const adminLocale = () => window.BandAdminI18n ? window.BandAdminI18n.locale : "ar-EG";
 const tr = value => window.BandAdminI18n ? window.BandAdminI18n.translateString(value) : value;
 const roleRank = role => ({viewer_stats:1,user_manager:2,owner:3}[role] || 0);
@@ -22,7 +37,7 @@ const canAdmin = role => roleRank(adminRole) >= roleRank(role);
 function adminError(error, fallback) {
   const message = String(error && error.message || error || "");
   if (/BAND_ADMIN_ONLY|42501|permission denied/i.test(message)) return "صلاحيتك الحالية لا تسمح بتنفيذ الإجراء ده. اطلب من المالك يرفع صلاحيتك.";
-  if (/BAND_USER_NOT_FOUND/i.test(message)) return "المستخدم ده مش مسجل في بند أو بريده مكتوب غلط.";
+  if (/BAND_USER_HAS_STORAGE_FILES/i.test(message)) return "المستخدم ده عنده ملفات فواتير محفوظة؛ احذف ملفاته من التخزين الأول وبعدين احذف الحساب."; if (/BAND_USER_NOT_FOUND/i.test(message)) return "المستخدم ده مش موجود؛ حدّث القائمة وحاول تاني.";  if (/BAND_USER_NOT_FOUND/i.test(message)) return "المستخدم ده مش مسجل في بند أو بريده مكتوب غلط.";
   if (/BAND_PLAN_NOT_FOUND/i.test(message)) return "الباقة دي مش موجودة؛ اختر كود باقة موجودة في قسم الباقات.";
   if (/BAND_ADMIN_PROTECTED/i.test(message)) return "الحساب ده محمي ولا يمكن إيقافه أو حذفه أو إزالة صلاحيته هنا.";
   if (/INVALID|22023|check constraint/i.test(message)) return "في قيمة غير صحيحة؛ راجع الحقول وحاول مرة أخرى.";
@@ -250,6 +265,7 @@ function renderAnnouncements(items) {
     <div class="card" style="margin-top:10px">
       <div class="row spread"><strong data-no-translate>${esc(a.title)}</strong><span>${state[0]}</span></div>
       <p data-no-translate>${esc(a.body)}</p>
+      ${a.title_en ? `<p dir="ltr" data-no-translate><strong>${esc(a.title_en)}</strong><br>${esc(a.body_en || "")}</p>` : `<p class="muted">النص الإنجليزي غير مكتوب بعد؛ عدّل الإشعار واكتبه.</p>`}
       <p class="muted num">يبدأ ${statDate(a.starts_at)}${a.ends_at ? " — ينتهي " + statDate(a.ends_at) : " — بدون وقت انتهاء"}</p>
       ${cardHelp(state[1])}
       <div class="row">
@@ -346,6 +362,7 @@ function renderAdminExtras(suite) {
   const settings = suite.settings || {};
   el("maintenanceEnabled").checked = !!settings.maintenance_enabled;
   el("maintenanceMessage").value = settings.maintenance_message || "";
+  el("maintenanceMessageEn").value = settings.maintenance_message_en || "Band is temporarily under maintenance. Please try again shortly.";
   const localInput = value => { if(!value) return ""; const d=new Date(value); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); };
   el("maintenanceStarts").value = localInput(settings.maintenance_starts_at);
   el("maintenanceEnds").value = localInput(settings.maintenance_ends_at);
@@ -361,8 +378,22 @@ function renderAdminExtras(suite) {
     betaLinkValue = location.origin + location.pathname.replace(/admin\.html$/,"") + "?beta=" + encodeURIComponent(suite.beta_join_code);
     el("betaJoinCode").value = suite.beta_join_code;
     el("betaLink").textContent = betaLinkValue;
+    el("betaCodeStatus").textContent = "✅ كود رابط التجربة شغال الآن. اللي يفتح الرابط وهو مسجل يدخل مجموعة التجربة.";
+    el("copyBetaLinkBtn").disabled = false;
+    el("deleteBetaCodeBtn").disabled = false;
   } else if (suite.beta_join_code_set) {
+    betaLinkValue = "";
     el("betaLink").textContent = "في كود رابط تجريبي محفوظ، لكنه مخفي لحمايته. اكتب كودًا جديدًا واحفظه لو عاوز رابطًا جديدًا يلغي القديم.";
+    el("betaCodeStatus").textContent = "✅ كود رابط التجربة شغال الآن.";
+    el("copyBetaLinkBtn").disabled = true;
+    el("deleteBetaCodeBtn").disabled = false;
+  } else {
+    betaLinkValue = "";
+    el("betaJoinCode").value = "";
+    el("betaLink").textContent = "";
+    el("betaCodeStatus").textContent = "⏸ لا يوجد كود رابط تجربة الآن؛ الرابط القديم محذوف ومش شغال.";
+    el("copyBetaLinkBtn").disabled = true;
+    el("deleteBetaCodeBtn").disabled = true;
   }
   const auditNames={disable_user:"إيقاف مستخدم",enable_user:"تفعيل مستخدم",delete_user:"حذف مستخدم",save_announcement:"حفظ إشعار",delete_announcement:"حذف إشعار",set_error_status:"تغيير حالة خطأ",delete_error:"حذف خطأ",save_plan:"حفظ باقة",save_plan_pricing:"حفظ سعر باقة",set_user_limits:"تغيير حدود مستخدم",save_signup_source:"حفظ مصدر تسجيل",download_admin_backup:"تنزيل نسخة إدارية",reply_support:"رد على الدعم",set_support_status:"تغيير حالة الدعم",delete_feedback:"حذف تقييم",set_assistant_role:"تغيير صلاحية مساعد",set_maintenance:"تغيير الصيانة",set_subscriptions_enabled:"تغيير حدود الاشتراكات",set_subscription:"تغيير اشتراك مستخدم",save_feature_flag:"حفظ ميزة تجريبية",set_beta_user:"تغيير مستخدم تجريبي",set_beta_join_code:"تغيير كود رابط التجربة"};
   el("auditLog").innerHTML = (suite.audit_log||[]).length
@@ -576,10 +607,30 @@ el("usersRows").onclick = async event => {
   } finally { button.disabled = false; }
 };
 
+async function saveAnnouncementRpc(args) {
+  let result = await sb.rpc("band_admin_save_announcement", args);
+  if (result.error && isMissingAdminFunction(result.error)) {
+    const {p_title_en, p_body_en, ...oldArgs} = args;
+    result = await sb.rpc("band_admin_save_announcement", oldArgs);
+    if (!result.error) result = {...result, bilingualSqlMissing:true};
+  }
+  return result;
+}
+async function setMaintenanceRpc(args) {
+  let result = await sb.rpc("band_admin_set_maintenance", args);
+  if (result.error && isMissingAdminFunction(result.error)) {
+    const {p_message_en, ...oldArgs} = args;
+    result = await sb.rpc("band_admin_set_maintenance", oldArgs);
+    if (!result.error) result = {...result, bilingualSqlMissing:true};
+  }
+  return result;
+}
 function resetAnnouncementForm() {
   el("announcementId").value = "";
   el("announcementTitle").value = "";
+  el("announcementTitleEn").value = "";
   el("announcementBody").value = "";
+  el("announcementBodyEn").value = "";
   el("announcementStarts").value = "";
   el("announcementEnds").value = "";
   el("announcementActive").checked = true;
@@ -599,17 +650,19 @@ el("announcementForm").onsubmit = async event => {
   }
   const wasActive = el("announcementActive").checked;
   try {
-    const { error } = await sb.rpc("band_admin_save_announcement", {
+    const { error, bilingualSqlMissing } = await saveAnnouncementRpc({
       p_id: el("announcementId").value || null,
       p_title: el("announcementTitle").value.trim(),
       p_body: el("announcementBody").value.trim(),
+      p_title_en: el("announcementTitleEn").value.trim(),
+      p_body_en: el("announcementBodyEn").value.trim(),
       p_is_active: el("announcementActive").checked,
       p_ends_at: ends ? new Date(ends).toISOString() : null,
       p_starts_at: el("announcementStarts").value ? new Date(el("announcementStarts").value).toISOString() : null
     });
     if (error) throw error;
     resetAnnouncementForm();
-    el("announcementMsg").textContent = wasActive && (!starts || new Date(starts) <= new Date()) ? "حُفظ الإشعار، وهيظهر أعلى بند للمستخدمين خلال ثوانٍ." : "حُفظ الإشعار، لكنه مش ظاهر الآن؛ راجع حالته تحت: مجدول أو موقوف.";
+    el("announcementMsg").textContent = bilingualSqlMissing ? "حُفظ النص العربي، ويلزم تشغيل ملف sql/band-bilingual-maintenance-announcements.sql في Supabase لحفظ النص الإنجليزي." : wasActive && (!starts || new Date(starts) <= new Date()) ? "حُفظ الإشعار، وهيظهر أعلى بند للمستخدمين خلال ثوانٍ." : "حُفظ الإشعار، لكنه مش ظاهر الآن؛ راجع حالته تحت: مجدول أو موقوف.";
     await loadSuite();
   } catch (e) {
     el("announcementMsg").textContent = isMissingAdminFunction(e)
@@ -628,7 +681,9 @@ el("announcementsList").onclick = async event => {
       if (!a) return;
       el("announcementId").value = a.id;
       el("announcementTitle").value = a.title;
+      el("announcementTitleEn").value = a.title_en || "";
       el("announcementBody").value = a.body;
+      el("announcementBodyEn").value = a.body_en || "";
       el("announcementActive").checked = !!a.is_active;
       el("announcementStarts").value = localDateTimeValue(a.starts_at);
       el("announcementEnds").value = localDateTimeValue(a.ends_at);
@@ -638,8 +693,8 @@ el("announcementsList").onclick = async event => {
     if (toggle) {
       const a = items.find(x => x.id === toggle.dataset.announcementToggle);
       if (!a) return;
-      const { error } = await sb.rpc("band_admin_save_announcement", {
-        p_id:a.id, p_title:a.title, p_body:a.body, p_is_active:!a.is_active, p_ends_at:a.ends_at, p_starts_at:a.starts_at
+      const { error } = await saveAnnouncementRpc({
+        p_id:a.id, p_title:a.title, p_body:a.body, p_title_en:a.title_en || null, p_body_en:a.body_en || null, p_is_active:!a.is_active, p_ends_at:a.ends_at, p_starts_at:a.starts_at
       });
       if (error) throw error;
     }
@@ -772,10 +827,10 @@ el("maintenanceForm").onsubmit = async event => {
   if (starts && ends && new Date(ends) <= new Date(starts)) { el("maintenanceMsg").textContent = "وقت انتهاء الصيانة لازم يكون بعد وقت البدء."; return; }
   if (el("maintenanceEnabled").checked && !starts && ends && new Date(ends) <= new Date()) { el("maintenanceMsg").textContent = "وقت انتهاء الصيانة عدى خلاص؛ اختر وقتًا لاحقًا أو سيبه فاضي."; return; }
   const dt = id => el(id).value ? new Date(el(id).value).toISOString() : null;
-  const { error } = await sb.rpc("band_admin_set_maintenance",{
-    p_enabled:el("maintenanceEnabled").checked,p_message:el("maintenanceMessage").value.trim(),
+  const { error, bilingualSqlMissing } = await setMaintenanceRpc({
+    p_enabled:el("maintenanceEnabled").checked,p_message:el("maintenanceMessage").value.trim(),p_message_en:el("maintenanceMessageEn").value.trim(),
     p_starts_at:dt("maintenanceStarts"),p_ends_at:dt("maintenanceEnds")});
-  el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ الصيانة.") : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، هتظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يقدروا يدخلوا عادي.";
+  el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ الصيانة.") : bilingualSqlMissing ? "حُفظت الرسالة العربية، ويلزم تشغيل ملف sql/band-bilingual-maintenance-announcements.sql في Supabase لحفظ الرسالة الإنجليزية." : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، هتظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يقدروا يدخلوا عادي.";
   if (!error) await loadSuite();
 };
 el("saveSubscriptionsBtn").onclick = async () => {
@@ -1120,6 +1175,23 @@ el("stopMaintenanceBtn").onclick = () => {
   el("maintenanceEnds").value = "";
   el("maintenanceForm").dispatchEvent(new Event("submit", {bubbles:true, cancelable:true}));
 };
+el("deleteBetaCodeBtn").onclick = async event => {
+  if (!confirm(tr("حذف كود رابط التجربة وإيقاف الرابط فورًا؟ اللي دخلوا المجموعة قبل كده هيفضلوا فيها."))) return;
+  event.currentTarget.disabled = true;
+  const { error } = await sb.rpc("band_admin_set_beta_join_code",{p_code:""});
+  if (error) {
+    el("betaMsg").textContent = adminError(error,"تعذر حذف كود رابط التجربة.");
+    event.currentTarget.disabled = false;
+    return;
+  }
+  betaLinkValue = "";
+  el("betaJoinCode").value = "";
+  el("betaLink").textContent = "";
+  el("betaCodeStatus").textContent = "⏸ لا يوجد كود رابط تجربة الآن؛ الرابط القديم محذوف ومش شغال.";
+  el("copyBetaLinkBtn").disabled = true;
+  el("betaMsg").textContent = "اتحذف كود رابط التجربة، والرابط القديم وقف فورًا.";
+  await loadSuite();
+};
 el("copyBetaLinkBtn").onclick = async () => {
   const link = betaLinkValue || el("betaLink").textContent.trim();
   if (!link) {
@@ -1149,6 +1221,7 @@ el("deleteResolvedErrorsBtn").onclick = async event => {
 };
 
 document.addEventListener("band-admin-langchange", () => {
+  applyAdminTheme(document.documentElement.dataset.theme);
   if (lastStats) renderStats(lastStats);
   if (adminUsers.length) renderUsers(adminUsers);
   if (adminSuite) {
