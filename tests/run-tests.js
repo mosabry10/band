@@ -463,3 +463,42 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(ignore.split(/\r?\n/).includes(".env")&&ignore.includes(".env.*"),".env gitignored");
   console.log("FIVE_VULNS_HARDENING_OK");
 }
+
+// OWASP Top 10 2025 (2026-12-22): admin login lock, admin CSV formula
+// guard, invite/beta secrets out of the URL, generic DB errors, and
+// server-side beta/invite rate limits. Report: docs/OWASP-TOP10-2025.md
+{
+  const fs=require("fs"),path=require("path");
+  const root=path.join(__dirname,"..");
+  const app=fs.readFileSync(path.join(root,"app.js"),"utf8");
+  const admin=fs.readFileSync(path.join(root,"admin.js"),"utf8");
+  const index=fs.readFileSync(path.join(root,"index.html"),"utf8");
+  const adminHtml=fs.readFileSync(path.join(root,"admin.html"),"utf8");
+  const sql=fs.readFileSync(path.join(root,"sql","band-owasp-top10-2025.sql"),"utf8");
+  const txt=fs.readFileSync(path.join(root,"sql","band-owasp-top10-2025.txt"),"utf8");
+  const m=require("../app.js");
+  // A07 admin login mirrors the main app lock.
+  assert.ok(admin.includes("ADMIN_AUTH_MAX_FAILURES = 5")&&admin.includes("ADMIN_AUTH_LOCK_MS = 15 * 60 * 1000"),"admin 5 failures / 15-minute lock");
+  assert.ok(admin.includes("band-admin-auth-guard-"),"admin guard stored per hashed email");
+  // A05 admin CSV exports neutralise spreadsheet formulas.
+  assert.ok(admin.includes("function adminCsvCell")&&admin.includes("/^\\s*[=+\\-@\\t\\r]/"),"admin CSV formula guard");
+  assert.ok((admin.match(/adminCsvCell/g)||[]).length>=3,"both admin CSV exports use the guard");
+  // A04 invite token / beta code leave the URL after capture.
+  assert.strictEqual(m.cleanSensitiveParams("?invite=link&token=abc&src=facebook"),"?src=facebook");
+  assert.strictEqual(m.cleanSensitiveParams("?beta=secret"),"");
+  assert.strictEqual(m.cleanSensitiveParams("?invite=1&email=a%40b.c&account=x&share=y"),"");
+  assert.ok(app.includes("stripSensitiveParamsFromUrl()"),"sensitive params stripped from address bar");
+  assert.ok(index.includes('name="referrer" content="no-referrer"')&&adminHtml.includes('name="referrer" content="no-referrer"'),"no Referer leak on either page");
+  // A10 raw database errors never reach the user.
+  assert.ok(!/toast\(error\.message\)|textContent=error\.message/.test(app),"no raw DB error display in app");
+  assert.ok(!m.safeDbErrorText({code:"42501",message:"permission denied for table persons"}).includes("persons"));
+  assert.ok(!m.safeDbErrorText({code:"23514",message:'new row violates check constraint "x"'}).includes("constraint"));
+  assert.ok(m.safeDbErrorText({message:"BAND_RATE_LIMITED"}).includes("محاولات كثيرة"));
+  // A06/A07/A09 server-side beta + invite limits, attempts logged.
+  assert.ok(sql.includes("band_beta_join_attempts")&&sql.includes(">=10"),"beta guessing capped and logged");
+  assert.ok(sql.includes("BAND_BETA_CODE_TOO_SHORT")&&sql.includes("char_length(v_code)<8"),"beta code minimum length");
+  assert.ok(sql.includes(">=30")&&sql.includes("BAND_RATE_LIMITED"),"invite-link creation capped");
+  assert.ok(sql.includes("revoke all on table public.band_beta_join_attempts from public, anon, authenticated"),"attempts table has no API access");
+  assert.strictEqual(sql,txt,"sql/txt copies match");
+  console.log("OWASP_TOP10_2025_OK");
+}

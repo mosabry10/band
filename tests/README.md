@@ -13,3 +13,4 @@ npm run test:dom
 - `band-invoices-tests.sql`: اختبار محلي بعد `sql/band-invoices.sql`؛ المالك يدير الفواتير والملفات الخاصة، والمتابع يقرأ المشترك فقط.
 - `band-admin-stats-tests.sql`: اختبار محلي بعد `sql/band-admin-stats.sql` و`sql/band-admin-users.sql`؛ المالك يقرأ الإحصاءات وقائمة البريد، والمستخدم العادي والمتابع وanon مرفوضون.
 - `band-admin-suite-tests.sql`: اختبار PostgreSQL محلي بعد `band-admin-stats.sql` و`band-admin-suite.sql`؛ أدوار المساعدين، الدعم، الاشتراك اليدوي، النسخ، المحذوفات، ورفض المستخدم العادي وanon.
+- `band-owasp-top10-2025-tests.sql`: اختبار PostgreSQL محلي بعد `sql/band-admin-suite.sql` و`sql/band-owasp-top10-2025.sql`؛ كود بيتا قصير مرفوض، ١٠ تخمينات فاشلة تقفل المحاولة وتُسجل، وإنشاء روابط الدعوة محدود والرابط لحساب غيرك مرفوض.
