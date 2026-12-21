@@ -227,7 +227,7 @@
         <label>رسالة الصيانة<textarea id="maintenanceMessage" rows="2" maxlength="500"></textarea></label>
         <label>تبدأ في<input id="maintenanceStarts" type="datetime-local"></label>
         <label>تنتهي في<input id="maintenanceEnds" type="datetime-local"></label>
-        <button class="primary" type="submit">حفظ الصيانة</button>
+        <button class="primary" id="startMaintenanceNowBtn" type="button">تفعيل الصيانة الآن</button><button type="submit">حفظ الصيانة المجدولة</button>
         <button id="stopMaintenanceBtn" type="button">إيقاف الصيانة الآن</button>
         <p id="maintenanceStatus" class="admin-help" role="status"></p><p id="maintenanceMsg" class="msg"></p>
       </form>
@@ -287,7 +287,7 @@
         <label>يبدأ في (اختياري)<input id="announcementStarts" type="datetime-local"></label>
         <label>ينتهي في (اختياري)<input id="announcementEnds" type="datetime-local"></label>
         <label class="row"><input id="announcementActive" type="checkbox" checked> مفعّل</label>
-        <div class="row"><button class="primary" type="submit">حفظ الإشعار</button><button id="announcementCancelBtn" type="button">إشعار جديد / مسح الحقول</button></div>
+        <div class="row"><button class="primary" id="sendAnnouncementNowBtn" type="button">إرسال الإشعار الآن</button><button type="submit">حفظ الإشعار المجدول</button><button id="announcementCancelBtn" type="button">إشعار جديد / مسح الحقول</button></div>
         <p class="admin-help">زر تعديل بجانب إشعار قديم يملأ الحقول دي، وزر إيقاف يخفيه من غير حذف، وحذف يمسحه نهائيًا.</p>
         <p id="announcementMsg" class="msg" role="status"></p>
       </form>
