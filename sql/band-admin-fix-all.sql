@@ -124,7 +124,7 @@ begin
   if lower(trim(coalesce(p_confirm_email,'')))<>v_email then
     raise exception 'BAND_DELETE_CONFIRMATION_MISMATCH' using errcode='22023'; end if;
   if to_regclass('storage.objects') is not null then
-    delete from storage.objects where bucket_id='band-invoices' and (storage.foldername(name))[1]=p_user_id::text;
+    if exists (select 1 from storage.objects where bucket_id='band-invoices' and (storage.foldername(name))[1]=p_user_id::text) then raise exception 'BAND_USER_HAS_STORAGE_FILES'; end if;
   end if;
   delete from public.band_trash where user_id=p_user_id;
   delete from public.band_user_backups where user_id=p_user_id;
