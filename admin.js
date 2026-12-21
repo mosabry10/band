@@ -376,8 +376,22 @@ function renderAdminExtras(suite) {
     betaLinkValue = location.origin + location.pathname.replace(/admin\.html$/,"") + "?beta=" + encodeURIComponent(suite.beta_join_code);
     el("betaJoinCode").value = suite.beta_join_code;
     el("betaLink").textContent = betaLinkValue;
+    el("betaCodeStatus").textContent = "✅ كود رابط التجربة شغال الآن. اللي يفتح الرابط وهو مسجل يدخل مجموعة التجربة.";
+    el("copyBetaLinkBtn").disabled = false;
+    el("deleteBetaCodeBtn").disabled = false;
   } else if (suite.beta_join_code_set) {
+    betaLinkValue = "";
     el("betaLink").textContent = "في كود رابط تجريبي محفوظ، لكنه مخفي لحمايته. اكتب كودًا جديدًا واحفظه لو عاوز رابطًا جديدًا يلغي القديم.";
+    el("betaCodeStatus").textContent = "✅ كود رابط التجربة شغال الآن.";
+    el("copyBetaLinkBtn").disabled = true;
+    el("deleteBetaCodeBtn").disabled = false;
+  } else {
+    betaLinkValue = "";
+    el("betaJoinCode").value = "";
+    el("betaLink").textContent = "";
+    el("betaCodeStatus").textContent = "⏸ لا يوجد كود رابط تجربة الآن؛ الرابط القديم محذوف ومش شغال.";
+    el("copyBetaLinkBtn").disabled = true;
+    el("deleteBetaCodeBtn").disabled = true;
   }
   const auditNames={disable_user:"إيقاف مستخدم",enable_user:"تفعيل مستخدم",delete_user:"حذف مستخدم",save_announcement:"حفظ إشعار",delete_announcement:"حذف إشعار",set_error_status:"تغيير حالة خطأ",delete_error:"حذف خطأ",save_plan:"حفظ باقة",save_plan_pricing:"حفظ سعر باقة",set_user_limits:"تغيير حدود مستخدم",save_signup_source:"حفظ مصدر تسجيل",download_admin_backup:"تنزيل نسخة إدارية",reply_support:"رد على الدعم",set_support_status:"تغيير حالة الدعم",delete_feedback:"حذف تقييم",set_assistant_role:"تغيير صلاحية مساعد",set_maintenance:"تغيير الصيانة",set_subscriptions_enabled:"تغيير حدود الاشتراكات",set_subscription:"تغيير اشتراك مستخدم",save_feature_flag:"حفظ ميزة تجريبية",set_beta_user:"تغيير مستخدم تجريبي",set_beta_join_code:"تغيير كود رابط التجربة"};
   el("auditLog").innerHTML = (suite.audit_log||[]).length
@@ -1134,6 +1148,23 @@ el("stopMaintenanceBtn").onclick = () => {
   el("maintenanceStarts").value = "";
   el("maintenanceEnds").value = "";
   el("maintenanceForm").dispatchEvent(new Event("submit", {bubbles:true, cancelable:true}));
+};
+el("deleteBetaCodeBtn").onclick = async event => {
+  if (!confirm(tr("حذف كود رابط التجربة وإيقاف الرابط فورًا؟ اللي دخلوا المجموعة قبل كده هيفضلوا فيها."))) return;
+  event.currentTarget.disabled = true;
+  const { error } = await sb.rpc("band_admin_set_beta_join_code",{p_code:""});
+  if (error) {
+    el("betaMsg").textContent = adminError(error,"تعذر حذف كود رابط التجربة.");
+    event.currentTarget.disabled = false;
+    return;
+  }
+  betaLinkValue = "";
+  el("betaJoinCode").value = "";
+  el("betaLink").textContent = "";
+  el("betaCodeStatus").textContent = "⏸ لا يوجد كود رابط تجربة الآن؛ الرابط القديم محذوف ومش شغال.";
+  el("copyBetaLinkBtn").disabled = true;
+  el("betaMsg").textContent = "اتحذف كود رابط التجربة، والرابط القديم وقف فورًا.";
+  await loadSuite();
 };
 el("copyBetaLinkBtn").onclick = async () => {
   const link = betaLinkValue || el("betaLink").textContent.trim();

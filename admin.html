@@ -274,8 +274,9 @@
         <input id="betaJoinCode" placeholder="كود رابط تجريبي جديد">
         <button type="submit">حفظ كود الرابط</button>
         <button id="copyBetaLinkBtn" type="button">نسخ رابط التجربة</button>
+        <button id="deleteBetaCodeBtn" type="button" class="danger">حذف كود الرابط</button>
         <span id="betaLink" class="muted"></span>
-      </div><p class="admin-help">كود الرابط يخلي اللي يفتح رابط التجربة يدخل المجموعة التجريبية. غيّر الكود لو عاوز توقف الرابط القديم.</p><p id="betaMsg" class="msg"></p></form>
+      </div><p id="betaCodeStatus" class="admin-help"></p><p class="admin-help">رابط التجربة ده لدعوة ناس قليلة لتجربة ميزة جديدة قبل الكل: اللي يفتح الرابط وهو مسجل في بند يدخل مجموعة التجربة ويشوف ميزة beta_preview لو مفعّلة للمجموعة. حذف الكود يوقف الرابط فورًا، لكنه ما يشيلش اللي دخلوا المجموعة قبل كده؛ شيلهم من قائمة المستخدمين التجريبيين تحت لو عاوز.</p><p id="betaMsg" class="msg"></p></form>
       <div id="betaUsersList"></div>
     </section>
     <section id="announcementsSection" class="card admin-section">
