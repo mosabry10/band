@@ -31,4 +31,7 @@ for(const token of ["ensure_my_workspace","band_post_journal_entry","band_revers
 const sql=fs.readFileSync(path.join(root,"sql/band-phases2-10.sql"),"utf8");
 for(const token of ["organizations","organization_members","chart_of_accounts","journal_entries","journal_lines","exchange_rates","financial_accounts","budgets","reconciliations","attachments","audit_logs","band_has_permission","organization_invites","permissions","roles"])
   assert.ok(sql.includes(token),"migration includes "+token);
+for(const token of ["cachedReference","invalidateReferenceCache","loadAllInFlight"])assert.ok(js.includes(token),"safe cache uses "+token);
+const designSql=fs.readFileSync(path.join(root,"sql/band-system-design-hardening.sql"),"utf8");
+for(const token of ["pg_advisory_xact_lock","band_subscription_one_pending_per_plan","transactions_owner_occurred_seq_idx","journal_lines_org_entry_line_idx"])assert.ok(designSql.includes(token),"system design migration includes "+token);
 console.log("DOM_ACCOUNTING_OK");

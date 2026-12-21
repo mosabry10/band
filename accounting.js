@@ -23,7 +23,13 @@ function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>$
 function downloadCsv(name,rows){const csv=rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 function printHtml(title,body){$("printArea").innerHTML=`<div class="print-brand"><img src="assets/logo.png" alt=""><div><div class="print-brand-name">بند <span>Band</span></div><h1>${esc(title)}</h1><p>نسخة تجربة وتعديلات — ${esc((state.orgs.find(o=>o.id===state.orgId)||{}).name||"")} — ${new Date().toLocaleString(state.lang==="en"?"en-GB":"ar-EG")}</p></div></div>${body}<div class="print-footer">بند Band</div>`;window.print();}
 async function must(promise){const{data,error}=await promise;if(error)throw error;return data;}
-async function loadAll(){
+const referenceCache=new Map();let loadAllInFlight=null,loadAllOrg="";
+function invalidateReferenceCache(){referenceCache.clear();}
+document.addEventListener("submit",invalidateReferenceCache,true);
+document.addEventListener("click",e=>{if(e.target.closest("button"))invalidateReferenceCache();},true);
+async function cachedReference(key,fn){const hit=referenceCache.get(key);if(hit&&Date.now()-hit.at<15000)return hit.value;const value=await must(fn());referenceCache.set(key,{at:Date.now(),value});return value;}
+async function loadAll(){if(loadAllInFlight&&loadAllOrg===state.orgId)return loadAllInFlight;loadAllOrg=state.orgId;loadAllInFlight=loadAllFresh().finally(()=>{loadAllInFlight=null;loadAllOrg="";});return loadAllInFlight;}
+async function loadAllFresh(){
   const org=state.orgId;
   const queries={
     members:()=>sb.from("organization_members").select("*").eq("organization_id",org).order("created_at"),
@@ -41,7 +47,7 @@ async function loadAll(){
     links:()=>sb.from("document_links").select("*").eq("organization_id",org).limit(1000),
     audit:()=>sb.from("audit_logs").select("*").eq("organization_id",org).order("created_at",{ascending:false}).limit(300)
   };
-  const entries=await Promise.all(Object.entries(queries).map(async([k,fn])=>{try{return[k,await must(fn())];}catch(e){return[k,k==="settings"?null:[]];}}));
+  const referenceKeys=new Set(["settings","currencies","chart","financial"]);const entries=await Promise.all(Object.entries(queries).map(async([k,fn])=>{try{return[k,referenceKeys.has(k)?await cachedReference(org+":"+k,fn):await must(fn())];}catch(e){return[k,k==="settings"?null:[]];}}));
   state.data=Object.fromEntries(entries);
   state.members=state.data.members||[];
   const mine=state.members.find(m=>m.user_id===state.user.id&&m.status==="active");
@@ -328,7 +334,7 @@ function renderAdvances(){
 }
 $("langBtn").onclick=()=>{state.lang=state.lang==="en"?"ar":"en";localStorage.setItem("band-lang",state.lang);boot();};
 $("themeBtn").onclick=()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=next;localStorage.setItem("band-theme",next);};
-$("workspaceSelect").onchange=async e=>{state.orgId=e.target.value;localStorage.setItem("band-accounting-org",state.orgId);await loadAll();renderShell();render();};
+$("workspaceSelect").onchange=async e=>{invalidateReferenceCache();state.orgId=e.target.value;localStorage.setItem("band-accounting-org",state.orgId);await loadAll();renderShell();render();};
 $("refreshBtn").onclick=async()=>{await loadAll();renderShell();render();toast("تم التحديث");};
 $("newWorkspaceBtn").onclick=async()=>{const name=prompt(state.lang==="en"?"Workspace name":"اسم مساحة العمل");if(!name)return;
   try{state.orgId=await must(sb.rpc("create_band_workspace",{p_name:name,p_base_currency:"EGP"}));await boot();}catch(err){toast(err.message);}};

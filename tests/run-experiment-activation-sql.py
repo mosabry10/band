@@ -48,6 +48,7 @@ ACTIVATION_ORDER = [
     "sql/band-phase1-workspace-foundation.sql",
     "sql/band-phases2-10.sql",
     "sql/band-self-service-subscriptions.sql",
+    "sql/band-system-design-hardening.sql",
 ]
 
 SUPABASE_SIM = """
@@ -161,6 +162,14 @@ def main():
             )
             checks = cur.fetchone()
         assert all(checks), f"activation checks failed: {checks}"
+        with conn.cursor() as cur:
+            cur.execute("select to_regclass('public.persons_owner_created_idx') is not null,to_regclass('public.transactions_owner_occurred_seq_idx') is not null,to_regclass('public.journal_lines_org_entry_line_idx') is not null,to_regclass('public.band_subscription_one_pending_per_plan') is not null,to_regclass('public.band_subscription_one_pending_reference') is not null,pg_get_functiondef('public.request_my_band_subscription(text,text,text,text)'::regprocedure) like '%pg_advisory_xact_lock%'")
+            design_checks=cur.fetchone()
+        assert all(design_checks), f"system design checks failed: {design_checks}"
+        with conn.cursor() as cur:
+            cur.execute((ROOT / "sql/band-system-design-hardening.sql").read_text())
+        print("BAND_SYSTEM_DESIGN_RERUN_OK")
+        print("BAND_SYSTEM_DESIGN_OK", design_checks)
         print("BAND_EXPERIMENT_ACTIVATION_OK", checks)
         conn.close()
     finally:
