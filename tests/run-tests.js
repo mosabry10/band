@@ -500,5 +500,14 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(sql.includes(">=30")&&sql.includes("BAND_RATE_LIMITED"),"invite-link creation capped");
   assert.ok(sql.includes("revoke all on table public.band_beta_join_attempts from public, anon, authenticated"),"attempts table has no API access");
   assert.strictEqual(sql,txt,"sql/txt copies match");
+  // A03/A08: vendored libraries pinned by hash, no CDN script in pages.
+  const crypto=require("crypto");
+  const sha256=f=>crypto.createHash("sha256").update(fs.readFileSync(path.join(root,f))).digest("hex");
+  assert.strictEqual(sha256("vendor/supabase.min.js"),"d009205e0636290a7e9a40f40b9f68f915a445da46c51e58ea3fce6cd5527c7c");
+  assert.strictEqual(sha256("vendor/tesseract.min.js"),"a8e29918d098b2b06e1012bdaeffb4aec0445c5d5654709023e0bd1f442a80e8");
+  assert.strictEqual(sha256("vendor/worker.min.js"),"aca1229639fc9907d86f96e825955a2b7c5716d17f3bc3acd71f9c7ab66181fc");
+  assert.ok(app.includes('s.src="vendor/tesseract.min.js"'),"tesseract must load locally");
+  assert.ok(app.includes('workerPath:"vendor/worker.min.js"'),"tesseract worker must load locally");
+  assert.ok(!app.includes("cdn.jsdelivr.net/npm/tesseract.js@"),"no CDN tesseract script");
   console.log("OWASP_TOP10_2025_OK");
 }

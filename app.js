@@ -2591,7 +2591,8 @@ function loadTesseract(){
   if(window.Tesseract)return Promise.resolve(window.Tesseract);
   if(!tesseractLoading)tesseractLoading=new Promise((resolve,reject)=>{
     const s=document.createElement("script");
-    s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";s.crossOrigin="anonymous";
+    // Vendored locally (vendor/README.md): no CDN script in the page.
+    s.src="vendor/tesseract.min.js";
     s.onload=()=>resolve(window.Tesseract);s.onerror=()=>reject(new Error("تعذر تحميل محرك القراءة"));
     document.head.appendChild(s);});
   return tesseractLoading;
@@ -2601,6 +2602,7 @@ async function getOcrWorker(){
   if(!T.createWorker)return null;
   if(!tesseractWorkerPromise)tesseractWorkerPromise=(async()=>{
     const worker=await T.createWorker("ara+eng",1,{
+      workerPath:"vendor/worker.min.js",
       logger:m=>{if(ocrProgressHandler)ocrProgressHandler(m);}
     });
     await worker.setParameters({
