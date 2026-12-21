@@ -1,0 +1,60 @@
+    updated_at = now();
+  update auth.users
+  set banned_until = case when p_disabled then 'infinity'::timestamptz else null end
+  where id = p_user_id;
+  if p_disabled then
+    delete from auth.sessions where user_id = p_user_id;
+  end if;
+  perform public.band_admin_log(v_admin, case when p_disabled then 'disable_user' else 'enable_user' end, p_user_id, (select email from auth.users where id=p_user_id), jsonb_build_object('disabled',p_disabled));
+  return p_disabled;
+end;
+$$;
+revoke all on function public.band_admin_set_user_disabled(uuid, boolean) from public, anon, authenticated;
+grant execute on function public.band_admin_set_user_disabled(uuid, boolean) to authenticated;
+
+create or replace function public.band_admin_delete_user(
+  p_user_id uuid,
+  p_confirm_email text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, auth, storage
+as $$
+declare
+  v_admin uuid := public.band_assert_admin('user_manager');
+  v_email text;
+begin
+  select lower(trim(u.email)) into v_email
+  from auth.users u
+  where u.id = p_user_id and u.deleted_at is null;
+  if v_email is null then
+    raise exception 'BAND_USER_NOT_FOUND' using errcode = 'P0002';
+  end if;
+  if p_user_id = v_admin or exists (
+    select 1 from public.band_admins a where a.user_id = p_user_id
+  ) then
+    raise exception 'BAND_ADMIN_PROTECTED' using errcode = '42501';
+  end if;
+  if lower(trim(coalesce(p_confirm_email, ''))) <> v_email then
+    raise exception 'BAND_DELETE_CONFIRMATION_MISMATCH' using errcode = '22023';
+  end if;
+
+  -- Remove private invoice file metadata first. Physical storage objects
+  -- become inaccessible orphans; Supabase Storage API cleanup is separate.
+  if to_regclass('storage.objects') is not null then
+    delete from storage.objects
+    where bucket_id = 'band-invoices'
+      and (storage.foldername(name))[1] = p_user_id::text;
+  end if;
+
+  delete from public.invoices where owner_user_id = p_user_id;
+  delete from public.person_invite_links where owner_user_id = p_user_id;
+  delete from public.person_shares
+   where owner_user_id = p_user_id or viewer_user_id = p_user_id;
+  delete from public.transactions where owner_user_id = p_user_id;
+  delete from public.scan_drafts where owner_user_id = p_user_id;
+  delete from public.categories where owner_user_id = p_user_id;
+  delete from public.persons where owner_user_id = p_user_id;
+  delete from public.user_settings where owner_user_id = p_user_id;
+  delete from public.band_login_events where user_id = p_user_id;

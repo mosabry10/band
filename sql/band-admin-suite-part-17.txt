@@ -1,0 +1,60 @@
+create table if not exists public.band_beta_users (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  added_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+insert into public.band_feature_flags(key,name,is_enabled,beta_only,rollout_percent)
+values('beta_preview','معاينة النسخة الجديدة',true,true,0)
+on conflict(key) do nothing;
+
+alter table public.band_plans add column if not exists price_minor integer not null default 0 check(price_minor>=0);
+alter table public.band_plans add column if not exists currency text not null default 'EGP';
+alter table public.band_plans add column if not exists billing_period_days integer check(billing_period_days is null or billing_period_days>0);
+alter table public.band_plans add column if not exists storage_mb_limit integer check(storage_mb_limit is null or storage_mb_limit>=0);
+alter table public.band_plans add column if not exists is_paid boolean not null default false;
+update public.band_plans set is_paid=true,billing_period_days=30,storage_mb_limit=500 where code='pro';
+alter table public.band_user_limits add column if not exists subscription_status text not null default 'free'
+  check(subscription_status in ('free','trial','active','past_due','cancelled','expired'));
+alter table public.band_user_limits add column if not exists subscription_starts_at timestamptz;
+alter table public.band_user_limits add column if not exists subscription_ends_at timestamptz;
+alter table public.band_user_limits add column if not exists last_payment_at timestamptz;
+alter table public.band_user_limits add column if not exists payment_note text;
+alter table public.band_user_limits add column if not exists auto_renew boolean not null default false;
+alter table public.band_user_limits add column if not exists storage_mb_override integer check(storage_mb_override is null or storage_mb_override>=0);
+
+create index if not exists band_support_status_idx on public.band_support_tickets(status,updated_at desc);
+create index if not exists band_page_events_page_idx on public.band_page_events(page,created_at desc);
+create index if not exists band_trash_user_idx on public.band_trash(user_id,expires_at);
+create index if not exists band_user_backups_user_idx on public.band_user_backups(user_id,created_at desc);
+
+do $$ declare t text; begin
+  foreach t in array array['band_settings','band_support_tickets','band_support_messages','band_feedback','band_page_events','band_user_backups','band_trash','band_feature_flags','band_beta_users'] loop
+    execute format('alter table public.%I enable row level security',t);
+    execute format('revoke all on table public.%I from public, anon, authenticated',t);
+  end loop;
+end $$;
+
+create or replace function public.band_is_admin(p_user uuid)
+returns boolean language sql stable security definer set search_path=public,auth as $$
+  select exists(select 1 from public.band_admins where user_id=p_user);
+$$;
+revoke all on function public.band_is_admin(uuid) from public, anon, authenticated;
+
+create or replace function public.band_maintenance_active()
+returns boolean language sql stable security definer set search_path=public,auth as $$
+  select coalesce((select maintenance_enabled
+    and (maintenance_starts_at is null or maintenance_starts_at<=now())
+    and (maintenance_ends_at is null or maintenance_ends_at>now())
+    from public.band_settings where id=true),false);
+$$;
+revoke all on function public.band_maintenance_active() from public, anon, authenticated;
+
+-- Replace the disabled-only restrictive policies with disabled + maintenance.
+-- Admins bypass maintenance; support RPCs are security-definer and stay open.
+do $$ declare t text; begin
+  foreach t in array array['user_settings','persons','categories','scan_drafts','transactions','person_shares','person_invite_links','invoices'] loop
+    if to_regclass('public.'||t) is not null then
+      execute format('drop policy if exists band_not_disabled on public.%I',t);
+      execute format('create policy band_not_disabled on public.%I as restrictive for all to authenticated using (not public.band_user_is_disabled(auth.uid()) and (not public.band_maintenance_active() or public.band_is_admin(auth.uid()))) with check (not public.band_user_is_disabled(auth.uid()) and (not public.band_maintenance_active() or public.band_is_admin(auth.uid())))',t);
+    end if;
+  end loop;

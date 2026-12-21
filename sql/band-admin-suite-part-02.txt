@@ -1,0 +1,60 @@
+-- Restrictive policies are added beside the existing permissive RLS policies.
+do $$
+declare
+  t text;
+begin
+  foreach t in array array[
+    'user_settings','persons','categories','scan_drafts','transactions',
+    'person_shares','person_invite_links','invoices'
+  ] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('drop policy if exists band_not_disabled on public.%I', t);
+      execute format(
+        'create policy band_not_disabled on public.%I as restrictive for all to authenticated using (not public.band_user_is_disabled(auth.uid())) with check (not public.band_user_is_disabled(auth.uid()))',
+        t
+      );
+    end if;
+  end loop;
+end;
+$$;
+
+drop function if exists public.get_band_admin_users(text, text, integer, integer);
+create or replace function public.get_band_admin_users(
+  p_search text default '',
+  p_sort text default 'created_desc',
+  p_limit integer default 500,
+  p_offset integer default 0,
+  p_filter text default 'all'
+)
+returns table (
+  user_id uuid,
+  email text,
+  created_at timestamptz,
+  last_sign_in_at timestamptz,
+  email_confirmed_at timestamptz,
+  email_confirmed boolean,
+  is_admin boolean,
+  is_disabled boolean,
+  activity_status text,
+  accounts_count bigint,
+  categories_count bigint,
+  transactions_count bigint,
+  invoices_count bigint,
+  followers_count bigint,
+  governorate text,
+  device_label text,
+  browser_name text,
+  os_name text,
+  last_device_at timestamptz,
+  plan_code text,
+  accounts_limit integer,
+  invoices_limit integer,
+  signup_source_code text,
+  subscription_status text,
+  subscription_ends_at timestamptz,
+  storage_mb_limit integer,
+  storage_used_bytes bigint
+)
+language plpgsql
+stable
+security definer

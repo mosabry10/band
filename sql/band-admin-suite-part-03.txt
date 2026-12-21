@@ -1,0 +1,60 @@
+set search_path = public, auth
+as $$
+declare
+  v_search text := lower(trim(coalesce(p_search, '')));
+  v_limit integer := least(greatest(coalesce(p_limit, 500), 1), 1000);
+  v_offset integer := greatest(coalesce(p_offset, 0), 0);
+  v_filter text := coalesce(nullif(trim(p_filter), ''), 'all');
+begin
+  perform public.band_assert_admin('viewer_stats');
+  return query
+  select
+    u.id,
+    u.email::text,
+    u.created_at,
+    u.last_sign_in_at,
+    u.email_confirmed_at,
+    u.email_confirmed_at is not null,
+    exists (select 1 from public.band_admins a where a.user_id = u.id),
+    public.band_user_is_disabled(u.id),
+    case
+      when public.band_user_is_disabled(u.id) then 'disabled'
+      when u.last_sign_in_at >= date_trunc('day', now() at time zone 'Africa/Cairo') at time zone 'Africa/Cairo' then 'active_today'
+      when u.last_sign_in_at >= now() - interval '7 days' then 'active_7d'
+      when u.last_sign_in_at >= now() - interval '30 days' then 'active_30d'
+      else 'inactive'
+    end,
+    (select count(*) from public.persons p where p.owner_user_id = u.id),
+    (select count(*) from public.categories c where c.owner_user_id = u.id),
+    (select count(*) from public.transactions t where t.owner_user_id = u.id),
+    (select count(*) from public.invoices i where i.owner_user_id = u.id),
+    (select count(distinct s.viewer_user_id) from public.person_shares s
+      where s.owner_user_id = u.id and s.status = 'active' and s.viewer_user_id is not null),
+    pr.governorate, pr.device_label, pr.browser_name, pr.os_name, pr.last_device_at,
+    coalesce(l.plan_code,'free'),
+    public.band_effective_limit(u.id,'accounts'),
+    public.band_effective_limit(u.id,'invoices'),
+    pr.signup_source_code,
+    coalesce(l.subscription_status,'free'),l.subscription_ends_at,
+    coalesce(l.storage_mb_override,(select bp.storage_mb_limit from public.band_plans bp where bp.code=coalesce(l.plan_code,'free'))),
+    coalesce((select sum(file_size) from public.invoices i where i.owner_user_id=u.id),0)::bigint
+  from auth.users u
+  left join public.band_user_profiles pr on pr.user_id=u.id
+  left join public.band_user_limits l on l.user_id=u.id
+  where u.deleted_at is null
+    and coalesce(u.is_anonymous, false) = false
+    and u.email is not null
+    and (v_search = '' or position(v_search in lower(u.email)) > 0)
+    and case v_filter
+      when 'active_today' then u.last_sign_in_at >= date_trunc('day', now() at time zone 'Africa/Cairo') at time zone 'Africa/Cairo'
+      when 'active_7d' then u.last_sign_in_at >= now() - interval '7 days'
+      when 'active_30d' then u.last_sign_in_at >= now() - interval '30 days'
+      when 'inactive' then u.last_sign_in_at is null or u.last_sign_in_at < now() - interval '30 days'
+      when 'confirmed' then u.email_confirmed_at is not null
+      when 'unconfirmed' then u.email_confirmed_at is null
+      when 'disabled' then public.band_user_is_disabled(u.id)
+      else true
+    end
+  order by
+    case when p_sort = 'created_asc' then u.created_at end asc nulls last,
+    case when p_sort = 'last_sign_in_desc' then u.last_sign_in_at end desc nulls last,

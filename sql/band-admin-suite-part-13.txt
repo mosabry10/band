@@ -1,0 +1,60 @@
+alter table public.band_user_limits enable row level security;
+alter table public.band_signup_sources enable row level security;
+alter table public.band_tool_events enable row level security;
+revoke all on table public.band_user_profiles from public, anon, authenticated;
+revoke all on table public.band_admin_audit_log from public, anon, authenticated;
+revoke all on table public.band_plans from public, anon, authenticated;
+revoke all on table public.band_user_limits from public, anon, authenticated;
+revoke all on table public.band_signup_sources from public, anon, authenticated;
+revoke all on table public.band_tool_events from public, anon, authenticated;
+
+create or replace function public.band_admin_log(
+  p_admin uuid, p_action text, p_target uuid default null,
+  p_target_email text default null, p_details jsonb default '{}'::jsonb
+) returns void language plpgsql security definer set search_path=public,auth as $$
+begin
+  insert into public.band_admin_audit_log(admin_id,admin_email,action,target_user_id,target_email,details)
+  select p_admin, u.email, p_action, p_target, p_target_email, coalesce(p_details,'{}'::jsonb)
+  from auth.users u where u.id=p_admin;
+end; $$;
+revoke all on function public.band_admin_log(uuid,text,uuid,text,jsonb) from public, anon, authenticated;
+
+create or replace function public.band_effective_limit(p_user uuid,p_kind text)
+returns integer language sql stable security definer set search_path=public,auth as $$
+  select case when not coalesce((select subscriptions_enabled from public.band_settings where id=true),false)
+      and l.accounts_limit_override is null and l.invoices_limit_override is null then null
+    when p_kind='accounts'
+    then coalesce(l.accounts_limit_override,pl.accounts_limit)
+    else coalesce(l.invoices_limit_override,pl.invoices_limit) end
+  from (select 1) x
+  left join public.band_user_limits l on l.user_id=p_user
+  left join public.band_plans pl on pl.code=coalesce(l.plan_code,'free');
+$$;
+revoke all on function public.band_effective_limit(uuid,text) from public, anon, authenticated;
+
+create or replace function public.band_enforce_person_limit()
+returns trigger language plpgsql security definer set search_path=public,auth as $$
+declare v_limit integer := public.band_effective_limit(new.owner_user_id,'accounts');
+begin
+  if v_limit is not null and (select count(*) from public.persons where owner_user_id=new.owner_user_id) >= v_limit then
+    raise exception 'BAND_ACCOUNT_LIMIT_REACHED' using errcode='23514';
+  end if;
+  return new;
+end; $$;
+drop trigger if exists band_person_limit on public.persons;
+create trigger band_person_limit before insert on public.persons
+for each row execute function public.band_enforce_person_limit();
+
+create or replace function public.band_enforce_invoice_limit()
+returns trigger language plpgsql security definer set search_path=public,auth as $$
+declare v_limit integer := public.band_effective_limit(new.owner_user_id,'invoices');
+begin
+  if v_limit is not null and (select count(*) from public.invoices where owner_user_id=new.owner_user_id) >= v_limit then
+    raise exception 'BAND_INVOICE_LIMIT_REACHED' using errcode='23514';
+  end if;
+  return new;
+end; $$;
+drop trigger if exists band_invoice_limit on public.invoices;
+create trigger band_invoice_limit before insert on public.invoices
+for each row execute function public.band_enforce_invoice_limit();
+

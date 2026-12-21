@@ -1,0 +1,48 @@
+revoke all on function public.band_admin_set_beta_user(text,boolean) from public, anon, authenticated;
+grant execute on function public.band_admin_set_beta_user(text,boolean) to authenticated;
+
+create or replace function public.band_admin_set_beta_join_code(p_code text)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_admin uuid:=public.band_assert_admin('owner');
+begin
+  update public.band_settings set beta_join_code=nullif(trim(coalesce(p_code,'')),''),updated_by=v_admin,updated_at=now() where id=true;
+  perform public.band_admin_log(v_admin,'set_beta_join_code',null,null,'{}'::jsonb);
+  return true;
+end; $$;
+revoke all on function public.band_admin_set_beta_join_code(text) from public, anon, authenticated;
+grant execute on function public.band_admin_set_beta_join_code(text) to authenticated;
+
+create or replace function public.join_band_beta(p_code text)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_uid uuid:=auth.uid();
+begin
+  if v_uid is null or not exists(select 1 from public.band_settings where id=true and beta_join_code is not null and beta_join_code=trim(p_code)) then
+    return false; end if;
+  insert into public.band_beta_users(user_id) values(v_uid) on conflict(user_id) do nothing;
+  return true;
+end; $$;
+revoke all on function public.join_band_beta(text) from public, anon, authenticated;
+grant execute on function public.join_band_beta(text) to authenticated;
+
+create or replace function public.band_admin_save_plan_pricing(
+  p_code text,p_price_minor integer,p_currency text,p_billing_period_days integer,
+  p_storage_mb_limit integer,p_is_paid boolean)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_admin uuid:=public.band_assert_admin('owner');
+begin
+  update public.band_plans set price_minor=greatest(coalesce(p_price_minor,0),0),
+    currency=left(coalesce(nullif(trim(p_currency),''),'EGP'),10),
+    billing_period_days=p_billing_period_days,storage_mb_limit=p_storage_mb_limit,
+    is_paid=coalesce(p_is_paid,false),updated_at=now() where code=p_code;
+  if not found then return false; end if;
+  perform public.band_admin_log(v_admin,'save_plan_pricing',null,null,jsonb_build_object('code',p_code));
+  return true;
+end; $$;
+revoke all on function public.band_admin_save_plan_pricing(text,integer,text,integer,integer,boolean) from public, anon, authenticated;
+grant execute on function public.band_admin_save_plan_pricing(text,integer,text,integer,integer,boolean) to authenticated;
+
+commit;
+
+notify pgrst, 'reload schema';
+
+select true as band_admin_suite_ready;

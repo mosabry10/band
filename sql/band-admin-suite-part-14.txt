@@ -1,0 +1,60 @@
+create or replace function public.set_my_governorate(p_governorate text)
+returns text language plpgsql security definer set search_path=public,auth as $$
+declare v_uid uuid:=auth.uid(); v_value text:=left(nullif(trim(coalesce(p_governorate,'')),''),80);
+begin
+  if v_uid is null or public.band_user_is_disabled(v_uid) then raise exception 'BAND_LOGIN_REQUIRED' using errcode='42501'; end if;
+  insert into public.band_user_profiles(user_id,governorate,updated_at) values(v_uid,v_value,now())
+  on conflict(user_id) do update set governorate=excluded.governorate,updated_at=now();
+  return v_value;
+end; $$;
+revoke all on function public.set_my_governorate(text) from public, anon, authenticated;
+grant execute on function public.set_my_governorate(text) to authenticated;
+
+create or replace function public.record_band_tool_use(p_tool text)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_uid uuid:=auth.uid();
+begin
+  if v_uid is null or public.band_user_is_disabled(v_uid) or p_tool not in ('invoices','scan','excel','print','search') then return false; end if;
+  if (select count(*) from public.band_tool_events where user_id=v_uid and tool=p_tool and created_at>=now()-interval '1 minute')>=10 then return false; end if;
+  insert into public.band_tool_events(user_id,tool) values(v_uid,p_tool);
+  return true;
+end; $$;
+revoke all on function public.record_band_tool_use(text) from public, anon, authenticated;
+grant execute on function public.record_band_tool_use(text) to authenticated;
+
+create or replace function public.band_admin_save_plan(
+  p_code text,p_name text,p_accounts_limit integer,p_invoices_limit integer,p_is_active boolean default true
+) returns text language plpgsql security definer set search_path=public,auth as $$
+declare v_admin uuid:=public.band_assert_admin();
+begin
+  if lower(trim(coalesce(p_code,''))) !~ '^[a-z0-9_-]{2,40}$' or trim(coalesce(p_name,''))='' then
+    raise exception 'BAND_PLAN_INVALID' using errcode='22023'; end if;
+  insert into public.band_plans(code,name,accounts_limit,invoices_limit,is_active,updated_at)
+  values(lower(trim(p_code)),trim(p_name),p_accounts_limit,p_invoices_limit,coalesce(p_is_active,true),now())
+  on conflict(code) do update set name=excluded.name,accounts_limit=excluded.accounts_limit,
+    invoices_limit=excluded.invoices_limit,is_active=excluded.is_active,updated_at=now();
+  perform public.band_admin_log(v_admin,'save_plan',null,null,jsonb_build_object('code',lower(trim(p_code))));
+  return lower(trim(p_code));
+end; $$;
+revoke all on function public.band_admin_save_plan(text,text,integer,integer,boolean) from public, anon, authenticated;
+grant execute on function public.band_admin_save_plan(text,text,integer,integer,boolean) to authenticated;
+
+create or replace function public.band_admin_set_user_limits(
+  p_user_id uuid,p_plan_code text,p_accounts_limit integer,p_invoices_limit integer
+) returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_admin uuid:=public.band_assert_admin('user_manager');
+begin
+  if not exists(select 1 from auth.users where id=p_user_id and deleted_at is null) then
+    raise exception 'BAND_USER_NOT_FOUND' using errcode='P0002'; end if;
+  if p_plan_code is not null and not exists(select 1 from public.band_plans where code=p_plan_code) then
+    raise exception 'BAND_PLAN_NOT_FOUND' using errcode='P0002'; end if;
+  insert into public.band_user_limits(user_id,plan_code,accounts_limit_override,invoices_limit_override,updated_by,updated_at)
+  values(p_user_id,p_plan_code,p_accounts_limit,p_invoices_limit,v_admin,now())
+  on conflict(user_id) do update set plan_code=excluded.plan_code,
+    accounts_limit_override=excluded.accounts_limit_override,
+    invoices_limit_override=excluded.invoices_limit_override,updated_by=v_admin,updated_at=now();
+  perform public.band_admin_log(v_admin,'set_user_limits',p_user_id,
+    (select email from auth.users where id=p_user_id),
+    jsonb_build_object('plan',p_plan_code,'accounts_limit',p_accounts_limit,'invoices_limit',p_invoices_limit));
+  return true;
+end; $$;

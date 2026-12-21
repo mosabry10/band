@@ -1,0 +1,60 @@
+revoke all on function public.band_admin_set_user_limits(uuid,text,integer,integer) from public, anon, authenticated;
+grant execute on function public.band_admin_set_user_limits(uuid,text,integer,integer) to authenticated;
+
+create or replace function public.band_admin_save_signup_source(
+  p_code text,p_label text,p_is_active boolean default true
+) returns text language plpgsql security definer set search_path=public,auth as $$
+declare v_admin uuid:=public.band_assert_admin();
+begin
+  if trim(coalesce(p_code,'')) !~ '^[A-Za-z0-9_-]{2,40}$' or trim(coalesce(p_label,''))='' then
+    raise exception 'BAND_SOURCE_INVALID' using errcode='22023'; end if;
+  insert into public.band_signup_sources(code,label,is_active,created_by)
+  values(trim(p_code),trim(p_label),coalesce(p_is_active,true),v_admin)
+  on conflict(code) do update set label=excluded.label,is_active=excluded.is_active;
+  perform public.band_admin_log(v_admin,'save_signup_source',null,null,jsonb_build_object('code',trim(p_code)));
+  return trim(p_code);
+end; $$;
+revoke all on function public.band_admin_save_signup_source(text,text,boolean) from public, anon, authenticated;
+grant execute on function public.band_admin_save_signup_source(text,text,boolean) to authenticated;
+
+create or replace function public.get_band_admin_backup()
+returns jsonb language plpgsql stable security definer set search_path=public,auth,storage as $$
+declare v_admin uuid:=public.band_assert_admin('viewer_stats'); v_result jsonb;
+begin
+  select jsonb_build_object(
+    'generated_at',now(),
+    'note','Admin metadata backup only. No passwords, amounts, account contents, transaction contents, or invoice files.',
+    'users',coalesce((select jsonb_agg(row_to_json(x)::jsonb) from (
+      select u.id,u.email,u.created_at,u.last_sign_in_at,u.email_confirmed_at,
+        pr.governorate,pr.signup_source_code,coalesce(l.plan_code,'free') as plan_code,
+        public.band_user_is_disabled(u.id) as is_disabled,
+        (select count(*) from public.persons p where p.owner_user_id=u.id) as accounts_count,
+        (select count(*) from public.categories c where c.owner_user_id=u.id) as categories_count,
+        (select count(*) from public.transactions t where t.owner_user_id=u.id) as transactions_count,
+        (select count(*) from public.invoices i where i.owner_user_id=u.id) as invoices_count
+      from auth.users u left join public.band_user_profiles pr on pr.user_id=u.id
+      left join public.band_user_limits l on l.user_id=u.id
+      where u.deleted_at is null and coalesce(u.is_anonymous,false)=false) x),'[]'::jsonb),
+    'announcements',coalesce((select jsonb_agg(to_jsonb(a)) from public.band_announcements a),'[]'::jsonb),
+    'plans',coalesce((select jsonb_agg(to_jsonb(p)) from public.band_plans p),'[]'::jsonb),
+    'signup_sources',coalesce((select jsonb_agg(to_jsonb(s)) from public.band_signup_sources s),'[]'::jsonb),
+    'audit_log',coalesce((select jsonb_agg(to_jsonb(a)) from public.band_admin_audit_log a),'[]'::jsonb),
+    'errors',coalesce((select jsonb_agg(to_jsonb(e)) from public.band_client_errors e),'[]'::jsonb),
+    'tool_stats',coalesce((select jsonb_agg(row_to_json(x)::jsonb) from (
+      select tool,count(*) as total from public.band_tool_events group by tool) x),'[]'::jsonb)
+  ) into v_result;
+  perform public.band_admin_log(v_admin,'download_admin_backup',null,null,'{}'::jsonb);
+  return v_result;
+end; $$;
+revoke all on function public.get_band_admin_backup() from public, anon, authenticated;
+grant execute on function public.get_band_admin_backup() to authenticated;
+
+create table if not exists public.band_settings (
+  id boolean primary key default true check (id),
+  maintenance_enabled boolean not null default false,
+  maintenance_message text not null default 'بند في صيانة مؤقتة، حاول بعد قليل.',
+  maintenance_starts_at timestamptz,
+  maintenance_ends_at timestamptz,
+  subscriptions_enabled boolean not null default false,
+  beta_join_code text,
+  updated_by uuid references auth.users(id) on delete set null,

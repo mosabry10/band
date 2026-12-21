@@ -1,0 +1,60 @@
+      'average_rating',(select round(avg(rating)::numeric,2) from public.band_feedback where rating is not null)),
+    'page_stats', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.total desc) from (
+      select page,count(*) as total,count(*) filter(where created_at>=now()-interval '7 days') as last_7d,
+        count(distinct user_id) as users from public.band_page_events group by page) x),'[]'::jsonb),
+    'settings', (select to_jsonb(s)-'beta_join_code' from public.band_settings s where id=true),
+    'beta_join_code_set', exists(select 1 from public.band_settings where id=true and beta_join_code is not null),
+    'assistants', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.email) from (
+      select u.email,a.role from public.band_admins a join auth.users u on u.id=a.user_id order by u.email) x),'[]'::jsonb),
+    'feature_flags', coalesce((select jsonb_agg(to_jsonb(f)) from public.band_feature_flags f),'[]'::jsonb),
+    'beta_users', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.email) from (
+      select u.email,b.created_at from public.band_beta_users b join auth.users u on u.id=b.user_id order by u.email) x),'[]'::jsonb),
+    'weekly_report', jsonb_build_object(
+      'from',now()-interval '7 days','to',now(),
+      'new_users',(select count(*) from auth.users where created_at>=now()-interval '7 days' and deleted_at is null),
+      'active_users',(select count(distinct user_id) from public.band_login_events where login_date>=(now() at time zone 'Africa/Cairo')::date-6),
+      'support_open',(select count(*) from public.band_support_tickets where status<>'closed'),
+      'errors_open',(select count(*) from public.band_client_errors where status='open'),
+      'feedback_count',(select count(*) from public.band_feedback where created_at>=now()-interval '7 days'),
+      'average_rating',(select round(avg(rating)::numeric,2) from public.band_feedback where rating is not null and created_at>=now()-interval '7 days'),
+      'tool_events',(select count(*) from public.band_tool_events where created_at>=now()-interval '7 days'),
+      'page_events',(select count(*) from public.band_page_events where created_at>=now()-interval '7 days'))
+  ) into v_result;
+  return v_result;
+end;
+$$;
+revoke all on function public.get_band_admin_suite() from public, anon, authenticated;
+grant execute on function public.get_band_admin_suite() to authenticated;
+
+create or replace function public.band_admin_set_user_disabled(
+  p_user_id uuid,
+  p_disabled boolean
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_admin uuid := public.band_assert_admin('user_manager');
+begin
+  if p_user_id is null or not exists (
+    select 1 from auth.users u where u.id = p_user_id and u.deleted_at is null
+  ) then
+    raise exception 'BAND_USER_NOT_FOUND' using errcode = 'P0002';
+  end if;
+  if p_disabled and (p_user_id = v_admin or exists (
+    select 1 from public.band_admins a where a.user_id = p_user_id
+  )) then
+    raise exception 'BAND_ADMIN_PROTECTED' using errcode = '42501';
+  end if;
+  insert into public.band_user_controls (user_id, disabled_at, disabled_by, updated_at)
+  values (
+    p_user_id,
+    case when p_disabled then now() else null end,
+    case when p_disabled then v_admin else null end,
+    now()
+  )
+  on conflict (user_id) do update set
+    disabled_at = excluded.disabled_at,
+    disabled_by = excluded.disabled_by,
