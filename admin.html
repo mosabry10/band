@@ -6,15 +6,15 @@
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'none'; connect-src 'self' https://zasvqsltdanapsktvrrh.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>لوحة إدارة بند Band</title>
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20261221-admin">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261221-admin">
-<script src="theme-init.js?v=20261221-admin"></script>
-<link rel="stylesheet" href="styles.css?v=20261221-admin">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20261221-adminusers">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261221-adminusers">
+<script src="theme-init.js?v=20261221-adminusers"></script>
+<link rel="stylesheet" href="styles.css?v=20261221-adminusers">
 <script src="vendor/supabase.min.js"></script>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><img class="logo" src="assets/logo.png?v=20261221-admin" alt="بند Band"><div><strong>بند</strong><small>Band</small></div></div>
+  <div class="brand"><img class="logo" src="assets/logo.png?v=20261221-adminusers" alt="بند Band"><div><strong>بند</strong><small>Band</small></div></div>
   <div class="top-actions">
     <a href="./"><button class="ghost" type="button">برنامج بند</button></a>
     <button id="logoutBtn" class="ghost hidden" type="button">تسجيل الخروج</button>
@@ -44,15 +44,33 @@
       <h2>لوحة إدارة البرنامج</h2>
       <button id="refreshStatsBtn" type="button">↻ تحديث</button>
     </div>
-    <div class="card shared-note">إحصاءات مجمعة فقط، دون بريد إلكتروني أو أسماء أو بيانات مالية أو حسابات أو بنود أو حركات.</div>
+    <div class="card shared-note">إحصاءات وقائمة بريد المسجلين فقط، دون بيانات مالية أو حسابات أو بنود أو حركات.</div>
     <div id="statsCards" class="kpis" data-admin-stats></div>
     <div id="statsDates" class="grid"></div>
+    <section class="card" style="margin-top:18px">
+      <div class="row spread"><h3>المستخدمون المسجلون</h3><span id="usersCount" class="muted"></span></div>
+      <div class="row filters">
+        <input id="usersSearch" type="search" placeholder="ابحث بالبريد الإلكتروني" aria-label="ابحث بالبريد الإلكتروني">
+        <select id="usersSort" aria-label="ترتيب المستخدمين">
+          <option value="created_desc">الأحدث تسجيلًا</option>
+          <option value="created_asc">الأقدم تسجيلًا</option>
+          <option value="last_sign_in_desc">الأحدث دخولًا</option>
+          <option value="email_asc">البريد من أ إلى ي</option>
+          <option value="confirmed_first">المؤكدون أولًا</option>
+        </select>
+      </div>
+      <div class="table-wrap" style="margin-top:12px"><table>
+        <thead><tr><th>البريد الإلكتروني</th><th>تاريخ التسجيل</th><th>آخر دخول</th><th>تأكيد البريد</th></tr></thead>
+        <tbody id="usersRows"></tbody>
+      </table></div>
+      <p id="usersMsg" class="msg" role="status"></p>
+    </section>
     <p id="dashboardMsg" class="msg" role="status"></p>
   </section>
 
   <div id="loading" class="skeleton-wrap" aria-label="جارٍ التحميل"><div class="skeleton"></div><div class="skeleton short"></div></div>
 </main>
 
-<script src="admin.js?v=20261221-admin"></script>
+<script src="admin.js?v=20261221-adminusers"></script>
 </body>
 </html>

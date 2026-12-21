@@ -54,10 +54,50 @@ function renderStats(stats) {
   ).join("");
 }
 
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+async function loadUsers() {
+  const msg = el("usersMsg");
+  msg.textContent = "جارٍ تحميل المستخدمين…";
+  try {
+    const { data, error } = await sb.rpc("get_band_admin_users", {
+      p_search: el("usersSearch").value.trim(),
+      p_sort: el("usersSort").value,
+      p_limit: 500,
+      p_offset: 0
+    });
+    if (error) throw error;
+    const users = Array.isArray(data) ? data : [];
+    el("usersCount").textContent = users.length.toLocaleString("ar-EG") + " مستخدم";
+    el("usersRows").innerHTML = users.length ? users.map(u => `<tr>
+      <td dir="ltr" style="text-align:left">${esc(u.email)}</td>
+      <td class="num">${statDate(u.created_at)}</td>
+      <td class="num">${statDate(u.last_sign_in_at)}</td>
+      <td>${u.email_confirmed ? "✅ مؤكد" : "⏳ غير مؤكد"}</td>
+    </tr>`).join("") : '<tr><td colspan="4">لا توجد نتائج.</td></tr>';
+    msg.textContent = "";
+    return true;
+  } catch (error) {
+    el("usersRows").innerHTML = "";
+    el("usersCount").textContent = "";
+    if (isMissingAdminFunction(error)) {
+      msg.textContent = "قائمة المستخدمين غير مفعّلة بعد. يلزم تشغيل ملف sql/band-admin-users.sql في Supabase مرة واحدة بموافقة صاحب البرنامج.";
+    } else if (/BAND_ADMIN_ONLY|42501|permission denied/i.test(String(error && (error.code + " " + error.message) || error))) {
+      el("deniedMsg").textContent = "هذا الحساب ليس حساب صاحب البرنامج، ولا يمكنه عرض قائمة المستخدمين.";
+      show("deniedView");
+    } else {
+      msg.textContent = "تعذر تحميل قائمة المستخدمين الآن. تحقق من الاتصال وحاول مرة أخرى.";
+    }
+    return false;
+  }
+}
+
 function isMissingAdminFunction(error) {
   const message = String(error && error.message || error || "");
   return String(error && error.code || "") === "PGRST202" ||
-    /schema cache|could not find the function|get_band_admin_stats.*does not exist/i.test(message);
+    /schema cache|could not find the function|get_band_admin_(stats|users).*does not exist/i.test(message);
 }
 
 async function loadStats() {
@@ -71,6 +111,7 @@ async function loadStats() {
     if (!row || typeof row !== "object") throw new Error("EMPTY_ADMIN_STATS");
     renderStats(row);
     show("dashboardView");
+    await loadUsers();
     return true;
   } catch (error) {
     if (isMissingAdminFunction(error)) {
@@ -133,6 +174,12 @@ async function logout() {
 
 el("logoutBtn").onclick = logout;
 el("switchAccountBtn").onclick = logout;
+let usersSearchTimer = null;
+el("usersSearch").oninput = () => {
+  clearTimeout(usersSearchTimer);
+  usersSearchTimer = setTimeout(loadUsers, 300);
+};
+el("usersSort").onchange = loadUsers;
 el("refreshStatsBtn").onclick = async () => {
   const button = el("refreshStatsBtn");
   button.disabled = true;

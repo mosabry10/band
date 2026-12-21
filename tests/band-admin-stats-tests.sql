@@ -1,5 +1,5 @@
 -- Band admin statistics tests.
--- Local/staging only. Run after sql/band-admin-stats.sql.
+-- Local/staging only. Run after sql/band-admin-stats.sql and sql/band-admin-users.sql.
 -- The whole script rolls back.
 
 begin;
@@ -48,6 +48,21 @@ begin
 end;
 $$;
 
+do $$
+declare
+  v_n integer;
+  v_email text;
+begin
+  select count(*) into v_n from public.get_band_admin_users('', 'created_desc', 500, 0)
+   where email like 'band-%@example.invalid';
+  if v_n <> 3 then raise exception 'TEST FAILED: admin users count %', v_n; end if;
+  select email into v_email from public.get_band_admin_users('normal', 'email_asc', 500, 0);
+  if v_email <> 'band-normal@example.invalid' then
+    raise exception 'TEST FAILED: admin users search %', v_email;
+  end if;
+end;
+$$;
+
 -- Normal authenticated user is denied by the function itself.
 select set_config('request.jwt.claims',
   '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2","email":"band-normal@example.invalid","role":"authenticated"}', true);
@@ -56,6 +71,16 @@ do $$
 begin
   perform * from public.get_band_admin_stats();
   raise exception 'TEST FAILED: normal user read admin statistics';
+exception
+  when insufficient_privilege then
+    if sqlerrm <> 'BAND_ADMIN_ONLY' then raise; end if;
+end;
+$$;
+
+do $$
+begin
+  perform * from public.get_band_admin_users('', 'created_desc', 500, 0);
+  raise exception 'TEST FAILED: normal user read admin users';
 exception
   when insufficient_privilege then
     if sqlerrm <> 'BAND_ADMIN_ONLY' then raise; end if;
@@ -98,6 +123,15 @@ do $$
 begin
   perform * from public.get_band_admin_stats();
   raise exception 'TEST FAILED: anon executed admin statistics';
+exception
+  when insufficient_privilege then null;
+end;
+$$;
+
+do $$
+begin
+  perform * from public.get_band_admin_users('', 'created_desc', 500, 0);
+  raise exception 'TEST FAILED: anon executed admin users';
 exception
   when insufficient_privilege then null;
 end;

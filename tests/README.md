@@ -11,4 +11,4 @@ npm run test:dom
 - `band-strict-readonly-viewer-tests.sql`: اختبار محلي على PostgreSQL يحاكي Supabase وRLS؛ ليس بديلًا عن اختبار ثلاثة حسابات حقيقية.
 - `dom-invoices.js`: فاتورة بصورة فقط دون مبلغ، فاتورة كاملة مرتبطة بمصروف، بحث وطباعة، ومتابع للقراءة فقط.
 - `band-invoices-tests.sql`: اختبار محلي بعد `sql/band-invoices.sql`؛ المالك يدير الفواتير والملفات الخاصة، والمتابع يقرأ المشترك فقط.
-- `band-admin-stats-tests.sql`: اختبار محلي بعد `sql/band-admin-stats.sql`؛ المالك يقرأ إحصاءات مجمعة فقط، والمستخدم العادي والمتابع وanon مرفوضون.
+- `band-admin-stats-tests.sql`: اختبار محلي بعد `sql/band-admin-stats.sql` و`sql/band-admin-users.sql`؛ المالك يقرأ الإحصاءات وقائمة البريد، والمستخدم العادي والمتابع وanon مرفوضون.
