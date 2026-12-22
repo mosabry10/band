@@ -17,6 +17,7 @@
 - `vendor/supabase.min.js` — مكتبة Supabase للمتصفح.
 
 ## قاعدة البيانات
+- `docs/SQL-MIGRATION-REGISTRY.md` — سجل مرقم لكل ملف SQL: اتشغل إمتى وعلى الأصلية ولا «التجربه» ولا لسه.
 - `sql/band-audit-fixes.sql` — إصلاحات التدقيق والاستعادة الذرية والصلاحيات.
 - `sql/band-hardening.sql` — تقوية إضافية للصلاحيات والدوال.
 - `sql/band-invite-links.sql` — روابط دعوة المتابعة.
