@@ -830,7 +830,9 @@ html[data-theme=dark] .hp-add b{color:var(--mv-gold)}
 .inv-head h1{font-size:22px;margin:2px 0 3px;letter-spacing:-.3px}
 .inv-head .mv-sub{margin:0 0 12px}
 .inv-search{display:flex;align-items:center;gap:9px;background:var(--mv-card);border:1px solid var(--mv-line);border-radius:14px;padding:0 13px;min-height:46px;margin:0 0 12px;color:var(--mv-muted)}
-.inv-search input{flex:1 1 auto;min-width:0;border:0;background:transparent;font:inherit;font-size:13px;color:var(--mv-ink);outline:none}
+.inv-search:focus-within{border-color:var(--mv-green)}
+.inv-search>svg{flex:0 0 auto}
+.inv-search input[type=search]{flex:1 1 auto;min-width:0;width:auto;margin:0;padding:0;min-height:0;border:0;border-radius:0;background:transparent;box-shadow:none;-webkit-appearance:none;appearance:none;font:inherit;font-size:13px;line-height:1.5;color:var(--mv-ink);outline:none}
 .inv-late{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:#fdeceb;border:1px solid #f6cfcc;border-radius:14px;padding:11px 13px;margin:0 0 10px;font:inherit;cursor:pointer}
 .inv-late-ico{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:#f7d9d6;color:#b4231d;flex:0 0 auto}
 .inv-late-text{flex:1 1 auto;min-width:0}
