@@ -82,7 +82,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
 (async()=>{
   await assert.rejects(m.withTimeout(new Promise(()=>{}),5,"timeout"),/timeout/);
   assert.strictEqual(await m.withTimeout(Promise.resolve(7),1000),7);
-  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(src.includes("await beginFreshLogin(data&&data.user)"),"sign-in must explicitly start a fresh home load");
   assert.ok(src.includes("retryLoadBtn"),"load failure must offer retry without logging out");
   assert.ok(!src.includes('loadingForUser!==session.user.id&&(!state.user'),"same-user SIGNED_IN must not be ignored");
@@ -94,7 +94,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   const core={p:{data:[{id:"p1"}],error:null},c:{data:[],error:null},t:{data:[],error:null},sh:{data:[],error:null}};
   const{p,c,t,sh}=m.unpackCoreData(core);
   assert.strictEqual(p.data[0].id,"p1");assert.deepStrictEqual(c.data,[]);assert.deepStrictEqual(t.data,[]);assert.deepStrictEqual(sh.data,[]);
-  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(!src.includes("const[p,c,t,sh]=await fetchCoreData()"),"core object must not be array-destructured");
   assert.strictEqual((src.match(/unpackCoreData\(await fetchCoreData\(user\)\)/g)||[]).length,2);
   console.log("CORE_DATA_LOAD_REGRESSIONS_OK");
@@ -108,7 +108,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(m.bootFailureAction({loadingUserId:"u1",generation:0,bootGeneration:0}),"keep-session");
   assert.strictEqual(m.bootFailureAction({generation:2,bootGeneration:1}),"keep-session");
   assert.strictEqual(m.bootFailureAction({generation:0,bootGeneration:0}),"show-auth");
-  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(src.includes('event==="INITIAL_SESSION"'),"INITIAL_SESSION must start load");
   assert.ok(src.includes('event==="TOKEN_REFRESHED"'),"token refresh must not clear session");
   assert.ok(!src.includes('catch(e){state.user=null;show("authView");$("authMsg")'),"boot failure must not unconditionally clear user");
@@ -138,7 +138,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   history=[home,person,reports];
   back=m.popNavHistory(history,cat,v=>v.name!=="reports");
   assert.deepStrictEqual(back.target,person);
-  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(src.includes('id="backBtn"')&&src.includes('رجوع للصفحة السابقة'),"visible back button required");
   assert.ok(src.includes('navigate({name:"person",personId:el.dataset.person})'),"person navigation must record history");
   assert.ok(src.includes('navigate({name:"category",personId:pid,categoryId:el.dataset.cat})'),"category navigation must record history");
@@ -173,7 +173,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   nav=m.backNavState(nav,()=>true);assert.deepStrictEqual(nav.target,person);
   // Fresh home has no back target.
   assert.strictEqual(m.canGoBack(m.createNavState(home),()=>true),false);
-  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(src.includes("function beginFreshLogin(user)"),"fresh login helper required");
   assert.ok(src.includes("clearAccountState();"),"login/logout must clear navigation state");
   assert.ok(src.includes('if(event==="SIGNED_OUT"&&state.sessionUserId)return;'),"stale sign-out must not hide a newer login");
@@ -183,7 +183,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
 }
 
 {
-  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(src.includes('const showBack=v.name!=="home"'),"back button must be hidden on home");
   console.log("HOME_NO_BACK_OK");
 }
@@ -225,7 +225,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.deepStrictEqual(rows.map(r=>m.localDateInput(new Date(r.occurred_at))),
     ["2026-12-01","2026-12-02","2026-12-03"]);
   assert.ok(rows.every(r=>new Date(r.occurred_at).getHours()===12));
-  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(src.includes('id="bulkAmountsBtn"')&&src.includes("جمع مبالغ قديمة"),"category bulk button required");
   assert.ok(src.includes("إجمالي البند بعد الحفظ")&&src.includes("بعد الحفظ"),"bulk preview required");
   assert.ok(src.includes('sb.from("transactions").insert(rows).select("id")'),"bulk save must be one batch insert");
@@ -255,7 +255,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(data.filteredCount,1);
   assert.ok(data.items[0].confidence>data.items[1].confidence);
   assert.ok(m.scoreOcrResult(data)>m.scoreOcrResult({items:garbage,confidence:35,filteredCount:4}));
-  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   const css=require("fs").readFileSync(require("path").join(__dirname,"..","styles.css"),"utf8");
   for(const needle of ["imageOrientation:\"from-image\"","rotation:90","rotation:270","rotation:180",
     "mode:\"threshold\"","tessedit_pageseg_mode","preserve_interword_spaces","user_defined_dpi",
@@ -277,7 +277,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(m.parseDisplayDate("20/12/2026"),"2026-12-20");
   assert.strictEqual(m.parseDisplayDate("٢٠/١٢/٢٠٢٦"),"2026-12-20");
   assert.strictEqual(m.parseDisplayDate("31/02/2026"),null);
-  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   const css=require("fs").readFileSync(require("path").join(__dirname,"..","styles.css"),"utf8");
   assert.ok(src.includes('class="rDate" dir="ltr"'),"review date must render day/month/year LTR");
   assert.ok(css.includes(".review-card .rDel{white-space:nowrap;writing-mode:horizontal-tb"),"delete button must stay horizontal");
@@ -325,7 +325,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(grouped.items.length,5);
   assert.strictEqual(grouped.items.reduce((sum,x)=>sum+x.amountMinor,0),16750000);
   assert.strictEqual(grouped.statedTotalMinor,16750000);
-  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(src.includes('📷 صوّر الورقة الآن<input type="file" id="scanCamera" accept="image/*" capture="environment"'));
   assert.ok(src.includes('id="scanFiles" accept="image/*" multiple'));
   assert.ok(!src.includes('id="scanFiles" accept="image/*" multiple capture'));
@@ -428,7 +428,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(safeSheetName("history","بند",used),"History 2 2");
   assert.strictEqual(safeSheetName("مواد:بناء/حديد","بند",used),"مواد بناء حديد");
   assert.ok(safeSheetName("x".repeat(40),"بند",used).length<=31);
-  const src=require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8");
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   const html=require("fs").readFileSync(require("path").join(__dirname,"..","index.html"),"utf8");
   const css=require("fs").readFileSync(require("path").join(__dirname,"..","styles.css"),"utf8");
   assert.ok(!html.includes('id="authPassword" type="password" autocomplete="current-password" minlength'));
@@ -580,5 +580,12 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(read("ops/backup/github-actions-backup.yml.example").includes("PUBLIC"),"public-repo artifact warning documented");
   assert.ok(read("docs/BACKUP-RESTORE.md").includes("واقف على قرار/بيانات محمد"),"backup blockers documented for Mohamed");
   console.log("BACKUP_PLAN_OK");
+  // Item 6 step 1: pure core split out of app.js, load order pinned.
+  const indexHtml=read("index.html");
+  assert.ok(indexHtml.indexOf("app-core.js")>-1&&indexHtml.indexOf("app-core.js")<indexHtml.indexOf("app.js"),"app-core.js must load before app.js");
+  assert.ok(!read("app.js").includes("function parseAmountToMinor"),"pure core must not creep back into app.js");
+  assert.ok(read("app-core.js").includes("function parseAmountToMinor"),"pure core lives in app-core.js");
+  assert.ok(read("docs/APP-SPLIT-PLAN.md").includes("الخطوة الأولى"),"split plan documented");
+  console.log("APP_SPLIT_STEP1_OK");
   console.log("DEFECT_LIST_REGRESSIONS_OK");
 }

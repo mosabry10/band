@@ -26,7 +26,7 @@ const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"accounting.html"),"utf8");
 const js=fs.readFileSync(path.join(root,"accounting.js"),"utf8");
 assert.ok(html.includes("نسخة تجربة وتعديلات")&&html.includes("accounting-core.js"),"experiment accounting page labelled");
-const mainFiles=["index.html","app.js"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n");
+const mainFiles=["index.html","app-core.js","app.js"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n");
 assert.ok(!/accounting\.html|accountingBtn|المحاسبة ومساحات العمل/.test(mainFiles),"accounting dashboard is separate from main Band site");
 assert.ok(html.includes('name="robots" content="noindex,nofollow"'),"separate accounting dashboard is noindex");
 for(const token of ["ensure_my_workspace","band_post_journal_entry","band_reverse_journal_entry","band_invite_organization_member","band-documents","buildBandRowsXlsx"])

@@ -11,7 +11,7 @@ assert.ok(rawAdminHtml.includes('admin.js?v=20261222-owasp2025') && rawAdminHtml
 const adminJs = fs.readFileSync(path.join(root, "admin.js"), "utf8");
 const adminI18nJs = fs.readFileSync(path.join(root, "admin-i18n.js"), "utf8");
 const stylesCss = fs.readFileSync(path.join(root, "styles.css"), "utf8");
-const mainFiles = ["index.html", "app.js", "i18n.js"].map(name => fs.readFileSync(path.join(root, name), "utf8")).join("\n");
+const mainFiles = ["index.html", "app-core.js", "app.js", "i18n.js"].map(name => fs.readFileSync(path.join(root, name), "utf8")).join("\n");
 assert.ok(!/get_band_admin_stats|لوحة إدارة البرنامج/.test(mainFiles), "main Band app has no admin dashboard");
 assert.ok(/get_my_band_access/.test(mainFiles) && /data-announcement-close/.test(mainFiles), "main Band app checks access and announcements");
 assert.ok(adminHtml.includes('class="admin-page"') && adminHtml.includes('admin-users-table'), "admin readability classes");

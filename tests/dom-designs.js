@@ -9,7 +9,7 @@ const html = fs.readFileSync(path.join(root, "designs.html"), "utf8").replace(/<
 const css = fs.readFileSync(path.join(root, "designs.css"), "utf8");
 const js = fs.readFileSync(path.join(root, "designs.js"), "utf8");
 const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
-const appJs = fs.readFileSync(path.join(root, "app.js"), "utf8");
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 
 const titles = [
   "الدفتر الهادي", "مهام اليوم", "كشف الحساب الورقي", "الداكن المهني",
