@@ -45,6 +45,16 @@ https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-five-
 - تحقق سريع: اطلب اشتراك تجريبي من نسخة التجربة؛ الطلب
   يظهر في لوحة الإدارة بسعره من الباقة.
 - إعادة التشغيل آمنة لو احتجتها.
+- لو طلع خطأ `journal_entries` غير موجود أو
+  `BAND_STEP19_PREREQUISITE_MISSING`: الجدول ده بيتنشأ في
+  خطوة 16 (`band-phases2-10`)، فمعناه إن خطوة سابقة ما
+  اتشغلتش على المشروع ده أو إنك على مشروع غير «التجربه».
+  وقف واتأكد إن رابط الصفحة فيه `xiftdvnqpasdclnvnkmh`،
+  وشغّل الاستعلام التشخيصي ده وابعت نتيجته قبل أي حاجة:
+  `select to_regclass('public.journal_entries') as journal_entries, to_regclass('public.band_phase_versions') as phase_versions, to_regclass('public.organizations') as organizations;`
+  لو `organizations` موجود و`journal_entries` فاضي: خطوة 16
+  هي الناقصة وتتشغل قبل 19. لو الكل فاضي: ده مش مشروع
+  «التجربه» المفعّل، ما تشغّلش حاجة وابعت صورة.
 
 ### خطوة 20 — تقوية OWASP 2025
 

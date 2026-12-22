@@ -619,6 +619,9 @@ console.log("ALL_FRONTEND_TESTS_OK");
     assert.ok(activation.includes(name),"activation lists "+name);
   const registry=read("docs/SQL-MIGRATION-REGISTRY.md");
   assert.ok(registry.includes("خطوة 21 لسه")&&registry.includes("خطوة 24 لسه"),"registry step numbers match checklist");
+  for(const name of ["sql/band-five-vulns-hardening.sql","sql/band-five-vulns-hardening.txt"])
+    assert.ok(read(name).includes("BAND_STEP19_PREREQUISITE_MISSING"),"step19 prerequisite guard: "+name);
+  assert.ok(checklist.includes("BAND_STEP19_PREREQUISITE_MISSING"),"checklist explains step19 prerequisite error");
   console.log("SQL_RUN_CHECKLIST_OK");
   // Item 10: migration-to-original is a plan only; every stage carries
   // Mohamed approval, a restore-tested backup and a written rollback.

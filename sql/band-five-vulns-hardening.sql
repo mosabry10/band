@@ -10,6 +10,32 @@
 -- on the separate «التجربه» project only. Safe to re-run.
 begin;
 
+-- Prerequisite guard: journal_entries and band_has_permission come from
+-- step 16 (band-phases2-10), band_subscription_requests from step 17, and
+-- the support/feedback/backup tables from step 10 (band-admin-suite).
+-- If any is missing, an earlier step did not run (or this is the wrong
+-- project): stop with a clear message instead of a cryptic relation
+-- error, and apply nothing. Never skip the IDOR fix silently.
+do $$
+declare v_missing text := '';
+begin
+  if to_regclass('public.journal_entries') is null then
+    v_missing := v_missing || ' journal_entries(step16)'; end if;
+  if to_regprocedure('public.band_has_permission(uuid,text)') is null then
+    v_missing := v_missing || ' band_has_permission(step16)'; end if;
+  if to_regclass('public.band_subscription_requests') is null then
+    v_missing := v_missing || ' band_subscription_requests(step17)'; end if;
+  if to_regclass('public.band_plans') is null
+     or to_regclass('public.band_support_tickets') is null
+     or to_regclass('public.band_feedback') is null
+     or to_regclass('public.band_user_backups') is null then
+    v_missing := v_missing || ' admin-suite tables(step10)'; end if;
+  if v_missing <> '' then
+    raise exception 'BAND_STEP19_PREREQUISITE_MISSING:% — run the missing earlier step on «التجربه» first (check the project ref in the URL), then re-run step 19', v_missing
+      using errcode='42P01';
+  end if;
+end $$;
+
 -- 2) IDOR: these helpers are callable by authenticated users because the
 -- journal_lines RLS policies use them. Return a value only when the caller
 -- holds an accounting permission in the entry's workspace; otherwise null,
