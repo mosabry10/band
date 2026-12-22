@@ -82,12 +82,12 @@ function csvCell(v){let s=String(v??"");if(/^-?\d+(\.\d+)?$/.test(s))return '"'+
 function validateBackup(data){
   const err=m=>({ok:false,error:m});
   if(!data||typeof data!=="object"||Array.isArray(data))return err("هذا الملف ليس نسخة احتياطية صالحة.");
-  if(!data.meta||data.meta.app!=="band"||![1,2,3].includes(data.meta.schemaVersion))return err("هذا الملف ليس نسخة احتياطية من بند (schema v1/v2/v3).");
+  if(!data.meta||data.meta.app!=="band"||![1,2,3,4].includes(data.meta.schemaVersion))return err("هذا الملف ليس نسخة احتياطية من بند (schema v1/v2/v3/v4).");
   if(data.meta.schemaVersion>=2&&data.meta.scope!=="user_account")return err("نطاق النسخة غير مدعوم.");
-  for(const k of["persons","categories","transactions","scanDrafts","personShares"])if(data[k]!==undefined&&!Array.isArray(data[k]))return err("القسم "+k+" في النسخة تالف.");
-  const persons=data.persons||[],cats=data.categories||[],txs=data.transactions||[],drafts=data.scanDrafts||[],shares=data.personShares||[];
-  if(persons.length>5000||cats.length>20000||txs.length>100000||drafts.length>5000||shares.length>20000)return err("النسخة أكبر من الحد الآمن للاستعادة.");
-  const ids=new Set();for(const x of[...persons,...cats,...txs,...drafts,...shares]){if(!x||typeof x!=="object"||!x.id||ids.has(x.id))return err("توجد معرفات مفقودة أو مكررة في النسخة.");ids.add(x.id);}
+  for(const k of["persons","categories","transactions","scanDrafts","personShares","inventoryItems","inventoryBatches","inventoryMovements","inventoryAllocations"])if(data[k]!==undefined&&!Array.isArray(data[k]))return err("القسم "+k+" في النسخة تالف.");
+  const persons=data.persons||[],cats=data.categories||[],txs=data.transactions||[],drafts=data.scanDrafts||[],shares=data.personShares||[],invItems=data.inventoryItems||[],invBatches=data.inventoryBatches||[],invMoves=data.inventoryMovements||[],invAllocs=data.inventoryAllocations||[];
+  if(persons.length>5000||cats.length>20000||txs.length>100000||drafts.length>5000||shares.length>20000||invItems.length>50000||invBatches.length>100000||invMoves.length>200000||invAllocs.length>200000)return err("النسخة أكبر من الحد الآمن للاستعادة.");
+  const ids=new Set();for(const x of[...persons,...cats,...txs,...drafts,...shares,...invItems,...invBatches,...invMoves,...invAllocs]){if(!x||typeof x!=="object"||!x.id||ids.has(x.id))return err("توجد معرفات مفقودة أو مكررة في النسخة.");ids.add(x.id);}
   const pids=new Set(persons.map(x=>x.id)),catBy=new Map(cats.map(x=>[x.id,x])),draftBy=new Map(drafts.map(x=>[x.id,x]));
   for(const x of persons)if(!String(x.name||"").trim())return err("يوجد شخص بلا اسم في النسخة.");
   for(const c of cats)if(!pids.has(c.person_id)||!String(c.name||"").trim())return err("يوجد بند مرتبط بشخص غير موجود أو بلا اسم.");
@@ -104,11 +104,18 @@ function validateBackup(data){
     if(!["cash_in","expense"].includes(t.tx_type))return err("يوجد نوع حركة غير مدعوم في النسخة.");
     if(!Number.isSafeInteger(t.amount_minor)||t.amount_minor<=0||t.amount_minor>MAX_MINOR)return err("يوجد مبلغ غير صالح في النسخة.");
     if(!t.occurred_at||isNaN(Date.parse(t.occurred_at)))return err("يوجد تاريخ حركة غير صالح في النسخة.");
-    if(t.tx_type==="cash_in"&&t.category_id)return err("نقدية مستلمة مرتبطة ببند في النسخة.");
+    if(t.tx_type==="cash_in"&&t.category_id&&!(t.source==="inventory"&&catBy.get(t.category_id)&&catBy.get(t.category_id).name==="مبيعات المخزن"))return err("نقدية مستلمة مرتبطة ببند في النسخة.");
     if(t.category_id&&(!catBy.has(t.category_id)||catBy.get(t.category_id).person_id!==t.person_id))return err("توجد حركة مرتبطة ببند يخص شخصًا آخر.");
     if(t.draft_id&&(!draftBy.has(t.draft_id)||draftBy.get(t.draft_id).person_id!==t.person_id))return err("توجد حركة مرتبطة بمسودة تخص شخصًا آخر.");}
-  const c=data.meta.counts;if(c&&(c.persons!==persons.length||c.categories!==cats.length||c.transactions!==txs.length||(c.scanDrafts??drafts.length)!==drafts.length||(c.personShares??shares.length)!==shares.length))return err("عدد السجلات لا يطابق ملخص النسخة.");
-  return {ok:true,persons,categories:cats,transactions:txs,scanDrafts:drafts,personShares:shares};
+  const invItemBy=new Map(invItems.map(x=>[x.id,x])),invBatchBy=new Map(invBatches.map(x=>[x.id,x])),invMoveBy=new Map(invMoves.map(x=>[x.id,x])),txBy=new Map(txs.map(x=>[x.id,x]));
+  for(const i of invItems){if(!pids.has(i.person_id)||!String(i.name||"").trim()||!INVENTORY_UNITS[i.unit]||!(Number(i.quantity)>=0))return err("يوجد صنف مخزون تالف في النسخة.");}
+  for(const b of invBatches){const i=invItemBy.get(b.item_id);if(!i||i.person_id!==b.person_id||!(Number(b.qty_remaining)>=0)||!(Number(b.qty_initial)>=Number(b.qty_remaining)))return err("توجد دفعة مخزون تالفة في النسخة.");}
+  for(const m of invMoves){const i=invItemBy.get(m.item_id);if(!i||i.person_id!==m.person_id||!["purchase","sale","issue","stocktake","return_sale","return_purchase","reversal"].includes(m.kind))return err("توجد حركة مخزون تالفة في النسخة.");
+    if(m.transaction_id&&!txBy.has(m.transaction_id))return err("حركة مخزون مرتبطة بحركة فلوس غير موجودة في النسخة.");
+    if(m.batch_id&&!invBatchBy.has(m.batch_id))return err("حركة مخزون مرتبطة بدفعة غير موجودة في النسخة.");}
+  for(const a of invAllocs){if(!invMoveBy.has(a.movement_id)||!invBatchBy.has(a.batch_id)||!invItemBy.has(a.item_id)||!(Number(a.qty)>0))return err("يوجد تخصيص دفعة تالف في النسخة.");}
+  const c=data.meta.counts;if(c&&(c.persons!==persons.length||c.categories!==cats.length||c.transactions!==txs.length||(c.scanDrafts??drafts.length)!==drafts.length||(c.personShares??shares.length)!==shares.length||(c.inventoryItems??invItems.length)!==invItems.length||(c.inventoryBatches??invBatches.length)!==invBatches.length||(c.inventoryMovements??invMoves.length)!==invMoves.length||(c.inventoryAllocations??invAllocs.length)!==invAllocs.length))return err("عدد السجلات لا يطابق ملخص النسخة.");
+  return {ok:true,persons,categories:cats,transactions:txs,scanDrafts:drafts,personShares:shares,inventoryItems:invItems,inventoryBatches:invBatches,inventoryMovements:invMoves,inventoryAllocations:invAllocs};
 }
 function withTimeout(promise,ms,message){
   let timer;const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message||"انتهت مهلة الاتصال")),ms);});
@@ -192,7 +199,7 @@ function computeTotals(txs){
   if(!Number.isSafeInteger(out.received)||!Number.isSafeInteger(out.expenses)||!Number.isSafeInteger(out.balance))throw new Error("TOTAL_TOO_LARGE");
   return out;
 }
-const INVENTORY_UNITS={kg:{label:"كيلو",factor:1000,family:"weight"},g:{label:"جرام",factor:1,family:"weight"},l:{label:"لتر",factor:1000,family:"volume"},ml:{label:"مل",factor:1,family:"volume"},piece:{label:"قطعة",factor:1,family:"piece"}};
+const INVENTORY_UNITS={kg:{label:"كيلو",factor:1000,family:"weight"},g:{label:"جرام",factor:1,family:"weight"},ton:{label:"طن",factor:1000000,family:"weight"},l:{label:"لتر",factor:1000,family:"volume"},ml:{label:"مل",factor:1,family:"volume"},piece:{label:"قطعة",factor:1,family:"piece"},box:{label:"علبة",factor:1,family:"box"},carton:{label:"كرتونة",factor:1,family:"carton"},strip:{label:"شريط",factor:1,family:"strip"}};
 function inventoryConvertQty(qty,fromUnit,toUnit){
   const from=INVENTORY_UNITS[fromUnit],to=INVENTORY_UNITS[toUnit];
   if(!from||!to||from.family!==to.family)return null;
@@ -217,6 +224,35 @@ function parsePercentValue(input){
   if(!/^\d+(\.\d+)?$/.test(s))return NaN;
   return Number(s);
 }
+function parseQuantityValue(input){
+  let s=arabicToLatinDigits(String(input??"")).trim().replace(/٫/g,".").replace(/،/g,",");
+  if(!s||!/^[\d.,]+$/.test(s))return NaN;
+  if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s))s=s.replace(/,/g,"");
+  else if((s.match(/,/g)||[]).length===1&&!s.includes("."))s=s.replace(",",".");
+  else if(s.includes(","))return NaN;
+  if((s.match(/\./g)||[]).length>1)return NaN;
+  const n=Number(s);
+  return Number.isFinite(n)?Math.round(n*1e6)/1e6:NaN;
+}
+const INVENTORY_MAX_QTY=1000000000;
+const INVENTORY_MAX_MARGIN_PERCENT=1000;
+function inventoryProfitReport(movements,items,from,to){
+  const name=id=>{const i=(items||[]).find(x=>x.id===id);return i?i.name:"صنف";};
+  const rows=new Map();let sales=0,purchases=0,profit=0,returns=0,creditDue=0;
+  for(const m of movements||[]){
+    const d=String(m.occurred_on||m.created_at||"").slice(0,10);
+    if(from&&d<from)continue;if(to&&d>to)continue;
+    if(m.reversed_by)continue;
+    const r=rows.get(m.item_id)||{itemId:m.item_id,name:name(m.item_id),salesMinor:0,purchasesMinor:0,profitMinor:0,returnsMinor:0,qtySold:0};
+    const total=Number(m.total_minor||0),paid=m.paid_minor==null?total:Number(m.paid_minor);
+    if(m.kind==="sale"){r.salesMinor+=total;r.profitMinor+=Number(m.profit_minor||0);r.qtySold+=Math.abs(Number(m.qty_delta||0));sales+=total;profit+=Number(m.profit_minor||0);creditDue+=Math.max(0,total-paid);}
+    else if(m.kind==="purchase"){r.purchasesMinor+=total;purchases+=total;creditDue+=Math.max(0,total-paid);}
+    else if(m.kind==="return_sale"){r.returnsMinor+=total;r.salesMinor-=total;r.profitMinor-=Number(m.profit_minor||0);returns+=total;sales-=total;profit-=Number(m.profit_minor||0);}
+    else if(m.kind==="return_purchase"){r.returnsMinor+=total;r.purchasesMinor-=total;returns+=total;purchases-=total;}
+    rows.set(m.item_id,r);
+  }
+  return{rows:[...rows.values()].sort((a,b)=>b.profitMinor-a.profitMinor),salesMinor:sales,purchasesMinor:purchases,profitMinor:profit,returnsMinor:returns,creditDueMinor:creditDue};
+}
 function inventorySalePriceMinor(item){
   const avg=inventoryAvgCostMinor(item);
   if(item&&item.margin_type==="amount")return Math.round(avg)+Number(item.margin_amount_minor||0);
@@ -229,8 +265,8 @@ function inventoryQtyText(qty,unit){
 }
 function inventoryTxCategoryName(move){
   if(!move)return "";
-  if(move.kind==="sale")return "مبيعات المخزن";
-  if(move.kind==="purchase")return "مشتريات المخزن";
+  if(move.kind==="sale"||move.kind==="return_purchase")return "مبيعات المخزن";
+  if(move.kind==="purchase"||move.kind==="return_sale")return "مشتريات المخزن";
   return "";
 }
 function inventoryTxDetailsText(move,itemUnit){
@@ -271,7 +307,8 @@ function inventoryBatchSalePriceMinor(batch){
 }
 function inventorySortBatches(batches){
   return [...(batches||[])].filter(b=>Number(b.qty_remaining)>0)
-    .sort((a,b)=>String(a.batch_date||"").localeCompare(String(b.batch_date||""))
+    .sort((a,b)=>String(a.expiry_date||"9999-12-31").localeCompare(String(b.expiry_date||"9999-12-31"))
+      ||String(a.batch_date||"").localeCompare(String(b.batch_date||""))
       ||String(a.created_at||"").localeCompare(String(b.created_at||"")));
 }
 function inventoryBatchAllocations(item,batches,qtyEntered,unitEntered,selectedBatchId,unifiedPriceMinor){
@@ -281,7 +318,7 @@ function inventoryBatchAllocations(item,batches,qtyEntered,unitEntered,selectedB
   if(selectedBatchId){
     const idx=ordered.findIndex(b=>b.id===selectedBatchId);
     if(idx<0)return null;
-    ordered=ordered.slice(idx);
+    ordered=[ordered[idx],...ordered.filter((_,i)=>i!==idx)];
   }
   let left=Math.round(qty*1e6)/1e6,total=0,cost=0;
   const allocations=[];
@@ -676,4 +713,4 @@ function inviteMessage(accountName,email,link){
     return `Hello,\nI invite you to view the “${accountName}” account on Band through this link:\n${link}\nRegister with your personal email: ${email}\nOr log in if you already have an account, then confirm your email. You will be able to view cash received, expenses, the balance and new activity, for viewing only.\nIf you face any problem, please contact me.`;
   return `السلام عليكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإلكتروني الشخصي: ${email}\nأو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText,LARGE_AMOUNT_MINOR,cleanAppUrl,authRedirectUrl,restoreShareDecision,cleanOcrDescription,INVENTORY_UNITS,inventoryConvertQty,inventoryAvgCostMinor,inventoryLastPriceMinor,inventorySalePriceMinor,inventoryMovePreview,parsePercentValue,inventoryQtyText,inventoryTxCategoryName,inventoryTxDetailsText,inventoryTxDescription,inventoryBatchSalePriceMinor,inventorySortBatches,inventoryBatchAllocations};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText,LARGE_AMOUNT_MINOR,cleanAppUrl,authRedirectUrl,restoreShareDecision,cleanOcrDescription,INVENTORY_UNITS,inventoryConvertQty,inventoryAvgCostMinor,inventoryLastPriceMinor,inventorySalePriceMinor,inventoryMovePreview,parsePercentValue,inventoryQtyText,inventoryTxCategoryName,inventoryTxDetailsText,inventoryTxDescription,inventoryBatchSalePriceMinor,inventorySortBatches,inventoryBatchAllocations,parseQuantityValue,INVENTORY_MAX_QTY,INVENTORY_MAX_MARGIN_PERCENT,inventoryProfitReport};}

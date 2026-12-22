@@ -656,12 +656,44 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(unified.totalMinor,30*160000,"unified price for every batch");
   assert.strictEqual(unified.costMinor,20*100000+10*110000,"unified sale keeps batch cost");
   const short=m.inventoryBatchAllocations(coffeeItem,coffeeBatches,150,"kg","b-new",null);
-  assert.strictEqual(short.shortBy,50,"chosen batch cannot borrow from older batch");
+  assert.strictEqual(short.shortBy,30,"chosen batch first, then spills to every remaining batch");
   assert.ok(src.includes("تاريخ الدفعة")&&src.includes("الأقدم · يتباع الأول")&&src.includes("الأحدث"),"v3 batch table labels");
   assert.ok(src.includes("قيمة الباقي بسعر الشراء")&&src.includes("الربح المتوقع لو اتباع كله"),"v3 value/profit cards");
   assert.ok(src.includes("الأقدم أولًا (تلقائي)")&&src.includes("بيع بسعر موحّد"),"batch choice + unified price in sale modal");
   assert.ok(invSql.includes("inventory_batches")&&invSql.includes("inventory_batch_allocations")&&invSql.includes("BAD_BATCH"),"batch tables + designed failure in SQL");
   assert.ok(read("docs/SQL-RUN-CHECKLIST-EXPERIMENT.md").includes("خطوة 27"),"step27 batches in checklist");
+
+  // Mohamed «صلّح كله»: six inventory fixes.
+  assert.strictEqual(m.parseQuantityValue("١,٥"),1.5,"arabic decimal comma quantity");
+  assert.strictEqual(m.parseQuantityValue("1,500"),1500,"thousands quantity");
+  assert.strictEqual(m.parseQuantityValue("2.5"),2.5,"dot quantity");
+  const fixesSql=read("sql/band-inventory-fixes.sql");
+  assert.strictEqual(fixesSql,read("sql/band-inventory-fixes.txt"),"fixes sql/txt must match");
+  for(const marker of ["band_inventory_reverse","band_inventory_return","band_inventory_invoice",
+    "PERSON_LOCKED","ITEM_ARCHIVED","ITEM_QTY_VIA_STOCKTAKE","INVENTORY_TX_LOCKED",
+    "inventoryItems","expiry_date","paid_minor","band_inventory_fixes_ready"])
+    assert.ok(fixesSql.includes(marker),"fixes SQL: "+marker);
+  const rep=m.inventoryProfitReport([
+    {item_id:"i1",kind:"sale",total_minor:150000,profit_minor:50000,paid_minor:100000,qty_delta:-1,occurred_on:"2026-12-22"},
+    {item_id:"i1",kind:"purchase",total_minor:100000,paid_minor:100000,qty_delta:1,occurred_on:"2026-12-22"},
+    {item_id:"i1",kind:"return_sale",total_minor:30000,profit_minor:10000,qty_delta:0.2,occurred_on:"2026-12-22"}],
+    [{id:"i1",name:"قهوة"}],null,null);
+  assert.strictEqual(rep.profitMinor,40000,"profit report net of returns");
+  assert.strictEqual(rep.creditDueMinor,50000,"credit due in report");
+  const v4=m.validateBackup({meta:{app:"band",schemaVersion:4,scope:"user_account",
+    counts:{persons:1,categories:1,transactions:1,scanDrafts:0,personShares:0,inventoryItems:1,inventoryBatches:1,inventoryMovements:1,inventoryAllocations:1}},
+    persons:[{id:"p1",name:"صيدليه"}],
+    categories:[{id:"c1",person_id:"p1",name:"مبيعات المخزن",is_inventory:true}],
+    transactions:[{id:"t1",person_id:"p1",category_id:"c1",tx_type:"cash_in",amount_minor:5500,occurred_at:"2026-12-22T12:00:00Z",source:"inventory"}],
+    scanDrafts:[],personShares:[],
+    inventoryItems:[{id:"i1",person_id:"p1",name:"بنادول",unit:"piece",quantity:100}],
+    inventoryBatches:[{id:"b1",person_id:"p1",item_id:"i1",qty_initial:100,qty_remaining:90}],
+    inventoryMovements:[{id:"m1",person_id:"p1",item_id:"i1",kind:"sale",transaction_id:"t1",batch_id:"b1"}],
+    inventoryAllocations:[{id:"a1",person_id:"p1",item_id:"i1",movement_id:"m1",batch_id:"b1",qty:10}]});
+  assert.ok(v4.ok,"backup v4 with inventory sale validates: "+(v4.error||""));
+  assert.ok(src.includes("عكس الحركة")&&src.includes("مرتجع")&&src.includes("فاتورة شراء")&&src.includes("تقارير الربح"),"fixes UI present");
+  assert.ok(src.includes("تتعدل بالجرد بس")&&src.includes("عرض بس"),"item qty/cost locked in edit");
+  console.log("INVENTORY_FIXES_OK");
   console.log("INVENTORY_OK");
   // Item 3: off-Supabase scheduled backup + restore check guardrails.
   const backupSh=read("ops/backup/band-backup.sh");

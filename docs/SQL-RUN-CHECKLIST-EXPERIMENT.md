@@ -237,12 +237,29 @@ https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-webau
   التفعيل على رابط المعاينة للتجربة بس، وعلى العنوان
   النهائي يتعاد التفعيل من الأول.
 
-## بعد ما تخلص خطوة 28
+### خطوة 29 — إصلاحات شراء وبيع المخزون الستة
+
+`band-inventory-fixes.txt`
+https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes.txt
+
+- بيعمل إيه: النسخة الاحتياطية تشمل المخزون والاستعادة تقبله،
+  عكس ومرتجع حركة مخزون، منع تعديل/حذف فلوس المخزون من الدفتر،
+  فحص القفل والأرشفة جوه دالة الحركة، الكمية بالجرد بس،
+  حدود معقولة، آجل (مدفوع/مستحق)، فاتورة متعددة الأصناف،
+  تاريخ انتهاء للدفعات ووحدات طن/علبة/كرتونة/شريط.
+- النتيجة المتوقعة: `band_inventory_fixes_ready = true`
+- إعادة التشغيل آمنة.
+- تحقق سريع: بيع جزء آجل، اعمل مرتجع جزء منه، واعكس حركة
+  شراء، واتأكد إن الكمية والفلوس رجعوا.
+
+
+## بعد ما تخلص خطوة 29
 
 1. ابعت صورة النتيجة أو قول «نجحت» لو ظهر
    `band_plans_limits_fix_ready = true` وخطوة 27 ظهر فيها
    `band_inventory_ready = true` وخطوة 28 ظهر فيها
-   `band_webauthn_ready = true` والبصمة فتحت فعليًا.
+   `band_webauthn_ready = true` والبصمة فتحت فعليًا،
+   وخطوة 29 ظهر فيها `band_inventory_fixes_ready = true`.
 2. ساعتها يتحدث سجل الهجرات
    (`docs/SQL-MIGRATION-REGISTRY.md`)
    بتاريخ إعادة التشغيل في كوميت واحد.

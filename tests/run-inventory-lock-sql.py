@@ -410,6 +410,148 @@ def main():
         print("INVENTORY_BATCHES_SQL_OK")
         print("INVENTORY_WAC_SQL_OK")
 
+
+        # ---- Mohamed «صلّح كله»: six fixes (step 29) ----
+        cur.execute((ROOT / "sql" / "band-inventory-fixes.sql").read_text())
+        cur.execute((ROOT / "sql" / "band-inventory-fixes.sql").read_text())  # rerun safe
+        as_user(OWNER, SESSION_A)
+        # Fix 4: direct quantity/cost edit blocked; stocktake is the way.
+        expect_error("ITEM_QTY_VIA_STOCKTAKE",
+                     "update public.inventory_items set quantity=999 where id=%s", (item3,))
+        expect_error("ITEM_QTY_VIA_STOCKTAKE",
+                     "update public.inventory_items set avg_cost_minor=1 where id=%s", (item3,))
+        # Fix 2: linked cash cannot be edited/deleted from the ledger.
+        inv_tx = scalar("select transaction_id from public.inventory_movements "
+                        "where item_id=%s and transaction_id is not null limit 1", (item,))
+        expect_error("INVENTORY_TX_LOCKED",
+                     "update public.transactions set amount_minor=1 where id=%s", (inv_tx,))
+        expect_error("INVENTORY_TX_LOCKED",
+                     "delete from public.transactions where id=%s", (inv_tx,))
+        # Credit sale: paid part only hits cash, due recorded.
+        cur.execute(
+            """select id,total_minor,paid_minor,due_date::text from band_inventory_move(
+               %s,'sale',10,'kg',null,'','','',true,null,null,null,null,null,
+               null,null,null,'عميل آجل',500000,'2027-01-15','2026-12-22',null,'')""",
+            (item3,))
+        credit_id, credit_total, credit_paid, credit_due = cur.fetchone()
+        assert credit_total == 10*165000 and credit_paid == 500000, (credit_total, credit_paid)
+        assert credit_due == "2027-01-15"
+        assert scalar("select amount_minor from public.transactions t "
+                      "join public.inventory_movements m on m.transaction_id=t.id "
+                      "where m.id=%s", (credit_id,)) == 500000
+        # Partial return to the same batches + proportional cash back.
+        qty_before = float(scalar("select quantity from public.inventory_items where id=%s", (item3,)))
+        cur.execute("select kind,total_minor from band_inventory_return(%s,4,'kg')", (credit_id,))
+        assert cur.fetchone() == ("return_sale", round(credit_total*0.4))
+        assert float(scalar("select quantity from public.inventory_items where id=%s", (item3,))) == qty_before + 4
+        expect_error("RETURN_TOO_MUCH",
+                     "select band_inventory_return(%s,7,'kg')", (credit_id,))
+        # Full reversal of a fresh purchase returns stock and cash.
+        buy_id = scalar(
+            """select (band_inventory_move(%s,'purchase',5,'kg',120000,
+               'مورد','','',true,null,null,null,null,'2026-12-22',
+               'percent',50,null,'',null,null,'2026-12-22','2027-06-01','')).id""",
+            (item3,))
+        qty_before = float(scalar("select quantity from public.inventory_items where id=%s", (item3,)))
+        cur.execute("select kind from band_inventory_reverse(%s)", (buy_id,))
+        assert cur.fetchone()[0] == "reversal"
+        assert float(scalar("select quantity from public.inventory_items where id=%s", (item3,))) == qty_before - 5
+        expect_error("ALREADY_REVERSED", "select band_inventory_reverse(%s)", (buy_id,))
+        # Multi-item invoice: atomic, one cash entry, credit split.
+        inv_payload = {"kind":"sale","customer":"عميل فاتورة","invoice_ref":"INV-T1",
+                       "occurred_on":"2026-12-22","paid_minor":100000,
+                       "due_date":"2027-02-01","cash_person_id":PERSON,
+                       "lines":[{"item_id":str(item3),"qty":2,"unit":"kg"},
+                                {"item_id":str(item2),"qty":1,"unit":"kg"}]}
+        cur.execute("select band_inventory_invoice(%s::jsonb)", (json.dumps(inv_payload),))
+        inv_res = cur.fetchone()[0]
+        if isinstance(inv_res, str): inv_res = json.loads(inv_res)
+        assert inv_res["invoice_ref"] == "INV-T1" and len(inv_res["movement_ids"]) == 2, inv_res
+        assert scalar("select count(*) from public.inventory_movements "
+                      "where invoice_ref='INV-T1'") == 2
+        # Archived item cannot move.
+        cur.execute("update public.inventory_items set is_archived=true where id=%s", (item2,))
+        expect_error("ITEM_ARCHIVED", "select band_inventory_move(%s,'sale',1,'kg')", (item2,))
+        cur.execute("update public.inventory_items set is_archived=false where id=%s", (item2,))
+        # Fix 3: locked person cannot move stock via direct RPC.
+        cur.execute("insert into auth.sessions(id,user_id,created_at) values "
+                    "(%s,%s,now()),(%s,%s,now()) on conflict (id) do nothing",
+                    (SESSION_A, OWNER, SESSION_B, OWNER))
+        assert scalar("select band_set_person_lock(%s,'2468')", (PERSON,)) == "ok"
+        as_user(OWNER, SESSION_B)
+        expect_error("PERSON_LOCKED", "select band_inventory_move(%s,'sale',1,'kg')", (item3,))
+        as_user(OWNER, SESSION_A)
+        assert scalar("select band_unlock_person(%s,'2468')", (PERSON,)) == "ok"
+        assert scalar("select band_remove_person_lock(%s,'2468')", (PERSON,)) == "ok"
+        # Fix 1: backup v4 restore includes inventory + sale category.
+        cur.execute("""
+          alter table public.persons alter column id set default gen_random_uuid();
+          alter table public.categories alter column id set default gen_random_uuid();
+          alter table public.persons add column if not exists note text default '';
+          alter table public.persons add column if not exists created_at timestamptz default now();
+          alter table public.persons add column if not exists updated_at timestamptz default now();
+          alter table public.categories add column if not exists color text default '#0F5C4D';
+          alter table public.categories add column if not exists updated_at timestamptz default now();
+          alter table public.transactions add column if not exists seq bigint;
+          alter table public.transactions add column if not exists updated_at timestamptz default now();
+          alter table public.scan_drafts add column if not exists status text default 'draft';
+          alter table public.scan_drafts add column if not exists batch_count int default 1;
+          alter table public.scan_drafts add column if not exists items jsonb default '[]';
+          alter table public.scan_drafts add column if not exists content_fingerprint text;
+          alter table public.scan_drafts add column if not exists confirmed_at timestamptz;
+          alter table public.scan_drafts add column if not exists created_at timestamptz default now();
+          alter table public.scan_drafts add column if not exists updated_at timestamptz default now();
+          create table if not exists public.user_settings(
+            owner_user_id uuid primary key, numerals text, theme text,
+            currency text, decimals smallint, updated_at timestamptz default now());
+        """)
+        payload = {
+          "meta":{"app":"band","schemaVersion":4,"scope":"user_account",
+                  "counts":{"persons":1,"categories":1,"transactions":1,"scanDrafts":0,
+                            "personShares":0,"inventoryItems":1,"inventoryBatches":1,
+                            "inventoryMovements":1,"inventoryAllocations":1}},
+          "persons":[{"id":"p1","name":"صيدليه"}],
+          "categories":[{"id":"c1","person_id":"p1","name":"مبيعات المخزن","is_inventory":True}],
+          "transactions":[{"id":"t1","person_id":"p1","category_id":"c1","tx_type":"cash_in",
+                           "amount_minor":5500,"description":"بيع مخزون: بنادول",
+                           "occurred_at":"2026-12-22T12:00:00Z","source":"inventory"}],
+          "scanDrafts":[],"personShares":[],
+          "inventoryItems":[{"id":"i1","person_id":"p1","name":"بنادول","unit":"piece",
+                             "quantity":90,"min_quantity":10,"purchase_price_minor":5000,
+                             "avg_cost_minor":5000,"last_purchase_price_minor":5000,
+                             "margin_type":"percent","margin_percent":10}],
+          "inventoryBatches":[{"id":"b1","person_id":"p1","item_id":"i1",
+                               "batch_date":"2026-12-20","qty_initial":100,"qty_remaining":90,
+                               "purchase_price_minor":5000,"margin_type":"percent","margin_percent":10}],
+          "inventoryMovements":[{"id":"m1","person_id":"p1","item_id":"i1","kind":"sale",
+                                 "qty_entered":10,"unit_entered":"piece","qty_delta":-10,
+                                 "qty_after":90,"unit_price_minor":5500,"total_minor":55000,
+                                 "cost_minor":50000,"profit_minor":5000,"transaction_id":"t1",
+                                 "batch_id":"b1","paid_minor":5500,"occurred_on":"2026-12-22"}],
+          "inventoryAllocations":[{"id":"a1","person_id":"p1","item_id":"i1","movement_id":"m1",
+                                   "batch_id":"b1","qty":10,"purchase_price_minor":5000,
+                                   "sale_price_minor":5500}]}
+        cur.execute("select restore_backup(%s::jsonb)", (json.dumps(payload),))
+        res = cur.fetchone()[0]
+        if isinstance(res, str): res = json.loads(res)
+        assert res["counts"]["inventoryItems"] == 1, res
+        assert scalar("select quantity from public.inventory_items where name='بنادول'") == 90
+        assert scalar("select count(*) from public.inventory_batches") == 1
+        assert scalar("select count(*) from public.transactions where source='inventory'") == 1
+        print("INVENTORY_FIXES_SQL_OK")
+        # Restore replaced the person; put the fixture person back for
+        # the lock/webauthn sections below.
+        cur.execute("select set_config('band.inventory_posting','1',false)")
+        for tbl in ("inventory_batch_allocations","inventory_movements",
+                    "inventory_batches","inventory_items","transactions",
+                    "categories","person_shares","persons"):
+            cur.execute(f"delete from public.{tbl} where owner_user_id=%s", (OWNER,))
+        cur.execute("select set_config('band.inventory_posting','',false)")
+        cur.execute("insert into public.persons(id,owner_user_id,name) values (%s,%s,'كافيه تجريبي')",
+                    (PERSON, OWNER))
+        cur.execute("insert into public.person_shares(person_id,owner_user_id,viewer_user_id,viewer_email,status) "
+                    "values (%s,%s,%s,'viewer@example.invalid','active')", (PERSON, OWNER, VIEWER))
+
         # ---- Item 5: device-bound unlock + password recovery ----
         cur.execute("insert into auth.sessions(id,user_id,created_at) values "
                     "(%s,%s,now()),(%s,%s,now() - interval '1 hour') "
