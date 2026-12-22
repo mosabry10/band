@@ -9,3 +9,5 @@ Thumbs.db
 *.bak
 *backup*.json
 band-*.xlsx
+
+__pycache__/

@@ -335,7 +335,7 @@ const EN={
 "تم إرسال طلب الاشتراك":"Subscription request sent",
 "طلبك بانتظار مراجعة الدفع، وسيتم تفعيل الباقة بعد الموافقة.":"Your request is awaiting payment review. The plan will be activated after approval.",
 "تعذر إرسال طلب الاشتراك؛ ربما عندك طلب قيد المراجعة لنفس الباقة.":"Could not send the subscription request; you may already have a pending request for this plan.",
-"انتهت فترتك التجريبية أو اشتراكك":"Your trial or subscription has ended",
+"انتهت فترتك التجريبية أو اشتراكك":"Your trial or subscription has ended","بياناتك والحسابات اللي بتتابعها ظاهرة للقراءة بس، ومش هتتمسح. اختار باقة علشان ترجع تضيف وتعدّل.":"Your data and the accounts you follow stay visible read-only and will not be deleted. Choose a plan to add and edit again.","تعذر الحفظ الآن. راجع حالة اشتراكك من «الباقات والاشتراك» وحاول مرة أخرى.":"Could not save right now. Check your subscription under Plans and subscription, then try again.","تعذر الحفظ الآن، حاول مرة أخرى.":"Could not save right now, please try again.",
 "اختار باقة علشان تكمل استخدام بند. بياناتك محفوظة ومش هتتمسح.":"Choose a plan to continue using Band. Your data is saved and will not be deleted.",
 };
 const keys=Object.keys(EN).sort((a,b)=>b.length-a.length);

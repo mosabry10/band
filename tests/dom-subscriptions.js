@@ -147,5 +147,31 @@ window.supabase = { createClient() {
   await waitFor(() => document.getElementById("startTrialBtn"), "trial button again");
   document.getElementById("startTrialBtn").click();
   await waitFor(() => document.body.textContent.includes("Free trial until"), "trial started");
-  window.close(); console.log("DOM_SUBSCRIPTIONS_OK");
+  window.close();
+
+  // Expired subscription: read-only, never a full block. Own data and
+  // followed accounts stay visible with a plans banner.
+  const dom2 = new JSDOM(html, { url: "https://mosabry10.github.io/band/", runScripts: "dangerously", pretendToBeVisual: true });
+  const w2 = dom2.window, d2 = w2.document;
+  w2.matchMedia = w2.matchMedia || (() => ({ matches: false, addEventListener() {} }));
+  w2.scrollTo = () => {};
+  w2.localStorage.setItem("band-experiment-trial-ends", new Date(Date.now() - 864e5).toISOString());
+  w2.eval(stub);
+  w2.__rows.shared_persons = [{id:"p9",owner_user_id:"other1",name:"حساب أتابعه",is_archived:false,created_at:"2026-12-20"}];
+  w2.eval(i18nJs);
+  w2.BandI18n.apply(d2.body);
+  w2.BandI18n.observe();
+  w2.eval(appJs);
+  await waitFor(() => !d2.getElementById("authView").classList.contains("hidden"), "expired auth");
+  d2.getElementById("authEmail").value = "owner@example.com";
+  d2.getElementById("authPassword").value = "123456";
+  d2.getElementById("authForm").dispatchEvent(new w2.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => d2.body.textContent.includes("انتهت فترتك التجريبية أو اشتراكك"), "expired banner");
+  assert.ok(d2.body.textContent.includes("شخص تجريبي"), "own data still visible when expired");
+  assert.ok(d2.body.textContent.includes("حساب أتابعه"), "followed account still visible when expired");
+  assert.ok(d2.querySelector("[data-subscription-banner-plans]"), "plans button in banner");
+  d2.querySelector("[data-subscription-banner-plans]").click();
+  await waitFor(() => d2.body.textContent.includes("الباقات والاشتراك"), "plans from banner");
+  w2.close();
+  console.log("DOM_SUBSCRIPTIONS_OK");
 })().catch(e => { console.error(e); process.exit(1); });

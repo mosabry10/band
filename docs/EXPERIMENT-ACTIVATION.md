@@ -45,6 +45,7 @@
 | 18 | System Design: منع تكرار وفهارس | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-system-design-hardening.txt |
 | 19 | الثغرات الخمس: IDOR وسعر السيرفر وRate Limiting | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-five-vulns-hardening.txt |
 | 20 | OWASP Top 10 2025: حدود مستندات وكود تجربة ودوال داخلية | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-owasp2025-hardening.txt |
+| 21 | فرض الاشتراكات في RLS: المنتهي ما يكتبش والمتابع يفضل يشوف | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-subscription-enforcement.txt |
 
 لا تشغّل `band-admin-users.sql` (خطوة 10 تستبدله)، ولا
 `band-accounting-workspaces.sql` (مسودة قديمة مستبدلة بالخطوتين 15 و16).
@@ -75,3 +76,15 @@ BAND_PG_BIN=/path/to/postgresql/bin \
 - افتح `index.html` و`accounting.html` و`admin.html` من نسخة التجربة؛
   كلها تحمل بانر «نسخة تجربة وتعديلات» وتتصل بمشروع «التجربه» فقط.
 - مشروع «التجربه» مؤقت للاختبار ويُحذف بعد انتهاء المراجعة.
+
+## فرض الاشتراكات (خطوة 21)
+
+- الفرض بيشتغل بس لما `subscriptions_enabled` و`require_subscription`
+  الاتنين مفعّلين من لوحة الإدارة؛ إطفاء أي واحد يرجّع السلوك الحالي فورًا.
+- المنتهي (أو التجربة خلصت) ما يكتبش في بياناته: أشخاص وبنود وحركات
+  ومسودات وفواتير ومشاركات وروابط دعوة ومخزون وملفات فواتير/مستندات.
+  القراءة ما بتتقيّدش: صاحب البيانات والمتابع يفضلوا يشوفوا،
+  وكتابة المتابع في مساحته بتتحاسب باشتراكه هو مش باشتراك صاحب الحساب.
+- طلب الاشتراك وبدء التجربة والدعم والتقييم يفضلوا مفتوحين للمنتهي.
+- الرفض كود عام واحد `BAND_SUBSCRIPTION_REQUIRED` والواجهة تعرض رسالة
+  عامة من غير نص خطأ قاعدة البيانات.

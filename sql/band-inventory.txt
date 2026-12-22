@@ -291,6 +291,39 @@ grant execute on function public.band_inventory_move(
   uuid, text, numeric, text, bigint, text, text, text, boolean, uuid)
   to authenticated;
 
+-- If subscription enforcement already ran, guard these new tables too
+-- (same rule as sql/band-subscription-enforcement.sql).
+do $$
+declare t text;
+begin
+  if exists (select 1 from pg_proc
+    where proname='band_subscription_write_allowed'
+      and pronamespace='public'::regnamespace)
+  and exists (select 1 from pg_proc
+    where proname='band_guard_subscription_write'
+      and pronamespace='public'::regnamespace) then
+    foreach t in array array['inventory_items','inventory_movements'] loop
+      execute format('drop policy if exists band_subscription_write_guard_insert on public.%I',t);
+      execute format('create policy band_subscription_write_guard_insert on public.%I
+        as restrictive for insert to authenticated
+        with check (owner_user_id is distinct from auth.uid()
+                    or public.band_subscription_write_allowed(auth.uid()))',t);
+      execute format('drop policy if exists band_subscription_write_guard_update on public.%I',t);
+      execute format('create policy band_subscription_write_guard_update on public.%I
+        as restrictive for update to authenticated using (true)
+        with check (owner_user_id is distinct from auth.uid()
+                    or public.band_subscription_write_allowed(auth.uid()))',t);
+      execute format('drop policy if exists band_subscription_write_guard_delete on public.%I',t);
+      execute format('create policy band_subscription_write_guard_delete on public.%I
+        as restrictive for delete to authenticated using (true)',t);
+      execute format('drop trigger if exists band_subscription_write_guard on public.%I',t);
+      execute format('create trigger band_subscription_write_guard
+        before insert or update or delete on public.%I
+        for each row execute function public.band_guard_subscription_write()',t);
+    end loop;
+  end if;
+end $$;
+
 commit;
 
 select true as band_inventory_ready;

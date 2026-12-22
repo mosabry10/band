@@ -51,6 +51,7 @@ ACTIVATION_ORDER = [
     "sql/band-system-design-hardening.sql",
     "sql/band-five-vulns-hardening.sql",
     "sql/band-owasp2025-hardening.sql",
+    "sql/band-subscription-enforcement.sql",
 ]
 
 SUPABASE_SIM = """
@@ -205,6 +206,109 @@ def main():
             owasp_checks = cur.fetchone()
         assert all(owasp_checks), f"owasp2025 checks failed: {owasp_checks}"
         print("BAND_OWASP2025_OK", owasp_checks)
+
+        # --- Subscription enforcement (step 21) + inventory installed after it
+        with conn.cursor() as cur:
+            cur.execute((ROOT / "sql/band-inventory.sql").read_text())
+            cur.execute((ROOT / "sql/band-subscription-enforcement.sql").read_text())
+            cur.execute("""
+                insert into auth.users(id,email,email_confirmed_at,created_at) values
+                 ('22222222-2222-2222-2222-222222222222','expired@example.invalid',now(),now()),
+                 ('33333333-3333-3333-3333-333333333333','viewer@example.invalid',now(),now()),
+                 ('44444444-4444-4444-4444-444444444444','active@example.invalid',now(),now())
+                on conflict(id) do nothing;
+                insert into public.persons(id,owner_user_id,name) values
+                 ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                  '22222222-2222-2222-2222-222222222222','Expired owner person')
+                on conflict(id) do nothing;
+                insert into public.categories(id,owner_user_id,person_id,name) values
+                 ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+                  '22222222-2222-2222-2222-222222222222',
+                  'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','Cat')
+                on conflict(id) do nothing;
+                insert into public.transactions(owner_user_id,person_id,category_id,tx_type,amount_minor,description)
+                 values('22222222-2222-2222-2222-222222222222',
+                  'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                  'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','expense',1000,'seed');
+                insert into public.person_shares(person_id,owner_user_id,viewer_email,viewer_user_id,status)
+                 values('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                  '22222222-2222-2222-2222-222222222222','viewer@example.invalid',
+                  '33333333-3333-3333-3333-333333333333','active')
+                on conflict(person_id,viewer_email) do nothing;
+                -- Insert trigger forces pending/null; activate as the
+                -- claim RPC would, directly in the disposable database.
+                update public.person_shares
+                   set viewer_user_id='33333333-3333-3333-3333-333333333333',
+                       status='active'
+                 where person_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+                insert into public.inventory_items(owner_user_id,person_id,name,unit)
+                 values('22222222-2222-2222-2222-222222222222',
+                  'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','Seed item','piece');
+                update public.band_settings
+                   set subscriptions_enabled=true,require_subscription=true where id=true;
+                insert into public.band_user_limits(user_id,plan_code,subscription_status,subscription_ends_at)
+                 values('22222222-2222-2222-2222-222222222222','pro','expired',now()-interval '1 day'),
+                       ('44444444-4444-4444-4444-444444444444','pro','active',now()+interval '30 days')
+                on conflict(user_id) do update
+                   set plan_code=excluded.plan_code,
+                       subscription_status=excluded.subscription_status,
+                       subscription_ends_at=excluded.subscription_ends_at;
+            """)
+
+        def as_user(uid, sql, expect_fail=False):
+            with conn.cursor() as cur:
+                cur.execute("set role authenticated")
+                cur.execute("select set_config('request.jwt.claims',%s,false)",
+                            ('{"sub":"%s","role":"authenticated"}' % uid,))
+                try:
+                    cur.execute(sql)
+                    rows = cur.fetchall() if cur.description else []
+                    err = None
+                except Exception as exc:  # psycopg2 errors carry pgcode
+                    rows, err = [], exc
+                cur.execute("reset role")
+                cur.execute("select set_config('request.jwt.claims','',false)")
+            if expect_fail:
+                assert err is not None, f"expected failure for {uid}: {sql}"
+                return err
+            assert err is None, f"unexpected failure for {uid}: {sql} -> {err}"
+            return rows
+
+        EXPIRED = "22222222-2222-2222-2222-222222222222"
+        VIEWER = "33333333-3333-3333-3333-333333333333"
+        ACTIVE = "44444444-4444-4444-4444-444444444444"
+        PERSON = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+        # Expired owner: reads own data, every write rejected generically.
+        assert as_user(EXPIRED, "select count(*) from public.persons")[0][0] == 1
+        assert as_user(EXPIRED, "select count(*) from public.transactions")[0][0] == 1
+        for sql in (
+            "insert into public.persons(owner_user_id,name) values(auth.uid(),'Nope')",
+            f"update public.persons set name='Nope' where id='{PERSON}'",
+            f"delete from public.persons where id='{PERSON}'",
+            f"insert into public.transactions(owner_user_id,person_id,tx_type,amount_minor) values(auth.uid(),'{PERSON}','expense',1)",
+            f"insert into public.inventory_items(owner_user_id,person_id,name,unit) values(auth.uid(),'{PERSON}','Nope','piece')",
+            f"select public.create_person_invite_link('{PERSON}')",
+            f"insert into storage.objects(bucket_id,name) values('band-invoices','{EXPIRED}/{PERSON}/x/f.pdf')",
+        ):
+            err = as_user(EXPIRED, sql, expect_fail=True)
+            assert "BAND_SUBSCRIPTION_REQUIRED" in str(err) or getattr(err, "pgcode", "") == "42501", (sql, err)
+        # Expired owner can still ask to pay.
+        as_user(EXPIRED, "select public.request_my_band_subscription('pro','cash','REF-1',null)")
+        # Viewer: followed account stays visible read-only, own space works.
+        assert as_user(VIEWER, "select count(*) from public.shared_persons")[0][0] == 1
+        assert as_user(VIEWER, "select count(*) from public.transactions")[0][0] == 1
+        assert as_user(VIEWER, "select count(*) from public.inventory_items")[0][0] == 1
+        as_user(VIEWER, "insert into public.persons(owner_user_id,name) values(auth.uid(),'Viewer own')")
+        as_user(VIEWER,
+                f"insert into public.transactions(owner_user_id,person_id,tx_type,amount_minor) values('{EXPIRED}','{PERSON}','expense',1)",
+                expect_fail=True)
+        # Active subscriber writes normally.
+        as_user(ACTIVE, "insert into public.persons(owner_user_id,name) values(auth.uid(),'Active own')")
+        # Switching enforcement off restores writes immediately.
+        with conn.cursor() as cur:
+            cur.execute("update public.band_settings set require_subscription=false where id=true")
+        as_user(EXPIRED, "insert into public.persons(owner_user_id,name) values(auth.uid(),'Back again')")
+        print("BAND_SUBSCRIPTION_ENFORCEMENT_OK")
         print("BAND_SYSTEM_DESIGN_RERUN_OK")
         print("BAND_SYSTEM_DESIGN_OK", design_checks)
         print("BAND_EXPERIMENT_ACTIVATION_OK", checks)

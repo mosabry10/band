@@ -547,6 +547,8 @@ function parseInviteParams(search){
 }
 function inviteRpcErrorText(error){
   const message=String(error&&error.message||error||"");
+  if(message.includes("BAND_SUBSCRIPTION_REQUIRED")||String(error&&error.code||"")==="42501")
+    return "تعذر الحفظ الآن. راجع حالة اشتراكك من «الباقات والاشتراك» وحاول مرة أخرى.";
   const code=String(error&&error.code||"");
   if(code==="PGRST202"||/schema cache|could not find the function/i.test(message))
     return "رابط الدعوة غير مفعّل بعد في قاعدة البيانات. شغّل ملف band-invite-links.sql مرة واحدة، ثم حدّث الصفحة."+(message?" ("+message+")":"");
@@ -578,7 +580,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uesc=s=>`<span data-no-translate>${esc(s)}</span>`;
 const state={user:null,persons:[],categories:[],transactions:[],invoices:[],invoicesReady:true,inventoryItems:[],inventoryMovements:[],inventoryReady:true,invSearch:"",invoiceSearch:{},shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,locks:{},unlocked:{},settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
-  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,lastRefreshAt:null,refreshInFlight:false,governorate:"",maintenance:null,announcements:[],beta:null,subscription:null,subscriptionCatalog:null,subscriptionPaywall:false};
+  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,lastRefreshAt:null,refreshInFlight:false,governorate:"",maintenance:null,announcements:[],beta:null,subscription:null,subscriptionCatalog:null,subscriptionReadOnly:false};
 
 
 let bandAccessCheckedFor="";
@@ -661,10 +663,10 @@ async function checkBandAccess(user,force=false){
     state.maintenance=row&&row.maintenance||null;
     state.beta=row&&row.beta||null;
     state.subscription=row&&row.subscription||null;
-    const wasSubscriptionPaywall=state.subscriptionPaywall;
     await loadSubscriptionCatalog();
-    if(wasSubscriptionPaywall&&!state.subscriptionPaywall)setTimeout(()=>loadAllKeepView(),0);
-    if(state.subscriptionPaywall){if(!$("content").querySelector(".paywall")){clearAccountState();show("mainView");renderSubscriptionPaywall();}return false;}
+    // Expired subscription = read-only, never a full block: own data and
+    // followed accounts stay visible; the database rejects writes and
+    // the UI answers with one generic message (bandWriteErrorText).
     const betaCode=new URLSearchParams(location.search).get("beta");
     if(betaCode)rpcWithTimeout("join_band_beta",{p_code:betaCode},8000).catch(()=>{});
     if(state.maintenance&&state.maintenance.enabled){
@@ -1724,7 +1726,7 @@ function bindMvBody(person,readOnly){
     if(!t||readOnly){denyReadOnly();return;}
     if(!confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا."))return;
     const{error}=await sb.from("transactions").delete().eq("id",b.dataset.mvDel);
-    if(error){toast(error.message);return;}
+    if(error){toast(bandWriteErrorText(error));return;}
     toast("حُذفت");await loadAllKeepView();
   });
 }
@@ -2034,7 +2036,7 @@ async function loadSubscriptionCatalog(){
   }
   const st=state.subscriptionCatalog&&state.subscriptionCatalog.state||{};
   state.subscription=st;
-  state.subscriptionPaywall=!!(st.require_subscription&&st.access_allowed===false);
+  state.subscriptionReadOnly=!!(st.require_subscription&&st.access_allowed===false);
   return state.subscriptionCatalog;
 }
 function subscriptionStatusText(st){
@@ -2070,10 +2072,10 @@ function bindSubscriptionActions(root=document){
       }else{
         const {error}=await sb.rpc("start_my_band_trial");if(error)throw error;
       }
-      const wasSubscriptionPaywall=state.subscriptionPaywall;
+      const wasSubscriptionReadOnly=state.subscriptionReadOnly;
     await loadSubscriptionCatalog();
-    if(wasSubscriptionPaywall&&!state.subscriptionPaywall)setTimeout(()=>loadAllKeepView(),0);toast("بدأت الفترة التجريبية");
-      if(state.subscriptionPaywall)renderSubscriptionPaywall();else if($("modal").classList.contains("hidden"))renderHome();else subscriptionModal();
+    if(wasSubscriptionReadOnly&&!state.subscriptionReadOnly)setTimeout(()=>loadAllKeepView(),0);toast("بدأت الفترة التجريبية");
+      if($("modal").classList.contains("hidden"))renderHome();else subscriptionModal();
     }catch(e){const m=root.querySelector("#subscriptionMsg");if(m)m.textContent="تعذر بدء الفترة التجريبية؛ ربما استخدمتها قبل كده.";trial.disabled=false;}
   };
   root.querySelectorAll("[data-subscribe-plan]").forEach(btn=>btn.onclick=()=>subscriptionCheckoutModal(btn.dataset.subscribePlan));
@@ -2103,9 +2105,9 @@ function subscriptionCheckoutModal(planCode){
         const {error}=await sb.rpc("request_my_band_subscription",{p_plan_code:planCode,p_payment_method:$("subscriptionPaymentMethod").value,p_payment_reference:$("subscriptionPaymentReference").value,p_note:$("subscriptionNote").value});
         if(error)throw error;
       }
-      const wasSubscriptionPaywall=state.subscriptionPaywall;
+      const wasSubscriptionReadOnly=state.subscriptionReadOnly;
     await loadSubscriptionCatalog();
-    if(wasSubscriptionPaywall&&!state.subscriptionPaywall)setTimeout(()=>loadAllKeepView(),0);
+    if(wasSubscriptionReadOnly&&!state.subscriptionReadOnly)setTimeout(()=>loadAllKeepView(),0);
       modal(`<h3>تم إرسال طلب الاشتراك</h3><p>طلبك بانتظار مراجعة الدفع، وسيتم تفعيل الباقة بعد الموافقة.</p><button class="primary" type="button" data-close-modal>تمام</button>`);
     }catch(err){$("subscriptionCheckoutMsg").textContent="تعذر إرسال طلب الاشتراك؛ ربما عندك طلب قيد المراجعة لنفس الباقة.";}
   };
@@ -2279,10 +2281,22 @@ function bindWorkCenter(mine){
   if(rb)rb.onclick=()=>navigate({name:"reports",personId:mine[0]?mine[0].id:null});
 }
 
-function renderSubscriptionPaywall(){
-  show("mainView");$("crumbs").innerHTML="";
-  $("content").innerHTML=`<section class="card paywall"><h2>انتهت فترتك التجريبية أو اشتراكك</h2><p>اختار باقة علشان تكمل استخدام بند. بياناتك محفوظة ومش هتتمسح.</p>${subscriptionPlansHtml(state.subscriptionCatalog||demoSubscriptionCatalog())}<div class="row"><button id="paywallSupportBtn" type="button">الدعم والتقييم</button></div></section>`;
-  bindSubscriptionActions($("content"));$("paywallSupportBtn").onclick=()=>supportModal();
+function subscriptionReadOnlyBannerHtml(){
+  if(!state.subscriptionReadOnly)return "";
+  return `<section class="card paywall" role="status"><h2>انتهت فترتك التجريبية أو اشتراكك</h2><p>بياناتك والحسابات اللي بتتابعها ظاهرة للقراءة بس، ومش هتتمسح. اختار باقة علشان ترجع تضيف وتعدّل.</p><div class="row"><button type="button" class="primary" data-subscription-banner-plans>الباقات والاشتراك</button></div></section>`;
+}
+function bindSubscriptionReadOnlyBanner(root){
+  const btn=(root||document).querySelector("[data-subscription-banner-plans]");
+  if(btn)btn.onclick=()=>subscriptionModal();
+}
+// One generic message for a database write rejection (expired
+// subscription / RLS). Never surface the raw database error.
+function bandWriteErrorText(error,fallback){
+  const message=String(error&&error.message||error||"");
+  const code=String(error&&error.code||"");
+  if(message.includes("BAND_SUBSCRIPTION_REQUIRED")||code==="42501"||/row-level security|permission denied/i.test(message))
+    return "تعذر الحفظ الآن. راجع حالة اشتراكك من «الباقات والاشتراك» وحاول مرة أخرى.";
+  return fallback||"تعذر الحفظ الآن، حاول مرة أخرى.";
 }
 function bandIcon(name){
   const paths={
@@ -2735,7 +2749,7 @@ function renderHome(){
   const emptyState=!mine.length;
   const followingHtml=following.length?`<section class="home-following" data-following-section><div class="hf-head"><h2>حسابات أتابعها</h2><span data-last-refresh>${lastRefreshText()}</span><button type="button" id="refreshShared">تحديث</button></div>
       <div class="hf-list">${following.map(p=>`<button type="button" class="hf-item" data-person="${p.id}"><strong data-no-translate>${esc(p.name)}</strong><span class="num" dir="ltr">${mvMoney(computeTotals(personTxs(p.id)).balance)}</span></button>`).join("")}</div></section>`:"";
-  $("content").innerHTML=`
+  $("content").innerHTML=`${subscriptionReadOnlyBannerHtml()}
     <div class="home-title">
       <div><h1>الرئيسية</h1><p class="mv-sub">${esc(subParts.join(" — "))}</p></div>
       <div class="home-seg" role="group" aria-label="فترة الحساب">
@@ -2759,6 +2773,7 @@ function renderHome(){
   bindHome(mine);
 }
 function bindHome(mine){
+  bindSubscriptionReadOnlyBanner($("content"));
   const add=$("homeAdd");
   if(add)add.onclick=()=>addMovementModal();
   const b2=$("addPersonBtn");
@@ -2845,20 +2860,20 @@ function personModal(person){if(person&&!canManagePerson(person)){denyReadOnly()
     const row={name:$("pName").value.trim(),note:$("pNote").value.trim()};
     if(person){
       const{error}=await sb.from("persons").update(row).eq("id",person.id);
-      if(error){$("pMsg").textContent=error.message;return;}
+      if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
     }else{
       const{error}=await sb.from("persons").insert(row);
-      if(error){$("pMsg").textContent=error.message;return;}
+      if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
     }
     closeModal();toast("تم الحفظ");await loadAllKeepView();};
   const arc=$("pArchive");if(arc)arc.onclick=async()=>{
     const{error}=await sb.from("persons").update({is_archived:!person.is_archived}).eq("id",person.id);
-    if(error){$("pMsg").textContent=error.message;return;}
+    if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
     closeModal();toast(person.is_archived?"أُعيد الشخص من الأرشيف":"أُرشف الشخص");await loadAllKeepView();};
   const del=$("pDelete");if(del)del.onclick=async()=>{
     if(!confirm("سيُحذف الشخص وجميع بنوده وحركاته نهائيًا. هل أنت متأكد؟"))return;
     const{error}=await sb.from("persons").delete().eq("id",person.id);
-    if(error){$("pMsg").textContent=error.message;return;}
+    if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
     closeModal();resetNavigation();await loadAllKeepView();};
 }
 async function loadAllKeepView(options={}){
@@ -2978,7 +2993,7 @@ function bindLedger(){
     if(!t||!canManagePerson(personById(t.person_id))){denyReadOnly();return;}
     if(!confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا."))return;
     const{error}=await sb.from("transactions").delete().eq("id",b.dataset.delTx);
-    if(error){toast(error.message);return;}toast("حُذفت");await loadAllKeepView();});
+    if(error){toast(bandWriteErrorText(error));return;}toast("حُذفت");await loadAllKeepView();});
 }
 function inviteReadyHtml(p,email,shareId){
   const link=inviteLinkFor(location.href,email,p.name,shareId);
@@ -3108,7 +3123,7 @@ function bindShareSection(p){
   document.querySelectorAll("[data-revoke-invite-link]").forEach(b=>b.onclick=async()=>{
     if(!confirm("هل تريد إلغاء رابط الدعوة؟ لن يتمكن من يفتحه من المتابعة."))return;
     const{error}=await rpcWithTimeout("revoke_person_invite_link",{p_link_id:b.dataset.revokeInviteLink});
-    if(error){toast(error.message);return;}
+    if(error){toast(bandWriteErrorText(error));return;}
     if(state.lastInviteLink&&state.lastInviteLink.id===b.dataset.revokeInviteLink)state.lastInviteLink=null;
     toast("أُلغي رابط الدعوة");await loadAllKeepView();
   });
@@ -3130,7 +3145,7 @@ function bindShareSection(p){
       .insert({person_id:p.id,owner_user_id:state.user.id,viewer_email:email})
       .select("id,status").single();
     if(error&&!/duplicate|unique/i.test(error.message)){
-      msg.textContent=/SELF_SHARE/.test(error.message)?"هذا بريدك أنت؛ اكتب بريد المتابع الشخصي.":"لم تتم الدعوة: "+error.message;return;}
+      msg.textContent=/SELF_SHARE/.test(error.message)?"هذا بريدك أنت؛ اكتب بريد المتابع الشخصي.":bandWriteErrorText(error,"لم تتم الدعوة الآن، حاول مرة أخرى.");return;}
     let shareId=data&&data.id||"";
     if(!shareId){const existing=state.shares.find(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id&&normalizeInviteEmail(sh.viewer_email)===email);shareId=existing&&existing.id||"";}
     state.lastInvite={personId:p.id,email,shareId};
@@ -3139,7 +3154,7 @@ function bindShareSection(p){
   document.querySelectorAll("[data-revoke-share]").forEach(b=>b.onclick=async()=>{
     if(!confirm("هل تريد إلغاء المشاركة؟ لن يتمكن المتابع من رؤية هذا الحساب مرة أخرى."))return;
     const{error}=await sb.from("person_shares").delete().eq("id",b.dataset.revokeShare);
-    if(error){toast(error.message);return;}
+    if(error){toast(bandWriteErrorText(error));return;}
     if(state.lastInvite&&state.lastInvite.personId===p.id)state.lastInvite=null;
     toast("أُلغيت المشاركة");await loadAllKeepView();});
 }
@@ -3507,7 +3522,7 @@ function inventoryItemModal(pid,item){
   const archive=$("invItemArchive");
   if(archive)archive.onclick=async()=>{
     const{error}=await sb.from("inventory_items").update({is_archived:true}).eq("id",item.id);
-    if(error){$("invItemMsg").textContent="تعذر أرشفة الصنف الآن";return;}
+    if(error){$("invItemMsg").textContent=bandWriteErrorText(error,"تعذر أرشفة الصنف الآن");return;}
     closeModal();toast("اتأرشف الصنف");await loadAllKeepView();};
   $("invItemForm").onsubmit=async e=>{
     e.preventDefault();
@@ -3603,7 +3618,7 @@ function inventoryMoveModal(item,kind){
     if(error){
       $("invMoveMsg").textContent=/NOT_ENOUGH_STOCK/.test(error.message||"")
         ?"الكمية أكبر من الموجود في المخزون"
-        :"تعذر تسجيل حركة المخزون الآن، حاول مرة أخرى";
+        :bandWriteErrorText(error,"تعذر تسجيل حركة المخزون الآن، حاول مرة أخرى");
       return;}
     closeModal();toast("اتسجلت حركة المخزون");await loadAllKeepView();
   };
@@ -3831,7 +3846,7 @@ function bulkAmountsModal(pid,cid){
       saving=false;
       [...$("bulkForm").querySelectorAll("input,textarea,button")].forEach(el=>el.disabled=false);
       update();
-      msgEl.textContent="لم يُحفظ أي مبلغ؛ فقد رُفض الحفظ الجماعي بالكامل. السبب: "+(result.error.message||result.error);
+      msgEl.textContent="لم يُحفظ أي مبلغ؛ فقد رُفض الحفظ الجماعي بالكامل. "+bandWriteErrorText(result.error);
       return;
     }
     const inserted=Array.isArray(result.data)?result.data.length:null;
@@ -3855,12 +3870,12 @@ function catModal(pid,cat){if(!canManagePerson(personById(pid))){denyReadOnly();
     const row={name:$("cName").value.trim()};
     const q=cat?sb.from("categories").update(row).eq("id",cat.id)
                :sb.from("categories").insert({person_id:pid,...row,sort_order:personCats(pid).length});
-    const{error}=await q;if(error){$("cMsg").textContent=error.message;return;}
+    const{error}=await q;if(error){$("cMsg").textContent=bandWriteErrorText(error);return;}
     closeModal();toast("تم الحفظ");await loadAllKeepView();};
   const del=$("cDelete");if(del)del.onclick=async()=>{
     if(!confirm("هل تريد حذف البند؟ ستبقى مصروفاته موجودة وتصبح «دون بند»."))return;
     const{error}=await sb.from("categories").delete().eq("id",cat.id);
-    if(error){$("cMsg").textContent=error.message;return;}
+    if(error){$("cMsg").textContent=bandWriteErrorText(error);return;}
     closeModal();replaceView({name:"person",personId:pid});await loadAllKeepView();};
 }
 function txModal(pid,type,tx,pinnedCat){if(!canManagePerson(personById(pid))){denyReadOnly();return;}
@@ -3930,7 +3945,7 @@ function txModal(pid,type,tx,pinnedCat){if(!canManagePerson(personById(pid))){de
       category_id:type==="expense"?($("tCat").value||null):null,
       occurred_at:occurredAtForDate($("tDate").value)};
     const q=tx?sb.from("transactions").update(row).eq("id",tx.id):sb.from("transactions").insert(row);
-    const{error}=await q;if(error){$("tMsg").textContent=error.message;return;}
+    const{error}=await q;if(error){$("tMsg").textContent=bandWriteErrorText(error);return;}
     closeModal();toast("تم الحفظ وتحديث الرصيد");await loadAllKeepView();};
 }
 
@@ -4347,7 +4362,7 @@ function invoiceModal(pid,invoice){
     }catch(err){
       if(uploadedPath)await sb.storage.from(INVOICE_BUCKET).remove([uploadedPath]).catch(()=>{});
       if(createdTxId)await sb.from("transactions").delete().eq("id",createdTxId);
-      msg.textContent="تعذر حفظ الفاتورة: "+(err&&err.message||err);
+      msg.textContent=bandWriteErrorText(err,"تعذر حفظ الفاتورة الآن، حاول مرة أخرى.");
     }
   };
 }
@@ -4356,7 +4371,7 @@ async function deleteInvoice(pid,id){
   if(!p||!inv||!canManagePerson(p)){denyReadOnly();return;}
   if(!confirm("هل تريد حذف هذه الفاتورة وملفها؟ حركة المصروف المرتبطة بها ستبقى ولن تُحذف."))return;
   const{error}=await sb.from("invoices").delete().eq("id",id);
-  if(error){toast(error.message);return;}
+  if(error){toast(bandWriteErrorText(error));return;}
   if(inv.file_path)await sb.storage.from(INVOICE_BUCKET).remove([inv.file_path]).catch(()=>{});
   toast("حُذفت الفاتورة");await loadAllKeepView();
 }
@@ -4562,7 +4577,7 @@ async function restoreBackup(file){
   if(error){
     msg.textContent=/restore_backup|function|schema cache|PGRST202/i.test(error.message||"")
       ?"الاستعادة الآمنة غير مفعّلة بعد في قاعدة البيانات. شغّل ملف band-audit-fixes.sql في Supabase SQL Editor مرة واحدة، ثم حاول مرة أخرى. بقيت بياناتك كما هي ولم يُحذف أي شيء."
-      :"توقفت الاستعادة وبقيت بياناتك كما هي: "+error.message;
+      :"توقفت الاستعادة وبقيت بياناتك كما هي. "+bandWriteErrorText(error);
     return;
   }
   if(data.settings){state.settings={numerals:data.settings.numerals||"latn",theme:data.settings.theme||"light"};
@@ -4950,7 +4965,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
       $("rSave").disabled=false;
       msg.textContent=/fingerprint|confirm_scan_draft|schema cache/i.test(error.message||"")
       ?"تأكيد المسح الضوئي الآمن غير مفعّل بعد في قاعدة البيانات. شغّل ملف band-audit-fixes.sql في Supabase SQL Editor مرة واحدة، ثم حاول مرة أخرى."
-      :"لم يتم الحفظ: "+error.message;return;}
+      :"لم يتم الحفظ. "+bandWriteErrorText(error);return;}
     const res=Array.isArray(data)?data[0]:data;
     closeModal();
     toast(`حُفظ ${res?res.inserted_count:reviewed.filter(r=>r.confirmed).length} بند`);
