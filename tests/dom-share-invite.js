@@ -195,7 +195,7 @@ function openApp(url, mode, opts) {
   o$("authPassword").value = "12345678";
   o$("authForm").dispatchEvent(new ow.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => od.body.textContent.includes("حساباتي"), "owner home");
-  assert.ok(o$("addPersonBtn") && o$("backupBtn"), "owner retains home management");
+  assert.ok(o$("addPersonBtn") && o$("moreBtn"), "owner retains home management");
   od.querySelector("[data-person='p1']").click();
   await waitFor(() => od.body.textContent.includes("مشاركة للمتابعة"), "share section");
   assert.ok(o$("addExpense") && o$("addCash") && o$("editPerson") && o$("scanBtn") && o$("addCat"), "owner retains person management");
@@ -313,7 +313,7 @@ function openApp(url, mode, opts) {
 
   vd.querySelector("[data-nav='home']").click();
   await waitFor(() => vd.body.textContent.includes("حسابات أتابعها") && vd.body.textContent.includes("حساباتي"), "viewer normal home plus followed accounts");
-  assert.ok(v$("addPersonBtn") && v$("backupBtn"), "viewer can use own private workspace normally");
+  assert.ok(v$("addPersonBtn") && v$("moreBtn"), "viewer can use own private workspace normally");
   assert.ok(vd.querySelector("[data-following-section]"), "followed accounts section is explicit on home");
   assert.ok(vd.body.innerHTML.indexOf("حسابات أتابعها") < vd.body.innerHTML.indexOf("إضافة أول شخص"), "followed account appears before empty own workspace");
   vw.__mutations.length = 0;

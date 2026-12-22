@@ -703,7 +703,7 @@ function confirmLargeAmount(minor,label){
 function fmtDate(iso){const d=new Date(iso);const en=window.BandI18n&&window.BandI18n.lang==="en";return d.toLocaleDateString(en?"en-GB":state.settings.numerals==="arab"?"ar-EG":"en-GB",{year:"numeric",month:"2-digit",day:"2-digit"});}
 function todayInput(d=new Date()){return localDateInput(d);}
 function applyTheme(){const th=state.settings.theme==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):state.settings.theme;
-  document.documentElement.dataset.theme=th;$("themeBtn").textContent=th==="dark"?"☀️":"🌙";
+  document.documentElement.dataset.theme=th;$("themeBtn").innerHTML=bandIcon(th==="dark"?"sun":"moon");
   $("numeralsBtn").textContent=state.settings.numerals==="arab"?"123":"١٢٣";}
 applyTheme();
 const nativeConfirm=window.confirm.bind(window);window.confirm=msg=>nativeConfirm(window.BandI18n?window.BandI18n.translateString(msg):msg);
@@ -727,7 +727,7 @@ document.addEventListener("submit",e=>{
   }
 },true);
 function show(view){for(const v of["authView","recoveryView","mainView"])$(v).classList.toggle("hidden",v!==view);
-  $("loading").classList.add("hidden");$("logoutBtn").classList.toggle("hidden",!state.user);
+  $("loading").classList.add("hidden");$("logoutBtn").classList.toggle("hidden",!state.user);const bn=$("bottomNav");if(bn)bn.classList.toggle("hidden",view!=="mainView"||!state.user);document.body.classList.toggle("has-bottom-nav",view==="mainView"&&!!state.user);
   $("userEmail").textContent=state.user?state.user.email:"";if(!state.user){bandAccessCheckedFor="";renderAnnouncements([]);}}
 document.querySelectorAll("[data-auth-tab]").forEach(b=>b.onclick=()=>{setAuthTab(b.dataset.authTab);$("authMsg").textContent="";});
 function setAuthTab(tab){
@@ -1185,7 +1185,7 @@ function isValidView(v){
   if(!v||v.name==="home")return true;
   if(v.personId&&!personById(v.personId))return false;
   if(v.name==="category"&&(!v.categoryId||!catById(v.categoryId)))return false;
-  return ["person","category","reports","invoices"].includes(v.name);
+  return ["person","category","reports","invoices","persons","invoicesHub"].includes(v.name);
 }
 function currentNav(){return{stack:state.navStack,index:state.navIndex};}
 function applyNav(nav){
@@ -1230,9 +1230,12 @@ function crumbs(){
   const v=state.view;
   pruneNavHistory();
   const showBack=v.name!=="home"&&canGoBack(currentNav(),isValidView);
+  if(v.name==="home"){$("crumbs").innerHTML="";return;}
   let h=`${showBack?`<button type="button" id="backBtn" class="back-btn" aria-label="رجوع للصفحة السابقة" title="رجوع للصفحة السابقة المستلم بند"><span aria-hidden="true">→</span> رجوع</button>`:""}<span class="crumbs-path"><button data-nav="home">الرئيسية</button>`;
   if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="person" data-no-translate>${esc(p?p.name:"")}</button>${isSharedPerson(p)?` <span class="badge-view">👁 متابعة فقط</span>`:""}`;}
   if(v.name==="category"&&v.categoryId){const c=catById(v.categoryId);h+=` ← <span data-no-translate>${esc(c?c.name:"")}</span>`;}
+  if(v.name==="persons")h+=` ← الأشخاص`;
+  if(v.name==="invoicesHub")h+=` ← الفواتير`;
   if(v.name==="reports")h+=` ← التقارير والنسخة الاحتياطية`;
   if(v.name==="invoices")h+=` ← الفواتير`;
   h+=`</span>`;
@@ -1257,6 +1260,9 @@ function render(){recordPageUse();crumbs();
   else if(v.name==="category")renderCategory(v.personId,v.categoryId);
   else if(v.name==="reports")renderReports(v.personId);
   else if(v.name==="invoices")renderInvoices(v.personId);
+  else if(v.name==="persons")renderPersons();
+  else if(v.name==="invoicesHub")renderInvoicesHub();
+  renderBottomNav();
 }
 function personLastTx(pid){
   return [...personTxs(pid)].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null;
@@ -1265,22 +1271,23 @@ function remainingPct(t){
   if(!t.received)return t.balance<0?0:100;
   return Math.max(0,Math.min(100,Math.round(t.balance/t.received*100)));
 }
-function personCard(p,shared){
+function personCard(p,shared,compact){
   const t=computeTotals(personTxs(p.id));
   const pct=remainingPct(t),last=personLastTx(p.id);
   const initial=String(p.name||"؟").trim().charAt(0)||"؟";
   return `<article class="card wallet-card ${shared?"shared-card":""}" data-wallet-card="${p.id}">
     <div class="row spread wallet-head">
       <span class="wallet-name"><span class="wallet-avatar" data-no-translate aria-hidden="true">${esc(initial)}</span><strong data-no-translate>${esc(p.name)}</strong></span>
-      ${shared?`<span class="badge-view">👁 متابعة فقط</span>`:`<span class="wallet-state">${p.is_archived?"مؤرشفة":"مفتوحة"}</span>`}
+      ${shared?`<span class="badge-view">متابعة فقط</span>`:`<span class="wallet-state">${p.is_archived?"مؤرشفة":"مفتوحة"}</span>`}
     </div>
     <div class="wallet-money num ${t.balance<0?"expense":""}">${t.balance<0?"عجز ":""}${fmt(Math.abs(t.balance))}</div>
-    <div class="muted small">${t.balance<0?"عجز يحتاج تغطية":"جنيه متبقي"} · المستلم <span class="num">${fmt(t.received)}</span> · مصروفات <span class="num">${fmt(t.expenses)}</span></div>
-    <div class="bar wallet-bar" role="img" aria-label="نسبة المتبقي ${pct}%"><i class="${t.balance<0?"bar-red":pct<25?"bar-gold":""}" style="width:${pct}%"></i></div>
-    <p class="muted small wallet-last">${last?`آخر حركة: <span data-no-translate>${esc(last.description)}</span> · ${fmtDate(last.occurred_at)}`:"لا توجد حركات بعد"} · ${personCats(p.id).length} بند · ${personTxs(p.id).length} حركة</p>
+    <div class="muted small">${t.balance<0?"عجز يحتاج تغطية":"جنيه متبقي"}</div>
+    <div class="bar wallet-bar" role="img" aria-label="استخدمت ${100-pct}% من العهدة، المتبقي ${pct}%"><i class="${t.balance<0||pct<10?"bar-red":"bar-gold"}" style="width:${100-pct}%"></i></div>
+    <p class="muted small wallet-usage">استخدمت ${100-pct}% من العهدة · المتبقي ${pct}%</p>
+    ${compact?"":`<p class="muted small wallet-last">${last?`آخر حركة: <span data-no-translate>${esc(last.description)}</span> · ${fmtDate(last.occurred_at)}`:"لا توجد حركات بعد"}</p>`}
     <div class="row wallet-actions">
-      <button type="button" class="open-person-hint" data-person="${p.id}" aria-label="فتح حساب" title="اضغط لفتح الحساب">اضغط لفتح الحساب ←</button>
-      ${shared?"":`<button type="button" data-quick-expense="${p.id}">+ مصروف</button><button type="button" data-quick-cash="${p.id}">+ مستلم</button>`}
+      <button type="button" class="open-person-hint" data-person="${p.id}" aria-label="فتح حساب" title="اضغط لفتح الحساب">افتح الحساب</button>
+      ${shared||compact?"":`<button type="button" data-quick-expense="${p.id}">+ مصروف</button><button type="button" data-quick-cash="${p.id}">+ مستلم</button>`}
     </div></article>`;
 }
 function dashboardActivityHtml(sourceTxs){
@@ -1559,7 +1566,7 @@ function reviewItems(){
   return items.sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)).slice(0,8);
 }
 function tasksReviewHtml(){
-  const items=reviewItems();
+  const allItems=reviewItems(),items=allItems.slice(0,3);
   return `<section class="card tasks-card" data-design="2-14" aria-label="مهام اليوم وصندوق المراجعة">
     <div class="row spread"><h3>محتاجك النهاردة</h3><span class="muted small">صندوق المراجعة — الاستثناءات الأول</span></div>
     ${items.length?items.map(item=>`<article class="task-row ${item.urgent?"urgent":""}" data-review-item="${esc(item.key)}">
@@ -1570,6 +1577,7 @@ function tasksReviewHtml(){
         <button type="button" data-review-done="${esc(item.key)}">تمت مراجعتها</button>
       </div></article>`).join("")
     :`<p class="muted">مفيش حاجة محتاجة قرارك دلوقتي. كل الحسابات والفواتير تمام.</p>`}
+    ${allItems.length>items.length?`<p class="muted small">وفيه ${allItems.length-items.length} حاجة تانية للمراجعة.</p>`:""}
   </section>`;
 }
 function bindTasksReview(){
@@ -1699,59 +1707,135 @@ function renderSubscriptionPaywall(){
   $("content").innerHTML=`<section class="card paywall"><h2>انتهت فترتك التجريبية أو اشتراكك</h2><p>اختار باقة علشان تكمل استخدام بند. بياناتك محفوظة ومش هتتمسح.</p>${subscriptionPlansHtml(state.subscriptionCatalog||demoSubscriptionCatalog())}<div class="row"><button id="paywallSupportBtn" type="button">الدعم والتقييم</button></div></section>`;
   bindSubscriptionActions($("content"));$("paywallSupportBtn").onclick=()=>supportModal();
 }
-function renderHome(){
-  const mine=ownPersons().filter(p=>!p.is_archived),archived=ownPersons().filter(p=>p.is_archived),following=sharedPersons();
-  document.body.dataset.role="owner";
-  const tot=computeTotals(ownTxs());
-  const followingHtml=following.length?`<section data-following-section><div class="row spread"><h2>👁 حسابات أتابعها</h2>
-      <span class="muted small" data-last-refresh>${lastRefreshText()}</span><button id="refreshShared">↻ تحديث</button></div>
-      <div class="grid">${following.map(p=>personCard(p,true)).join("")}</div></section>`:"" ;
-  const inviteNoticeHtml=(!following.length&&state.pendingInvite&&!state.inviteHandled)?`<div class="card shared-note" data-invite-notice><b>👁 دعوة متابعة</b><p>${esc(state.inviteClaimError||"جارٍ ربط الدعوة بحسابك. إذا أكّدت بريدك للتو، اضغط تحديث.")}</p><button id="refreshInvite" type="button">↻ تحديث</button></div>`:"" ;
-  const mineHtml=mine.length?`<div class="grid" data-design="5-9">${mine.map(p=>personCard(p,false)).join("")}</div>`
-    :`<div class="card center" data-design="5-9"><p>لم تضف أي أشخاص بعد. ابدأ بإضافة أول شخص، ثم أضف النقدية المستلمة والمصروفات إلى حسابه التراكمي.</p>
-      <button class="primary" id="addPersonBtn2">+ إضافة أول شخص</button></div>`;
-  $("content").innerHTML=`
-    <div class="row spread"><h2>حساباتي</h2>
-      <div class="row"><button class="accent" id="backupBtn">النسخة الاحتياطية والتقارير</button>
-      <button id="plansBtn">الباقات والاشتراك</button><button id="supportBtn">الدعم والتقييم</button><button id="cloudBackupsBtn">نسخي والمحذوفات</button><button class="primary" id="addPersonBtn">+ شخص جديد</button></div></div>
-    ${state.beta&&state.beta.flags&&state.beta.flags.beta_preview?'<div class="card shared-note">🧪 أنت في مجموعة اختبار النسخة الجديدة.</div>':""}
-    ${state.subscription?`<div class="card shared-note">${esc(subscriptionStatusText(state.subscription))} <button id="plansStatusBtn" type="button">عرض الباقات</button></div>`:""}
-    ${darkHeroHtml(tot)}
-    ${kpis(tot,`<div class="kpi"><div class="muted">عدد الأشخاص</div><div class="v num">${mine.length}</div></div>`)}
-    ${tasksReviewHtml()}
-    ${inviteNoticeHtml}
-    <h2>محافظ العُهد</h2>
-    ${following.length&&!mine.length?followingHtml+mineHtml:mineHtml+followingHtml}
-    ${archived.length?`<h2>المؤرشفون</h2><div class="grid">${archived.map(p=>personCard(p,false)).join("")}</div>`:""}
-    ${workCenterHtml(mine)}
-    <div class="design-two-col">${timelineHtml(ownTxs(),8)}${monthCategoriesHtml()}</div>
-    ${calendarHtml(ownTxs(),null)}
-    ${dashboardActivityHtml()}
-    <section class="card" style="margin-top:14px">
-      <h3>إعداداتي</h3>
+function bandIcon(name){
+  const paths={
+    home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+    people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.3"/><path d="M17.5 15.3c2 .6 3.5 2.2 4 4.7"/>',
+    invoice:'<path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6"/>',
+    chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+    plus:'<path d="M12 5v14M5 12h14"/>',
+    more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+    moon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>',
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.5 4.5l1.4 1.4M18.1 18.1l1.4 1.4M19.5 4.5l-1.4 1.4M5.9 18.1l-1.4 1.4"/>'
+  };
+  return `<svg class="band-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[name]||""}</svg>`;
+}
+function renderBottomNav(){
+  const nav=$("bottomNav");if(!nav)return;
+  const v=state.view&&state.view.name||"home";
+  const item=(key,icon,label,active)=>`<button type="button" class="bottom-nav-item ${active?"active":""}" data-bottom-nav="${key}" ${active?'aria-current="page"':""}>${bandIcon(icon)}<span>${label}</span></button>`;
+  nav.innerHTML=item("home","home","الرئيسية",v==="home")
+    +item("persons","people","الأشخاص",v==="persons"||v==="person"||v==="category")
+    +`<button type="button" class="bottom-nav-add" data-bottom-nav="add" aria-label="إضافة حركة">${bandIcon("plus")}<span>حركة</span></button>`
+    +item("invoices","invoice","الفواتير",v==="invoices"||v==="invoicesHub")
+    +item("reports","chart","التقارير",v==="reports");
+  nav.querySelectorAll("[data-bottom-nav]").forEach(b=>b.onclick=()=>{
+    const key=b.dataset.bottomNav;
+    if(key==="home")navigate({name:"home"});
+    else if(key==="persons")navigate({name:"persons"});
+    else if(key==="invoices")navigate({name:"invoicesHub"});
+    else if(key==="reports")navigate({name:"reports",personId:(ownPersons().find(p=>!p.is_archived)||state.persons[0]||{}).id||null});
+    else addMovementModal();
+  });
+}
+function bindPersonCards(){
+  document.querySelectorAll("[data-person]").forEach(el=>el.onclick=()=>navigate({name:"person",personId:el.dataset.person}));
+  document.querySelectorAll("[data-quick-expense]").forEach(el=>el.onclick=()=>txModal(el.dataset.quickExpense,"expense"));
+  document.querySelectorAll("[data-quick-cash]").forEach(el=>el.onclick=()=>txModal(el.dataset.quickCash,"cash_in"));
+}
+function addMovementModal(){
+  const mine=ownPersons().filter(p=>!p.is_archived);
+  if(!mine.length){personModal();return;}
+  modal(`<div class="row spread"><h3>إضافة حركة</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+    <p class="muted">اختر الحساب ونوع الحركة.</p>
+    ${state.subscription?`<p class="muted">${esc(subscriptionStatusText(state.subscription))}</p>`:""}
+    ${state.beta&&state.beta.flags&&state.beta.flags.beta_preview?'<p class="muted">أنت في مجموعة اختبار النسخة الجديدة.</p>':""}
+    <div class="more-list">${mine.map(p=>`<div class="row spread more-row"><strong data-no-translate>${esc(p.name)}</strong>
+      <div class="row"><button type="button" class="primary" data-add-move="${p.id}" data-add-type="expense">+ مصروف</button>
+      <button type="button" data-add-move="${p.id}" data-add-type="cash_in">+ مستلم</button></div></div>`).join("")}</div>`);
+  document.querySelectorAll("[data-add-move]").forEach(b=>b.onclick=()=>{closeModal();txModal(b.dataset.addMove,b.dataset.addType);});
+}
+function moreModal(){
+  const mine=ownPersons().filter(p=>!p.is_archived);
+  modal(`<div class="row spread"><h3>المزيد</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+    <div class="more-list">
+      <button type="button" class="more-item" id="moreReportsBtn">الإعدادات والنسخ الاحتياطي</button>
+      <button type="button" class="more-item" id="moreCloudBtn">نسخي والمحذوفات</button>
+      <button type="button" class="more-item" id="morePlansBtn">الباقات والاشتراك</button>
+      <button type="button" class="more-item" id="moreSupportBtn">الدعم والتقييم</button>
+    </div>
+    <section class="more-settings"><h4>إعداداتي</h4>
       <label>المحافظة (اختيارية)<input id="governorateInput" data-no-translate maxlength="80" value="${esc(state.governorate||"")}" placeholder="اكتب محافظتك إن أردت"></label>
       <p class="muted small">المحافظة اختيارية وتظهر لصاحب البرنامج فقط، دون تتبع موقع. عند تسجيل الدخول يُحفظ نوع الجهاز والمتصفح ونظام التشغيل فقط لمعرفة آخر جهاز، دون بصمة تتبع أو موقع.</p>
       <button id="saveGovernorateBtn" type="button">حفظ المحافظة</button>
-    </section>`;
-  $("addPersonBtn").onclick=()=>personModal();
-  $("supportBtn").onclick=()=>supportModal();
-  $("plansBtn").onclick=()=>subscriptionModal();
-  const psb=$("plansStatusBtn");if(psb)psb.onclick=()=>subscriptionModal();
-  $("cloudBackupsBtn").onclick=()=>cloudBackupsModal();
-  const b2=$("addPersonBtn2");if(b2)b2.onclick=()=>personModal();
-  const rs=$("refreshShared");if(rs)rs.onclick=()=>loadAllKeepView();
-  const ri=$("refreshInvite");if(ri)ri.onclick=()=>loadAllKeepView();
-  $("backupBtn").onclick=()=>navigate({name:"reports",personId:mine[0]?mine[0].id:null});
+    </section>`);
+  $("moreReportsBtn").onclick=()=>{closeModal();navigate({name:"reports",personId:mine[0]?mine[0].id:null});};
+  $("moreCloudBtn").onclick=()=>cloudBackupsModal();
+  $("morePlansBtn").onclick=()=>subscriptionModal();
+  $("moreSupportBtn").onclick=()=>supportModal();
   $("saveGovernorateBtn").onclick=async()=>{
     const value=$("governorateInput").value.trim();
     const{data,error}=await sb.rpc("set_my_governorate",{p_governorate:value});
     if(error){toast("تعذر حفظ المحافظة الآن");return;}
     state.governorate=data||"";toast("حُفظت المحافظة");
   };
-  document.querySelectorAll("[data-person]").forEach(el=>el.onclick=()=>navigate({name:"person",personId:el.dataset.person}));
+}
+function renderPersons(){
+  const mine=ownPersons().filter(p=>!p.is_archived),archived=ownPersons().filter(p=>p.is_archived),following=sharedPersons();
+  document.body.dataset.role="owner";
+  $("content").innerHTML=`
+    <div class="row spread"><h2>الأشخاص</h2><button class="primary" id="addPersonBtn">+ شخص جديد</button></div>
+    ${mine.length?`<div class="grid" data-design="5-9">${mine.map(p=>personCard(p,false)).join("")}</div>`
+      :`<div class="card center" data-design="5-9"><p>لم تضف أي أشخاص بعد.</p><button class="primary" id="addPersonBtn2">+ إضافة أول شخص</button></div>`}
+    ${following.length?`<section data-following-section><div class="row spread"><h2>حسابات أتابعها</h2>
+      <span class="muted small" data-last-refresh>${lastRefreshText()}</span><button id="refreshShared">تحديث</button></div>
+      <div class="grid">${following.map(p=>personCard(p,true)).join("")}</div></section>`:""}
+    ${archived.length?`<h2>المؤرشفون</h2><div class="grid">${archived.map(p=>personCard(p,false)).join("")}</div>`:""}
+    ${workCenterHtml(mine)}`;
+  $("addPersonBtn").onclick=()=>personModal();
+  const b2=$("addPersonBtn2");if(b2)b2.onclick=()=>personModal();
+  const rs=$("refreshShared");if(rs)rs.onclick=()=>loadAllKeepView();
+  bindPersonCards();bindWorkCenter(mine);
+}
+function renderInvoicesHub(){
+  const all=state.persons;
+  document.body.dataset.role="owner";
+  $("content").innerHTML=`
+    <div class="row spread"><h2>الفواتير</h2></div>
+    ${all.length?`<p class="muted">اختر حسابًا لعرض فواتيره</p><div class="grid">${all.map(p=>personCard(p,isSharedPerson(p))).join("")}</div>`
+      :`<div class="card center"><p>لم تضف أي أشخاص بعد. أضف شخصًا أولًا ثم سجّل فواتيره.</p><button class="primary" id="addPersonBtn2">+ إضافة أول شخص</button></div>`}`;
+  const b2=$("addPersonBtn2");if(b2)b2.onclick=()=>personModal();
+  document.querySelectorAll("[data-person]").forEach(el=>el.onclick=()=>navigate({name:"invoices",personId:el.dataset.person}));
   document.querySelectorAll("[data-quick-expense]").forEach(el=>el.onclick=()=>txModal(el.dataset.quickExpense,"expense"));
   document.querySelectorAll("[data-quick-cash]").forEach(el=>el.onclick=()=>txModal(el.dataset.quickCash,"cash_in"));
-  bindTasksReview();bindWorkCenter(mine);bindCalendars();
+}
+function renderHome(){
+  const mine=ownPersons().filter(p=>!p.is_archived),following=sharedPersons();
+  document.body.dataset.role="owner";
+  const tot=computeTotals(ownTxs());
+  const followingHtml=following.length?`<section data-following-section><div class="row spread"><h3>حسابات أتابعها</h3>
+      <span class="muted small" data-last-refresh>${lastRefreshText()}</span><button id="refreshShared">تحديث</button></div>
+      <div class="grid">${following.slice(0,Math.max(0,4-mine.length)).map(p=>personCard(p,true,true)).join("")}</div></section>`:"";
+  const inviteNoticeHtml=(!following.length&&state.pendingInvite&&!state.inviteHandled)?`<div class="card shared-note" data-invite-notice><b>دعوة متابعة</b><p>${esc(state.inviteClaimError||"جارٍ ربط الدعوة بحسابك. إذا أكّدت بريدك للتو، اضغط تحديث.")}</p><button id="refreshInvite" type="button">تحديث</button></div>`:"";
+  const mineHtml=mine.length?`<div class="grid" data-design="5-9">${mine.slice(0,4).map(p=>personCard(p,false,true)).join("")}</div>`
+    :`<div class="card center" data-design="5-9"><p>لم تضف أي أشخاص بعد. ابدأ بإضافة أول شخص، ثم أضف النقدية المستلمة والمصروفات إلى حسابه التراكمي.</p>
+      <button class="primary" id="addPersonBtn2">+ إضافة أول شخص</button></div>`;
+  $("content").innerHTML=`
+    <div class="row spread home-head"><h2>حساباتي</h2>
+      <div class="row"><button class="primary" id="addPersonBtn">+ شخص جديد</button>
+      <button id="moreBtn" type="button" aria-label="المزيد: الإعدادات والنسخ الاحتياطي">${bandIcon("more")}<span>المزيد</span></button></div></div>
+    ${darkHeroHtml(tot)}
+    ${tasksReviewHtml()}
+    ${inviteNoticeHtml}
+    <div class="row spread"><h2>ملخص الأشخاص</h2><button type="button" id="showAllPersonsBtn">عرض الكل</button></div>
+    ${following.length&&!mine.length?followingHtml+mineHtml:mineHtml+followingHtml}`;
+  $("addPersonBtn").onclick=()=>personModal();
+  $("moreBtn").onclick=()=>moreModal();
+  const sap=$("showAllPersonsBtn");if(sap)sap.onclick=()=>navigate({name:"persons"});
+  const b2=$("addPersonBtn2");if(b2)b2.onclick=()=>personModal();
+  const rs=$("refreshShared");if(rs)rs.onclick=()=>loadAllKeepView();
+  const ri=$("refreshInvite");if(ri)ri.onclick=()=>loadAllKeepView();
+  bindPersonCards();bindTasksReview();
 }
 let lastFocus=null,scanObjectUrls=[];
 function modal(html){lastFocus=document.activeElement;document.body.style.overflow="hidden";$("app").inert=true;document.querySelector(".topbar").inert=true;$("modalBox").innerHTML=html;$("modal").classList.remove("hidden");
@@ -2771,6 +2855,8 @@ function renderReports(pid){
     ${readOnly?`<div class="card shared-note">👁 هذا الحساب للمتابعة فقط · تقارير وبحث وتصفية دون تعديله أو مشاركته. النسخة الاحتياطية والاستعادة أدناه لمساحتك الخاصة فقط ولا تشمل حسابات المتابعة.</div>`:""}
     ${kpis(tot)}
     ${dashboardActivityHtml(selectedTxs)}
+    <details class="card report-fold" open><summary>خط الحركات وبنود الشهر</summary><div class="design-two-col">${timelineHtml(ownTxs(),8)}${monthCategoriesHtml()}</div></details>
+    <details class="card report-fold"><summary>تقويم العهدة</summary>${calendarHtml(ownTxs(),null)}</details>
     <div class="grid">
       <div class="card"><h3>كشف حساب للطباعة / PDF</h3>
         <label>الشخص<select id="rPerson">${accessible.map(p=>`<option data-no-translate value="${p.id}" ${selected&&p.id===selected.id?"selected":""}>${esc(p.name)}${isSharedPerson(p)?" — 👁":""}</option>`).join("")}</select></label>
@@ -2796,6 +2882,7 @@ function renderReports(pid){
   }
   $("rBackup").onclick=()=>exportBackup().catch(e=>toast("لم تُنزّل النسخة الاحتياطية: "+(e.message||e),true));
   $("rRestore").onchange=e=>{if(e.target.files[0])restoreBackup(e.target.files[0]);};
+  bindCalendars();
 }
 async function buildBackup(){
   const draftsRes=await fetchAllPaged(()=>sb.from("scan_drafts").select("id,owner_user_id,person_id,category_id,status,batch_count,items,content_fingerprint,confirmed_at,created_at,updated_at").eq("owner_user_id",state.user.id).order("created_at"));

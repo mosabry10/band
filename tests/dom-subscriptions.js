@@ -125,11 +125,12 @@ window.supabase = { createClient() {
   await waitFor(() => document.body.textContent.includes("My accounts"), "English home");
   assert.ok(document.body.textContent.includes("Total received"));
   assert.ok(document.body.textContent.includes("English notice") && document.body.textContent.includes("English announcement body"), "English announcement shown");
+  document.getElementById("moreBtn").click();
   assert.ok(document.body.textContent.includes("Support and rating"), "support button translated");
   assert.ok(document.body.textContent.includes("EGP"));
 
   assert.ok(document.body.textContent.includes("Experiment and edits version"), "experiment label visible in English");
-  document.getElementById("plansBtn").click();
+  document.getElementById("morePlansBtn").click();
   await waitFor(() => document.body.textContent.includes("Plans and subscription") && document.body.textContent.includes("Start") && document.body.textContent.includes("free trial"), "English plans and trial");
   assert.ok(document.body.textContent.includes("Pro") && document.body.textContent.includes("Subscribe now"));
   document.querySelector("[data-subscribe-plan='pro']").click();
@@ -139,7 +140,8 @@ window.supabase = { createClient() {
   await waitFor(() => document.body.textContent.includes("Subscription request sent"), "request sent");
   assert.strictEqual(JSON.parse(window.localStorage.getItem("band-experiment-subscription-request")).status, "pending");
   document.querySelector("[data-close-modal]").click();
-  document.getElementById("plansBtn").click();
+  document.getElementById("moreBtn").click();
+  document.getElementById("morePlansBtn").click();
   await waitFor(() => document.getElementById("startTrialBtn"), "trial button again");
   document.getElementById("startTrialBtn").click();
   await waitFor(() => document.body.textContent.includes("Free trial until"), "trial started");

@@ -1,6 +1,9 @@
 "use strict";
 (function(){
 const EN={
+"نسخة تجربة وتعديلات — ليست النسخة الأصلية ولا تصل للمستخدمين":"Experiment and edits version — not the original and not delivered to users",
+"استلمت":"Total received","صرفت":"Total spent","عرض الكل":"Show all","آخر حركة":"Last transaction","جنيه متبقي":"EGP remaining","افتح الحساب":"Open account",
+"الأشخاص":"People","المزيد":"More","حركة":"Transaction","ملخص الأشخاص":"People summary","افتح الحساب":"Open account","إضافة حركة":"Add transaction","اختر حسابًا لعرض فواتيره":"Choose an account to view its invoices","الإعدادات والنسخ الاحتياطي":"Settings and backup","نسخي والمحذوفات":"My backups and trash","الباقات والاشتراك":"Plans and subscription","حسابات أتابعها":"Accounts I follow","المؤرشفون":"Archived","شخص جديد":"New person",
 "📣 إشعار من بند":"📣 Announcement from Band","إغلاق الإشعار":"Close announcement","الدعم والتقييم":"Support and rating","بند في صيانة مؤقتة، حاول بعد قليل.":"Band is temporarily under maintenance. Please try again shortly.",
 "🧾 الفواتير":"🧾 Invoices",
 "الفواتير":"Invoices",

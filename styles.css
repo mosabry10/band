@@ -426,3 +426,61 @@ html[lang="en"] .brand-ar{display:none!important}html[lang="en"] .brand .brand-e
   .cal-day{min-height:44px;padding:6px 2px}
   .cal-weekday{font-size:10px}
 }
+
+/* الشكل 1 — الدفتر الهادي: أخضر داكن، ذهبي للتفاصيل، رئيسية مختصرة */
+:root{--bg:#F6F3EC;--surface:#FFFDF8;--text:#1B2A24;--muted:#61736A;--border:#E3DCCB;--brand:#123F31;--brand-text:#FFFDF8;--accent:#C9A45C;--shadow:0 6px 24px rgba(18,63,49,.08)}
+html[data-theme=dark]{--bg:#0D1512;--surface:#16211C;--text:#EEF4F0;--muted:#9DB3A8;--border:#26362E;--brand:#1B5B45;--brand-text:#FFFDF8;--accent:#D8BC7F;--shadow:0 6px 24px rgba(0,0,0,.35)}
+body{font-family:"Segoe UI",Tahoma,Arial,sans-serif}
+.wrap{max-width:1080px}
+body.has-bottom-nav .wrap{padding-bottom:112px}
+.topbar{background:var(--bg);border-bottom:1px solid var(--border)}
+.card{border-radius:18px}
+.dark-hero{background:#123F31;border:1px solid #123F31;border-top:3px solid var(--accent);border-radius:20px;color:#FFFDF8}
+html[data-theme=dark] .dark-hero{background:#0F3529;border-color:#1E4A3A}
+.dark-hero-label{color:var(--accent);font-weight:800}
+.dark-hero-kpis div{border-top-color:rgba(216,188,127,.35)}
+.dark-hero-kpis span{color:#C7D6CE}
+.wallet-avatar{background:#123F31;color:#D8BC7F}
+.wallet-usage{margin:0}
+.bar{background:color-mix(in srgb,var(--border) 75%,transparent)}
+.bar>i.bar-gold{background:var(--accent)}
+.bar>i.bar-red{background:var(--expense)}
+.home-head h2{margin:6px 0}
+#moreBtn{display:inline-flex;align-items:center;gap:6px;border-radius:999px}
+.band-icon{width:22px;height:22px;flex:0 0 auto}
+#themeBtn .band-icon{width:20px;height:20px;display:block}
+.bottom-nav{position:fixed;inset-inline:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;gap:2px;padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--border)}
+.bottom-nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:4px 2px;border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:700;border-radius:14px}
+.bottom-nav-item.active{color:var(--brand)}
+html[data-theme=dark] .bottom-nav-item.active{color:var(--accent)}
+.bottom-nav-add{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:800;min-height:52px;padding:0}
+.bottom-nav-add .band-icon{width:52px;height:52px;padding:14px;margin-top:-26px;border-radius:50%;background:var(--accent);color:#231A05;box-shadow:0 8px 20px rgba(18,63,49,.25);border:3px solid var(--bg)}
+.more-list{display:grid;gap:8px;margin:12px 0}
+.more-item{text-align:start;min-height:48px;font-weight:700}
+.more-row{padding:8px 0;border-bottom:1px solid var(--border)}
+.more-settings{margin-top:16px;border-top:1px solid var(--border);padding-top:8px}
+.report-fold{margin:14px 0}
+.report-fold>summary{cursor:pointer;font-weight:800;font-size:17px;min-height:44px;display:flex;align-items:center}
+.task-actions .primary{background:#123F31}
+@media(min-width:900px){
+  .bottom-nav{inset-inline:auto;left:50%;transform:translateX(-50%);bottom:16px;width:min(560px,calc(100vw - 32px));border:1px solid var(--border);border-radius:22px;box-shadow:var(--shadow)}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+}
+@media(max-width:640px){
+  .top-actions .ghost{padding-inline:9px}
+  .brand .logo{width:40px;height:40px}
+  .dark-hero{padding:18px}
+  .wallet-actions button{flex:1 1 auto}
+}
+@media(prefers-reduced-motion:no-preference){
+  .bottom-nav-item,.bottom-nav-add .band-icon{transition:color .15s,transform .15s}
+  .bottom-nav-add:active .band-icon{transform:scale(.94)}
+}
+
+/* تنقيح البساطة: فواصل أكبر وكروت مضغوطة في الرئيسية */
+.home-head{margin-top:8px}
+.dark-hero{margin:18px 0 26px;padding:28px}
+.tasks-card{margin:0 0 26px}
+#content>h2,#content .row.spread>h2{margin:0 0 14px}
+.grid{gap:16px}
+.wallet-card{gap:10px;padding:20px}

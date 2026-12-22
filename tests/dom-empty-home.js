@@ -61,12 +61,19 @@ async function waitFor(fn, label, timeout = 5000) {
   $("authPassword").value = "12345678";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => window.document.querySelector("[data-design='2-14']"), "empty home");
-  for (const design of ["4", "2-14", "5-9", "8", "6", "7", "11"]) {
-    assert.ok(window.document.querySelector(`[data-design='${design}']`), "design section " + design + " visible on empty account");
+  for (const design of ["4", "2-14", "5-9"]) {
+    assert.ok(window.document.querySelector(`[data-design='${design}']`), "home section " + design + " visible on empty account");
   }
-  assert.ok(text().includes("مركز الشغل") && text().includes("لا توجد حسابات بعد"), "work center empty state");
-  assert.ok(text().includes("تقويم العهدة"), "calendar visible");
+  for (const design of ["8", "6", "7", "11"]) {
+    assert.ok(!window.document.querySelector(`[data-design='${design}']`), "section " + design + " not crowded on home");
+  }
   assert.ok(text().includes("مفيش حاجة محتاجة قرارك"), "tasks empty state");
+  assert.ok(window.document.querySelector("[data-bottom-nav='persons']"), "bottom nav visible");
+  window.document.querySelector("[data-bottom-nav='persons']").click();
+  await waitFor(() => text().includes("مركز الشغل"), "persons view");
+  assert.ok(text().includes("لا توجد حسابات بعد"), "work center empty state");
+  window.document.querySelector("[data-bottom-nav='reports']").click();
+  await waitFor(() => text().includes("تقويم العهدة"), "reports calendar");
   console.log("DOM_EMPTY_HOME_OK");
   window.close();
 })().catch(e => { console.error(e); process.exit(1); });

@@ -107,14 +107,14 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.strictEqual($("backBtn"), null, "no back button on home");
   const card = window.document.querySelector("[data-person='p1']");
   assert.ok(card, "person card exists");
-  assert.ok(card.textContent.includes("اضغط لفتح الحساب"), "person card shows open hint");
+  assert.ok(card.textContent.includes("افتح الحساب"), "person card shows open hint");
 
   // Home buttons: add person modal opens/closes; backup/reports opens; back returns.
   click($("addPersonBtn"));
   await waitFor(() => !$("modal").classList.contains("hidden"), "add person modal");
   click(window.document.querySelector("[data-close-modal]"));
   await waitFor(() => $("modal").classList.contains("hidden"), "modal closed");
-  click($("backupBtn"));
+  click(window.document.querySelector("[data-bottom-nav='reports']"));
   await waitFor(() => text().includes("التقارير والنسخة الاحتياطية"), "reports from home");
   click($("backBtn"));
   await waitFor(() => text().includes("حساباتي"), "back home from reports");
