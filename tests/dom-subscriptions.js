@@ -108,7 +108,7 @@ window.supabase = { createClient() {
   assert.strictEqual(window.localStorage.getItem("band-lang"), "en");
   assert.ok(document.body.textContent.includes("Email"));
   assert.ok(!document.body.textContent.includes("items Band"), "Band brand must never translate to items");
-  assert.ok(document.body.textContent.includes("Password"));
+  assert.ok(/Password|Passcode/.test(document.body.textContent), "password label translated");
   assert.strictEqual($("langBtn").textContent, "عربي");
 
   document.querySelector("[data-auth-tab='signup']").click();
@@ -122,15 +122,16 @@ window.supabase = { createClient() {
   assert.strictEqual(window.__lastPassword, "wrong6", "legacy-length login request must be sent");
   $("authPassword").value = "123456";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => document.body.textContent.includes("My accounts"), "English home");
+  await waitFor(() => document.body.textContent.includes("Home"), "English home");
   assert.ok(document.body.textContent.includes("Total received"));
   assert.ok(document.body.textContent.includes("English notice") && document.body.textContent.includes("English announcement body"), "English announcement shown");
   document.getElementById("moreBtn").click();
-  assert.ok(document.body.textContent.includes("Support and rating"), "support button translated");
-  assert.ok(document.body.textContent.includes("EGP"));
+  await waitFor(() => document.body.textContent.includes("Support and help"), "English more page");
+  assert.ok(document.body.textContent.includes("Backup"), "more page rows translated");
+  assert.ok(document.body.textContent.includes("Followers"));
 
   assert.ok(document.body.textContent.includes("Experiment and edits version"), "experiment label visible in English");
-  document.getElementById("morePlansBtn").click();
+  document.querySelector("[data-more-row='plans']").click();
   await waitFor(() => document.body.textContent.includes("Plans and subscription") && document.body.textContent.includes("Start") && document.body.textContent.includes("free trial"), "English plans and trial");
   assert.ok(document.body.textContent.includes("Pro") && document.body.textContent.includes("Subscribe now"));
   document.querySelector("[data-subscribe-plan='pro']").click();
@@ -141,7 +142,8 @@ window.supabase = { createClient() {
   assert.strictEqual(JSON.parse(window.localStorage.getItem("band-experiment-subscription-request")).status, "pending");
   document.querySelector("[data-close-modal]").click();
   document.getElementById("moreBtn").click();
-  document.getElementById("morePlansBtn").click();
+  await waitFor(() => document.querySelector("[data-more-row='plans']"), "more page again");
+  document.querySelector("[data-more-row='plans']").click();
   await waitFor(() => document.getElementById("startTrialBtn"), "trial button again");
   document.getElementById("startTrialBtn").click();
   await waitFor(() => document.body.textContent.includes("Free trial until"), "trial started");

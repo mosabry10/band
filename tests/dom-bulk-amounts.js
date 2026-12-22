@@ -112,7 +112,7 @@ async function waitFor(fn, label, timeout = 5000) {
   $("authEmail").value = "test@example.com";
   $("authPassword").value = "12345678";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => text().includes("حساباتي"), "home after login");
+  await waitFor(() => text().includes("محتاجك النهاردة"), "home after login");
   assert.strictEqual($("backBtn"), null, "no back button on home");
 
   click(window.document.querySelector("[data-person='p1']"));

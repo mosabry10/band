@@ -61,7 +61,7 @@ async function waitFor(fn, label, timeout = 5000) {
   $("authPassword").value = "12345678";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => window.document.querySelector("[data-design='2-14']"), "empty home");
-  for (const design of ["4", "2-14", "5-9"]) {
+  for (const design of ["4", "2-14"]) {
     assert.ok(window.document.querySelector(`[data-design='${design}']`), "home section " + design + " visible on empty account");
   }
   for (const design of ["8", "6", "7", "11"]) {
@@ -70,7 +70,7 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.ok(text().includes("مفيش حاجة محتاجة قرارك"), "tasks empty state");
   assert.ok(window.document.querySelector("[data-bottom-nav='persons']"), "bottom nav visible");
   window.document.querySelector("[data-bottom-nav='persons']").click();
-  await waitFor(() => text().includes("مركز الشغل"), "persons view");
+  await waitFor(() => window.document.querySelector("[data-pp-filter]"), "persons view");
   assert.ok(text().includes("لا توجد حسابات بعد"), "work center empty state");
   window.document.querySelector("[data-bottom-nav='reports']").click();
   await waitFor(() => text().includes("تقويم العهدة"), "reports calendar");

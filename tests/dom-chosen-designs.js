@@ -92,29 +92,30 @@ async function waitFor(fn, label, timeout = 5000) {
 
   // 4 dark hero + 2/14 tasks & review inbox with real exceptions
   assert.ok(window.document.querySelector("[data-design='4']"), "dark hero present");
-  assert.ok(text().includes("حساب قرب يخلص"), "low balance task");
-  assert.ok(text().includes("حساب فيه عجز"), "deficit task");
+  assert.ok(text().includes("قربت تخلص"), "low balance status");
+  assert.ok(text().includes("عجز"), "deficit status");
   assert.ok(text().includes("فاتورة من غير مبلغ"), "missing invoice review item");
-  const before = window.document.querySelectorAll("[data-review-item]").length;
-  click(window.document.querySelector("[data-review-snooze]"));
-  await waitFor(() => window.document.querySelectorAll("[data-review-item]").length === before - 1, "snooze hides item");
+  assert.ok(window.document.querySelectorAll("[data-review-item]").length > 0, "review inbox has items");
+  assert.ok(window.document.querySelector("[data-review-open]"), "review item opens its source");
 
   // 5+9 wallet cards with progress + quick actions
-  assert.ok(window.document.querySelector("[data-wallet-card='p1']"), "wallet card");
-  assert.ok(text().includes("ملخص الأشخاص"), "people summary heading");
+  assert.ok(window.document.querySelector("[data-home-row][data-person='p1']"), "people table row");
+  assert.ok(text().includes("الأشخاص"), "people section heading");
   assert.ok(!window.document.querySelector("[data-design='8']"), "no work table on home");
   assert.ok(!window.document.querySelector("[data-design='6']"), "no timeline on home");
   assert.ok(!window.document.querySelector("[data-design='11']"), "no calendar on home");
   assert.ok(window.document.querySelector("[data-bottom-nav='add']"), "bottom nav add");
-  assert.ok(!window.document.querySelector("[data-quick-expense]"), "no expense button on home cards");
-  assert.ok(!window.document.querySelector("[data-quick-cash]"), "no funding button on home cards");
-  click($("showAllPersonsBtn"));
-  await waitFor(() => window.document.querySelector("[data-quick-expense='p1']"), "persons page keeps quick actions");
-  click(window.document.querySelector("[data-quick-expense='p1']"));
-  await waitFor(() => !$("modal").classList.contains("hidden"), "quick expense modal");
-  click(window.document.querySelector("[data-close-modal]"));
+  assert.ok(!window.document.querySelector("[data-quick-expense='p1']"), "home row has no quick expense action");
+  assert.ok(!window.document.querySelector("[data-quick-cash='p1']"), "home row has no quick cash action");
+  assert.ok(window.document.querySelector("#showAllPersonsBtn"), "home people view all");
+  assert.ok(!window.document.querySelector(".home-last"), "home has no last movement section");
+  click(window.document.querySelector("[data-bottom-nav='persons']"));
+  await waitFor(() => window.document.querySelector("[data-work-row][data-person='p1']"), "persons page lists the person");
+  click(window.document.querySelector("[data-work-row][data-person='p1']"));
+  await waitFor(() => text().includes("دفتر الحركات"), "person opens from people list");
   click(window.document.querySelector("[data-bottom-nav='home']"));
-  await waitFor(() => window.document.querySelector("[data-wallet-card='p1']"), "home after persons");
+  click(window.document.querySelector("[data-bottom-nav='home']"));
+  await waitFor(() => window.document.querySelector("[data-home-row][data-person='p1']"), "home after persons");
 
   // bottom nav: persons opens existing work center (8)
   click(window.document.querySelector("[data-bottom-nav='persons']"));
@@ -138,15 +139,15 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.ok(text().includes("فاتورة ناقصة محتاجة مراجعة"), "calendar missing invoice detail");
 
   // bottom nav: invoices hub -> person invoices; add movement modal; home back
-  click(window.document.querySelector("[data-bottom-nav='invoices']"));
-  await waitFor(() => text().includes("اختر حسابًا لعرض فواتيره"), "invoices hub");
+  click(window.document.querySelector("[data-mv-nav='invoices']"));
+  await waitFor(() => text().includes("كل فاتورة مربوطة بحركتها وشخصها"), "invoices list");
   click(window.document.querySelector("[data-bottom-nav='add']"));
   await waitFor(() => text().includes("إضافة حركة"), "add movement modal");
   click(window.document.querySelector("[data-close-modal]"));
   click(window.document.querySelector("[data-bottom-nav='home']"));
-  await waitFor(() => window.document.querySelector("[data-wallet-card='p1']"), "home again");
+  await waitFor(() => window.document.querySelector("[data-home-row][data-person='p1']"), "home again");
   // Person page keeps timeline/calendar; invoices gallery chips (10)
-  click(window.document.querySelector("[data-wallet-card='p1'] [data-person='p1']"));
+  click(window.document.querySelector("[data-home-row][data-person='p1']"));
   await waitFor(() => text().includes("دفتر الحركات"), "person page");
   assert.ok(window.document.querySelector("[data-design='11']"), "person calendar");
   click($("invoicesBtn"));

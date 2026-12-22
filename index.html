@@ -9,21 +9,21 @@
 <meta name="description" content="بند Band — حسابات نقدية تراكمية ومصروفات وبنود ومسح كشوف ضوئيًا، بحساب خاص لكل مستخدم.">
 <meta property="og:title" content="بند Band">
 <meta property="og:description" content="المحاسبة والمصروفات — حسابك الخاص وبياناتك معزولة.">
-<meta property="og:image" content="https://mosabry10.github.io/band/assets/og-preview.png?v=20261222-ledger10">
+<meta property="og:image" content="https://mosabry10.github.io/band/assets/og-preview.png?v=20261222-movements1">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://mosabry10.github.io/band/assets/og-preview.png?v=20261222-ledger10">
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20261222-ledger10">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png?v=20261222-ledger10">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261222-ledger10">
-<script src="theme-init.js?v=20261222-ledger10"></script>
-<link rel="stylesheet" href="styles.css?v=20261222-ledger10">
+<meta name="twitter:image" content="https://mosabry10.github.io/band/assets/og-preview.png?v=20261222-movements1">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20261222-movements1">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png?v=20261222-movements1">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261222-movements1">
+<script src="theme-init.js?v=20261222-movements1"></script>
+<link rel="stylesheet" href="styles.css?v=20261222-review1">
 <script src="vendor/supabase.min.js"></script>
 </head>
 <body>
 <header class="topbar no-print">
-  <div class="brand"><img class="logo" src="assets/logo.png?v=20261222-ledger10" alt="بند Band"><div><strong class="brand-ar">بند</strong><small class="brand-en">Band</small></div></div>
+  <div class="brand"><img class="logo" src="assets/logo.png?v=20261222-movements1" alt="بند Band"><div><strong class="brand-ar">بند</strong><small class="brand-en">Band</small></div></div>
   <div class="top-actions">
     <button id="langBtn" class="ghost" type="button" title="Switch to English" aria-label="Switch to English">English</button>
     <button id="numeralsBtn" class="ghost" type="button" title="تبديل الأرقام" aria-label="تبديل الأرقام العربية والإنجليزية">١٢٣</button>
@@ -36,21 +36,29 @@
 <main id="app" class="wrap">
   <div class="experiment-banner" role="status">نسخة تجربة وتعديلات — ليست النسخة الأصلية ولا تصل للمستخدمين</div>
   <section id="announcements" class="hidden no-print" aria-live="polite"></section>
-  <section id="authView" class="auth-card hidden">
-    <h1><span class="brand-ar">بند</span> <span class="gold">Band</span></h1>
-    <div class="tabs">
-      <button type="button" data-auth-tab="login" class="tab active">تسجيل الدخول</button>
-      <button type="button" data-auth-tab="signup" class="tab">حساب جديد</button>
-      <button type="button" data-auth-tab="reset" class="tab">نسيت كلمة المرور</button>
+  <section id="authView" class="auth-card auth-shell hidden">
+    <div class="auth-brand">
+      <span class="auth-rule" aria-hidden="true"></span>
+      <h1 class="auth-word"><span class="brand-ar">بند</span></h1>
+      <small class="auth-latin" data-no-translate>BAND</small>
+      <p class="auth-tag">دفتر القُهد والمصاريف — كل جنيه في مكانه</p>
     </div>
-    <form id="authForm" novalidate>
-      <label>البريد الإلكتروني<input id="authEmail" type="email" required maxlength="254" autocomplete="email" dir="ltr" aria-describedby="authMsg"></label>
-      <label id="passwordLabel">كلمة المرور<input id="authPassword" type="password" maxlength="128" autocomplete="current-password" aria-describedby="authMsg"></label>
-      <button id="authSubmit" class="primary big" type="submit">تسجيل الدخول</button>
-      <p id="authMsg" class="msg" role="status" aria-live="polite"></p>
-      <p id="maintenanceMsg" class="msg hidden" role="status" data-no-translate></p>
-      <button id="maintenanceSupportBtn" class="hidden" type="button">الدعم والتقييم</button>
-    </form>
+    <div class="auth-box">
+      <h2 id="authTitle" class="auth-title">تسجيل الدخول</h2>
+      <form id="authForm" novalidate>
+        <label class="auth-label">البريد الإلكتروني أو رقم الموبايل<input id="authEmail" type="email" required maxlength="254" autocomplete="email" dir="ltr" placeholder="name@example.com" aria-describedby="authMsg"></label>
+        <label id="passwordLabel" class="auth-label">كلمة السر<input id="authPassword" type="password" maxlength="128" autocomplete="current-password" placeholder="••••••••" aria-describedby="authMsg"></label>
+        <button id="authSubmit" class="primary big auth-submit" type="submit">دخول</button>
+        <p id="authMsg" class="msg" role="status" aria-live="polite"></p>
+        <p id="maintenanceMsg" class="msg hidden" role="status" data-no-translate></p>
+        <button id="maintenanceSupportBtn" class="hidden" type="button">الدعم والتقييم</button>
+      </form>
+      <button type="button" data-auth-tab="reset" class="auth-link auth-forgot" id="authForgot">نسيت كلمة السر؟</button>
+      <button type="button" data-auth-tab="login" class="auth-link auth-forgot hidden" id="authBackLogin">رجوع لتسجيل الدخول</button>
+    </div>
+    <p class="auth-signup" id="authSignupLine">حساب جديد؟ <button type="button" data-auth-tab="signup" class="auth-link auth-link-strong" id="authSignupLink">اعمل حساب في دقيقة</button></p>
+    <hr class="auth-div">
+    <p class="auth-note">نسخة تجريبية — البيانات هنا توضيحية</p>
   </section>
 
   <section id="recoveryView" class="auth-card hidden">
@@ -63,8 +71,13 @@
   </section>
 
   <section id="mainView" class="hidden">
-    <div id="crumbs" class="crumbs no-print"></div>
-    <div id="content"></div>
+    <div class="page-shell">
+      <div class="page-main">
+        <div id="crumbs" class="crumbs no-print"></div>
+        <div id="content"></div>
+      </div>
+      <aside id="appSidebar" class="mv-side no-print" aria-label="تنقل سطح المكتب"></aside>
+    </div>
   </section>
 
   <div id="loading" class="skeleton-wrap" aria-label="جارٍ التحميل"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton short"></div></div>
@@ -75,9 +88,9 @@
 <div id="toast" class="toast hidden no-print" role="status" aria-live="polite"></div>
 <section id="printArea" class="print-only"></section>
 
-<script src="experiment-config.js?v=20261222-ledger10"></script>
-<script src="i18n.js?v=20261222-ledger10"></script>
-<script src="xlsx.js?v=20261222-ledger10"></script>
-<script src="app.js?v=20261222-ledger10"></script>
+<script src="experiment-config.js?v=20261222-movements1"></script>
+<script src="i18n.js?v=20261222-movements1"></script>
+<script src="xlsx.js?v=20261222-movements1"></script>
+<script src="app.js?v=20261222-review1"></script>
 </body>
 </html>

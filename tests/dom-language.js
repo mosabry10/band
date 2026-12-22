@@ -107,7 +107,7 @@ window.supabase = { createClient() {
   assert.strictEqual(window.localStorage.getItem("band-lang"), "en");
   assert.ok(document.body.textContent.includes("Email"));
   assert.ok(!document.body.textContent.includes("items Band"), "Band brand must never translate to items");
-  assert.ok(document.body.textContent.includes("Password"));
+  assert.ok(/Password|Passcode/.test(document.body.textContent), "password label translated");
   assert.strictEqual($("langBtn").textContent, "عربي");
 
   document.querySelector("[data-auth-tab='signup']").click();
@@ -121,7 +121,7 @@ window.supabase = { createClient() {
   assert.strictEqual(window.__lastPassword, "wrong6", "legacy-length login request must be sent");
   $("authPassword").value = "123456";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => document.body.textContent.includes("My accounts"), "English home");
+  await waitFor(() => document.body.textContent.includes("People") && document.body.textContent.includes("Total received"), "English home");
   assert.ok(document.body.textContent.includes("Total received"));
   assert.ok(document.body.textContent.includes("English notice") && document.body.textContent.includes("English announcement body"), "English announcement shown");
   assert.ok(document.body.textContent.includes("Support and rating"), "support button translated");
