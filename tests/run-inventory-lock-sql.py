@@ -6,6 +6,8 @@ Supabase simulation and asserts:
 - weighted-average cost (coffee example, different purchase prices),
 - designed failure boundaries: oversell, duplicate movement, and
   no-permission moves change nothing,
+- person-lock recovery by account-password re-entry (fresh auth
+  session) and device-bound unlock (another session stays locked).
 Never touches a real Supabase project.
 """
 import importlib.util
@@ -220,6 +222,39 @@ def main():
         assert cost == 20000 and float(avg_after) == 20000
         print("INVENTORY_WAC_SQL_OK")
 
+        # ---- Item 5: device-bound unlock + password recovery ----
+        cur.execute("insert into auth.sessions(id,user_id,created_at) values "
+                    "(%s,%s,now()),(%s,%s,now() - interval '1 hour') "
+                    "on conflict (id) do update set created_at=excluded.created_at",
+                    (SESSION_A, OWNER, SESSION_B, OWNER))
+        as_user(OWNER, SESSION_A)
+        assert scalar("select band_set_person_lock(%s,'2468')", (PERSON,)) == "ok"
+        assert scalar("select band_unlock_person(%s,'2468')", (PERSON,)) == "ok"
+        assert scalar("select band_person_is_unlocked(%s)", (PERSON,)) is True
+        # Same account, another device/session: still locked there.
+        as_user(OWNER, SESSION_B)
+        assert scalar("select band_person_is_unlocked(%s)", (PERSON,)) is False
+        # Recovery with a stale session (no fresh password re-entry):
+        # designed rejection, PIN unchanged.
+        assert scalar("select band_reset_person_lock_with_reauth(%s,'1357')",
+                      (PERSON,)) == "reauth_required"
+        # Fresh session = account password just re-entered through
+        # Supabase Auth on THIS device: reset succeeds, unlocks only here.
+        cur.execute("update auth.sessions set created_at=now() where id=%s",
+                    (SESSION_B,))
+        assert scalar("select band_reset_person_lock_with_reauth(%s,'1357')",
+                      (PERSON,)) == "ok"
+        assert scalar("select band_person_is_unlocked(%s)", (PERSON,)) is True
+        as_user(OWNER, SESSION_A)
+        assert scalar("select band_person_is_unlocked(%s)", (PERSON,)) is False
+        # Old PIN dead, new PIN works; wrong PINs still rate-limited.
+        assert scalar("select band_unlock_person(%s,'2468')", (PERSON,)) == "wrong_pin"
+        assert scalar("select band_unlock_person(%s,'1357')", (PERSON,)) == "ok"
+        # Viewer cannot recover or unlock someone else's lock.
+        as_user(VIEWER, SESSION_B)
+        expect_error("BAND_LOCK_NOT_OWNER",
+                     "select band_reset_person_lock_with_reauth(%s,'9999')", (PERSON,))
+        print("PERSON_LOCK_RECOVERY_SQL_OK")
         conn.close()
     finally:
         if started:

@@ -525,6 +525,12 @@ console.log("ALL_FRONTEND_TESTS_OK");
   const lockSql=read("sql/band-person-lock.sql");
   assert.strictEqual(lockSql,read("sql/band-person-lock.txt"),"person lock sql/txt must match");
   assert.ok(lockSql.includes("band_touch_person_unlock")&&lockSql.includes("expires_at > now()"),"heartbeat only extends a live session");
+  // Item 5: device-bound unlock + account-password recovery.
+  assert.ok(lockSql.includes("session_id = public.band_current_session_id()"),"unlock bound to this device session");
+  assert.ok(lockSql.includes("band_reset_person_lock_with_reauth")&&lockSql.includes("reauth_required"),"recovery needs a fresh auth session");
+  assert.ok(!lockSql.includes("encrypted_password"),"SQL never compares account passwords");
+  assert.ok(src.includes("lockForgotBtn")&&src.includes("band_reset_person_lock_with_reauth"),"forgot-PIN recovery in UI");
+  assert.ok(src.includes("على الجهاز ده بس"),"device-only unlock explained in UI");
   console.log("PERSON_LOCK_IDLE_OK");
   // Inventory: Mohamed's coffee example, exact numbers.
   const coffee={unit:"kg",quantity:100,purchase_price_minor:100000,margin_type:"amount",margin_amount_minor:50000,margin_percent:0};

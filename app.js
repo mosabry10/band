@@ -3248,7 +3248,8 @@ function renderPersonGate(pid){
       ${readOnly?`<p class="muted">الحساب ده مقفول من صاحبه.</p>`:`<p class="muted">اكتب الرقم السري ويفضل مفتوح طول ما انت شغال في البرنامج، ويقفل بعد 15 دقيقة من خروجك أو عدم نشاطك.</p>
       <input id="lockCode" type="password" autocomplete="off" maxlength="32" placeholder="الرقم السري" aria-label="الرقم السري">
       <p class="msg" id="lockMsg"></p>
-      <button class="primary" id="lockOpenBtn" type="button">فتح</button>`}
+      <button class="primary" id="lockOpenBtn" type="button">فتح</button>
+      <button id="lockForgotBtn" type="button">نسيت الرقم السري؟</button>`}
     </div>
   </div>`;
   if(readOnly)return;
@@ -3259,13 +3260,54 @@ function renderPersonGate(pid){
     btn.disabled=true;
     const{data,error}=await sb.rpc("band_unlock_person",{p_person_id:pid,p_pin:v});
     btn.disabled=false;code.value="";
-    if(error||data!=="ok"){msg.textContent=data==="temp_locked"?"محاولات غلط كتير. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري غلط.":lockErrorText(error);return;}
+    if(error||data!=="ok"){msg.textContent=data==="temp_locked"?"محاولات غلط كتير. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري غلط.":data==="session_required"?"سجّل خروج ودخول تاني عشان الفتح يتربط بالجهاز ده.":lockErrorText(error);return;}
     state.unlocked[pid]=true;scheduleRelock(pid);
     await loadAllKeepView();
   };
   btn.onclick=tryOpen;
+  const forgot=$("lockForgotBtn");
+  if(forgot)forgot.onclick=()=>lockRecoveryModal(pid);
   code.onkeydown=e=>{if(e.key==="Enter")tryOpen();};
   setTimeout(()=>code.focus(),50);
+}
+/* Forgotten PIN (item 5): re-enter the ACCOUNT password. Supabase Auth
+   verifies it (its rate limits/MFA apply); the database then only
+   accepts the reset from that fresh session, and unlocks this device
+   only. The account password is never sent to our SQL. */
+function lockRecoveryModal(pid){
+  const p=personById(pid);
+  modal(`<div class="row spread"><h3>استرجاع الرقم السري — <span data-no-translate>${esc(p?p.name:"")}</span></h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+    <p class="muted">اكتب كلمة سر حسابك في بند عشان تثبت إنك صاحب الحساب، وبعدها اختار رقم سري جديد. الفتح هيبقى على الجهاز ده بس، وباقي الأجهزة تفضل مقفولة.</p>
+    <label>كلمة سر الحساب<input id="lrPassword" type="password" autocomplete="current-password"></label>
+    <label>الرقم السري الجديد<input id="lrNew" type="password" autocomplete="new-password" maxlength="32"></label>
+    <label>تأكيد الرقم السري<input id="lrConfirm" type="password" autocomplete="new-password" maxlength="32"></label>
+    <p class="msg" id="lrMsg"></p>
+    <div class="row"><button class="primary" id="lrSave" type="button">تغيير الرقم السري والفتح هنا</button>
+    <button type="button" data-close-modal>إلغاء</button></div>`);
+  $("lrSave").onclick=async()=>{
+    const password=$("lrPassword").value,pin=$("lrNew").value,confirmPin=$("lrConfirm").value,msg=$("lrMsg");
+    if(!password){msg.textContent="اكتب كلمة سر الحساب";return;}
+    if(pin.length<4||pin.length>32){msg.textContent="الرقم السري من 4 لـ32 خانة.";return;}
+    if(pin!==confirmPin){msg.textContent="الرقمان مش زي بعض.";return;}
+    const email=state.user&&state.user.email;
+    if(!email){msg.textContent="سجّل دخول تاني وبعدين حاول الاسترجاع.";return;}
+    $("lrSave").disabled=true;
+    const{error:authError}=await sb.auth.signInWithPassword({email,password});
+    $("lrPassword").value="";
+    if(authError){$("lrSave").disabled=false;msg.textContent="كلمة سر الحساب غلط، أو الحساب ده دخوله من غير كلمة سر.";return;}
+    const{data,error}=await sb.rpc("band_reset_person_lock_with_reauth",{p_person_id:pid,p_new_pin:pin});
+    $("lrSave").disabled=false;
+    if(error||data!=="ok"){
+      msg.textContent=data==="reauth_required"?"لازم تعيد كتابة كلمة سر الحساب دلوقتي، حاول تاني."
+        :data==="mfa_required"?"الحساب عليه تحقق بخطوتين، كمّله وبعدين حاول."
+        :data==="temp_locked"?"محاولات استرجاع كتير، استنى ساعة وحاول تاني."
+        :lockErrorText(error);
+      return;
+    }
+    state.locks[pid]=true;state.unlocked[pid]=true;scheduleRelock(pid);
+    closeModal();toast("اتغيّر الرقم السري واتفتح على الجهاز ده بس");
+    await loadAllKeepView();
+  };
 }
 function passcodeModal(pid){
   const locked=personLocked(pid);
