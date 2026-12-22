@@ -603,5 +603,22 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(src.includes("لا يرسل بريدًا")&&!src.includes("جارٍ إرسال الدعوة"),"email invite honestly says no email is sent");
   assert.ok(read("docs/SQL-MIGRATION-REGISTRY.md").includes("band-edge-cases-item8"),"edge migration registered");
   console.log("EDGE_CASES_ITEM8_OK");
+  // Item 9: one ordered run checklist for the six pending experiment
+  // SQL files, links in order, expected result named for each.
+  const checklist=read("docs/SQL-RUN-CHECKLIST-EXPERIMENT.md");
+  const pendingOrder=["band-five-vulns-hardening.txt","band-owasp2025-hardening.txt","band-person-lock.txt","band-inventory.txt","band-subscription-enforcement.txt","band-edge-cases-item8.txt"];
+  let lastIdx=-1;
+  for(const name of pendingOrder){
+    const idx=checklist.indexOf("experiment-edits/sql/"+name);
+    assert.ok(idx>lastIdx,"checklist order/link: "+name); lastIdx=idx;
+  }
+  for(const marker of ["band_five_vulns_hardening_ready","band_owasp2025_hardening_ready","band_person_lock_ready","band_inventory_ready","band_subscription_enforcement_ready","persons_write_guard_ready","ما تشغّلش أي ملف من دول على الأصلية"])
+    assert.ok(checklist.includes(marker),"checklist expected result: "+marker);
+  const activation=read("docs/EXPERIMENT-ACTIVATION.md");
+  for(const name of pendingOrder)
+    assert.ok(activation.includes(name),"activation lists "+name);
+  const registry=read("docs/SQL-MIGRATION-REGISTRY.md");
+  assert.ok(registry.includes("خطوة 21 لسه")&&registry.includes("خطوة 24 لسه"),"registry step numbers match checklist");
+  console.log("SQL_RUN_CHECKLIST_OK");
   console.log("DEFECT_LIST_REGRESSIONS_OK");
 }

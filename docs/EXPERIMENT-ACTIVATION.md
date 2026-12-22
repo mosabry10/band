@@ -45,7 +45,15 @@
 | 18 | System Design: منع تكرار وفهارس | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-system-design-hardening.txt |
 | 19 | الثغرات الخمس: IDOR وسعر السيرفر وRate Limiting | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-five-vulns-hardening.txt |
 | 20 | OWASP Top 10 2025: حدود مستندات وكود تجربة ودوال داخلية | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-owasp2025-hardening.txt |
-| 21 | فرض الاشتراكات في RLS: المنتهي ما يكتبش والمتابع يفضل يشوف | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-subscription-enforcement.txt |
+| 21 | قفل الشخص برقم سري (فتح على الجهاز ده بس) | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-person-lock.txt |
+| 22 | المخزون الاختياري لكل شخص بمتوسط تكلفة مرجح | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory.txt |
+| 23 | فرض الاشتراكات في RLS: المنتهي ما يكتبش والمتابع يفضل يشوف | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-subscription-enforcement.txt |
+| 24 | حواف البند ٨: حذف مستخدم بملفات واسترجاع فاتورة بلا ملف | https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-edge-cases-item8.txt |
+
+الخطوات 19–24 الواقفة لها قائمة تشغيل واحدة بنتيجة كل خطوة
+المتوقعة: `docs/SQL-RUN-CHECKLIST-EXPERIMENT.md` (البند ٩).
+القفل والمخزون (21 و22) قبل فرض الاشتراكات (23) عشان الفرض
+يغطي المخزون من أول مرة من غير إعادة تشغيل.
 
 لا تشغّل `band-admin-users.sql` (خطوة 10 تستبدله)، ولا
 `band-accounting-workspaces.sql` (مسودة قديمة مستبدلة بالخطوتين 15 و16).
@@ -77,7 +85,7 @@ BAND_PG_BIN=/path/to/postgresql/bin \
   كلها تحمل بانر «نسخة تجربة وتعديلات» وتتصل بمشروع «التجربه» فقط.
 - مشروع «التجربه» مؤقت للاختبار ويُحذف بعد انتهاء المراجعة.
 
-## فرض الاشتراكات (خطوة 21)
+## فرض الاشتراكات (خطوة 23)
 
 - الفرض بيشتغل بس لما `subscriptions_enabled` و`require_subscription`
   الاتنين مفعّلين من لوحة الإدارة؛ إطفاء أي واحد يرجّع السلوك الحالي فورًا.
