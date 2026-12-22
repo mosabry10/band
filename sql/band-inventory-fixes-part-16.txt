@@ -1,0 +1,117 @@
+  end loop;
+  for v_elem in select value from jsonb_array_elements(v_inv_moves) loop
+    insert into public.inventory_movements
+      (owner_user_id, person_id, item_id, kind, qty_entered, unit_entered,
+       qty_delta, qty_after, unit_price_minor, total_minor, cost_minor,
+       profit_minor, avg_cost_after_minor, client_request_id, supplier,
+       reason, note, transaction_id, batch_id, unified_price_minor,
+       customer, paid_minor, due_date, occurred_on, invoice_ref, created_at)
+    values (v_uid, (v_new_person ->> (v_elem->>'person_id'))::uuid,
+      (v_new_item ->> (v_elem->>'item_id'))::uuid, v_elem->>'kind',
+      (v_elem->>'qty_entered')::numeric, v_elem->>'unit_entered',
+      (v_elem->>'qty_delta')::numeric, (v_elem->>'qty_after')::numeric,
+      coalesce((v_elem->>'unit_price_minor')::bigint,0),
+      coalesce((v_elem->>'total_minor')::bigint,0),
+      coalesce((v_elem->>'cost_minor')::bigint,0),
+      coalesce((v_elem->>'profit_minor')::bigint,0),
+      coalesce((v_elem->>'avg_cost_after_minor')::numeric,0),
+      nullif(v_elem->>'client_request_id','')::uuid,
+      coalesce(v_elem->>'supplier',''), coalesce(v_elem->>'reason',''),
+      coalesce(v_elem->>'note',''),
+      case when v_elem->>'transaction_id' is null then null
+           else (v_new_tx ->> (v_elem->>'transaction_id'))::uuid end,
+      case when v_elem->>'batch_id' is null then null
+           else (v_new_batch ->> (v_elem->>'batch_id'))::uuid end,
+      nullif(v_elem->>'unified_price_minor','')::bigint,
+      coalesce(v_elem->>'customer',''),
+      nullif(v_elem->>'paid_minor','')::bigint,
+      nullif(v_elem->>'due_date','')::date,
+      nullif(v_elem->>'occurred_on','')::date,
+      coalesce(v_elem->>'invoice_ref',''),
+      coalesce((v_elem->>'created_at')::timestamptz, now()))
+    returning id into v_new_id;
+    v_new_move := v_new_move || jsonb_build_object(v_elem->>'id', v_new_id::text);
+  end loop;
+  for v_elem in select value from jsonb_array_elements(v_inv_moves) loop
+    if v_elem->>'reversal_of' is not null or v_elem->>'reversed_by' is not null then
+      update public.inventory_movements set
+        reversal_of = case when v_elem->>'reversal_of' is null then null
+          else (v_new_move ->> (v_elem->>'reversal_of'))::uuid end,
+        reversed_by = case when v_elem->>'reversed_by' is null then null
+          else (v_new_move ->> (v_elem->>'reversed_by'))::uuid end
+      where id = (v_new_move ->> (v_elem->>'id'))::uuid;
+    end if;
+  end loop;
+  for v_elem in select value from jsonb_array_elements(v_inv_allocs) loop
+    insert into public.inventory_batch_allocations
+      (owner_user_id, person_id, item_id, movement_id, batch_id, qty,
+       purchase_price_minor, sale_price_minor, created_at)
+    values (v_uid, (v_new_person ->> (v_elem->>'person_id'))::uuid,
+      (v_new_item ->> (v_elem->>'item_id'))::uuid,
+      (v_new_move ->> (v_elem->>'movement_id'))::uuid,
+      (v_new_batch ->> (v_elem->>'batch_id'))::uuid,
+      (v_elem->>'qty')::numeric,
+      coalesce((v_elem->>'purchase_price_minor')::bigint,0),
+      coalesce((v_elem->>'sale_price_minor')::bigint,0),
+      coalesce((v_elem->>'created_at')::timestamptz, now()));
+  end loop;
+  perform set_config('band.inventory_posting', '', true);
+
+  -- دعوات v3 ترجع pending فقط؛ claim يفعّلها عند دخول المتابع
+  for v_elem in select value from jsonb_array_elements(v_shares)
+  loop
+    insert into public.person_shares
+      (person_id, owner_user_id, viewer_email, viewer_user_id, status)
+    values (
+      (v_new_person ->> (v_elem ->> 'person_id'))::uuid,
+      v_uid,
+      lower(trim(v_elem ->> 'viewer_email')),
+      null,
+      'pending'
+    );
+  end loop;
+
+  if v_settings is not null and v_settings <> 'null'::jsonb then
+    insert into public.user_settings
+      (owner_user_id, numerals, theme, currency, decimals)
+    values (
+      v_uid,
+      coalesce(nullif(v_settings ->> 'numerals', ''), 'latn'),
+      coalesce(nullif(v_settings ->> 'theme', ''), 'light'),
+      coalesce(nullif(v_settings ->> 'currency', ''), 'EGP'),
+      coalesce((v_settings ->> 'decimals')::smallint, 2)
+    )
+    on conflict (owner_user_id) do update
+      set numerals = case when v_settings ? 'numerals' then excluded.numerals else public.user_settings.numerals end,
+          theme = case when v_settings ? 'theme' then excluded.theme else public.user_settings.theme end,
+          currency = case when v_settings ? 'currency' then excluded.currency else public.user_settings.currency end,
+          decimals = excluded.decimals,
+          updated_at = now();
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'schemaVersion', v_version,
+    'counts', jsonb_build_object(
+      'persons', v_count_persons,
+      'categories', v_count_categories,
+      'transactions', v_count_transactions,
+      'scanDrafts', v_count_drafts,
+      'personShares', v_count_shares,
+      'inventoryItems', jsonb_array_length(v_inv_items),
+      'inventoryBatches', jsonb_array_length(v_inv_batches),
+      'inventoryMovements', jsonb_array_length(v_inv_moves),
+      'inventoryAllocations', jsonb_array_length(v_inv_allocs)
+    ),
+    'personSharesRemoved', v_shares_removed
+  );
+end;
+$$;
+
+
+revoke all on function public.restore_backup(jsonb) from public, anon;
+grant execute on function public.restore_backup(jsonb) to authenticated;
+
+commit;
+
+select true as band_inventory_fixes_ready;

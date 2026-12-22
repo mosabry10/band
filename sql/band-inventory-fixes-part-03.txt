@@ -1,0 +1,95 @@
+         or (p_kind = 'purchase' and v_existing.unit_price_minor is distinct from coalesce(p_unit_price_minor, v_existing.unit_price_minor))
+         or coalesce(v_existing.customer,'') <> coalesce(p_customer,'')
+         or coalesce(v_existing.supplier,'') <> coalesce(p_supplier,'')
+         or v_existing.paid_minor is distinct from p_paid_minor
+         or v_existing.due_date is distinct from p_due_date
+         or coalesce(v_existing.invoice_ref,'') <> coalesce(p_invoice_ref,'') then
+        raise exception 'DUPLICATE_MOVEMENT';
+      end if;
+      return v_existing;
+    end if;
+  end if;
+
+  select * into v_item from public.inventory_items
+  where id = p_item_id and owner_user_id = auth.uid()
+  for update;
+  if not found then raise exception 'ITEM_NOT_FOUND'; end if;
+  if v_item.is_archived then raise exception 'ITEM_ARCHIVED'; end if;
+  if exists (select 1 from public.persons p where p.id = v_item.person_id and coalesce(p.is_archived,false)) then
+    raise exception 'PERSON_ARCHIVED';
+  end if;
+  if exists (select 1 from pg_proc where proname='band_person_is_unlocked'
+             and pronamespace='public'::regnamespace) then
+    execute 'select public.band_person_is_unlocked($1)' into v_unlocked using v_item.person_id;
+    if not coalesce(v_unlocked,false) then raise exception 'PERSON_LOCKED'; end if;
+    if p_cash_person_id is not null then
+      execute 'select public.band_person_is_unlocked($1)' into v_unlocked using p_cash_person_id;
+      if not coalesce(v_unlocked,false) then raise exception 'PERSON_LOCKED'; end if;
+    end if;
+  end if;
+
+  -- Entered unit must be in the item unit's family.
+  if (v_item.unit in ('kg','g','ton') and p_unit_entered not in ('kg','g','ton'))
+     or (v_item.unit in ('l','ml') and p_unit_entered not in ('l','ml'))
+     or (v_item.unit not in ('kg','g','ton','l','ml') and p_unit_entered <> v_item.unit) then
+    raise exception 'BAD_UNIT';
+  end if;
+  v_qty := p_qty_entered
+    * public.band_inventory_unit_factor(p_unit_entered)
+    / public.band_inventory_unit_factor(v_item.unit);
+
+  v_avg := case when v_item.avg_cost_minor > 0 then v_item.avg_cost_minor
+                else v_item.purchase_price_minor::numeric end;
+
+  -- Stock that predates batches (or an item edited before step 27)
+  -- becomes one opening batch before any deduction.
+  if v_item.quantity > 0 and not exists (
+    select 1 from public.inventory_batches where item_id = v_item.id) then
+    insert into public.inventory_batches
+      (owner_user_id, person_id, item_id, batch_date, qty_initial,
+       qty_remaining, purchase_price_minor, margin_type, margin_percent,
+       margin_amount_minor)
+    values (v_item.owner_user_id, v_item.person_id, v_item.id,
+      coalesce(v_item.opening_batch_date, v_item.created_at::date),
+      v_item.quantity, v_item.quantity, round(v_avg)::bigint,
+      v_item.margin_type, v_item.margin_percent, v_item.margin_amount_minor);
+  end if;
+
+  if p_batch_id is not null then
+    select * into v_selected from public.inventory_batches
+    where id = p_batch_id and item_id = v_item.id
+      and owner_user_id = auth.uid() and qty_remaining > 0;
+    if not found then raise exception 'BAD_BATCH'; end if;
+  end if;
+
+  if p_kind = 'purchase' then
+    v_unit_price := coalesce(p_unit_price_minor,
+                             v_item.last_purchase_price_minor);
+    if v_unit_price < 0 then raise exception 'BAD_PRICE'; end if;
+    v_margin_type := coalesce(p_margin_type, v_item.margin_type);
+    if v_margin_type not in ('percent','amount') then
+      raise exception 'BAD_MARGIN';
+    end if;
+    v_margin_percent := coalesce(p_margin_percent,
+      case when v_margin_type = 'percent' then v_item.margin_percent else 0 end);
+    v_margin_amount := coalesce(p_margin_amount_minor,
+      case when v_margin_type = 'amount' then v_item.margin_amount_minor else 0 end);
+    if v_margin_percent < 0 or v_margin_amount < 0 then
+      raise exception 'BAD_MARGIN';
+    end if;
+    v_delta := v_qty;
+    v_total := round(v_qty * v_unit_price)::bigint;
+    v_cost := v_total;
+    insert into public.inventory_batches
+      (owner_user_id, person_id, item_id, batch_date, qty_initial,
+       qty_remaining, purchase_price_minor, margin_type, margin_percent,
+       margin_amount_minor, supplier, expiry_date)
+    values (auth.uid(), v_item.person_id, v_item.id,
+      coalesce(p_batch_date, current_date), v_qty, v_qty, v_unit_price,
+      v_margin_type, v_margin_percent, v_margin_amount,
+      coalesce(p_supplier, ''), p_expiry_date)
+    returning id into v_new_batch_id;
+  else
+    -- sale / issue deduct v_qty; stocktake deducts only the shortage.
+    if p_kind = 'stocktake' then
+      v_delta := v_qty - v_item.quantity;

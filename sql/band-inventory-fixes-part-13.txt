@@ -1,0 +1,88 @@
+    if v_elem ? 'category_id' and v_elem -> 'category_id' <> 'null'::jsonb then
+      if (v_elem ->> 'tx_type') = 'cash_in'
+         and not (coalesce(v_elem ->> 'source','') = 'inventory'
+                  and (v_category_name ->> (v_elem ->> 'category_id')) = 'مبيعات المخزن') then
+        raise exception 'INVALID_BACKUP: transactions[%] is cash_in and cannot have a category', v_idx
+          using errcode = '22023';
+      end if;
+      if not (v_category_ids ? coalesce(v_elem ->> 'category_id', '')) then
+        raise exception 'INVALID_BACKUP: transactions[%].category_id does not reference a category in the backup', v_idx
+          using errcode = '22023';
+      end if;
+      if v_person_of ->> ('c:' || (v_elem ->> 'category_id')) <> (v_elem ->> 'person_id') then
+        raise exception 'INVALID_BACKUP: transactions[%].category belongs to a different person', v_idx
+          using errcode = '22023';
+      end if;
+    end if;
+    if v_elem ? 'draft_id' and v_elem -> 'draft_id' <> 'null'::jsonb then
+      if not (v_draft_ids ? coalesce(v_elem ->> 'draft_id', '')) then
+        raise exception 'INVALID_BACKUP: transactions[%].draft_id does not reference a scan draft in the backup', v_idx
+          using errcode = '22023';
+      end if;
+      if v_person_of ->> ('d:' || (v_elem ->> 'draft_id')) <> (v_elem ->> 'person_id') then
+        raise exception 'INVALID_BACKUP: transactions[%].draft belongs to a different person', v_idx
+          using errcode = '22023';
+      end if;
+    end if;
+    if jsonb_typeof(v_elem -> 'occurred_at') is distinct from 'string' then
+      raise exception 'INVALID_BACKUP: transactions[%].occurred_at is required', v_idx
+        using errcode = '22023';
+    end if;
+    begin
+      v_ts := (v_elem ->> 'occurred_at')::timestamptz;
+    exception when others then
+      raise exception 'INVALID_BACKUP: transactions[%].occurred_at is not a valid date', v_idx
+        using errcode = '22023';
+    end;
+    if v_ts < timestamptz '1900-01-01' or v_ts > timestamptz '2100-01-01' then
+      raise exception 'INVALID_BACKUP: transactions[%].occurred_at is out of range', v_idx
+        using errcode = '22023';
+    end if;
+    if v_elem ? 'description' and v_elem -> 'description' <> 'null'::jsonb
+       and (jsonb_typeof(v_elem -> 'description') <> 'string'
+            or length(v_elem ->> 'description') > 2000) then
+      raise exception 'INVALID_BACKUP: transactions[%].description must be a string', v_idx
+        using errcode = '22023';
+    end if;
+    if v_elem ? 'notes' and v_elem -> 'notes' <> 'null'::jsonb
+       and (jsonb_typeof(v_elem -> 'notes') <> 'string'
+            or length(v_elem ->> 'notes') > 2000) then
+      raise exception 'INVALID_BACKUP: transactions[%].notes must be a string', v_idx
+        using errcode = '22023';
+    end if;
+    if v_elem ? 'created_at' and v_elem -> 'created_at' <> 'null'::jsonb then
+      begin v_ts := (v_elem ->> 'created_at')::timestamptz;
+      exception when others then
+        raise exception 'INVALID_BACKUP: transactions[%].created_at is not a valid date', v_idx
+          using errcode = '22023';
+      end;
+    end if;
+    if v_elem ? 'updated_at' and v_elem -> 'updated_at' <> 'null'::jsonb then
+      begin v_ts := (v_elem ->> 'updated_at')::timestamptz;
+      exception when others then
+        raise exception 'INVALID_BACKUP: transactions[%].updated_at is not a valid date', v_idx
+          using errcode = '22023';
+      end;
+    end if;
+  end loop;
+
+  -- تحقق المخزون (v4): مراجع الأشخاص والأصناف والدفعات والحركات
+  declare
+    v_item_ids jsonb := '{}'::jsonb; v_batch_ids jsonb := '{}'::jsonb;
+    v_move_ids jsonb := '{}'::jsonb;
+  begin
+    for v_elem in select value from jsonb_array_elements(v_inv_items) loop
+      if not (v_person_ids ? coalesce(v_elem->>'person_id',''))
+         or coalesce(v_elem->>'unit','') not in ('kg','g','ton','l','ml','piece','box','carton','strip')
+         or coalesce((v_elem->>'quantity')::numeric,-1) < 0 then
+        raise exception 'INVALID_BACKUP: inventory item is invalid' using errcode='22023';
+      end if;
+      v_item_ids := v_item_ids || jsonb_build_object(v_elem->>'id', v_elem->>'person_id');
+    end loop;
+    for v_elem in select value from jsonb_array_elements(v_inv_batches) loop
+      if not (v_item_ids ? coalesce(v_elem->>'item_id',''))
+         or (v_item_ids ->> (v_elem->>'item_id')) <> (v_elem->>'person_id') then
+        raise exception 'INVALID_BACKUP: inventory batch is invalid' using errcode='22023';
+      end if;
+      v_batch_ids := v_batch_ids || jsonb_build_object(v_elem->>'id', true);
+    end loop;

@@ -1,0 +1,87 @@
+    v_category_name := v_category_name || jsonb_build_object(v_id, v_elem ->> 'name');
+    if jsonb_typeof(v_elem -> 'name') is distinct from 'string'
+       or trim(v_elem ->> 'name') = '' or length(v_elem ->> 'name') > 500 then
+      raise exception 'INVALID_BACKUP: categories[%].name must be a non-empty string', v_idx
+        using errcode = '22023';
+    end if;
+    if v_elem ? 'color' and v_elem -> 'color' <> 'null'::jsonb
+       and (jsonb_typeof(v_elem -> 'color') <> 'string' or length(v_elem ->> 'color') > 32) then
+      raise exception 'INVALID_BACKUP: categories[%].color must be a short string', v_idx
+        using errcode = '22023';
+    end if;
+    if v_elem ? 'sort_order' and v_elem -> 'sort_order' <> 'null'::jsonb
+       and coalesce(v_elem ->> 'sort_order', '') !~ '^-?[0-9]{1,9}$' then
+      raise exception 'INVALID_BACKUP: categories[%].sort_order must be an integer', v_idx
+        using errcode = '22023';
+    end if;
+    if v_elem ? 'created_at' and v_elem -> 'created_at' <> 'null'::jsonb then
+      begin v_ts := (v_elem ->> 'created_at')::timestamptz;
+      exception when others then
+        raise exception 'INVALID_BACKUP: categories[%].created_at is not a valid date', v_idx
+          using errcode = '22023';
+      end;
+    end if;
+    if v_elem ? 'updated_at' and v_elem -> 'updated_at' <> 'null'::jsonb then
+      begin v_ts := (v_elem ->> 'updated_at')::timestamptz;
+      exception when others then
+        raise exception 'INVALID_BACKUP: categories[%].updated_at is not a valid date', v_idx
+          using errcode = '22023';
+      end;
+    end if;
+  end loop;
+
+  -- ---------- تحقق مسودات الاسكان ----------
+  for v_elem, v_idx in
+    select value, ordinality from jsonb_array_elements(v_drafts) with ordinality
+  loop
+    if jsonb_typeof(v_elem) <> 'object' then
+      raise exception 'INVALID_BACKUP: scanDrafts[%] must be an object', v_idx using errcode = '22023';
+    end if;
+    v_id := v_elem ->> 'id';
+    if v_id is null or trim(v_id) = '' or length(v_id) > 200 then
+      raise exception 'INVALID_BACKUP: scanDrafts[%].id is required', v_idx using errcode = '22023';
+    end if;
+    if v_draft_ids ? v_id then
+      raise exception 'INVALID_BACKUP: duplicate scan draft id %', v_id using errcode = '22023';
+    end if;
+    v_draft_ids := v_draft_ids || jsonb_build_object(v_id, true);
+    if coalesce(v_elem ->> 'person_id', '') = ''
+       or not (v_person_ids ? (v_elem ->> 'person_id')) then
+      raise exception 'INVALID_BACKUP: scanDrafts[%].person_id does not reference a person in the backup', v_idx
+        using errcode = '22023';
+    end if;
+    v_person_of := v_person_of || jsonb_build_object('d:' || v_id, v_elem ->> 'person_id');
+    if v_elem ? 'category_id' and v_elem -> 'category_id' <> 'null'::jsonb then
+      if not (v_category_ids ? coalesce(v_elem ->> 'category_id', '')) then
+        raise exception 'INVALID_BACKUP: scanDrafts[%].category_id does not reference a category in the backup', v_idx
+          using errcode = '22023';
+      end if;
+      if v_person_of ->> ('c:' || (v_elem ->> 'category_id')) <> (v_elem ->> 'person_id') then
+        raise exception 'INVALID_BACKUP: scanDrafts[%].category belongs to a different person', v_idx
+          using errcode = '22023';
+      end if;
+    end if;
+    if v_elem ? 'status' and v_elem -> 'status' <> 'null'::jsonb
+       and coalesce(v_elem ->> 'status', '') not in ('draft', 'confirmed', 'discarded') then
+      raise exception 'INVALID_BACKUP: scanDrafts[%].status is invalid', v_idx using errcode = '22023';
+    end if;
+    if v_elem ? 'batch_count' and v_elem -> 'batch_count' <> 'null'::jsonb
+       and coalesce(v_elem ->> 'batch_count', '') !~ '^[0-9]{1,6}$' then
+      raise exception 'INVALID_BACKUP: scanDrafts[%].batch_count must be a positive integer', v_idx
+        using errcode = '22023';
+    end if;
+    if v_elem ? 'items' and v_elem -> 'items' <> 'null'::jsonb then
+      if jsonb_typeof(v_elem -> 'items') <> 'array'
+         or jsonb_array_length(v_elem -> 'items') > 500 then
+        raise exception 'INVALID_BACKUP: scanDrafts[%].items must be an array of at most 500 items', v_idx
+          using errcode = '22023';
+      end if;
+    end if;
+    if v_elem ? 'confirmed_at' and v_elem -> 'confirmed_at' <> 'null'::jsonb then
+      begin v_ts := (v_elem ->> 'confirmed_at')::timestamptz;
+      exception when others then
+        raise exception 'INVALID_BACKUP: scanDrafts[%].confirmed_at is not a valid date', v_idx
+          using errcode = '22023';
+      end;
+    end if;
+    if v_elem ? 'content_fingerprint' and v_elem -> 'content_fingerprint' <> 'null'::jsonb

@@ -699,6 +699,10 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(m.parseQuantityValue("2.5"),2.5,"dot quantity");
   const fixesSql=read("sql/band-inventory-fixes.sql");
   assert.strictEqual(fixesSql,read("sql/band-inventory-fixes.txt"),"fixes sql/txt must match");
+  // Step 29 split for copy/paste: parts appended in order rebuild it exactly.
+  let fixesParts="";
+  for(let i=0;i<17;i++) fixesParts+=read(`sql/band-inventory-fixes-part-${String(i).padStart(2,"0")}.txt`);
+  assert.strictEqual(fixesParts,fixesSql,"fixes parts must rebuild the step 29 file exactly");
   for(const marker of ["band_inventory_reverse","band_inventory_return","band_inventory_invoice",
     "PERSON_LOCKED","ITEM_ARCHIVED","ITEM_QTY_VIA_STOCKTAKE","INVENTORY_TX_LOCKED",
     "inventoryItems","expiry_date","paid_minor","band_inventory_fixes_ready"])

@@ -1,0 +1,94 @@
+      raise exception 'INVALID_BACKUP: meta.counts.personShares does not match' using errcode = '22023';
+    end if;
+  end if;
+
+  -- ---------- settings إن وجدت ----------
+  v_settings := payload -> 'settings';
+  if v_settings is not null and v_settings <> 'null'::jsonb then
+    if jsonb_typeof(v_settings) <> 'object' then
+      raise exception 'INVALID_BACKUP: settings must be an object' using errcode = '22023';
+    end if;
+    if v_settings ? 'numerals'
+       and coalesce(v_settings ->> 'numerals', '') not in ('latn', 'arab') then
+      raise exception 'INVALID_BACKUP: settings.numerals must be latn or arab' using errcode = '22023';
+    end if;
+    if v_settings ? 'theme'
+       and coalesce(v_settings ->> 'theme', '') not in ('light', 'dark', 'system') then
+      raise exception 'INVALID_BACKUP: settings.theme must be light, dark or system' using errcode = '22023';
+    end if;
+    if v_settings ? 'currency'
+       and coalesce(v_settings ->> 'currency', '') !~ '^[A-Z]{3}$' then
+      raise exception 'INVALID_BACKUP: settings.currency must be a 3-letter code' using errcode = '22023';
+    end if;
+    if v_settings ? 'decimals'
+       and coalesce(v_settings ->> 'decimals', '') !~ '^[0-4]$' then
+      raise exception 'INVALID_BACKUP: settings.decimals must be between 0 and 4' using errcode = '22023';
+    end if;
+  end if;
+
+  -- ---------- تحقق الأشخاص ----------
+  for v_elem, v_idx in
+    select value, ordinality from jsonb_array_elements(v_persons) with ordinality
+  loop
+    if jsonb_typeof(v_elem) <> 'object' then
+      raise exception 'INVALID_BACKUP: persons[%] must be an object', v_idx using errcode = '22023';
+    end if;
+    v_id := v_elem ->> 'id';
+    if v_id is null or trim(v_id) = '' or length(v_id) > 200 then
+      raise exception 'INVALID_BACKUP: persons[%].id is required', v_idx using errcode = '22023';
+    end if;
+    if v_person_ids ? v_id then
+      raise exception 'INVALID_BACKUP: duplicate person id %', v_id using errcode = '22023';
+    end if;
+    v_person_ids := v_person_ids || jsonb_build_object(v_id, true);
+    if jsonb_typeof(v_elem -> 'name') is distinct from 'string'
+       or trim(v_elem ->> 'name') = '' or length(v_elem ->> 'name') > 500 then
+      raise exception 'INVALID_BACKUP: persons[%].name must be a non-empty string', v_idx
+        using errcode = '22023';
+    end if;
+    if v_elem ? 'note' and v_elem -> 'note' <> 'null'::jsonb
+       and (jsonb_typeof(v_elem -> 'note') <> 'string' or length(v_elem ->> 'note') > 2000) then
+      raise exception 'INVALID_BACKUP: persons[%].note must be a string', v_idx using errcode = '22023';
+    end if;
+    if v_elem ? 'is_archived' and v_elem -> 'is_archived' <> 'null'::jsonb
+       and jsonb_typeof(v_elem -> 'is_archived') <> 'boolean' then
+      raise exception 'INVALID_BACKUP: persons[%].is_archived must be boolean', v_idx
+        using errcode = '22023';
+    end if;
+    if v_elem ? 'created_at' and v_elem -> 'created_at' <> 'null'::jsonb then
+      begin v_ts := (v_elem ->> 'created_at')::timestamptz;
+      exception when others then
+        raise exception 'INVALID_BACKUP: persons[%].created_at is not a valid date', v_idx
+          using errcode = '22023';
+      end;
+    end if;
+    if v_elem ? 'updated_at' and v_elem -> 'updated_at' <> 'null'::jsonb then
+      begin v_ts := (v_elem ->> 'updated_at')::timestamptz;
+      exception when others then
+        raise exception 'INVALID_BACKUP: persons[%].updated_at is not a valid date', v_idx
+          using errcode = '22023';
+      end;
+    end if;
+  end loop;
+
+  -- ---------- تحقق البنود ----------
+  for v_elem, v_idx in
+    select value, ordinality from jsonb_array_elements(v_categories) with ordinality
+  loop
+    if jsonb_typeof(v_elem) <> 'object' then
+      raise exception 'INVALID_BACKUP: categories[%] must be an object', v_idx using errcode = '22023';
+    end if;
+    v_id := v_elem ->> 'id';
+    if v_id is null or trim(v_id) = '' or length(v_id) > 200 then
+      raise exception 'INVALID_BACKUP: categories[%].id is required', v_idx using errcode = '22023';
+    end if;
+    if v_category_ids ? v_id then
+      raise exception 'INVALID_BACKUP: duplicate category id %', v_id using errcode = '22023';
+    end if;
+    v_category_ids := v_category_ids || jsonb_build_object(v_id, true);
+    if coalesce(v_elem ->> 'person_id', '') = ''
+       or not (v_person_ids ? (v_elem ->> 'person_id')) then
+      raise exception 'INVALID_BACKUP: categories[%].person_id does not reference a person in the backup', v_idx
+        using errcode = '22023';
+    end if;
+    v_person_of := v_person_of || jsonb_build_object('c:' || v_id, v_elem ->> 'person_id');

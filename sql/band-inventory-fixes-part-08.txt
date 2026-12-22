@@ -1,0 +1,108 @@
+      nullif(v_line->>'client_request_id','')::uuid,
+      nullif(v_line->>'batch_id','')::uuid,
+      nullif(v_line->>'unified_price_minor','')::bigint,
+      nullif(p_payload->>'occurred_on','')::date,
+      nullif(v_line->>'margin_type',''),
+      nullif(v_line->>'margin_percent','')::numeric,
+      nullif(v_line->>'margin_amount_minor','')::bigint,
+      coalesce(p_payload->>'customer',''), null,
+      nullif(p_payload->>'due_date','')::date,
+      nullif(p_payload->>'occurred_on','')::date,
+      nullif(v_line->>'expiry_date','')::date, v_ref);
+    v_ids := v_ids || to_jsonb(v_move.id::text);
+    v_total := v_total + v_move.total_minor;
+  end loop;
+  v_paid := coalesce(nullif(p_payload->>'paid_minor','')::bigint, v_total);
+  if v_paid < 0 or v_paid > v_total then raise exception 'BAD_PAID'; end if;
+  if coalesce((p_payload->>'record_cash')::boolean, true) and v_paid > 0 then
+    v_tx := public.band_post_inventory_cash(
+      auth.uid(),
+      coalesce(nullif(p_payload->>'cash_person_id','')::uuid,
+        (select person_id from public.inventory_movements
+         where id = (v_ids->>0)::uuid)),
+      v_kind, v_paid, 'فاتورة ' || v_ref, '', 1, 'piece', 'piece', v_total,
+      nullif(p_payload->>'occurred_on','')::date,
+      case when v_kind='purchase' then 'شراء مخزون: فاتورة ' else 'بيع مخزون: فاتورة ' end
+        || v_ref || ' — ' || jsonb_array_length(v_ids)::text || ' صنف');
+    update public.inventory_movements
+    set transaction_id = v_tx,
+        paid_minor = round(total_minor::numeric * v_paid / nullif(v_total,0))::bigint
+    where id in (select (x)::uuid from jsonb_array_elements_text(v_ids) x);
+  else
+    update public.inventory_movements set paid_minor = 0
+    where id in (select (x)::uuid from jsonb_array_elements_text(v_ids) x);
+  end if;
+  return jsonb_build_object('invoice_ref', v_ref, 'movement_ids', v_ids,
+    'total_minor', v_total, 'paid_minor', v_paid, 'transaction_id', v_tx);
+end;
+$$;
+revoke all on function public.band_inventory_invoice(jsonb) from public, anon;
+grant execute on function public.band_inventory_invoice(jsonb) to authenticated;
+
+
+-- Fix 1: restore_backup v4 includes inventory.
+create or replace function public.restore_backup(payload jsonb)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_meta jsonb;
+  v_version integer;
+  v_persons jsonb;
+  v_categories jsonb;
+  v_transactions jsonb;
+  v_drafts jsonb;
+  v_shares jsonb;
+  v_count_shares integer;
+  v_settings jsonb;
+  v_elem jsonb;
+  v_idx bigint;
+  v_id text;
+  v_person_of jsonb := '{}'::jsonb;    -- category/draft id -> person id (نصي)
+  v_person_ids jsonb := '{}'::jsonb;   -- مجموعة معرفات الأشخاص
+  v_category_ids jsonb := '{}'::jsonb;
+  v_draft_ids jsonb := '{}'::jsonb;
+  v_tx_ids_seen jsonb := '{}'::jsonb;
+  v_new_person jsonb := '{}'::jsonb;   -- قديم -> جديد
+  v_new_category jsonb := '{}'::jsonb;
+  v_new_draft jsonb := '{}'::jsonb;
+  v_new_id uuid;
+  v_ts timestamptz;
+  v_shares_removed integer := 0;
+  v_count_persons integer;
+  v_count_categories integer;
+  v_count_transactions integer;
+  v_count_drafts integer;
+  v_inv_items jsonb; v_inv_batches jsonb; v_inv_moves jsonb; v_inv_allocs jsonb;
+  v_new_item jsonb := '{}'::jsonb; v_new_batch jsonb := '{}'::jsonb;
+  v_new_move jsonb := '{}'::jsonb; v_new_tx jsonb := '{}'::jsonb;
+  v_category_name jsonb := '{}'::jsonb;
+begin
+  if v_uid is null then
+    raise exception 'UNAUTHORIZED: Authentication required' using errcode = '28000';
+  end if;
+  if payload is null or jsonb_typeof(payload) <> 'object' then
+    raise exception 'INVALID_BACKUP: payload must be a JSON object' using errcode = '22023';
+  end if;
+  if octet_length(payload::text) > 33554432 then
+    raise exception 'BACKUP_TOO_LARGE: payload exceeds 32 MB' using errcode = '22023';
+  end if;
+
+  -- قفل لكل مستخدم يمنع استعادتين متزامنتين لنفس الحساب
+  perform pg_advisory_xact_lock(hashtextextended('band_restore:' || v_uid::text, 0));
+
+  -- ---------- meta ----------
+  v_meta := payload -> 'meta';
+  if v_meta is null or jsonb_typeof(v_meta) <> 'object' then
+    raise exception 'INVALID_BACKUP: meta object is required' using errcode = '22023';
+  end if;
+  if coalesce(v_meta ->> 'app', '') <> 'band' then
+    raise exception 'INVALID_BACKUP: meta.app must be "band"' using errcode = '22023';
+  end if;
+  if jsonb_typeof(v_meta -> 'schemaVersion') is distinct from 'number'
+     or (v_meta ->> 'schemaVersion') !~ '^[0-9]+$' then
+    raise exception 'INVALID_BACKUP: meta.schemaVersion must be an integer' using errcode = '22023';
+  end if;

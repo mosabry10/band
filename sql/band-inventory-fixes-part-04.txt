@@ -1,0 +1,106 @@
+      v_left := greatest(-v_delta, 0);
+    else
+      v_delta := -v_qty;
+      v_left := v_qty;
+    end if;
+    if v_item.quantity + v_delta < 0 then
+      raise exception 'NOT_ENOUGH_STOCK';
+    end if;
+    for v_batch in
+      select * from public.inventory_batches
+      where item_id = v_item.id and qty_remaining > 0
+      order by (id = v_selected.id) desc,
+        expiry_date nulls last, batch_date, created_at
+      for update
+    loop
+      exit when v_left <= 0;
+      v_take := least(v_left, v_batch.qty_remaining);
+      v_sale_price := case
+        when p_kind = 'sale' and p_unified_price_minor is not null
+          then p_unified_price_minor
+        when p_kind = 'sale'
+          then public.band_inventory_batch_sale_price(
+            v_batch.purchase_price_minor, v_batch.margin_type,
+            v_batch.margin_percent, v_batch.margin_amount_minor)
+        else v_batch.purchase_price_minor end;
+      update public.inventory_batches
+      set qty_remaining = qty_remaining - v_take, updated_at = now()
+      where id = v_batch.id;
+      v_allocs := v_allocs || jsonb_build_object(
+        'batch_id', v_batch.id, 'qty', v_take,
+        'purchase_price_minor', v_batch.purchase_price_minor,
+        'sale_price_minor', v_sale_price);
+      v_cost := v_cost + round(v_take * v_batch.purchase_price_minor)::bigint;
+      if p_kind = 'sale' then
+        v_total := v_total + round(v_take * v_sale_price)::bigint;
+      end if;
+      v_left := v_left - v_take;
+    end loop;
+    if v_left > 0 then raise exception 'NOT_ENOUGH_STOCK'; end if;
+    if p_kind = 'sale' then
+      v_profit := v_total - v_cost;
+      v_unit_price := round(v_total / v_qty)::bigint;
+    elsif p_kind = 'issue' then
+      v_total := v_cost;
+      v_unit_price := round(v_cost / v_qty)::bigint;
+    else -- stocktake
+      if v_delta > 0 then
+        insert into public.inventory_batches
+          (owner_user_id, person_id, item_id, batch_date, qty_initial,
+           qty_remaining, purchase_price_minor, margin_type, margin_percent,
+           margin_amount_minor, supplier)
+        values (auth.uid(), v_item.person_id, v_item.id, current_date,
+          v_delta, v_delta, round(v_avg)::bigint,
+          v_item.margin_type, v_item.margin_percent,
+          v_item.margin_amount_minor, 'تسوية جرد')
+        returning id into v_new_batch_id;
+        v_cost := round(v_delta * v_avg)::bigint;
+      end if;
+      v_total := v_cost;
+      v_unit_price := round(v_avg)::bigint;
+    end if;
+  end if;
+
+  v_after := v_item.quantity + v_delta;
+  if v_after < 0 then raise exception 'NOT_ENOUGH_STOCK'; end if;
+
+  -- Average cost of what remains, from the batches themselves.
+  select case when coalesce(sum(qty_remaining), 0) > 0
+    then sum(qty_remaining * purchase_price_minor) / sum(qty_remaining)
+    else v_avg end
+  into v_new_avg
+  from public.inventory_batches where item_id = v_item.id;
+
+  if v_total > 100000000000000 then raise exception 'BAD_AMOUNT'; end if;
+  v_paid := coalesce(p_paid_minor, v_total);
+  if v_paid < 0 or v_paid > v_total then raise exception 'BAD_PAID'; end if;
+  if p_kind = 'sale' and jsonb_array_length(v_allocs) > 1 then
+    select 'بيع مخزون: ' || v_item.name || ' — ' ||
+      string_agg(public.band_inventory_qty_text((a->>'qty')::numeric) || ' ' ||
+        public.band_inventory_unit_label(v_item.unit) || ' × ' ||
+        public.band_inventory_money_text((a->>'sale_price_minor')::numeric/100) ||
+        ' ج.م/' || public.band_inventory_unit_label(v_item.unit), ' + ')
+    into v_desc from jsonb_array_elements(v_allocs) a;
+  end if;
+  if p_record_cash and p_kind in ('purchase','sale') and v_paid > 0 then
+    v_cash_person := coalesce(p_cash_person_id, v_item.person_id);
+    v_tx_id := public.band_post_inventory_cash(
+      auth.uid(), v_cash_person, p_kind, v_paid, v_item.name, p_note,
+      p_qty_entered, p_unit_entered, v_item.unit, v_unit_price,
+      coalesce(p_occurred_on, p_batch_date), v_desc);
+  end if;
+
+  perform set_config('band.inventory_posting', '1', true);
+  update public.inventory_items
+  set quantity = v_after,
+      avg_cost_minor = v_new_avg,
+      last_purchase_price_minor = case when p_kind = 'purchase'
+        then v_unit_price else last_purchase_price_minor end,
+      purchase_price_minor = case when p_kind = 'purchase'
+        then v_unit_price else purchase_price_minor end,
+      margin_type = case when p_kind = 'purchase'
+        then v_margin_type else margin_type end,
+      margin_percent = case when p_kind = 'purchase'
+        then v_margin_percent else margin_percent end,
+      margin_amount_minor = case when p_kind = 'purchase'
+        then v_margin_amount else margin_amount_minor end,

@@ -1,0 +1,83 @@
+  v_version := (v_meta ->> 'schemaVersion')::integer;
+  if v_version not in (1, 2, 3, 4) then
+    raise exception 'INVALID_BACKUP: unsupported schemaVersion % (supported: 1, 2, 3, 4)', v_version
+      using errcode = '22023';
+  end if;
+  if v_version >= 2 and coalesce(v_meta ->> 'scope', '') <> 'user_account' then
+    raise exception 'INVALID_BACKUP: meta.scope must be "user_account"' using errcode = '22023';
+  end if;
+  if v_meta ? 'scope' and coalesce(v_meta ->> 'scope', '') <> 'user_account' then
+    raise exception 'INVALID_BACKUP: meta.scope must be "user_account"' using errcode = '22023';
+  end if;
+  if v_meta ? 'checksum' and v_meta -> 'checksum' <> 'null'::jsonb
+     and coalesce(v_meta ->> 'checksum', '') !~ '^[0-9a-fA-F]{64}$' then
+    raise exception 'INVALID_BACKUP: meta.checksum must be 64 hex characters' using errcode = '22023';
+  end if;
+  if v_meta ? 'exportedAt' and v_meta -> 'exportedAt' <> 'null'::jsonb then
+    begin
+      v_ts := (v_meta ->> 'exportedAt')::timestamptz;
+    exception when others then
+      raise exception 'INVALID_BACKUP: meta.exportedAt is not a valid date' using errcode = '22023';
+    end;
+  end if;
+
+  -- ---------- المصفوفات ----------
+  v_persons := payload -> 'persons';
+  v_categories := payload -> 'categories';
+  v_transactions := payload -> 'transactions';
+  v_drafts := coalesce(payload -> 'scanDrafts', '[]'::jsonb);
+  v_shares := coalesce(payload -> 'personShares', '[]'::jsonb);
+  v_inv_items := coalesce(payload -> 'inventoryItems', '[]'::jsonb);
+  v_inv_batches := coalesce(payload -> 'inventoryBatches', '[]'::jsonb);
+  v_inv_moves := coalesce(payload -> 'inventoryMovements', '[]'::jsonb);
+  v_inv_allocs := coalesce(payload -> 'inventoryAllocations', '[]'::jsonb);
+  if jsonb_typeof(v_persons) is distinct from 'array'
+     or jsonb_typeof(v_categories) is distinct from 'array'
+     or jsonb_typeof(v_transactions) is distinct from 'array'
+     or jsonb_typeof(v_drafts) is distinct from 'array'
+     or jsonb_typeof(v_shares) is distinct from 'array'
+     or jsonb_typeof(v_inv_items) is distinct from 'array'
+     or jsonb_typeof(v_inv_batches) is distinct from 'array'
+     or jsonb_typeof(v_inv_moves) is distinct from 'array'
+     or jsonb_typeof(v_inv_allocs) is distinct from 'array' then
+    raise exception 'INVALID_BACKUP: persons/categories/transactions/scanDrafts/personShares must be arrays'
+      using errcode = '22023';
+  end if;
+  v_count_persons := jsonb_array_length(v_persons);
+  v_count_categories := jsonb_array_length(v_categories);
+  v_count_transactions := jsonb_array_length(v_transactions);
+  v_count_drafts := jsonb_array_length(v_drafts);
+  v_count_shares := jsonb_array_length(v_shares);
+  if v_version >= 2 and v_count_persons = 0 then
+    raise exception 'INVALID_BACKUP: persons is empty; refusing to wipe the account' using errcode = '22023';
+  end if;
+  if v_count_persons > 5000 or v_count_categories > 20000
+     or v_count_drafts > 5000 or v_count_transactions > 100000 or v_count_shares > 20000 then
+    raise exception 'BACKUP_TOO_LARGE: too many rows (persons %, categories %, scanDrafts %, transactions %)',
+      v_count_persons, v_count_categories, v_count_drafts, v_count_transactions
+      using errcode = '22023';
+  end if;
+
+  -- counts إن وجدت لازم تطابق
+  if v_meta ? 'counts' and v_meta -> 'counts' <> 'null'::jsonb then
+    if jsonb_typeof(v_meta -> 'counts') <> 'object' then
+      raise exception 'INVALID_BACKUP: meta.counts must be an object' using errcode = '22023';
+    end if;
+    if (v_meta -> 'counts' ? 'persons')
+       and coalesce(v_meta -> 'counts' ->> 'persons', '') <> v_count_persons::text then
+      raise exception 'INVALID_BACKUP: meta.counts.persons does not match' using errcode = '22023';
+    end if;
+    if (v_meta -> 'counts' ? 'categories')
+       and coalesce(v_meta -> 'counts' ->> 'categories', '') <> v_count_categories::text then
+      raise exception 'INVALID_BACKUP: meta.counts.categories does not match' using errcode = '22023';
+    end if;
+    if (v_meta -> 'counts' ? 'transactions')
+       and coalesce(v_meta -> 'counts' ->> 'transactions', '') <> v_count_transactions::text then
+      raise exception 'INVALID_BACKUP: meta.counts.transactions does not match' using errcode = '22023';
+    end if;
+    if (v_meta -> 'counts' ? 'scanDrafts')
+       and coalesce(v_meta -> 'counts' ->> 'scanDrafts', '') <> v_count_drafts::text then
+      raise exception 'INVALID_BACKUP: meta.counts.scanDrafts does not match' using errcode = '22023';
+    end if;
+    if (v_meta -> 'counts' ? 'personShares')
+       and coalesce(v_meta -> 'counts' ->> 'personShares', '') <> v_count_shares::text then

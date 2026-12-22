@@ -1,0 +1,90 @@
+      coalesce((v_elem ->> 'created_at')::timestamptz, now()),
+      coalesce((v_elem ->> 'updated_at')::timestamptz,
+               (v_elem ->> 'created_at')::timestamptz, now()),
+      case
+        when v_elem -> 'confirmed_at' is not null
+             and v_elem -> 'confirmed_at' <> 'null'::jsonb
+          then (v_elem ->> 'confirmed_at')::timestamptz
+        when coalesce(nullif(v_elem ->> 'status', ''), 'draft') = 'confirmed'
+          then now()
+        else null
+      end
+    )
+    returning id into v_new_id;
+    v_new_draft := v_new_draft || jsonb_build_object(v_elem ->> 'id', v_new_id::text);
+  end loop;
+
+  -- الإدخال بترتيب المصفوفة يحفظ ترتيب seq النسبي
+  for v_elem in select value from jsonb_array_elements(v_transactions)
+  loop
+    insert into public.transactions
+      (owner_user_id, person_id, category_id, draft_id, tx_type,
+       amount_minor, description, notes, occurred_at, source,
+       created_at, updated_at)
+    values (
+      v_uid,
+      (v_new_person ->> (v_elem ->> 'person_id'))::uuid,
+      case when v_elem -> 'category_id' is null
+                or v_elem -> 'category_id' = 'null'::jsonb then null
+           else (v_new_category ->> (v_elem ->> 'category_id'))::uuid end,
+      case when v_elem -> 'draft_id' is null
+                or v_elem -> 'draft_id' = 'null'::jsonb then null
+           else (v_new_draft ->> (v_elem ->> 'draft_id'))::uuid end,
+      v_elem ->> 'tx_type',
+      (v_elem ->> 'amount_minor')::bigint,
+      coalesce(v_elem ->> 'description', ''),
+      coalesce(v_elem ->> 'notes', ''),
+      (v_elem ->> 'occurred_at')::timestamptz,
+      coalesce(nullif(v_elem ->> 'source', ''), 'manual'),
+      coalesce((v_elem ->> 'created_at')::timestamptz, now()),
+      coalesce((v_elem ->> 'updated_at')::timestamptz,
+               (v_elem ->> 'created_at')::timestamptz, now())
+    ) returning id into v_new_id;
+    if v_elem->>'id' is not null then
+      v_new_tx := v_new_tx || jsonb_build_object(v_elem->>'id', v_new_id::text);
+    end if;
+  end loop;
+
+  -- المخزون v4: أصناف ثم دفعات ثم حركات ثم تخصيصات (العلم يمنع
+  -- إنشاء دفعة افتتاحية مكررة من تريجر مزامنة الصنف)
+  for v_elem in select value from jsonb_array_elements(v_inv_items) loop
+    insert into public.inventory_items
+      (owner_user_id, person_id, name, unit, quantity, min_quantity,
+       purchase_price_minor, avg_cost_minor, last_purchase_price_minor,
+       margin_type, margin_percent, margin_amount_minor, is_archived,
+       opening_batch_date, created_at, updated_at)
+    values (v_uid, (v_new_person ->> (v_elem->>'person_id'))::uuid,
+      v_elem->>'name', v_elem->>'unit', (v_elem->>'quantity')::numeric,
+      coalesce((v_elem->>'min_quantity')::numeric,0),
+      coalesce((v_elem->>'purchase_price_minor')::bigint,0),
+      coalesce((v_elem->>'avg_cost_minor')::numeric,0),
+      coalesce((v_elem->>'last_purchase_price_minor')::bigint,0),
+      coalesce(nullif(v_elem->>'margin_type',''),'percent'),
+      coalesce((v_elem->>'margin_percent')::numeric,0),
+      coalesce((v_elem->>'margin_amount_minor')::bigint,0),
+      coalesce((v_elem->>'is_archived')::boolean,false),
+      nullif(v_elem->>'opening_batch_date','')::date,
+      coalesce((v_elem->>'created_at')::timestamptz, now()),
+      coalesce((v_elem->>'updated_at')::timestamptz, now()))
+    returning id into v_new_id;
+    v_new_item := v_new_item || jsonb_build_object(v_elem->>'id', v_new_id::text);
+  end loop;
+  for v_elem in select value from jsonb_array_elements(v_inv_batches) loop
+    insert into public.inventory_batches
+      (owner_user_id, person_id, item_id, batch_date, qty_initial,
+       qty_remaining, purchase_price_minor, margin_type, margin_percent,
+       margin_amount_minor, supplier, expiry_date, created_at, updated_at)
+    values (v_uid, (v_new_person ->> (v_elem->>'person_id'))::uuid,
+      (v_new_item ->> (v_elem->>'item_id'))::uuid,
+      coalesce(nullif(v_elem->>'batch_date','')::date, current_date),
+      (v_elem->>'qty_initial')::numeric, (v_elem->>'qty_remaining')::numeric,
+      coalesce((v_elem->>'purchase_price_minor')::bigint,0),
+      coalesce(nullif(v_elem->>'margin_type',''),'percent'),
+      coalesce((v_elem->>'margin_percent')::numeric,0),
+      coalesce((v_elem->>'margin_amount_minor')::bigint,0),
+      coalesce(v_elem->>'supplier',''),
+      nullif(v_elem->>'expiry_date','')::date,
+      coalesce((v_elem->>'created_at')::timestamptz, now()),
+      coalesce((v_elem->>'updated_at')::timestamptz, now()))
+    returning id into v_new_id;
+    v_new_batch := v_new_batch || jsonb_build_object(v_elem->>'id', v_new_id::text);

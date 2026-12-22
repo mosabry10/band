@@ -252,6 +252,35 @@ https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-webau
 `band-inventory-fixes.txt`
 https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes.txt
 
+- لو نسخ الملف كله مرة واحدة ما نفعش: الملف متقسم 17 جزء
+  صغير (`band-inventory-fixes-part-00.txt` لحد
+  `band-inventory-fixes-part-16.txt`، كل جزء حوالي 5 كيلوبايت).
+  افتح استعلام جديد فاضي في محرر SQL على «التجربه» بس، وانسخ
+  كل جزء والصقه تحت اللي قبله بنفس الترتيب من 00 لحد 16 في
+  نفس الاستعلام. ما تشغّلش أي جزء لوحده؛ التشغيل مرة واحدة
+  بس بعد لصق الجزء الأخير، ولازم آخر سطر يبقى
+  `select true as band_inventory_fixes_ready;`
+  الأجزاء مجتمعة هي نفس الملف بالحرف، وفيه فحص دائم في
+  الاختبارات بيأكد ده.
+- روابط الأجزاء:
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-00.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-01.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-02.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-03.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-04.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-05.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-06.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-07.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-08.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-09.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-10.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-11.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-12.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-13.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-14.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-15.txt
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-inventory-fixes-part-16.txt
+
 - بيعمل إيه: النسخة الاحتياطية تشمل المخزون والاستعادة تقبله،
   عكس ومرتجع حركة مخزون، منع تعديل/حذف فلوس المخزون من الدفتر،
   فحص القفل والأرشفة جوه دالة الحركة، الكمية بالجرد بس،

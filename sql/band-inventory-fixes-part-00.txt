@@ -1,0 +1,102 @@
+-- Band inventory fixes (experiment/trial database «التجربه» ONLY).
+-- Step 29, after steps 25-28. Mohamed: «صلّح كله» — the six fixes in
+-- order: (1) backup includes inventory and restore accepts it,
+-- (2) one-click reversal + linked cash locked, (3) person-lock and
+-- archived checks inside the movement RPC, (4) item quantity only via
+-- recorded stocktake, average cost display-only, (5) large-amount
+-- confirmation support + sane limits, (6) returns, credit (paid/due),
+-- multi-item invoice, expiry, extra units, profit reporting data.
+-- Rerunning is safe.
+begin;
+
+do $$
+begin
+  if to_regclass('public.inventory_items') is null
+     or to_regclass('public.inventory_batches') is null then
+    raise exception 'BAND_INVENTORY_FIXES_PREREQ: run band-inventory.txt (step 27) first';
+  end if;
+end $$;
+
+alter table public.categories
+  add column if not exists is_inventory boolean not null default false;
+update public.categories c set is_inventory = true
+where c.name in ('مشتريات المخزن','مبيعات المخزن')
+  and exists (select 1 from public.transactions t
+              where t.category_id = c.id and t.source = 'inventory');
+
+alter table public.inventory_batches
+  add column if not exists expiry_date date;
+alter table public.inventory_movements
+  add column if not exists customer text not null default '',
+  add column if not exists paid_minor bigint,
+  add column if not exists due_date date,
+  add column if not exists occurred_on date,
+  add column if not exists invoice_ref text not null default '',
+  add column if not exists reversal_of uuid references public.inventory_movements(id) on delete set null,
+  add column if not exists reversed_by uuid references public.inventory_movements(id) on delete set null;
+update public.inventory_movements
+  set paid_minor = total_minor where paid_minor is null and kind in ('purchase','sale');
+update public.inventory_movements
+  set occurred_on = created_at::date where occurred_on is null;
+
+-- Extra units: ton (weight family), box/carton/strip (own families).
+do $$
+declare r record;
+begin
+  for r in select conname, conrelid::regclass::text as tbl
+           from pg_constraint
+           where contype='c'
+             and conrelid in ('public.inventory_items'::regclass,
+                              'public.inventory_movements'::regclass)
+             and pg_get_constraintdef(oid) like '%unit%piece%'
+  loop
+    execute format('alter table %s drop constraint %I', r.tbl, r.conname);
+  end loop;
+end $$;
+alter table public.inventory_items
+  drop constraint if exists inventory_items_unit_check2;
+alter table public.inventory_items
+  add constraint inventory_items_unit_check2
+  check (unit in ('kg','g','ton','l','ml','piece','box','carton','strip'));
+alter table public.inventory_movements
+  drop constraint if exists inventory_movements_unit_check2;
+alter table public.inventory_movements
+  add constraint inventory_movements_unit_check2
+  check (unit_entered in ('kg','g','ton','l','ml','piece','box','carton','strip'));
+do $$
+declare r record;
+begin
+  for r in select conname from pg_constraint
+           where contype='c' and conrelid='public.inventory_movements'::regclass
+             and pg_get_constraintdef(oid) like '%kind%purchase%'
+  loop
+    execute format('alter table public.inventory_movements drop constraint %I', r.conname);
+  end loop;
+end $$;
+alter table public.inventory_movements
+  drop constraint if exists inventory_movements_kind_check2;
+alter table public.inventory_movements
+  add constraint inventory_movements_kind_check2
+  check (kind in ('purchase','sale','issue','stocktake',
+                  'return_sale','return_purchase','reversal'));
+
+create or replace function public.band_inventory_unit_factor(p_unit text)
+returns numeric language sql immutable as $$
+  select case p_unit when 'kg' then 1000 when 'ton' then 1000000
+    when 'l' then 1000 else 1 end;
+$$;
+create or replace function public.band_inventory_unit_label(p_unit text)
+returns text language sql immutable as $$
+  select case p_unit when 'kg' then 'كيلو' when 'g' then 'جرام'
+    when 'ton' then 'طن' when 'l' then 'لتر' when 'ml' then 'مل'
+    when 'piece' then 'قطعة' when 'box' then 'علبة'
+    when 'carton' then 'كرتونة' when 'strip' then 'شريط' else p_unit end;
+$$;
+
+-- Fix 2: cash linked to inventory cannot be edited/deleted from the
+-- ledger; correction goes through reversal/return only. Internal
+-- postings and restore set band.inventory_posting.
+create or replace function public.band_guard_inventory_tx()
+returns trigger language plpgsql security invoker set search_path = public
+as $$
+begin

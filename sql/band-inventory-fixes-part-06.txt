@@ -1,0 +1,86 @@
+  from public.inventory_batches where item_id = v_item.id;
+  v_paid := coalesce(v_m.paid_minor, case when v_m.transaction_id is not null then v_m.total_minor else 0 end);
+  if v_m.transaction_id is not null and v_paid > 0 then
+    v_tx := public.band_post_inventory_cash(
+      auth.uid(), (select person_id from public.transactions where id = v_m.transaction_id),
+      case when v_m.kind in ('sale','return_purchase') then 'purchase' else 'sale' end,
+      v_paid, v_item.name, '', v_m.qty_entered, v_m.unit_entered, v_item.unit,
+      v_m.unit_price_minor, current_date,
+      'عكس حركة مخزون: ' || v_item.name);
+  end if;
+  perform set_config('band.inventory_posting', '1', true);
+  update public.inventory_items set quantity = v_after, avg_cost_minor = v_avg,
+    updated_at = now() where id = v_item.id;
+  perform set_config('band.inventory_posting', '', true);
+  insert into public.inventory_movements
+    (owner_user_id, person_id, item_id, kind, qty_entered, unit_entered,
+     qty_delta, qty_after, unit_price_minor, total_minor, cost_minor,
+     profit_minor, avg_cost_after_minor, supplier, reason, note,
+     transaction_id, batch_id, customer, paid_minor, occurred_on,
+     invoice_ref, reversal_of)
+  values (auth.uid(), v_m.person_id, v_m.item_id, 'reversal',
+    v_m.qty_entered, v_m.unit_entered, -v_m.qty_delta, v_after,
+    v_m.unit_price_minor, v_m.total_minor, v_m.cost_minor,
+    -v_m.profit_minor, v_avg, v_m.supplier, 'عكس حركة', v_m.note,
+    v_tx, v_m.batch_id, v_m.customer, v_paid, current_date,
+    v_m.invoice_ref, v_m.id)
+  returning * into v_row;
+  update public.inventory_movements set reversed_by = v_row.id where id = v_m.id;
+  return v_row;
+end;
+$$;
+revoke all on function public.band_inventory_reverse(uuid) from public, anon;
+grant execute on function public.band_inventory_reverse(uuid) to authenticated;
+
+create or replace function public.band_inventory_return(
+  p_movement_id uuid, p_qty_entered numeric, p_unit_entered text)
+returns public.inventory_movements
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_m public.inventory_movements; v_item public.inventory_items;
+  v_row public.inventory_movements; v_tx uuid; v_qty numeric;
+  v_returned numeric; v_total bigint; v_cost bigint := 0; v_profit bigint := 0;
+  v_paid bigint; v_after numeric; v_avg numeric; v_unlocked boolean;
+  v_alloc record; v_left numeric; v_take numeric; v_kind text;
+  v_allocs jsonb := '[]'::jsonb;
+begin
+  if auth.uid() is null then raise exception 'NOT_AUTHENTICATED'; end if;
+  select * into v_m from public.inventory_movements
+  where id = p_movement_id and owner_user_id = auth.uid() for update;
+  if not found then raise exception 'MOVEMENT_NOT_FOUND'; end if;
+  if v_m.kind not in ('sale','purchase') or v_m.reversed_by is not null then
+    raise exception 'RETURN_NOT_POSSIBLE';
+  end if;
+  select * into v_item from public.inventory_items
+  where id = v_m.item_id and owner_user_id = auth.uid() for update;
+  if v_item.is_archived then raise exception 'ITEM_ARCHIVED'; end if;
+  if exists (select 1 from pg_proc where proname='band_person_is_unlocked'
+             and pronamespace='public'::regnamespace) then
+    execute 'select public.band_person_is_unlocked($1)' into v_unlocked using v_m.person_id;
+    if not coalesce(v_unlocked,false) then raise exception 'PERSON_LOCKED'; end if;
+  end if;
+  if (v_item.unit in ('kg','g','ton') and p_unit_entered not in ('kg','g','ton'))
+     or (v_item.unit in ('l','ml') and p_unit_entered not in ('l','ml'))
+     or (v_item.unit not in ('kg','g','ton','l','ml') and p_unit_entered <> v_item.unit) then
+    raise exception 'BAD_UNIT';
+  end if;
+  v_qty := p_qty_entered * public.band_inventory_unit_factor(p_unit_entered)
+           / public.band_inventory_unit_factor(v_item.unit);
+  if v_qty <= 0 or v_qty > 1000000000 then raise exception 'BAD_QTY'; end if;
+  select coalesce(sum(qty_delta),0) into v_returned
+  from public.inventory_movements
+  where reversal_of = v_m.id and kind in ('return_sale','return_purchase');
+  if abs(v_returned) + v_qty > abs(v_m.qty_delta) + 0.000001 then
+    raise exception 'RETURN_TOO_MUCH';
+  end if;
+  v_kind := case when v_m.kind='sale' then 'return_sale' else 'return_purchase' end;
+  if v_m.kind = 'sale' then
+    v_left := v_qty;
+    for v_alloc in select * from public.inventory_batch_allocations
+                   where movement_id = v_m.id order by created_at loop
+      exit when v_left <= 0;
+      v_take := least(v_left, v_alloc.qty);
+      update public.inventory_batches
+      set qty_remaining = qty_remaining + v_take, updated_at = now()
+      where id = v_alloc.batch_id;

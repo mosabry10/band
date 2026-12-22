@@ -1,0 +1,90 @@
+       and coalesce(v_elem ->> 'content_fingerprint', '') !~ '^[0-9a-fA-F]{32,128}$' then
+      raise exception 'INVALID_BACKUP: scanDrafts[%].content_fingerprint is invalid', v_idx
+        using errcode = '22023';
+    end if;
+    if v_elem ? 'created_at' and v_elem -> 'created_at' <> 'null'::jsonb then
+      begin v_ts := (v_elem ->> 'created_at')::timestamptz;
+      exception when others then
+        raise exception 'INVALID_BACKUP: scanDrafts[%].created_at is not a valid date', v_idx
+          using errcode = '22023';
+      end;
+    end if;
+    if v_elem ? 'updated_at' and v_elem -> 'updated_at' <> 'null'::jsonb then
+      begin v_ts := (v_elem ->> 'updated_at')::timestamptz;
+      exception when others then
+        raise exception 'INVALID_BACKUP: scanDrafts[%].updated_at is not a valid date', v_idx
+          using errcode = '22023';
+      end;
+    end if;
+  end loop;
+
+
+  -- ---------- تحقق دعوات المتابعة (v3؛ ترجع pending دائمًا) ----------
+  declare
+    v_share_keys jsonb := '{}'::jsonb;
+    v_share_ids jsonb := '{}'::jsonb;
+    v_email text;
+  begin
+    for v_elem, v_idx in
+      select value, ordinality from jsonb_array_elements(v_shares) with ordinality
+    loop
+      if jsonb_typeof(v_elem) <> 'object' then
+        raise exception 'INVALID_BACKUP: personShares[%] must be an object', v_idx using errcode = '22023';
+      end if;
+      v_id := v_elem ->> 'id';
+      if v_id is null or trim(v_id) = '' or length(v_id) > 200 or (v_share_ids ? v_id) then
+        raise exception 'INVALID_BACKUP: personShares[%].id is missing or duplicated', v_idx using errcode = '22023';
+      end if;
+      v_share_ids := v_share_ids || jsonb_build_object(v_id, true);
+      if coalesce(v_elem ->> 'person_id', '') = ''
+         or not (v_person_ids ? (v_elem ->> 'person_id')) then
+        raise exception 'INVALID_BACKUP: personShares[%].person_id does not reference a person in the backup', v_idx using errcode = '22023';
+      end if;
+      v_email := lower(trim(coalesce(v_elem ->> 'viewer_email', '')));
+      if v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' or length(v_email) > 320 then
+        raise exception 'INVALID_BACKUP: personShares[%].viewer_email is invalid', v_idx using errcode = '22023';
+      end if;
+      if lower(coalesce(auth.jwt() ->> 'email', '')) = v_email then
+        raise exception 'INVALID_BACKUP: personShares[%] invites the owner email', v_idx using errcode = '22023';
+      end if;
+      if v_share_keys ? ((v_elem ->> 'person_id') || '|' || v_email) then
+        raise exception 'INVALID_BACKUP: duplicate personShares invite at %', v_idx using errcode = '22023';
+      end if;
+      v_share_keys := v_share_keys || jsonb_build_object((v_elem ->> 'person_id') || '|' || v_email, true);
+    end loop;
+  end;
+
+  -- ---------- تحقق الحركات ----------
+  for v_elem, v_idx in
+    select value, ordinality from jsonb_array_elements(v_transactions) with ordinality
+  loop
+    if jsonb_typeof(v_elem) <> 'object' then
+      raise exception 'INVALID_BACKUP: transactions[%] must be an object', v_idx using errcode = '22023';
+    end if;
+    v_id := v_elem ->> 'id';
+    if v_id is not null and trim(v_id) <> '' then
+      if v_tx_ids_seen ? v_id then
+        raise exception 'INVALID_BACKUP: duplicate transaction id %', v_id using errcode = '22023';
+      end if;
+      v_tx_ids_seen := v_tx_ids_seen || jsonb_build_object(v_id, true);
+    end if;
+    if coalesce(v_elem ->> 'person_id', '') = ''
+       or not (v_person_ids ? (v_elem ->> 'person_id')) then
+      raise exception 'INVALID_BACKUP: transactions[%].person_id does not reference a person in the backup', v_idx
+        using errcode = '22023';
+    end if;
+    if coalesce(v_elem ->> 'tx_type', '') not in ('cash_in', 'expense') then
+      raise exception 'INVALID_BACKUP: transactions[%].tx_type must be cash_in or expense', v_idx
+        using errcode = '22023';
+    end if;
+    if jsonb_typeof(v_elem -> 'amount_minor') is distinct from 'number'
+       or coalesce(v_elem ->> 'amount_minor', '') !~ '^[0-9]{1,15}$'
+       or (v_elem ->> 'amount_minor')::bigint < 1
+       or (v_elem ->> 'amount_minor')::bigint > 100000000000000 then
+      raise exception 'INVALID_BACKUP: transactions[%].amount_minor must be an integer between 1 and 100000000000000', v_idx
+        using errcode = '22023';
+    end if;
+    if v_elem ? 'source' and v_elem -> 'source' <> 'null'::jsonb
+       and coalesce(v_elem ->> 'source', '') not in ('manual', 'ocr_confirmed', 'inventory') then
+      raise exception 'INVALID_BACKUP: transactions[%].source is invalid', v_idx using errcode = '22023';
+    end if;

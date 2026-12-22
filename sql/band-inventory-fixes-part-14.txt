@@ -1,0 +1,93 @@
+    for v_elem in select value from jsonb_array_elements(v_inv_moves) loop
+      if not (v_item_ids ? coalesce(v_elem->>'item_id',''))
+         or coalesce(v_elem->>'kind','') not in ('purchase','sale','issue','stocktake','return_sale','return_purchase','reversal') then
+        raise exception 'INVALID_BACKUP: inventory movement is invalid' using errcode='22023';
+      end if;
+      if v_elem->>'transaction_id' is not null
+         and not (v_tx_ids_seen ? (v_elem->>'transaction_id')) then
+        raise exception 'INVALID_BACKUP: inventory movement transaction missing' using errcode='22023';
+      end if;
+      v_move_ids := v_move_ids || jsonb_build_object(v_elem->>'id', true);
+    end loop;
+    for v_elem in select value from jsonb_array_elements(v_inv_allocs) loop
+      if not (v_move_ids ? coalesce(v_elem->>'movement_id',''))
+         or not (v_batch_ids ? coalesce(v_elem->>'batch_id',''))
+         or not (v_item_ids ? coalesce(v_elem->>'item_id','')) then
+        raise exception 'INVALID_BACKUP: inventory allocation is invalid' using errcode='22023';
+      end if;
+    end loop;
+  end;
+
+  -- ==========================================================
+  -- التحقق اكتمل. من هنا فقط يبدأ الحذف والإدخال، وكلها في
+  -- نفس المعاملة: أي خطأ لاحق يلغي كل شيء.
+  -- ==========================================================
+  select count(*) into v_shares_removed
+  from public.person_shares
+  where owner_user_id = v_uid;
+
+  perform set_config('band.inventory_posting', '1', true);
+  delete from public.inventory_batch_allocations where owner_user_id = v_uid;
+  delete from public.inventory_movements where owner_user_id = v_uid;
+  delete from public.inventory_batches where owner_user_id = v_uid;
+  delete from public.inventory_items where owner_user_id = v_uid;
+  delete from public.transactions where owner_user_id = v_uid;
+  delete from public.scan_drafts  where owner_user_id = v_uid;
+  delete from public.categories   where owner_user_id = v_uid;
+  -- حذف الأشخاص يحذف مشاركاتهم بالتسلسل (موثق أعلى الملف)
+  delete from public.person_shares where owner_user_id = v_uid;
+  delete from public.persons      where owner_user_id = v_uid;
+
+  for v_elem in select value from jsonb_array_elements(v_persons)
+  loop
+    insert into public.persons (owner_user_id, name, note, is_archived, created_at, updated_at)
+    values (
+      v_uid,
+      trim(v_elem ->> 'name'),
+      coalesce(v_elem ->> 'note', ''),
+      coalesce((v_elem ->> 'is_archived')::boolean, false),
+      coalesce((v_elem ->> 'created_at')::timestamptz, now()),
+      coalesce((v_elem ->> 'updated_at')::timestamptz,
+               (v_elem ->> 'created_at')::timestamptz, now())
+    )
+    returning id into v_new_id;
+    v_new_person := v_new_person || jsonb_build_object(v_elem ->> 'id', v_new_id::text);
+  end loop;
+
+  for v_elem, v_idx in
+    select value, ordinality from jsonb_array_elements(v_categories) with ordinality
+  loop
+    insert into public.categories
+      (owner_user_id, person_id, name, color, sort_order, created_at, updated_at, is_inventory)
+    values (
+      v_uid,
+      (v_new_person ->> (v_elem ->> 'person_id'))::uuid,
+      trim(v_elem ->> 'name'),
+      coalesce(nullif(v_elem ->> 'color', ''), '#0F5C4D'),
+      coalesce((v_elem ->> 'sort_order')::integer, (v_idx - 1)::integer),
+      coalesce((v_elem ->> 'created_at')::timestamptz, now()),
+      coalesce((v_elem ->> 'updated_at')::timestamptz,
+               (v_elem ->> 'created_at')::timestamptz, now()),
+      coalesce((v_elem ->> 'is_inventory')::boolean, false)
+    )
+    returning id into v_new_id;
+    v_new_category := v_new_category || jsonb_build_object(v_elem ->> 'id', v_new_id::text);
+  end loop;
+
+  for v_elem in select value from jsonb_array_elements(v_drafts)
+  loop
+    insert into public.scan_drafts
+      (owner_user_id, person_id, category_id, status, batch_count, items,
+       content_fingerprint, created_at, updated_at, confirmed_at)
+    values (
+      v_uid,
+      (v_new_person ->> (v_elem ->> 'person_id'))::uuid,
+      case when v_elem -> 'category_id' is null
+                or v_elem -> 'category_id' = 'null'::jsonb then null
+           else (v_new_category ->> (v_elem ->> 'category_id'))::uuid end,
+      coalesce(nullif(v_elem ->> 'status', ''), 'draft'),
+      greatest(1, coalesce((v_elem ->> 'batch_count')::integer, 1)),
+      coalesce(v_elem -> 'items', '[]'::jsonb),
+      case when v_elem -> 'content_fingerprint' is null
+                or v_elem -> 'content_fingerprint' = 'null'::jsonb then null
+           else lower(v_elem ->> 'content_fingerprint') end,

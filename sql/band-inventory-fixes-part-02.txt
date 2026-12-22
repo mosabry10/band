@@ -1,0 +1,123 @@
+        p_item_unit, p_unit_price_minor)),
+    coalesce(p_note, ''),
+    coalesce(p_occurred_on::timestamp + interval '12 hours', now()),
+    'inventory')
+  returning id into v_tx_id;
+  perform set_config('band.inventory_posting', '', true);
+  return v_tx_id;
+end;
+$$;
+revoke all on function public.band_post_inventory_cash(
+  uuid, uuid, text, bigint, text, text, numeric, text, text, bigint, date, text)
+  from public, anon, authenticated;
+
+
+drop function if exists public.band_inventory_move(
+  uuid, text, numeric, text, bigint, text, text, text, boolean, uuid);
+drop function if exists public.band_inventory_move(
+  uuid, text, numeric, text, bigint, text, text, text, boolean, uuid, uuid);
+drop function if exists public.band_inventory_move(
+  uuid, text, numeric, text, bigint, text, text, text, boolean, uuid, uuid,
+  uuid, bigint, date, text, numeric, bigint);
+drop function if exists public.band_inventory_move(
+  uuid, text, numeric, text, bigint, text, text, text, boolean, uuid, uuid,
+  uuid, bigint, date, text, numeric, bigint, text, bigint, date, date, date, text);
+create or replace function public.band_inventory_move(
+  p_item_id uuid,
+  p_kind text,
+  p_qty_entered numeric,
+  p_unit_entered text,
+  p_unit_price_minor bigint default null,
+  p_supplier text default '',
+  p_reason text default '',
+  p_note text default '',
+  p_record_cash boolean default false,
+  p_cash_person_id uuid default null,
+  p_client_request_id uuid default null,
+  p_batch_id uuid default null,
+  p_unified_price_minor bigint default null,
+  p_batch_date date default null,
+  p_margin_type text default null,
+  p_margin_percent numeric default null,
+  p_margin_amount_minor bigint default null,
+  p_customer text default '',
+  p_paid_minor bigint default null,
+  p_due_date date default null,
+  p_occurred_on date default null,
+  p_expiry_date date default null,
+  p_invoice_ref text default ''
+)
+returns public.inventory_movements
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_item public.inventory_items;
+  v_qty numeric;
+  v_delta numeric;
+  v_after numeric;
+  v_unit_price bigint;
+  v_total bigint := 0;
+  v_cost bigint := 0;
+  v_profit bigint := 0;
+  v_tx_id uuid := null;
+  v_cash_person uuid;
+  v_avg numeric;
+  v_new_avg numeric;
+  v_existing public.inventory_movements;
+  v_row public.inventory_movements;
+  v_batch public.inventory_batches;
+  v_selected public.inventory_batches;
+  v_new_batch_id uuid := null;
+  v_allocs jsonb := '[]'::jsonb;
+  v_left numeric;
+  v_take numeric;
+  v_sale_price bigint;
+  v_margin_type text;
+  v_margin_percent numeric;
+  v_margin_amount bigint;
+  v_paid bigint;
+  v_desc text;
+  v_unlocked boolean;
+begin
+  if auth.uid() is null then raise exception 'NOT_AUTHENTICATED'; end if;
+  if p_kind not in ('purchase','sale','issue','stocktake') then
+    raise exception 'BAD_KIND';
+  end if;
+  if p_qty_entered is null or p_qty_entered < 0
+     or (p_kind <> 'stocktake' and p_qty_entered = 0) then
+    raise exception 'BAD_QTY';
+  end if;
+  if p_unified_price_minor is not null and p_unified_price_minor < 0 then
+    raise exception 'BAD_PRICE';
+  end if;
+  if p_qty_entered > 1000000000 then raise exception 'BAD_QTY'; end if;
+  if coalesce(p_margin_percent,0) > 1000 or coalesce(p_margin_amount_minor,0) > 100000000000000 then
+    raise exception 'BAD_MARGIN';
+  end if;
+  if coalesce(p_batch_date, current_date) > current_date
+     or coalesce(p_occurred_on, current_date) > current_date then
+    raise exception 'BAD_DATE';
+  end if;
+  if p_expiry_date is not null and p_batch_date is not null
+     and p_expiry_date < p_batch_date then
+    raise exception 'BAD_DATE';
+  end if;
+
+  -- Duplicate-submit boundary: serialize retries of the same client
+  -- request, then return the original movement instead of deducting
+  -- stock (or posting cash) a second time. Same key, different payload
+  -- is a designed rejection, not a silent second movement.
+  if p_client_request_id is not null then
+    perform pg_advisory_xact_lock(
+      hashtextextended(auth.uid()::text || ':' || p_client_request_id::text, 0));
+    select * into v_existing from public.inventory_movements
+    where owner_user_id = auth.uid()
+      and client_request_id = p_client_request_id;
+    if found then
+      if v_existing.item_id <> p_item_id or v_existing.kind <> p_kind
+         or v_existing.qty_entered <> p_qty_entered
+         or v_existing.unit_entered <> p_unit_entered
+         or (p_kind = 'sale' and v_existing.batch_id is distinct from p_batch_id)
+         or v_existing.unified_price_minor is distinct from p_unified_price_minor
