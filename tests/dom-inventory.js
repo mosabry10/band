@@ -16,7 +16,7 @@ window.supabase={createClient(){
     persons:[{id:"p1",owner_user_id:"u1",name:"كافيه",note:"",is_archived:false,created_at:"2026-12-01"},{id:"p2",owner_user_id:"u1",name:"صيدلية",note:"",is_archived:false,created_at:"2026-12-01"}],
     categories:[],transactions:[],person_shares:[],person_invite_links:[],invoices:[],
     inventory_items:[
-      {id:"i1",owner_user_id:"u1",person_id:"p1",name:"قهوة برازيلي",unit:"kg",quantity:100,min_quantity:5,purchase_price_minor:100000,margin_type:"amount",margin_percent:0,margin_amount_minor:50000,is_archived:false,created_at:"2026-12-01"},
+      {id:"i1",owner_user_id:"u1",person_id:"p1",name:"قهوة برازيلي",unit:"kg",quantity:110,min_quantity:5,purchase_price_minor:110000,avg_cost_minor:100909.0909,last_purchase_price_minor:110000,margin_type:"amount",margin_percent:0,margin_amount_minor:50000,is_archived:false,created_at:"2026-12-01"},
       {id:"i3",owner_user_id:"u1",person_id:"p2",name:"فيتامين",unit:"piece",quantity:10,min_quantity:2,purchase_price_minor:5000,margin_type:"percent",margin_percent:20,margin_amount_minor:0,is_archived:false,created_at:"2026-12-01"},
       {id:"i2",owner_user_id:"u1",person_id:"p1",name:"شاي",unit:"kg",quantity:2,min_quantity:5,purchase_price_minor:20000,margin_type:"percent",margin_percent:50,margin_amount_minor:0,is_archived:false,created_at:"2026-12-01"}
     ],
@@ -70,7 +70,7 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   window.document.querySelector("[data-more-row='inventory']").click();
   await waitFor(()=>window.document.querySelector(".inv-group"),"inventory hub page");
   assert.ok(text().includes("إجمالي قيمة المخزون"),"hub total");
-  assert.ok(text().includes("100,900"),"hub total value all people");
+  assert.ok(text().includes("111,900"),"hub total valued at weighted-average cost");
   assert.strictEqual(window.document.querySelectorAll(".inv-group").length,2,"group per person");
   assert.ok(text().includes("صيدلية"),"pharmacy group card");
   assert.ok(!text().includes("فيتامين"),"item details hidden on hub");
@@ -79,8 +79,9 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   const items=window.document.querySelectorAll(".inv-item");
   assert.strictEqual(items.length,2,"two items");
   assert.ok(text().includes("قهوة برازيلي"),"coffee item");
-  assert.ok(text().includes("100 كيلو"),"quantity shown");
-  assert.ok(text().includes("1,500"),"sale price 1500 from buy 1000 + margin 500");
+  assert.ok(text().includes("110 كيلو"),"quantity shown");
+  assert.ok(text().includes("متوسط التكلفة")&&text().includes("آخر شراء"),"average and last price both labelled");
+  assert.ok(text().includes("1,509.09"),"sale price from average 1009.09 + margin 500");
   assert.ok(text().includes("قيمة المخزون"),"inventory value summary");
 
   const saleBtn=window.document.querySelector("[data-inv-move='sale'][data-inv-id='i1']");
@@ -93,8 +94,8 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   $("invMoveUnit").dispatchEvent(new window.Event("change",{bubbles:true}));
   await sleep(60);
   const preview=$("invMovePreview").textContent;
-  assert.ok(preview.includes("99.9"),"preview remaining 99.9: "+preview);
-  assert.ok(preview.includes("150"),"preview sale 150: "+preview);
+  assert.ok(preview.includes("109.9"),"preview remaining 109.9: "+preview);
+  assert.ok(preview.includes("150.91"),"preview sale 150.91 at average: "+preview);
   assert.ok(preview.includes("المكسب"),"preview profit label");
   assert.ok(/50/.test(preview),"preview profit 50: "+preview);
   assert.ok($("invRecordCash").checked,"cash-in recorded by default, optional");
@@ -107,6 +108,7 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   assert.strictEqual(call[1].p_qty_entered,100);
   assert.strictEqual(call[1].p_unit_entered,"g");
   assert.strictEqual(call[1].p_record_cash,true);
+  assert.ok(call[1].p_client_request_id,"duplicate-submit request id sent");
 
   console.log("DOM_INVENTORY_OK");
   window.close();

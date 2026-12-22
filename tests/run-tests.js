@@ -540,6 +540,18 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(sale.profitMinor,5000,"profit 50 EGP");
   const buy=m.inventoryMovePreview(coffee,"purchase",10,"kg",110000);
   assert.strictEqual(buy.after,110);assert.strictEqual(buy.totalMinor,1100000,"purchase total at new price");
+  // Item 4: weighted-average cost, not last purchase price.
+  assert.ok(Math.abs(buy.newAvgCostMinor-100909.0909)<0.01,"avg (100x1000+10x1100)/110 = 1009.09 EGP");
+  assert.strictEqual(buy.afterValueMinor,11100000,"110kg valued at average = 111,000 EGP");
+  const afterBuy={...coffee,quantity:110,avg_cost_minor:buy.newAvgCostMinor,last_purchase_price_minor:110000,purchase_price_minor:110000};
+  assert.strictEqual(m.inventorySalePriceMinor(afterBuy),150909,"sale price from average + 500 margin");
+  const sale2=m.inventoryMovePreview(afterBuy,"sale",100,"g");
+  assert.strictEqual(sale2.totalMinor,15091);assert.strictEqual(sale2.costMinor,10091);
+  assert.strictEqual(sale2.profitMinor,5000,"profit on 100g stays 50 EGP at average cost");
+  const restock=m.inventoryMovePreview({...coffee,quantity:0,avg_cost_minor:99900},"purchase",5,"kg",20000);
+  assert.strictEqual(restock.newAvgCostMinor,20000,"sold-out average resets to new price");
+  assert.ok(src.includes("p_client_request_id:clientRequestId"),"duplicate-submit request id sent");
+  assert.ok(src.includes("متوسط التكلفة"),"average cost labelled in UI");
   const count=m.inventoryMovePreview(coffee,"stocktake",98,"kg");
   assert.strictEqual(count.delta,-2);assert.strictEqual(count.after,98);
   assert.ok(src.includes("المخزون لسه مش مفعّل في قاعدة البيانات"),"honest not-activated state");
@@ -548,6 +560,9 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(invSql,read("sql/band-inventory.txt"),"inventory sql/txt must match");
   assert.ok(invSql.includes("band_inventory_move")&&invSql.includes("NOT_ENOUGH_STOCK"),"atomic server movement");
   assert.ok(invSql.includes("status = 'active'"),"viewer read-only via active share");
+  assert.ok(invSql.includes("avg_cost_minor")&&invSql.includes("NOT_ENOUGH_STOCK")&&invSql.includes("DUPLICATE_MOVEMENT"),"WAC + designed failure boundaries in SQL");
+  assert.ok(invSql.includes("band_post_inventory_cash"),"single custody-cash boundary function");
+  assert.ok(read("docs/MODULE-BOUNDARIES.md").includes("حدود فشل مصممة ومختبَرة"),"module boundaries documented");
   console.log("INVENTORY_OK");
   // Item 3: off-Supabase scheduled backup + restore check guardrails.
   const backupSh=read("ops/backup/band-backup.sh");

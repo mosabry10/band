@@ -55,7 +55,7 @@
 | 23 | `sql/band-five-vulns-hardening.sql` | ⏳ لسه | ⏳ خطوة 19 لسه | التقوية: IDOR وسعر السيرفر وRate Limiting؛ «التجربه» الأول |
 | 24 | `sql/band-owasp2025-hardening.sql` | ⏳ لسه | ⏳ خطوة 20 لسه | التقوية: OWASP 2025؛ آخر خطوة على «التجربه» |
 | 25 | `sql/band-person-lock.sql` | 🚫 لسه ما اتوافقش | ⏳ لسه | قفل الشخص بكلمة سر؛ يتشغل مرة واحدة على «التجربه» بس لحد دلوقتي |
-| 26 | `sql/band-inventory.sql` | 🚫 لسه ما اتوافقش | ⏳ لسه | المخزون الاختياري لكل شخص؛ «التجربه» بس |
+| 26 | `sql/band-inventory.sql` | 🚫 لسه ما اتوافقش | ⏳ لسه | المخزون الاختياري لكل شخص بمتوسط تكلفة مرجح ورفض تكرار/بيع فوق الموجود؛ «التجربه» بس |
 | 27 | `sql/band-accounting-workspaces.sql` | 🚫 | 🚫 | مسودة قديمة مستبدلة برقمي 19 و20؛ لا تُشغّل |
 | 28 | `sql/band-accounting-workspaces-rollback.sql` | 🚫 | 🚫 | رجوع المسودة القديمة؛ لا يُشغّل |
 | 29 | `sql/band-phase1-workspace-foundation-rollback.sql` | 🚫 | ⏳ عند الحاجة بس | رجوع Phase 1؛ اختُبر محليًا فقط وما اتشغلش على قاعدة حية |

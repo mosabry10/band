@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""Items 4+5 proof on a disposable local PostgreSQL (dummy data only).
+
+Runs sql/band-person-lock.sql + sql/band-inventory.sql over a minimal
+Supabase simulation and asserts:
+- weighted-average cost (coffee example, different purchase prices),
+- designed failure boundaries: oversell, duplicate movement, and
+  no-permission moves change nothing,
+Never touches a real Supabase project.
+"""
+import importlib.util
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+try:
+    import psycopg2
+except ModuleNotFoundError:
+    sys.exit("psycopg2 is required: python3 -m pip install -r tests/requirements.txt")
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location(
+    "run_phase1_sql", ROOT / "tests" / "run-phase1-sql.py")
+phase1 = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(phase1)
+
+OWNER = "11111111-1111-1111-1111-111111111111"
+VIEWER = "22222222-2222-2222-2222-222222222222"
+OTHER = "33333333-3333-3333-3333-333333333333"
+PERSON = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+SESSION_A = "a1111111-1111-1111-1111-111111111111"
+SESSION_B = "b2222222-2222-2222-2222-222222222222"
+
+SIM = f"""
+do $$ begin
+  if not exists(select 1 from pg_roles where rolname='anon') then create role anon; end if;
+  if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if;
+  if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role bypassrls; end if;
+end $$;
+create schema if not exists auth;
+create schema if not exists extensions;
+create table auth.users(id uuid primary key, email text,
+  encrypted_password text, email_confirmed_at timestamptz);
+create table auth.sessions(id uuid primary key, user_id uuid not null,
+  created_at timestamptz not null default now(), aal text default 'aal1');
+create table auth.mfa_factors(id uuid primary key, user_id uuid not null,
+  status text not null default 'unverified');
+create or replace function auth.uid() returns uuid language sql stable as $$
+  select nullif(current_setting('request.jwt.claims',true)::jsonb->>'sub','')::uuid;
+$$;
+create or replace function auth.jwt() returns jsonb language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{{}}'::jsonb);
+$$;
+create table public.persons(id uuid primary key,
+  owner_user_id uuid not null, name text not null, is_archived boolean default false);
+create table public.categories(id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid not null, person_id uuid not null references public.persons(id),
+  name text not null, sort_order integer not null default 0,
+  created_at timestamptz not null default now());
+create table public.transactions(id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid not null, person_id uuid not null references public.persons(id),
+  category_id uuid, tx_type text not null, amount_minor bigint not null,
+  description text default '', notes text, occurred_at timestamptz default now(),
+  source text, created_at timestamptz not null default now());
+create table public.invoices(id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid not null, person_id uuid not null references public.persons(id));
+create table public.person_shares(id uuid primary key default gen_random_uuid(),
+  person_id uuid not null references public.persons(id),
+  owner_user_id uuid not null, viewer_user_id uuid, viewer_email text,
+  status text not null default 'pending');
+alter table public.persons enable row level security;
+alter table public.categories enable row level security;
+alter table public.transactions enable row level security;
+alter table public.invoices enable row level security;
+grant usage on schema public, auth, extensions to anon, authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+insert into auth.users(id,email) values
+  ('{OWNER}','owner@example.invalid'),('{VIEWER}','viewer@example.invalid'),
+  ('{OTHER}','other@example.invalid');
+insert into public.persons(id,owner_user_id,name)
+  values ('{PERSON}','{OWNER}','كافيه تجريبي');
+insert into public.person_shares(person_id,owner_user_id,viewer_user_id,viewer_email,status)
+  values ('{PERSON}','{OWNER}','{VIEWER}','viewer@example.invalid','active');
+"""
+
+
+def main():
+    pg_bin = phase1.find_pg_bin()
+    runner = phase1.PgRunner(pg_bin)
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="band-inv-lock-"))
+    tmp.chmod(0o777)
+    data, port = tmp / "data", phase1.free_port()
+    started = False
+    try:
+        for tool, args in (
+            ("initdb", ("-D", str(data), "-U", "postgres", "--auth=trust")),
+            ("pg_ctl", ("-D", str(data), "-o", f"-p {port} -k {tmp}",
+                        "-l", str(tmp / "pg.log"), "start")),
+        ):
+            r = runner.run(tool, *args, capture_output=True, text=True)
+            if r.returncode != 0:
+                sys.exit(f"{tool} failed:\n{r.stdout}\n{r.stderr}")
+            started = tool == "pg_ctl"
+        conn = None
+        for _ in range(100):
+            try:
+                conn = psycopg2.connect(host=str(tmp), port=port,
+                                        user="postgres", dbname="postgres")
+                break
+            except psycopg2.OperationalError:
+                time.sleep(0.1)
+        conn.autocommit = True
+        cur = conn.cursor()
+        cur.execute(SIM)
+        for name in ("band-person-lock.sql", "band-inventory.sql"):
+            cur.execute((ROOT / "sql" / name).read_text())
+
+        def as_user(uid, session=None, aal="aal1"):
+            claims = {"sub": uid, "role": "authenticated", "aal": aal}
+            if session:
+                claims["session_id"] = session
+            cur.execute("select set_config('request.jwt.claims', %s, false)",
+                        (json.dumps(claims),))
+
+        def scalar(sql, args=()):
+            cur.execute(sql, args)
+            row = cur.fetchone()
+            return row[0] if row else None
+
+        def expect_error(code, sql, args=()):
+            try:
+                cur.execute(sql, args)
+            except psycopg2.Error as e:
+                conn.rollback()
+                assert code in str(e), (code, str(e))
+                return
+            raise AssertionError(f"expected {code}, call succeeded")
+
+        # ---- Item 4: weighted-average cost, coffee example ----
+        as_user(OWNER, SESSION_A)
+        item = scalar(
+            """insert into public.inventory_items
+               (owner_user_id,person_id,name,unit,quantity,purchase_price_minor,
+                avg_cost_minor,last_purchase_price_minor,margin_type,margin_amount_minor)
+               values (%s,%s,'قهوة برازيلي','kg',100,100000,100000,100000,'amount',50000)
+               returning id""", (OWNER, PERSON))
+        key1 = "c1111111-1111-1111-1111-111111111111"
+        move = scalar(
+            """select (band_inventory_move(%s,'purchase',10,'kg',110000,'','','',true,null,%s)).id""",
+            (item, key1))
+        qty, avg, last = None, None, None
+        cur.execute("select quantity, avg_cost_minor, last_purchase_price_minor "
+                    "from public.inventory_items where id=%s", (item,))
+        qty, avg, last = cur.fetchone()
+        assert float(qty) == 110 and abs(float(avg) - 100909.0909) < 0.01, (qty, avg)
+        assert last == 110000
+        # Stock value at average = 111,000 EGP, not 110 x last price.
+        assert round(float(qty) * float(avg)) == 11100000
+        assert scalar("select count(*) from public.transactions "
+                      "where source='inventory' and tx_type='expense'") == 1
+
+        # Duplicate submit: same key + payload returns the original,
+        # stock and cash move exactly once.
+        again = scalar(
+            """select (band_inventory_move(%s,'purchase',10,'kg',110000,'','','',true,null,%s)).id""",
+            (item, key1))
+        assert again == move
+        assert float(scalar("select quantity from public.inventory_items where id=%s",
+                            (item,))) == 110
+        assert scalar("select count(*) from public.transactions") == 1
+        # Same key, different payload: designed rejection.
+        expect_error("DUPLICATE_MOVEMENT",
+                     "select band_inventory_move(%s,'purchase',5,'kg',110000,'','','',true,null,%s)",
+                     (item, key1))
+
+        # Sale 100g: price from average + margin, cost at average.
+        cur.execute(
+            """select total_minor, cost_minor, profit_minor, qty_after
+               from band_inventory_move(%s,'sale',100,'g',null,'','','',true,null,%s)""",
+            (item, "c2222222-2222-2222-2222-222222222222"))
+        total, cost, profit, after = cur.fetchone()
+        assert (total, cost, profit) == (15091, 10091, 5000), (total, cost, profit)
+        assert float(after) == 109.9
+
+        # Oversell: rejected, nothing changes (quantity or cash).
+        tx_before = scalar("select count(*) from public.transactions")
+        expect_error("NOT_ENOUGH_STOCK",
+                     "select band_inventory_move(%s,'sale',1000,'kg')", (item,))
+        assert float(scalar("select quantity from public.inventory_items where id=%s",
+                            (item,))) == 109.9
+        assert scalar("select count(*) from public.transactions") == tx_before
+
+        # No permission: viewer and another owner cannot move stock.
+        for uid in (VIEWER, OTHER):
+            as_user(uid, SESSION_B)
+            expect_error("ITEM_NOT_FOUND",
+                         "select band_inventory_move(%s,'sale',1,'kg')", (item,))
+        as_user(OWNER, SESSION_A)
+        assert float(scalar("select quantity from public.inventory_items where id=%s",
+                            (item,))) == 109.9
+
+        # Sold-out item: next purchase resets the average to its price.
+        item2 = scalar(
+            """insert into public.inventory_items
+               (owner_user_id,person_id,name,unit,quantity,purchase_price_minor,
+                avg_cost_minor,last_purchase_price_minor)
+               values (%s,%s,'شاي','kg',0,99900,99900,99900) returning id""",
+            (OWNER, PERSON))
+        cur.execute("select avg_cost_after_minor from band_inventory_move("
+                    "%s,'purchase',5,'kg',20000)", (item2,))
+        assert float(cur.fetchone()[0]) == 20000
+        # Stocktake variance valued at average; average unchanged.
+        cur.execute("select cost_minor, avg_cost_after_minor from "
+                    "band_inventory_move(%s,'stocktake',4,'kg')", (item2,))
+        cost, avg_after = cur.fetchone()
+        assert cost == 20000 and float(avg_after) == 20000
+        print("INVENTORY_WAC_SQL_OK")
+
+        conn.close()
+    finally:
+        if started:
+            runner.run("pg_ctl", "-D", str(data), "-m", "immediate", "stop",
+                       capture_output=True)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()
