@@ -38,7 +38,7 @@ const canAdmin = role => roleRank(adminRole) >= roleRank(role);
 function adminError(error, fallback) {
   const message = String(error && error.message || error || "");
   if (/BAND_ADMIN_ONLY|42501|permission denied/i.test(message)) return "صلاحيتك الحالية لا تسمح بتنفيذ الإجراء ده. اطلب من المالك يرفع صلاحيتك.";
-  if (/BAND_USER_HAS_STORAGE_FILES/i.test(message)) return "المستخدم ده عنده ملفات فواتير محفوظة؛ احذف ملفاته من التخزين الأول وبعدين احذف الحساب."; if (/BAND_USER_NOT_FOUND/i.test(message)) return "المستخدم ده مش موجود؛ حدّث القائمة وحاول تاني.";  if (/BAND_USER_NOT_FOUND/i.test(message)) return "المستخدم ده مش مسجل في بند أو بريده مكتوب غلط.";
+  if (/BAND_USER_HAS_STORAGE_FILES/i.test(message)) return "المستخدم ده عنده ملفات محفوظة (فواتير أو مستندات)؛ احذف ملفاته من التخزين الأول وبعدين احذف الحساب، عشان ما تفضلش ملفات يتيمة."; if (/BAND_USER_NOT_FOUND/i.test(message)) return "المستخدم ده مش موجود؛ حدّث القائمة وحاول تاني.";  if (/BAND_USER_NOT_FOUND/i.test(message)) return "المستخدم ده مش مسجل في بند أو بريده مكتوب غلط.";
   if (/BAND_PLAN_NOT_FOUND/i.test(message)) return "الباقة دي مش موجودة؛ اختر كود باقة موجودة في قسم الباقات.";
   if (/BAND_ADMIN_PROTECTED/i.test(message)) return "الحساب ده محمي ولا يمكن إيقافه أو حذفه أو إزالة صلاحيته هنا.";
   if (/INVALID|22023|check constraint/i.test(message)) return "في قيمة غير صحيحة؛ راجع الحقول وحاول مرة أخرى.";

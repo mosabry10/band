@@ -316,23 +316,29 @@ function renderDocuments(){
   const writable=can("documents.upload");
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("documents")}</h2>
   ${writable?`<form id="docForm" class="form-grid"><label>الملف JPG/PNG/WEBP/PDF<input name="file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" required></label>
-   <label>نوع الربط<select name="entity_type">${["expense","receipt","journal_entry","person","reconciliation","invoice","other"].map(x=>`<option>${x}</option>`).join("")}</select></label>
+   <label>نوع الربط<select name="entity_type">${["organization","journal_entry","journal_line","financial_account","financial_transfer","budget","reconciliation"].map(x=>`<option>${x}</option>`).join("")}</select></label>
    <label>معرف السجل المرتبط<input name="entity_id" dir="ltr" placeholder="UUID"></label><button class="primary">رفع خاص</button></form>`:`<p class="muted">${t("readOnly")}</p>`}
   <div class="filters"><input id="docSearch" placeholder="${t("search")}"></div><div id="docTable"></div>
   <p class="muted">الملفات خاصة وتُفتح بروابط موقعة قصيرة فقط.</p></section></div>`;
-  const draw=()=>{const q=$("docSearch").value.toLowerCase();const rows=(state.data.attachments||[]).filter(a=>!q||a.file_name.toLowerCase().includes(q));
-    $("docTable").innerHTML=table(["الملف","النوع","الحجم","التاريخ","إجراء"],rows.map(a=>`<tr><td data-no-translate>${esc(a.file_name)}</td><td>${esc(a.mime_type)}</td><td>${Math.ceil(a.file_size/1024)} KB</td><td>${new Date(a.created_at).toLocaleDateString()}</td>
+  const draw=()=>{const q=$("docSearch").value.toLowerCase();const rows=(state.data.attachments||[]).filter(a=>!q||String(a.original_filename||"").toLowerCase().includes(q));
+    $("docTable").innerHTML=table(["الملف","النوع","الحجم","التاريخ","إجراء"],rows.map(a=>`<tr><td data-no-translate>${esc(a.original_filename)}</td><td>${esc(a.mime_type)}</td><td>${Math.ceil((a.size_bytes||0)/1024)} KB</td><td>${new Date(a.created_at).toLocaleDateString()}</td>
       <td><button data-doc-open="${a.id}">فتح / تنزيل</button></td></tr>`));
     document.querySelectorAll("[data-doc-open]").forEach(b=>b.onclick=async()=>{const a=state.data.attachments.find(x=>x.id===b.dataset.docOpen);
-      const{data,error}=await sb.storage.from("band-documents").createSignedUrl(a.file_path,300);if(error)return toast(error.message);window.open(data.signedUrl,"_blank","noopener");});};
+      const{data,error}=await sb.storage.from("band-documents").createSignedUrl(a.storage_path,300);if(error)return toast(error.message);window.open(data.signedUrl,"_blank","noopener");});};
   $("docSearch").oninput=draw;draw();
   const form=$("docForm");if(form)form.onsubmit=async e=>{e.preventDefault();const f=new FormData(form),file=f.get("file");
     if(!file||file.size>10485760)return toast("الملف أكبر من 10 MB");
     const id=crypto.randomUUID(),safe=file.name.replace(/[^\w.\-]+/g,"_"),path=`${state.orgId}/${id}/${safe}`;
-    try{await must(sb.storage.from("band-documents").upload(path,file,{contentType:file.type,upsert:false}));
-      const att=await must(sb.from("attachments").insert({id,organization_id:state.orgId,file_path:path,file_name:file.name,mime_type:file.type,file_size:file.size,uploaded_by:state.user.id}).select().single());
-      if(f.get("entity_id"))await must(sb.from("document_links").insert({organization_id:state.orgId,attachment_id:att.id,entity_type:f.get("entity_type"),entity_id:f.get("entity_id"),created_by:state.user.id}));
-      await loadAll();render();}catch(err){toast(err.message);}};
+    const entityId=String(f.get("entity_id")||"").trim();
+    if(entityId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entityId))return toast("معرف السجل المرتبط لازم يكون UUID صحيح أو فاضي");
+    let uploaded=false;
+    try{await must(sb.storage.from("band-documents").upload(path,file,{contentType:file.type,upsert:false}));uploaded=true;
+      const att=await must(sb.from("attachments").insert({id,organization_id:state.orgId,storage_path:path,original_filename:file.name,mime_type:file.type,size_bytes:file.size,uploaded_by:state.user.id}).select().single());
+      if(entityId)await must(sb.from("document_links").insert({organization_id:state.orgId,attachment_id:att.id,entity_type:f.get("entity_type"),entity_id:entityId,created_by:state.user.id}));
+      await loadAll();render();}catch(err){
+      // حد فشل مصمم: لا ملف يتيم في التخزين لو فشل تسجيل المستند/ربطه.
+      if(uploaded)await sb.storage.from("band-documents").remove([path]).catch(()=>{});
+      toast(err.message);}};
 }
 function renderAudit(){
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("audit")}</h2>

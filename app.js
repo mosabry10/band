@@ -1424,8 +1424,9 @@ async function cloudBackupsModal(){
     });
     tb.querySelectorAll("[data-trash-restore]").forEach(b=>b.onclick=async()=>{
       const{data,error}=await sb.rpc("restore_my_band_trash",{p_id:b.dataset.trashRestore});
-      if(error||!data){toast("تعذر الاسترجاع؛ استرجع الحساب والبند أولًا إن كانا محذوفين");return;}
-      toast("تم الاسترجاع");await loadAllKeepView();loadLists();
+      if(error&&/BAND_INVOICE_FILE_MISSING/.test(error.message||"")){toast("ملف هذه الفاتورة حُذف من التخزين، فلا يمكن استرجاعها كصورة فقط؛ بقيت في المحذوفات");return;}
+      if(error||!data||data==="not_found"){toast("تعذر الاسترجاع؛ استرجع الحساب والبند أولًا إن كانا محذوفين");return;}
+      toast(data==="restored_without_file"?"استرجعت الفاتورة من غير ملفها المحذوف؛ المبلغ والبيانات موجودة":"تم الاسترجاع");await loadAllKeepView();loadLists();
     });
     tb.querySelectorAll("[data-trash-delete]").forEach(b=>b.onclick=async()=>{
       if(!confirm("حذف نهائي من سجل المحذوفات؟"))return;
@@ -2430,7 +2431,7 @@ function inviteReadyHtml(p,email,shareId){
   const link=inviteLinkFor(location.href,email,p.name,shareId);
   const message=inviteMessage(p.name,email,link);
   return `<div class="invite-ready" data-invite-ready="${esc(email)}">
-    <p><b>الدعوة جاهزة للإرسال</b><br><span class="muted small">سيسجل المتابع ببريده الشخصي <span dir="ltr" data-no-translate>${esc(email)}</span>، وليس ببريدك أنت.</span></p>
+    <p><b>الدعوة جاهزة للإرسال</b><br><span class="muted small">بند لا يرسل بريدًا تلقائيًا؛ انسخ الرابط أو النص وأرسله بنفسك. سيسجل المتابع ببريده الشخصي <span dir="ltr" data-no-translate>${esc(email)}</span>، وليس ببريدك أنت.</span></p>
     <label>رابط الدعوة<input readonly dir="ltr" value="${esc(link)}" data-invite-link></label>
     <label>نص جاهز للإرسال<textarea readonly rows="5" data-invite-message data-no-translate>${esc(message)}</textarea></label>
     <div class="row">
@@ -2509,6 +2510,7 @@ function shareSectionHtml(p){
     <div id="tokenInviteReady">${inviteTokenReadyHtml(p)}</div>`
     :`<p class="muted small">رابط الدعوة غير مفعّل بعد في قاعدة البيانات. شغّل ملف <b>band-invite-links.sql</b> في Supabase SQL Editor مرة واحدة، ثم حدّث الصفحة.</p>`}
     <h4>دعوة ببريد المتابع</h4>
+    <p class="muted small">إنشاء الدعوة لا يرسل بريدًا للمتابع؛ بعد إنشائها انسخ الرابط أو النص الجاهز وأرسله بنفسك (واتساب مثلًا).</p>
     <form id="shareForm" class="row">
       <input id="shareEmail" type="email" required dir="ltr" placeholder="بريد المتابع الشخصي" style="flex:1;min-width:220px;margin:0">
       <button class="primary" type="submit">دعوة للمتابعة</button>
@@ -2571,7 +2573,7 @@ function bindShareSection(p){
     const email=normalizeInviteEmail($("shareEmail").value),msg=$("shareMsg");msg.className="msg";
     if(!isValidInviteEmail(email)){msg.textContent="اكتب بريد المتابع الشخصي بصورة صحيحة.";return;}
     if(email===normalizeInviteEmail(state.user.email)){msg.textContent="هذا بريدك أنت؛ اكتب بريد المتابع الشخصي، فهو لا علاقة له ببريدك.";return;}
-    msg.textContent="جارٍ إرسال الدعوة…";
+    msg.textContent="جارٍ إنشاء الدعوة…";
     const{data,error}=await sb.from("person_shares")
       .insert({person_id:p.id,owner_user_id:state.user.id,viewer_email:email})
       .select("id,status").single();
@@ -2580,7 +2582,7 @@ function bindShareSection(p){
     let shareId=data&&data.id||"";
     if(!shareId){const existing=state.shares.find(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id&&normalizeInviteEmail(sh.viewer_email)===email);shareId=existing&&existing.id||"";}
     state.lastInvite={personId:p.id,email,shareId};
-    toast(error?"هذا البريد مدعو بالفعل، ورابط الدعوة جاهز في الأسفل":"تمت الدعوة؛ انسخ الرابط أو أرسله عبر واتساب");
+    toast(error?"هذا البريد مدعو بالفعل، ورابط الدعوة جاهز في الأسفل":"أُنشئت الدعوة ولم يُرسل بريد؛ انسخ الرابط أو أرسله عبر واتساب");
     await loadAllKeepView();};
   document.querySelectorAll("[data-revoke-share]").forEach(b=>b.onclick=async()=>{
     if(!confirm("هل تريد إلغاء المشاركة؟ لن يتمكن المتابع من رؤية هذا الحساب مرة أخرى."))return;

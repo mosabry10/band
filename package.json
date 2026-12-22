@@ -10,7 +10,8 @@
     "test:experiment-sql": "python3 tests/run-experiment-activation-sql.py",
     "test:backup": "python3 tests/run-backup-restore.py",
     "test:inventory-lock-sql": "python3 tests/run-inventory-lock-sql.py",
-    "perf:local": "node ops/perf/measure-local.js"
+    "perf:local": "node ops/perf/measure-local.js",
+    "test:edge-sql": "python3 tests/run-edge-cases-sql.py"
   },
   "devDependencies": {
     "jsdom": "^26.1.0"

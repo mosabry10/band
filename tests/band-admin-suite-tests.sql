@@ -94,7 +94,7 @@ select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbb
 do $$ declare v_id uuid; begin
   select id into v_id from public.list_my_band_trash() where table_name='persons' limit 1;
   if v_id is null then raise exception 'TEST FAILED trash capture'; end if;
-  if not public.restore_my_band_trash(v_id) then raise exception 'TEST FAILED trash restore'; end if;
+  if public.restore_my_band_trash(v_id) <> 'restored' then raise exception 'TEST FAILED trash restore'; end if;
 end $$;
 reset role;
 do $$ begin

@@ -592,5 +592,16 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(read("docs/PERF-LOCAL.md").includes("ميزانيات"),"perf report documented");
   assert.ok(JSON.parse(read("package.json")).scripts["perf:local"],"perf:local script wired");
   console.log("PERF_LOCAL_GUARD_OK");
+  // Item 8: four open edges closed one by one.
+  const edgeSql=read("sql/band-edge-cases-item8.sql");
+  assert.strictEqual(edgeSql,read("sql/band-edge-cases-item8.txt"),"edge sql/txt must match");
+  assert.ok(edgeSql.includes("BAND_USER_HAS_STORAGE_FILES")&&edgeSql.includes("band-documents"),"delete user with files refused explicitly");
+  assert.ok(edgeSql.includes("BAND_INVOICE_FILE_MISSING")&&edgeSql.includes("restored_without_file"),"invoice restore without file is designed");
+  const accountingSrc=read("accounting.js");
+  assert.ok(accountingSrc.includes("storage_path:path")&&accountingSrc.includes("original_filename:file.name")&&accountingSrc.includes("size_bytes:file.size"),"accounting upload uses DB column names");
+  assert.ok(!accountingSrc.includes("file_path")&&!accountingSrc.includes("file_name")&&!accountingSrc.includes("file_size"),"old accounting column names gone");
+  assert.ok(src.includes("لا يرسل بريدًا")&&!src.includes("جارٍ إرسال الدعوة"),"email invite honestly says no email is sent");
+  assert.ok(read("docs/SQL-MIGRATION-REGISTRY.md").includes("band-edge-cases-item8"),"edge migration registered");
+  console.log("EDGE_CASES_ITEM8_OK");
   console.log("DEFECT_LIST_REGRESSIONS_OK");
 }
