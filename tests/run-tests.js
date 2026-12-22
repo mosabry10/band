@@ -549,5 +549,15 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(invSql.includes("band_inventory_move")&&invSql.includes("NOT_ENOUGH_STOCK"),"atomic server movement");
   assert.ok(invSql.includes("status = 'active'"),"viewer read-only via active share");
   console.log("INVENTORY_OK");
+  // Item 3: off-Supabase scheduled backup + restore check guardrails.
+  const backupSh=read("ops/backup/band-backup.sh");
+  const restoreSh=read("ops/backup/band-restore-check.sh");
+  assert.ok(backupSh.includes("refusing an unencrypted dump"),"plain dump refused");
+  assert.ok(backupSh.includes("--exclude-table-data='auth.sessions'"),"live sessions excluded from backup data");
+  assert.ok(!/postgresql:\/\/[^\s"']+:[^\s"']+@/.test(backupSh+restoreSh),"no connection string with password in backup scripts");
+  assert.ok(restoreSh.includes("restore-into-scratch")&&restoreSh.includes("supabase.co"),"restore check refuses Supabase targets and needs ack");
+  assert.ok(read("ops/backup/github-actions-backup.yml.example").includes("PUBLIC"),"public-repo artifact warning documented");
+  assert.ok(read("docs/BACKUP-RESTORE.md").includes("واقف على قرار/بيانات محمد"),"backup blockers documented for Mohamed");
+  console.log("BACKUP_PLAN_OK");
   console.log("DEFECT_LIST_REGRESSIONS_OK");
 }

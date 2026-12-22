@@ -1,0 +1,43 @@
+# Band scheduled backup via GitHub Actions — EXAMPLE ONLY (.example
+# suffix = inactive). Do NOT copy this into .github/workflows/ of the
+# PUBLIC band repo: workflow artifacts/logs in a public repo are readable
+# by anyone, and a database dump must never land there. Use it only in a
+# PRIVATE repo, uploading the encrypted dump to private object storage.
+#
+# Required repository secrets (Settings -> Secrets -> Actions):
+#   BAND_DATABASE_URL          direct/session-pooler connection string
+#   BAND_BACKUP_AGE_RECIPIENT  age public key (private key stays offline)
+#   BAND_BACKUP_UPLOAD_CMD     optional upload command for your storage,
+#                              e.g. an rclone/aws-cli line you control;
+#                              it receives the dump path as $1
+name: band-backup
+on:
+  schedule:
+    - cron: "15 3 * * *" # daily 03:15 UTC; adjust to Cairo time
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client + age
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16 age
+      - name: Dump (encrypted)
+        env:
+          BAND_DATABASE_URL: ${{ secrets.BAND_DATABASE_URL }}
+          BAND_BACKUP_AGE_RECIPIENT: ${{ secrets.BAND_BACKUP_AGE_RECIPIENT }}
+          BAND_BACKUP_DIR: ${{ runner.temp }}/band-backups
+          BAND_BACKUP_RETENTION_DAYS: "0"
+        run: ops/backup/band-backup.sh
+      - name: Upload to private storage (never as a workflow artifact)
+        env:
+          BAND_BACKUP_UPLOAD_CMD: ${{ secrets.BAND_BACKUP_UPLOAD_CMD }}
+          BAND_BACKUP_DIR: ${{ runner.temp }}/band-backups
+        run: |
+          test -n "$BAND_BACKUP_UPLOAD_CMD" || { echo "No upload command configured; refusing to keep the dump on the runner"; exit 1; }
+          for f in "$BAND_BACKUP_DIR"/band-backup-*; do sh -c "$BAND_BACKUP_UPLOAD_CMD" _ "$f"; done

@@ -1,0 +1,19 @@
+# Band scheduled backup — EXAMPLE ONLY, nothing here is installed.
+# Install on a machine Mohamed controls (laptop/server/VPS), never in the
+# public repo. Secrets live in ~/.config/band/backup.env (chmod 600):
+#
+#   BAND_DATABASE_URL=postgresql://...        (direct/session pooler)
+#   BAND_BACKUP_DIR=/home/USER/band-backups   (outside any git repo)
+#   BAND_BACKUP_AGE_RECIPIENT=age1...         (public key; private key
+#                                              stays offline, NOT on the
+#                                              backup machine if avoidable)
+#   BAND_BACKUP_RETENTION_DAYS=30
+#
+# Then: crontab -e  and paste the two lines below (fix the paths).
+# Daily 03:15 backup; weekly Sunday restore check into a local scratch DB
+# (needs a local PostgreSQL with a database named e.g. band_restore_scratch
+# and BAND_RESTORE_* in the same env file). A backup that is never
+# restore-checked is not a backup.
+
+15 3 * * * set -a; . "$HOME/.config/band/backup.env"; set +a; "$HOME/band/ops/backup/band-backup.sh" >> "$HOME/band-backups/backup.log" 2>&1
+45 4 * * 0 set -a; . "$HOME/.config/band/backup.env"; set +a; BAND_RESTORE_ACK=restore-into-scratch "$HOME/band/ops/backup/band-restore-check.sh" "$(ls -t "$BAND_BACKUP_DIR"/band-backup-*.dump* | grep -v -e sha256 -e manifest | head -1)" >> "$HOME/band-backups/backup.log" 2>&1
