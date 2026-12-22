@@ -1297,7 +1297,7 @@ function isValidView(v){
   if(!v||v.name==="home")return true;
   if(v.personId&&!personById(v.personId))return false;
   if(v.name==="category"&&(!v.categoryId||!catById(v.categoryId)))return false;
-  return ["person","category","reports","invoices","persons","invoicesHub","movements","invoice","more","inventory"].includes(v.name);
+  return ["person","category","reports","invoices","persons","invoicesHub","movements","invoice","more","inventory","inventoryHub"].includes(v.name);
 }
 function currentNav(){return{stack:state.navStack,index:state.navIndex};}
 function applyNav(nav){
@@ -1396,6 +1396,7 @@ function mvIco(name,cls){
     sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/>',
     moon:'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
     menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+    box:'<path d="M3.5 8 12 4l8.5 4v8L12 20l-8.5-4z"/><path d="M3.5 8 12 12l8.5-4M12 12v8"/>',
     lock:'<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'
   };
   return `<svg class="mv-ico ${cls||""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[name]||""}</svg>`;
@@ -1635,6 +1636,7 @@ function mvSidebarHtml(person){
     ["movements","table","الحركات"],
     ["persons","people","الأشخاص"],
     ["invoices","invoice","الفواتير"],
+    ["inventoryHub","box","المخزون"],
     ["reports","chart","التقارير"]
   ];
   const active=state.view&&state.view.name==="movements"?"movements":"";
@@ -1787,6 +1789,7 @@ function render(){recordPageUse();crumbs();
   else if(v.name==="invoice")renderInvoiceDetail(v);
   else if(v.name==="more")renderMore();
   else if(v.name==="inventory")renderInventory(v.personId);
+  else if(v.name==="inventoryHub")renderInventoryHub();
   renderBottomNav();
   renderAppSidebar();
 }
@@ -1801,13 +1804,14 @@ function renderAppSidebar(){
   if(!state.user){box.innerHTML="";return;}
   const v=state.view||{name:"home"};
   const person=sidebarContextPerson();
-  const activeMap={home:"home",movements:"movements",person:"persons",persons:"persons",invoices:"invoices",invoicesHub:"invoices",invoice:"invoices",reports:"reports",category:"persons",more:"more",inventory:"persons"};
+  const activeMap={home:"home",movements:"movements",person:"persons",persons:"persons",invoices:"invoices",invoicesHub:"invoices",invoice:"invoices",reports:"reports",category:"persons",more:"more",inventory:"inventoryHub",inventoryHub:"inventoryHub"};
   const active=activeMap[v.name]||"";
   const nav=[
     ["home","home","الرئيسية"],
     ["movements","table","الحركات"],
     ["persons","people","الأشخاص"],
     ["invoices","invoice","الفواتير"],
+    ["inventoryHub","box","المخزون"],
     ["reports","chart","التقارير"],
     ["more","menu","المزيد"]
   ];
@@ -1829,6 +1833,7 @@ function renderAppSidebar(){
     else if(key==="persons")navigate({name:"persons"});
     else if(key==="invoices")navigate({name:"invoicesHub"});
     else if(key==="reports")navigate({name:"reports",personId:pid});
+    else if(key==="inventoryHub")navigate({name:"inventoryHub"});
     else if(key==="more")navigate({name:"more"});
   });
   box.querySelectorAll("[data-mv-cat]").forEach(b=>b.onclick=()=>navigate({name:"category",personId:b.dataset.mvCatPerson,categoryId:b.dataset.mvCat}));
@@ -2307,6 +2312,7 @@ function renderBottomNav(){
     else if(key==="persons")navigate({name:"persons"});
     else if(key==="invoices")navigate({name:"invoicesHub"});
     else if(key==="reports")navigate({name:"reports",personId:(ownPersons().find(p=>!p.is_archived)||state.persons[0]||{}).id||null});
+    else if(key==="inventoryHub")navigate({name:"inventoryHub"});
     else if(key==="more")navigate({name:"more"});
     else addMovementModal();
   });
@@ -2359,6 +2365,8 @@ function renderMore(){
     </button>`;
   box.innerHTML=`<div class="more-page">
     <header class="more-head"><h1>المزيد</h1><p>النسخ الاحتياطي والإعدادات بعيد عن الشغل اليومي.</p></header>
+    <h2 class="more-sec">المخزون</h2>
+    <div class="more-card">${rowHtml(["inventory","box","المخزون","إجمالي مخزون كل الناس وأصنافهم"])}</div>
     <h2 class="more-sec">البيانات</h2>
     <div class="more-card">${rows.map(rowHtml).join("")}</div>
     <h2 class="more-sec">الحساب</h2>
@@ -2377,6 +2385,7 @@ function renderMore(){
     <p class="more-foot">بند ${esc(state.appVersion||"2.0")} — نسخة تجريبية</p>
   </div>`;
   const handlers={
+    inventory:()=>navigate({name:"inventoryHub"}),
     backup:()=>cloudBackupsModal(),
     trash:()=>cloudBackupsModal(),
     export:()=>moreOpenReportsBackup(),
@@ -3340,6 +3349,48 @@ function inventoryMarginText(i){
   return i.margin_type==="amount"?fmt(i.margin_amount_minor):(Math.round(Number(i.margin_percent||0)*100)/100)+"%";
 }
 const INV_KIND_LABEL={purchase:"شراء",sale:"بيع",issue:"صرف",stocktake:"جرد"};
+function renderInventoryHub(){
+  document.body.classList.add("page-warm");
+  if(!state.inventoryReady){
+    $("content").innerHTML=`<div class="inv-page">
+      <header class="more-head"><h1>المخزون</h1><p>إجمالي مخزون كل الناس في مكان واحد.</p></header>
+      <section class="card center"><h2>المخزون لسه مش مفعّل في قاعدة البيانات</h2>
+      <p class="muted">الواجهة جاهزة، ولسه محتاج ملف تفعيل المخزون يتشغل مرة واحدة على قاعدة «التجربه». لحد ما يتشغل مش هيتسجل أي صنف أو حركة مخزون.</p></section></div>`;
+    return;
+  }
+  const visible=state.persons.filter(p=>!p.is_archived&&!(personLocked(p.id)&&!personUnlocked(p.id)));
+  const groups=visible.map(p=>({p,items:personInventoryItems(p.id)}));
+  const all=groups.flatMap(g=>g.items);
+  const totalValue=all.reduce((s,i)=>s+inventoryItemValueMinor(i),0);
+  const low=all.filter(i=>Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity));
+  $("content").innerHTML=`<div class="inv-page inv-hub">
+    <header class="inv-head"><div><h1>المخزون</h1><p class="mv-sub">إجمالي مخزون كل الناس، وكل نشاط حاجته لوحده تحت.</p></div></header>
+    <section class="inv-hub-total" aria-label="إجمالي المخزون">
+      <span>إجمالي قيمة المخزون</span>
+      <strong class="num" dir="ltr">${mvMoney(totalValue)} <small>ج.م</small></strong>
+      <div class="inv-hub-stats">
+        <div><b class="num" dir="ltr">${all.length}</b><small>الأصناف</small></div>
+        <div><b class="num" dir="ltr">${low.length}</b><small>قرب يخلص</small></div>
+        <div><b class="num" dir="ltr">${groups.filter(g=>g.items.length).length}</b><small>أنشطة</small></div>
+      </div>
+    </section>
+    <div class="inv-hub-grid">
+    ${groups.map(({p,items})=>{
+      const gv=items.reduce((s,i)=>s+inventoryItemValueMinor(i),0);
+      const gl=items.filter(i=>Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity)).length;
+      return `<button type="button" class="inv-group inv-hub-card" data-inv-group="${p.id}" data-inv-open="${p.id}" aria-label="فتح مخزون">
+          <span class="inv-hub-ico">${mvIco("box")}</span>
+          <strong data-no-translate>${esc(p.name)}</strong>
+          <small>${items.length} صنف${gl?` · ${gl} قرب يخلص`:""}${isSharedPerson(p)?" · 👁 متابعة فقط":""}</small>
+          <b class="num" dir="ltr">${mvMoney(gv)}</b><small>ج.م بسعر الشراء</small>
+        </button>`;}).join("")}
+      <button type="button" class="inv-hub-new" id="invHubNew">+ نشاط جديد</button>
+    </div>
+    <p class="inv-hub-hint">اضغط على أي نشاط عشان تفتح أصنافه والتحكم فيها</p>
+  </div>`;
+  document.querySelectorAll("[data-inv-open]").forEach(b=>b.onclick=()=>navigate({name:"inventory",personId:b.dataset.invOpen}));
+  const nb=$("invHubNew");if(nb)nb.onclick=()=>personModal();
+}
 function renderInventory(pid){
   const p=personById(pid);if(!p){replaceView({name:"home"});return;}
   if(personLocked(pid)&&!personUnlocked(pid)){renderPersonGate(pid);return;}

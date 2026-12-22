@@ -13,10 +13,11 @@ window.supabase={createClient(){
   const user={id:"u1",email:"test@example.com"};
   let session=null,cb=null;
   const rows={
-    persons:[{id:"p1",owner_user_id:"u1",name:"كافيه",note:"",is_archived:false,created_at:"2026-12-01"}],
+    persons:[{id:"p1",owner_user_id:"u1",name:"كافيه",note:"",is_archived:false,created_at:"2026-12-01"},{id:"p2",owner_user_id:"u1",name:"صيدلية",note:"",is_archived:false,created_at:"2026-12-01"}],
     categories:[],transactions:[],person_shares:[],person_invite_links:[],invoices:[],
     inventory_items:[
       {id:"i1",owner_user_id:"u1",person_id:"p1",name:"قهوة برازيلي",unit:"kg",quantity:100,min_quantity:5,purchase_price_minor:100000,margin_type:"amount",margin_percent:0,margin_amount_minor:50000,is_archived:false,created_at:"2026-12-01"},
+      {id:"i3",owner_user_id:"u1",person_id:"p2",name:"فيتامين",unit:"piece",quantity:10,min_quantity:2,purchase_price_minor:5000,margin_type:"percent",margin_percent:20,margin_amount_minor:0,is_archived:false,created_at:"2026-12-01"},
       {id:"i2",owner_user_id:"u1",person_id:"p1",name:"شاي",unit:"kg",quantity:2,min_quantity:5,purchase_price_minor:20000,margin_type:"percent",margin_percent:50,margin_amount_minor:0,is_archived:false,created_at:"2026-12-01"}
     ],
     inventory_movements:[],
@@ -63,12 +64,18 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   assert.ok(text().includes("صنف قرب يخلص من المخزون"),"low stock alert on home");
   assert.ok(text().includes("شاي"),"low item named on home");
 
-  const personRow=window.document.querySelector("[data-person='p1']");
-  assert.ok(personRow,"person row on home");
-  personRow.click();
-  await waitFor(()=>$("inventoryBtn"),"inventory button on person page");
-  $("inventoryBtn").click();
-  await waitFor(()=>window.document.querySelector(".inv-item"),"inventory page");
+  const moreBtn=window.document.querySelector("[data-bottom-nav='more']");
+  assert.ok(moreBtn,"more in bottom nav");moreBtn.click();
+  await waitFor(()=>window.document.querySelector("[data-more-row='inventory']"),"inventory row in more");
+  window.document.querySelector("[data-more-row='inventory']").click();
+  await waitFor(()=>window.document.querySelector(".inv-group"),"inventory hub page");
+  assert.ok(text().includes("إجمالي قيمة المخزون"),"hub total");
+  assert.ok(text().includes("100,900"),"hub total value all people");
+  assert.strictEqual(window.document.querySelectorAll(".inv-group").length,2,"group per person");
+  assert.ok(text().includes("صيدلية"),"pharmacy group card");
+  assert.ok(!text().includes("فيتامين"),"item details hidden on hub");
+  window.document.querySelector("[data-inv-open='p1']").click();
+  await waitFor(()=>window.document.querySelector(".inv-item"),"person inventory from hub");
   const items=window.document.querySelectorAll(".inv-item");
   assert.strictEqual(items.length,2,"two items");
   assert.ok(text().includes("قهوة برازيلي"),"coffee item");
