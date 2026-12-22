@@ -65,6 +65,9 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   await waitFor(()=>$("catQ"),"category search");
   await sleep(300);
   assert.ok(text().includes("🔍"),"search icon visible");
+  assert.ok($("catQ").placeholder.includes("ابحث عن مصروف في هذا البند"),"search asks for an expense in this category");
+  assert.ok($("catQ").compareDocumentPosition(window.document.querySelector(".kpis"))&window.Node.DOCUMENT_POSITION_FOLLOWING,"category search sits above the totals, not buried in filters");
+  assert.strictEqual(window.document.querySelectorAll("#catQ").length,1,"only one category search box");
   assert.ok($("catSearchSummary").textContent.includes("3"),"initial result count");
   assert.ok($("catSearchSummary").textContent.includes("152,500.00"),"initial visible total");
   assert.ok(text().includes("إجمالي البند"),"category total label");

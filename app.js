@@ -2256,11 +2256,14 @@ function filterTxs(txs){
     if(f.q&&!txMatchesSearch(t,f.q))return false;
     return true;});
 }
+function categorySearchHtml(value){
+  return `<div class="search-box category-search no-print"><span aria-hidden="true">🔍</span><input id="catQ" data-no-translate type="search" value="${esc(value)}" placeholder="ابحث عن مصروف في هذا البند بالوصف أو المبلغ أو التاريخ" aria-label="بحث عن مصروف في هذا البند"><button type="button" id="catQClear" aria-label="مسح البحث" title="مسح البحث">✕</button></div>`;
+}
 function filtersHtml(categorySearch){
   const f=state.filter;const ranges=[["all","الكل"],["today","اليوم"],["yesterday","أمس"],["week","الأسبوع"],["month","الشهر"],["custom","فترة مخصصة"]];
   const search=categorySearch===undefined
     ?`<input id="fQ" data-no-translate value="${esc(f.q)}" aria-label="بحث في الوصف">`
-    :`<div class="search-box"><span aria-hidden="true">🔍</span><input id="catQ" data-no-translate type="search" value="${esc(categorySearch)}" placeholder="ابحث بالوصف أو المبلغ أو التاريخ" aria-label="بحث في حركات البند"><button type="button" id="catQClear" aria-label="مسح البحث" title="مسح البحث">✕</button></div>`;
+    :categorySearch===null?"":categorySearchHtml(categorySearch);
   return `<div class="filters no-print">${ranges.map(([k,l])=>`<button class="chip ${f.range===k?"active":""}" data-range="${k}">${l}</button>`).join("")}
     ${f.range==="custom"?`<input type="date" id="fFrom" value="${f.from}"><input type="date" id="fTo" value="${f.to}">`:""}
     <select id="fType"><option value="all" ${f.type==="all"?"selected":""}>كل الحركات</option>
@@ -3644,12 +3647,13 @@ function renderCategory(pid,cid){
       <button class="accent" id="bulkAmountsBtn">🧮 جمع مبالغ قديمة</button>
       <button class="primary" id="addExpCat">+ مصروف في هذا البند</button>`}</div></div>
     ${readOnly?`<div class="card shared-note">👁 متابعة فقط · <span data-last-refresh>${lastRefreshText()}</span></div>`:""}
+    ${categorySearchHtml(state.categorySearch[cid]||"")}
     ${kpis(tot,`<div class="kpi gold-top"><div class="muted">إجمالي البند</div><div class="v num">${fmt(total)}</div></div>`)}
     <div class="row spread"><h2>دفتر حركات البند</h2><div class="row">
       <button id="catCsvBtn">تصدير Excel</button>
       <button id="catPrintBtn">طباعة هذا البند</button>
       <button id="catReportsBtn">${readOnly?"التقارير":"التقارير والنسخة الاحتياطية"}</button></div></div>
-    ${filtersHtml(state.categorySearch[cid]||"")}
+    ${filtersHtml(null)}
     <div id="catSearchSummary" class="search-summary" aria-live="polite"></div>
     <div id="ledger"></div>`;
   if(readOnly){$("refreshBtn").onclick=()=>loadAllKeepView();}
