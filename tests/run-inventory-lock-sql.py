@@ -67,7 +67,7 @@ create table public.transactions(id uuid primary key default gen_random_uuid(),
   owner_user_id uuid not null, person_id uuid not null references public.persons(id),
   category_id uuid, tx_type text not null, amount_minor bigint not null,
   description text default '', notes text, occurred_at timestamptz default now(),
-  source text, created_at timestamptz not null default now());
+  source text, draft_id uuid, created_at timestamptz not null default now());
 create table public.invoices(id uuid primary key default gen_random_uuid(),
   owner_user_id uuid not null, person_id uuid not null references public.persons(id));
 create table public.person_shares(id uuid primary key default gen_random_uuid(),
@@ -87,6 +87,39 @@ insert into public.persons(id,owner_user_id,name)
   values ('{PERSON}','{OWNER}','كافيه تجريبي');
 insert into public.person_shares(person_id,owner_user_id,viewer_user_id,viewer_email,status)
   values ('{PERSON}','{OWNER}','{VIEWER}','viewer@example.invalid','active');
+
+-- Pre-fix audit guard as it exists on «التجربه»: cash_in may never carry
+-- a category. Step 25 failed against exactly this; band-inventory.sql
+-- must reconcile it with the narrow inventory-sale exception.
+create table public.scan_drafts(id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid not null, person_id uuid not null, category_id uuid);
+create or replace function public.guard_transaction_relations()
+returns trigger language plpgsql security invoker set search_path = public
+as $guard$
+begin
+  if new.category_id is not null and not exists (
+    select 1 from public.categories c
+    where c.id = new.category_id and c.owner_user_id = new.owner_user_id
+      and c.person_id = new.person_id) then
+    raise exception 'CATEGORY_PERSON_MISMATCH' using errcode = '23503';
+  end if;
+  if new.draft_id is not null and not exists (
+    select 1 from public.scan_drafts d
+    where d.id = new.draft_id and d.owner_user_id = new.owner_user_id
+      and d.person_id = new.person_id) then
+    raise exception 'DRAFT_PERSON_MISMATCH' using errcode = '23503';
+  end if;
+  if new.tx_type = 'cash_in' and new.category_id is not null then
+    raise exception 'CASH_IN_CATEGORY: cash_in transactions cannot have a category'
+      using errcode = '22023';
+  end if;
+  return new;
+end;
+$guard$;
+create trigger trg_transactions_guard_relations
+before insert or update of person_id, category_id, draft_id, owner_user_id, tx_type
+on public.transactions
+for each row execute function public.guard_transaction_relations();
 """
 
 
@@ -233,6 +266,25 @@ def main():
         assert scalar(
             "select count(*) from public.categories where person_id=%s "
             "and name='مبيعات المخزن'", (PERSON,)) == 1
+
+        # Guard reconciliation stays narrow: manual cash_in with a
+        # category and a forged source='inventory' cash_in (no internal
+        # posting flag) are both still rejected; editing the repaired
+        # sale entry while keeping its category is allowed.
+        sales_cat = scalar(
+            "select id from public.categories where person_id=%s "
+            "and name='مبيعات المخزن'", (PERSON,))
+        for forged_source in (None, "inventory"):
+            expect_error(
+                "CASH_IN_CATEGORY",
+                """insert into public.transactions
+                   (owner_user_id,person_id,category_id,tx_type,amount_minor,
+                    description,source)
+                   values (%s,%s,%s,'cash_in',100,'يدوي',%s)""",
+                (OWNER, PERSON, sales_cat, forged_source))
+        cur.execute(
+            "update public.transactions set category_id=%s, amount_minor=541890 "
+            "where id=%s", (sales_cat, old_tx))
 
         # Oversell: rejected, nothing changes (quantity or cash).
         tx_before = scalar("select count(*) from public.transactions")

@@ -96,7 +96,31 @@ begin
     raise exception 'DRAFT_PERSON_MISMATCH: scan draft does not belong to transaction person/owner'
       using errcode = '23503';
   end if;
-  if new.tx_type = 'cash_in' and new.category_id is not null then
+  -- Manual cash-in never carries a category. The ONE designed exception
+  -- is an inventory sale posted by band_post_inventory_cash (or the
+  -- step-25 repair in band-inventory.sql): source='inventory', the
+  -- person's own «مبيعات المخزن» category, and the transaction-local
+  -- band.inventory_posting flag that only that internal security-definer
+  -- function / repair sets. Forging source='inventory' from the client
+  -- is not enough. Editing an existing inventory-sale entry while
+  -- keeping its category stays allowed (the app resends category_id).
+  if new.tx_type = 'cash_in' and new.category_id is not null
+     and not (
+       new.source = 'inventory'
+       and exists (
+         select 1 from public.categories c
+         where c.id = new.category_id
+           and c.owner_user_id = new.owner_user_id
+           and c.person_id = new.person_id
+           and c.name = 'مبيعات المخزن'
+       )
+       and (
+         coalesce(current_setting('band.inventory_posting', true), '') = '1'
+         or (tg_op = 'UPDATE' and old.tx_type = 'cash_in'
+             and old.source = 'inventory'
+             and old.category_id = new.category_id)
+       )
+     ) then
     raise exception 'CASH_IN_CATEGORY: cash_in transactions cannot have a category'
       using errcode = '22023';
   end if;

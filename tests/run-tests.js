@@ -589,6 +589,13 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(src.includes("txCategoryName(t)")&&src.includes("txDescriptionText(t)"),"ledger uses inventory category/details");
   assert.ok(invSql.includes("مبيعات المخزن")&&invSql.includes("band_inventory_cash_description"),"SQL posts sale category/details");
   assert.ok(invSql.includes("Repair cash entries created before sale category"),"SQL backfills old inventory cash entries");
+  // Step 25 vs audit guard: cash_in category ban has ONE narrow
+  // inventory-sale exception, identical in inventory + audit files.
+  for(const f of ["sql/band-inventory.sql","sql/band-audit-fixes.sql"]){
+    const g=read(f);
+    assert.ok(g.includes("band.inventory_posting")&&g.includes("new.source = 'inventory'")&&g.includes("CASH_IN_CATEGORY"),"narrow cash_in category exception: "+f);
+  }
+  assert.strictEqual(read("sql/band-audit-fixes.sql"),read("sql/band-audit-fixes.txt"),"audit sql/txt must match");
   console.log("INVENTORY_OK");
   // Item 3: off-Supabase scheduled backup + restore check guardrails.
   const backupSh=read("ops/backup/band-backup.sh");

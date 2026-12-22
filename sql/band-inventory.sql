@@ -278,6 +278,7 @@ begin
                 where person_id = p_cash_person_id), 0))
     returning id into v_cat_id;
   end if;
+  perform set_config('band.inventory_posting', '1', true);
   insert into public.transactions
     (owner_user_id, person_id, category_id, tx_type, amount_minor,
      description, notes, occurred_at, source)
@@ -290,6 +291,7 @@ begin
       p_item_unit, p_unit_price_minor),
     coalesce(p_note, ''), now(), 'inventory')
   returning id into v_tx_id;
+  perform set_config('band.inventory_posting', '', true);
   return v_tx_id;
 end;
 $$;
@@ -494,6 +496,74 @@ begin
   end if;
 end $$;
 
+-- Step-25 guard reconciliation: guard_transaction_relations (audit
+-- fixes) forbids a category on cash_in, but an inventory sale is a
+-- cash_in that must carry «مبيعات المخزن». Redefine it here with the
+-- ONE narrow exception (identical to band-audit-fixes.sql) so rerunning
+-- this file alone unblocks the repair below and future sale postings.
+-- Manual/forged cash_in with a category is still rejected: the
+-- exception needs source='inventory', the person's own store-sales
+-- category, and the transaction-local flag only the internal posting
+-- function / this repair sets (or an edit keeping an existing sale
+-- entry's category). If the audit trigger was never installed, this
+-- only defines the function; it does not add the trigger.
+create or replace function public.guard_transaction_relations()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if new.category_id is not null and not exists (
+    select 1 from public.categories c
+    where c.id = new.category_id
+      and c.owner_user_id = new.owner_user_id
+      and c.person_id = new.person_id
+  ) then
+    raise exception 'CATEGORY_PERSON_MISMATCH: category does not belong to transaction person/owner'
+      using errcode = '23503';
+  end if;
+  if new.draft_id is not null and not exists (
+    select 1 from public.scan_drafts d
+    where d.id = new.draft_id
+      and d.owner_user_id = new.owner_user_id
+      and d.person_id = new.person_id
+  ) then
+    raise exception 'DRAFT_PERSON_MISMATCH: scan draft does not belong to transaction person/owner'
+      using errcode = '23503';
+  end if;
+  -- Manual cash-in never carries a category. The ONE designed exception
+  -- is an inventory sale posted by band_post_inventory_cash (or the
+  -- step-25 repair in band-inventory.sql): source='inventory', the
+  -- person's own «مبيعات المخزن» category, and the transaction-local
+  -- band.inventory_posting flag that only that internal security-definer
+  -- function / repair sets. Forging source='inventory' from the client
+  -- is not enough. Editing an existing inventory-sale entry while
+  -- keeping its category stays allowed (the app resends category_id).
+  if new.tx_type = 'cash_in' and new.category_id is not null
+     and not (
+       new.source = 'inventory'
+       and exists (
+         select 1 from public.categories c
+         where c.id = new.category_id
+           and c.owner_user_id = new.owner_user_id
+           and c.person_id = new.person_id
+           and c.name = 'مبيعات المخزن'
+       )
+       and (
+         coalesce(current_setting('band.inventory_posting', true), '') = '1'
+         or (tg_op = 'UPDATE' and old.tx_type = 'cash_in'
+             and old.source = 'inventory'
+             and old.category_id = new.category_id)
+       )
+     ) then
+    raise exception 'CASH_IN_CATEGORY: cash_in transactions cannot have a category'
+      using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+
 -- Repair cash entries created before sale category/quantity/price were
 -- recorded: create the missing store category and fill the description
 -- from the linked inventory movement. Manual category/description edits
@@ -514,6 +584,7 @@ where m.kind in ('purchase','sale')
       and c.person_id = t.person_id
       and c.name = public.band_inventory_cash_category_name(m.kind));
 
+set local band.inventory_posting = '1';
 update public.transactions t
 set category_id = case
       when t.category_id is null
