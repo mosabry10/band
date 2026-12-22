@@ -179,7 +179,7 @@ def main():
                 return
             raise AssertionError(f"expected {code}, call succeeded")
 
-        # ---- Item 4: weighted-average cost, coffee example ----
+        # ---- Batches: dated purchase batches, oldest-first sale ----
         as_user(OWNER, SESSION_A)
         item = scalar(
             """insert into public.inventory_items
@@ -216,13 +216,13 @@ def main():
                      "select band_inventory_move(%s,'purchase',5,'kg',110000,'','','',true,null,%s)",
                      (item, key1))
 
-        # Sale 100g: price from average + margin, cost at average.
+        # Sale 100g: oldest batch price (1000 + 500 margin), batch cost.
         cur.execute(
             """select total_minor, cost_minor, profit_minor, qty_after
                from band_inventory_move(%s,'sale',100,'g',null,'','','',true,null,%s)""",
             (item, "c2222222-2222-2222-2222-222222222222"))
         total, cost, profit, after = cur.fetchone()
-        assert (total, cost, profit) == (15091, 10091, 5000), (total, cost, profit)
+        assert (total, cost, profit) == (15000, 10000, 5000), (total, cost, profit)
         assert float(after) == 109.9
         cur.execute(
             """select c.name, t.description from public.transactions t
@@ -232,7 +232,7 @@ def main():
         assert ("مشتريات المخزن",
                 "شراء مخزون: قهوة برازيلي — 10 كيلو × 1100.00 ج.م/كيلو") in cash_rows, cash_rows
         assert ("مبيعات المخزن",
-                "بيع مخزون: قهوة برازيلي — 100 جرام × 1.5091 ج.م/جرام") in cash_rows, cash_rows
+                "بيع مخزون: قهوة برازيلي — 100 جرام × 1.50 ج.م/جرام") in cash_rows, cash_rows
 
         # Entries created before this fix are repaired by rerunning the
         # inventory file once: category + qty/unit price filled from the
@@ -355,6 +355,59 @@ def main():
                     "band_inventory_move(%s,'stocktake',4,'kg')", (item2,))
         cost, avg_after = cur.fetchone()
         assert cost == 20000 and float(avg_after) == 20000
+
+        # Mohamed's batch example: 100kg @1000 (20/12) + 100kg @1100
+        # (22/12), margin 50% each; sell 80 oldest-first -> 20 left old.
+        item3 = scalar(
+            """insert into public.inventory_items
+               (owner_user_id,person_id,name,unit,quantity,purchase_price_minor,
+                avg_cost_minor,last_purchase_price_minor,margin_type,
+                margin_percent,opening_batch_date)
+               values (%s,%s,'بن دفعات','kg',100,100000,100000,100000,
+                       'percent',50,'2026-12-20') returning id""",
+            (OWNER, PERSON))
+        cur.execute(
+            """select (band_inventory_move(%s,'purchase',100,'kg',110000,
+               '','','',false,null,null,null,null,'2026-12-22',
+               'percent',50,null)).id""", (item3,))
+        cur.execute(
+            """select total_minor, cost_minor, profit_minor, qty_after
+               from band_inventory_move(%s,'sale',80,'kg')""", (item3,))
+        total, cost, profit, after = cur.fetchone()
+        assert (total, cost, profit) == (80*150000, 80*100000, 80*50000), \
+            (total, cost, profit)
+        assert float(after) == 120
+        cur.execute(
+            """select batch_date::text, qty_remaining, purchase_price_minor
+               from public.inventory_batches where item_id=%s
+               order by batch_date, created_at""", (item3,))
+        rows = [(d, float(q), pr) for d, q, pr in cur.fetchall()]
+        assert rows == [("2026-12-20", 20.0, 100000),
+                        ("2026-12-22", 100.0, 110000)], rows
+        # Chosen newer batch sells at its own price; unified overrides.
+        new_batch = scalar(
+            "select id from public.inventory_batches where item_id=%s "
+            "order by batch_date desc limit 1", (item3,))
+        cur.execute(
+            """select total_minor, cost_minor from band_inventory_move(
+               %s,'sale',10,'kg',null,'','','',false,null,null,%s)""",
+            (item3, new_batch))
+        assert cur.fetchone() == (10*165000, 10*110000)
+        cur.execute(
+            """select total_minor, cost_minor from band_inventory_move(
+               %s,'sale',30,'kg',null,'','','',false,null,null,null,160000)""",
+            (item3,))
+        # 20 old @1000 + 10 new @1100 cost; unified 1600 for all 30.
+        assert cur.fetchone() == (30*160000, 20*100000 + 10*110000)
+        cur.execute(
+            """select qty_remaining from public.inventory_batches
+               where item_id=%s order by batch_date, created_at""", (item3,))
+        assert [float(r[0]) for r in cur.fetchall()] == [0.0, 80.0]
+        expect_error("BAD_BATCH",
+                     "select band_inventory_move(%s,'sale',1,'kg',null,"
+                     "'','','',false,null,null,%s)",
+                     (item3, "99999999-9999-9999-9999-999999999999"))
+        print("INVENTORY_BATCHES_SQL_OK")
         print("INVENTORY_WAC_SQL_OK")
 
         # ---- Item 5: device-bound unlock + password recovery ----

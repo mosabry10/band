@@ -175,7 +175,7 @@ function popNavHistory(history,current,isValid){
 }
 function unpackCoreData(core){
   if(Array.isArray(core))return{p:core[0],c:core[1],t:core[2],sh:core[3],links:core[4],inv:core[5]};
-  return{p:core&&core.p,c:core&&core.c,t:core&&core.t,sh:core&&core.sh,links:core&&core.links,inv:core&&core.inv,invItems:core&&core.invItems,invMoves:core&&core.invMoves};
+  return{p:core&&core.p,c:core&&core.c,t:core&&core.t,sh:core&&core.sh,links:core&&core.links,inv:core&&core.inv,invItems:core&&core.invItems,invMoves:core&&core.invMoves,invBatches:core&&core.invBatches};
 }
 function minorToMajor(m){return (Number(m||0)/100);}
 function formatMoney(minor,numerals,lang){
@@ -257,6 +257,49 @@ function inventoryTxDescription(tx,move,itemUnit){
   const details=inventoryTxDetailsText(move,itemUnit);
   if(!details||desc.includes(details))return desc;
   return desc?desc+" — "+details:details;
+}
+
+/* Batches (Mohamed, design 2 v3): every purchase is its own dated
+   batch with its own purchase price and margin. Sale preview mirrors
+   sql/band-inventory.sql: oldest first by default, a chosen batch is
+   sold first and any remainder spills to the batches after it, and a
+   unified price overrides every batch price for that sale only. */
+function inventoryBatchSalePriceMinor(batch){
+  const buy=Number(batch&&batch.purchase_price_minor||0);
+  if(batch&&batch.margin_type==="amount")return Math.round(buy)+Number(batch.margin_amount_minor||0);
+  return Math.round(buy*(1+Number(batch&&batch.margin_percent||0)/100));
+}
+function inventorySortBatches(batches){
+  return [...(batches||[])].filter(b=>Number(b.qty_remaining)>0)
+    .sort((a,b)=>String(a.batch_date||"").localeCompare(String(b.batch_date||""))
+      ||String(a.created_at||"").localeCompare(String(b.created_at||"")));
+}
+function inventoryBatchAllocations(item,batches,qtyEntered,unitEntered,selectedBatchId,unifiedPriceMinor){
+  const qty=inventoryConvertQty(qtyEntered,unitEntered,item.unit);
+  if(qty===null||!(qty>0))return null;
+  let ordered=inventorySortBatches(batches);
+  if(selectedBatchId){
+    const idx=ordered.findIndex(b=>b.id===selectedBatchId);
+    if(idx<0)return null;
+    ordered=ordered.slice(idx);
+  }
+  let left=Math.round(qty*1e6)/1e6,total=0,cost=0;
+  const allocations=[];
+  for(const b of ordered){
+    if(left<=0)break;
+    const take=Math.min(left,Number(b.qty_remaining));
+    if(!(take>0))continue;
+    const salePrice=unifiedPriceMinor==null?inventoryBatchSalePriceMinor(b):Number(unifiedPriceMinor);
+    const buyPrice=Number(b.purchase_price_minor||0);
+    allocations.push({batchId:b.id,batchDate:b.batch_date,qty:take,
+      purchasePriceMinor:buyPrice,salePriceMinor:salePrice,
+      totalMinor:Math.round(take*salePrice),costMinor:Math.round(take*buyPrice)});
+    total+=Math.round(take*salePrice);cost+=Math.round(take*buyPrice);
+    left=Math.round((left-take)*1e6)/1e6;
+  }
+  if(left>0)return{allocations,shortBy:left,totalMinor:total,costMinor:cost,profitMinor:total-cost};
+  return{allocations,shortBy:0,totalMinor:total,costMinor:cost,profitMinor:total-cost,
+    unitPriceMinor:Math.round(total/qty)};
 }
 function inventoryMovePreview(item,kind,qtyEntered,unitEntered,unitPriceMinor){
   const qty=inventoryConvertQty(qtyEntered,unitEntered,item.unit);
@@ -633,4 +676,4 @@ function inviteMessage(accountName,email,link){
     return `Hello,\nI invite you to view the “${accountName}” account on Band through this link:\n${link}\nRegister with your personal email: ${email}\nOr log in if you already have an account, then confirm your email. You will be able to view cash received, expenses, the balance and new activity, for viewing only.\nIf you face any problem, please contact me.`;
   return `السلام عليكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإلكتروني الشخصي: ${email}\nأو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText,LARGE_AMOUNT_MINOR,cleanAppUrl,authRedirectUrl,restoreShareDecision,cleanOcrDescription,INVENTORY_UNITS,inventoryConvertQty,inventoryAvgCostMinor,inventoryLastPriceMinor,inventorySalePriceMinor,inventoryMovePreview,parsePercentValue,inventoryQtyText,inventoryTxCategoryName,inventoryTxDetailsText,inventoryTxDescription};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText,LARGE_AMOUNT_MINOR,cleanAppUrl,authRedirectUrl,restoreShareDecision,cleanOcrDescription,INVENTORY_UNITS,inventoryConvertQty,inventoryAvgCostMinor,inventoryLastPriceMinor,inventorySalePriceMinor,inventoryMovePreview,parsePercentValue,inventoryQtyText,inventoryTxCategoryName,inventoryTxDetailsText,inventoryTxDescription,inventoryBatchSalePriceMinor,inventorySortBatches,inventoryBatchAllocations};}

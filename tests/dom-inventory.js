@@ -16,11 +16,15 @@ window.supabase={createClient(){
     persons:[{id:"p1",owner_user_id:"u1",name:"كافيه",note:"",is_archived:false,created_at:"2026-12-01"},{id:"p2",owner_user_id:"u1",name:"صيدلية",note:"",is_archived:false,created_at:"2026-12-01"}],
     categories:[],transactions:[],person_shares:[],person_invite_links:[],invoices:[],
     inventory_items:[
-      {id:"i1",owner_user_id:"u1",person_id:"p1",name:"قهوة برازيلي",unit:"kg",quantity:110,min_quantity:5,purchase_price_minor:110000,avg_cost_minor:100909.0909,last_purchase_price_minor:110000,margin_type:"amount",margin_percent:0,margin_amount_minor:50000,is_archived:false,created_at:"2026-12-01"},
+      {id:"i1",owner_user_id:"u1",person_id:"p1",name:"قهوة برازيلي",unit:"kg",quantity:120,min_quantity:5,purchase_price_minor:110000,avg_cost_minor:108333.3333,last_purchase_price_minor:110000,margin_type:"percent",margin_percent:50,margin_amount_minor:0,is_archived:false,created_at:"2026-12-20"},
       {id:"i3",owner_user_id:"u1",person_id:"p2",name:"فيتامين",unit:"piece",quantity:10,min_quantity:2,purchase_price_minor:5000,margin_type:"percent",margin_percent:20,margin_amount_minor:0,is_archived:false,created_at:"2026-12-01"},
       {id:"i2",owner_user_id:"u1",person_id:"p1",name:"شاي",unit:"kg",quantity:2,min_quantity:5,purchase_price_minor:20000,margin_type:"percent",margin_percent:50,margin_amount_minor:0,is_archived:false,created_at:"2026-12-01"}
     ],
     inventory_movements:[],
+    inventory_batches:[
+      {id:"b1",owner_user_id:"u1",person_id:"p1",item_id:"i1",batch_date:"2026-12-20",qty_initial:100,qty_remaining:20,purchase_price_minor:100000,margin_type:"percent",margin_percent:50,margin_amount_minor:0,supplier:"",created_at:"2026-12-20"},
+      {id:"b2",owner_user_id:"u1",person_id:"p1",item_id:"i1",batch_date:"2026-12-22",qty_initial:100,qty_remaining:100,purchase_price_minor:110000,margin_type:"percent",margin_percent:50,margin_amount_minor:0,supplier:"",created_at:"2026-12-22"}
+    ],
     user_settings:[{numerals:"latn",theme:"light"}],
     scan_drafts:[]
   };
@@ -70,7 +74,7 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   window.document.querySelector("[data-more-row='inventory']").click();
   await waitFor(()=>window.document.querySelector(".inv-group"),"inventory hub page");
   assert.ok(text().includes("إجمالي قيمة المخزون"),"hub total");
-  assert.ok(text().includes("111,900"),"hub total valued at weighted-average cost");
+  assert.ok(text().includes("130,900"),"hub total valued at batch purchase prices");
   assert.strictEqual(window.document.querySelectorAll(".inv-group").length,2,"group per person");
   assert.ok(text().includes("صيدلية"),"pharmacy group card");
   assert.ok(!text().includes("فيتامين"),"item details hidden on hub");
@@ -79,9 +83,11 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   const items=window.document.querySelectorAll(".inv-item");
   assert.strictEqual(items.length,2,"two items");
   assert.ok(text().includes("قهوة برازيلي"),"coffee item");
-  assert.ok(text().includes("110 كيلو"),"quantity shown");
-  assert.ok(text().includes("متوسط التكلفة")&&text().includes("آخر شراء"),"average and last price both labelled");
-  assert.ok(text().includes("1,509.09"),"sale price from average 1009.09 + margin 500");
+  assert.ok(text().includes("120 كيلو"),"quantity shown");
+  assert.ok(text().includes("تاريخ الدفعة")&&text().includes("20/12/2026")&&text().includes("22/12/2026"),"batch dates shown");
+  assert.ok(text().includes("الأقدم · يتباع الأول")&&text().includes("الأحدث"),"oldest/newest labels");
+  assert.ok(text().includes("1,500")&&text().includes("1,650"),"per-batch sale prices");
+  assert.ok(text().includes("130,000")&&text().includes("65,000"),"remaining value + expected profit cards");
   assert.ok(text().includes("قيمة المخزون"),"inventory value summary");
 
   const saleBtn=window.document.querySelector("[data-inv-move='sale'][data-inv-id='i1']");
@@ -94,11 +100,13 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   $("invMoveUnit").dispatchEvent(new window.Event("change",{bubbles:true}));
   await sleep(60);
   const preview=$("invMovePreview").textContent;
-  assert.ok(preview.includes("109.9"),"preview remaining 109.9: "+preview);
-  assert.ok(preview.includes("150.91"),"preview sale 150.91 at average: "+preview);
+  assert.ok(preview.includes("119.9"),"preview remaining 119.9: "+preview);
+  assert.ok(preview.includes("150"),"preview sale 150 from oldest batch: "+preview);
   assert.ok(preview.includes("المكسب"),"preview profit label");
   assert.ok(/50/.test(preview),"preview profit 50: "+preview);
   assert.ok($("invRecordCash").checked,"cash-in recorded by default, optional");
+  assert.ok($("invSaleBatch"),"batch choice in sale modal");
+  assert.ok($("invUnifiedPrice"),"unified price toggle in sale modal");
 
   $("invMoveForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));
   await sleep(150);
@@ -109,6 +117,8 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   assert.strictEqual(call[1].p_unit_entered,"g");
   assert.strictEqual(call[1].p_record_cash,true);
   assert.ok(call[1].p_client_request_id,"duplicate-submit request id sent");
+  assert.strictEqual(call[1].p_batch_id,null,"oldest first by default");
+  assert.strictEqual(call[1].p_unified_price_minor,null,"per-batch price by default");
 
   console.log("DOM_INVENTORY_OK");
   window.close();

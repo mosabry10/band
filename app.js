@@ -11,7 +11,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uesc=s=>`<span data-no-translate>${esc(s)}</span>`;
 const BAND_LOGO_SRC="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAMAAABlApw1AAAAwFBMVEX///////7+//7+/v79/v78/f38/fz7/fz+/Pn7/Pz9+vb3+fnd5uPK2dW9z8msxcCmwbnKjzSUta5ol40tb2ISX08RXk4TXE0RXU0QXU4UW0wTWksSWksQW0wQWksPWkwTWUsSWUoRWUsRWUoRWUkQWUsQWUoPWUoQWUkSWEoRWEsRWEoRWEkQWEsQWEoQWEkQWEgPWEoPWEkOWEkPWEgRV0kQV0sQV0oQV0kQV0gPV0oPV0kPV0gOV0kQVkkPVkkdCPwuAAASIklEQVR42u1dDX+iOrPnrLrP7am2HgVUEOSloBhNhFMOUVz8/t/qzkyw291n6/a2nlruz6m1Emicf2YmL5NkomlXutKVrnSlK12p+dTqvJNa1zJ8V/lrt7130q12SRl0tLtZGa+jyH1Gc/idHS9mLtycz114Ygbvc7oxg3fHwd/5pAeZXBSA44mcrTmL43i1gLd4IeJYCI5UcFEwLjikcraAP4JROl+vl8kyDMKQzS4OwPVKKdM0y7jYCinLTMBPmZXlgV5SZlsB71JkWSZTvJNBGi8KQhJ/BgAFl4JBmYtciC1AQFYBQCmRe/iDlwJAiQ3KRQiCoiTBo8sDiBIJAGSOfG6kACGIx5JIiaAss035SKBQPBKFswd5gQwEn0efQQJVAVojgHcoYoRQ/o1s7x6Rf5TCZgPsU7FLJRqkzyMB1y6EWAkk0B7CAWqeoSoJVB9RipoyUh6SRQYAQJ/EPHI+gQTSApUdS5mYL0sq5ar8hh+zx0d1R4rd8RYaMqTwdDGPLw9gnKR8R1WPAvAIWi7L3Q4KPpNkvhu6k2VQU4kU3xVJkc5j9/IATI8ziUqjuFSqXu5Qi6Cs96VUKpSlnG4C/48Z/u6FSIX4BCpk+mEqy/0jmifIoZQCLRfMd49VaFkWtQ2oYi+LbENoiUTJLw/AGFlT32cPvp/4v6RwCmRP6aOrrhRhije+PADDmEwms0lN5mQynvxE5ssJswv3hVpa915R//6NdNne6P+HEcHNO+la/le6UsPcKFe3yqXdKJd1q3S03iwmd8loNHIcl8MIsqoqGMWswtCNo1Ck0KXDwUwax5EbB2EYwMglgy4epIRIPmO5XK1ytnoIp477wSMyAOAmeZ6vWBgyBq9VXuUVkoRxGbImt9vyANfwUM6LHJJYjk9skesHtgrhEv5HQh75drV4cD8cQISFDsxAD3klgd9KEXag4Qreqv0BSAKKAniV1bbc4wMHqag6EtzZbuP5hwNw0J9QFGoUnBNHUMJb5K0gCOV2v99XmIx3JbwhKmIc/ubIOX6oSgBwEB+vQs5yVxQ5DuMRw1OpElcEgRIwTebV8bYq+ENV1dc5AQDxbdwLAJCc5egxVAQMlVXNmZBcSaKCcXtFOKQ8PrWVe6kgAP8SZVZl20sACGLOWFEwBYHEQIIQG3RqiVoAWDEJYPoIU9QWQgQWtAFrF2IrPt4GxgE6pFguCs5zYD+v+dvWjHKFBrjEKgkuFwt1p1K4lKjIf1Rus0sY8ZSHIAJO7llBxiDxZ38saIRASgPqsoEPC7HgSolqQ4EaFzDJhcjEZnEJAKhDBAE44Qw43Ch/ELCFnucnP50g/gmCEMq8S9D9qlCpWwCdXQQAtWDo/C8kR2ZJRTYLsQd+a61foN6UcLHZCKVDqvo5HKrt4WjXGyk3i4+vRkcWkG0rP4ntebYi5SZJfM/3McmjJM+ewo+679leAgQPPP2P7fnT8UcDuDNMoDHSZHwkvHZqQmdJnYoOljEkOOMRPe846il1H3OZOB/sVvnuRjkbXd0qH+1GubpVrnSlhrtVrkZ7abfKpVen9CbUGxiPR9g9GFEXApedUNJT3wKv0fEyqglvq8eMuwtPKfVG/jJY+kEQBq7rwt8Ae2gB/Cz9KfwELtxyAzU9hh08+IVXGGIX1g8t8+IAHDdYBizkYRxHcRwjX8sly8M1DhLCKFTEVoxouVwHS0yoxxD2+OIAUBUC4B9YiuMwDJDlBCAES87WEQ+QW7yLwABqEEehDwKI4wWOpT8DgCkoSRAv1zGOjUUYoPswCHD5Ukycg2Qi4J4lCSQtlzEijIlCwT6HBCIocMZjWrK04Mg/WzJSclKfhzhUH1GHQlyu5cYxrdqShed8BgBxEIHGP4BGoCGEoCBQ/gwl8EAIori2BEhCW3FdEgCuT/kMAGw3iiI+hzJlYLtxOEVGcfkblP3igYSAbz6hAL0hW8e1dHEsVt4nUCELAQBXVK3AO6lQELK61GNa1xfjNQhIqX8Yu0oEq88gAT+IAgCAPDKGfna04wBtGbQfbAMBMATCgH0eHykCc+HiExhxlDCGAgipCUAzheqyLv1wBeyjw4tKnaSwmNNaTJQKoAmtyeVbYs9Hjwi6Vsh/4ll4QZ4W2yJXiefXrhTLnuLvFC7xfzB1dPGuxB0tTEFHimE+eVWA0NuCHybP0hSp5SuYZBiGeWEA0Bt9nxPl7r57daO8163y0lCLnCS/Tr+OyK70f9c0oEYPnZH+aDWY/z+73T+1plaYLa33F1Ezq3zQ/bu/arrTvjax/J/4RwSt5vH/51/P6M/GIfj6XABNVKKW9tcP1DQJALs/AdCuEvhoAP1m28BXrfscQLeJ9Wi/0e0AtMT/8x1AI/ukf2ituinoNbRDSp3RXg+6o43tULd++PPiU+1O+9OqUevr19YfJx9pK/dQp6Ey0qDsb7u9LnW/m0gdrTvUp7OR3m/muK2t3emmE/N4bAxv281D0G51DdcK3NhNLGOotRsogOHEWq+jMIq5Zd5rN43jv2slyzXHSQZugwiaVhXdaH3TolmPdRxPHb1x6/5utIFpRWuchIojd250m2YFAMCwgiCmqSh31jwJ0EQV42r22zL15jXHX/6jjy2ajY0AQL95AGgfhcck59HI1BvZkmn9kVN6fj439G4DGzKSwdByJq4+vG0k/9SN7t7172618/L/pV1P1t10Ou1/VzXr3P/dSb/2zb+Zf7tz/uy7vbv7+/5gMOjf3/W6t1REjarj9IlL8Socx53tDH04QCVtNQiCblqJn3iex/KqTB3TMPVhD03j3KP+9nN6WcmO9OVL68urtE13kuJA9E3KOLSsxDUj/b45Y299ku+I//0jBqXhQuZJFUUghXNWSR3tbvicft0UtLTbH54avKYUdQcA0L7TMstwMyTu/Upyxxic03uAvdF6Pc54PJv83X0JgGE8LdtxYdxz8yoAtHd5W4pNRuzTZmafG8N2q30+AH0DV0hZtCQqNF4EoNM6KgtXV1mvBYA7r8vdDnfkxbgfskSF4gH8//kWmoAExvZCLB7ieJGxxehlAG6S0WLHh5Vlvg6Ai1uDSyn3WZZx2r95OMiKx+4ISuBr64wAcJ+rEHEcpicBYKBDnq1W1vj1KkR7HTHoV737sZLcdV3LGJyrLkIA1hb5z4QIFydUyGWgBzFuW349gKJIBecLkX3bo/qQQBCAMxqda9cgAThulQ7npwCEGeeIIHutChkjy1Ivv6L6FKMNAqAwjqfRuYYeCsAWN76W2WkAieBFKaQoXg0Alxbi6kLTSQ85YMCwdgL9N1x4zuA8LigFACoLbGsefgMgo0Xy8lUAWtrgiYZD/TAr833JpFjFbsx3MgcRnKU1QLeKLYuiwOie8SkATqLClhbylRJ4Tre9AZgE2A/GQuWprKrkTCIgvxDFcCh/D4AW+b8aQOf7Jk3MszscT8NwvQYZprw8eI7+n3OIgPxCtEd9W2buSRUK4JtT3M/+ylroxx4j/MPAHLmRSKFmTXe7kp+nIqKWmGMtvckeH9zTANKywJAP1mT4Bul3qKzitJSFkLt0h23BzZkAYJyADcbBOSkBlu5QgcT2DRKgTG60oWHLDC2uqgrb1LXWmWyAU3iJbBufroUKkaMEKu9tAND9YfByV6LJFWw6NW61L2exgZEKDFJKkZ0EkBYY0leKN0oA1z4MHV/KHVRlPHTdswQhIMXkFOIWGrL0BIAoSbmKs/FmADetvuuVRSWLfziP0JF5cyYAFAC53ObiRGcuWqIAwNil/VYAba3rHaoddJAE4+vRWayYAETYRysxRulJCWBwZPEeFcJseIKtiWBsic1J50xGjCFU99mhOG0DvBDvAwAZQTmgBRSiYJ5zJgBjS2QLCuIsT9nAjEkuofQAgPm2ahRfQ8fmHEOoFwUCaJ8FgCfqAOH8lASCBCpwqq7eCADbY204RgDQpZXQGzoTgImXkQhgrHFqRAayT6ENFYvsrRJoIQDTXnEK+FX40TlaMgDg2Js6cDAvpy97JWhXHQ19Xjmo/2VTBm3xMfhXnp5jRg6ydKblY40gd+5+6bxst7oOD1B3MeqSZQ7erkKmDeqPTTGMkWd3rffWo632rT7Py8dHCrZdvsRaXVdhxPz3ANAUACWAjZhCp/Cd/moogP7El1m6EBLjf7MJSPXmF873tu7YtIsU2mJujU83oe0T4VvQiGkAmIE5JVAS74oQg1Mz0MuUO66ipGWpPxne/FeW8NhgYsNAKhU8BR3i74jnNhx70ByWGJ+cL+LARH/1O+i2r4+jOE157b1JeTjR/zvLLthJyhcp3Ac1YlhXfTlR3ff6LxO6rCW0YyCBRRzxZDLSh4P+G2kw1A3HBQCg2SgCDOOfMsf5KcvB0JiwTED9ic6vhchneufEYBB7/c74h5jcahsk7ZJ0sS3E8O9QGDzmsc0dfGw8ebZd8llUb3Vp1nmZk8mzp2aziemE0xD5p9E60A5qeiYmBm3DRH8vZj2eRHaaQksBMuJpxn/TDACAkYXxu6aeigfh0x7UqYdRvmyMGIp9IdxTC/xzvvQsL/Ew7hduUX2Ko56oUBK2/UN0dR+vVUgwz/OTqZ0ct+dyFasOx1yc+5blP8UOwy2yS1B9Ch6IRxvw5emN1Deo5zjqKvnu72+7DAbS6dMXcMV//V6fziKlis6GWoAN6n5P5yXs6ZSHBb0gNc3Kv0tJuJHAGMGSoCDiaM35CrNEAJwWfSz4qg51WJ8BA200F3/jcRKCTcf6yVBQAMBENwHU9ny3A+7xt1iTjAuh6mKFiPZr13HwFseo/HSuA50XsofPC8U9JH/7hoc+lAWn7dFYAvANpUh3DEyJSkeoeIEY8OAYkDHHWIHIPsfDFvBECYA8NU4vqEAbsIodZAblyFNostIyhZzXVPJkaMeTcQp81bESidSRFMD/4VDu6dCKJ6qPQpF8jmfoUFaPWSnqE2iwdIDhumiKY+TPXB5lkGWgB0I+8ng6+Y1XEwGMYPQJg99dukMgIAR0B6TEe0zfjWX1D57tQy41CvuIOpo9UuHjmS2HPfL/hOFbDQsnezJSo0I+Itis4Os18r9kebbg9ek0QoUtpawX9J2gBTBqKNPQ/p07hwAUxBkoKmKgYkm/az5Km9sJiuQfJmXdMsuDrHUH3nfqfBZ1UEV6lAAeBlHOsxi31oOA8UwI0Kl0vV4zxtIoYlkhvkcuhYcpJCY60rDy2RWyPHDsRnS01wEQVMIgA6jcdul33tEYEsf1eF3+guLRbrZb8sGXypF9POEkI9VFVHCnIv9wms5RBNimVrsdSvchsN3xPaguuj+LHG7kdTDeLVUdoANQQVXlPuGT385MKBuogDdQkoKrqLqsoHac1xaQ2Aa0QYlXI1ABdaU8qgkdGFKLIwVFzMqdrPA0l0N1PDgnJpHKogJZFYVtm/q91hqarrVE5ZIU9lYF7wU9WND3ssJPZqPfz6x8r4WIc16wuplJU9TFbLmc2g40JbdDZ1xYXl5Bx3RLFUallKfm8khQkyEM0BecYyurui7iDJsRYH+XeNKZDLsa1I33uhnZXsJIADULeEAK2L1rW/CY/opOEKmQ9UvCGcKEzyYTKC4YdtwNXdOJGTQ70NjgG7Y6NanAlscPNMFY37c9bPSs0Qhfdn5IZ7NvavocRgK3A90cRzxPMAomZOqpvG1/7pjG+HWz7AgAGvmnyY0jGRRtwcR1Sfc4G40zrb2BDs8+zd9Ch2J87HcYx14FRm4w67y+dzKMmsy5rg96NNSg0Y12ez/UfWdyjO6g/mfsxNA/6mmvWlDUAbZepv4drVuhcuh8oZkDWtHyRurf9TC7p1EYfbjt3v2U5b361taZJne/TxK3zxHesXXT/uGq85rHTo+7To5BfmoFW53Oe+Jbdn7RqLbandc8dqWPpX9jTdpHsv8RqwL/RcLB//3512V+IP+9oee6kTG8beRWrbbWN8Zbz8ujZq5Nxqm5qeWLFXRajCauDm/d6GP7QQXeO9Pc7kcLoEhypsIF2mO9cRJA/zsA8JF/GHca3abZMQLw8hBP8QtZwJq4S6jvkgr5bMlY1LxdQm2tmyeCLCBg3lg/w+qAD0cAY1wW+hiDEvcqdpoHoGuMrcBnPu4WbTewM9HWerrh7pYc9+s2cs807ZgudobebzU00tXTnvXGhjY8Rg1o8JAG4zZcx8VXutKVrnSlK31K+l/4cm+3uEB+kQAAAABJRU5ErkJggg==";
-const state={user:null,persons:[],categories:[],transactions:[],invoices:[],invoicesReady:true,inventoryItems:[],inventoryMovements:[],inventoryReady:true,invSearch:"",invoiceSearch:{},shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,locks:{},unlocked:{},settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
+const state={user:null,persons:[],categories:[],transactions:[],invoices:[],invoicesReady:true,inventoryItems:[],inventoryMovements:[],inventoryBatches:[],inventoryBatchesReady:true,inventoryReady:true,invSearch:"",invoiceSearch:{},shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,locks:{},unlocked:{},settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
   view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,lastRefreshAt:null,refreshInFlight:false,governorate:"",maintenance:null,announcements:[],beta:null,subscription:null,subscriptionCatalog:null,subscriptionReadOnly:false};
 
 
@@ -595,7 +595,7 @@ async function fetchCoreDataOnce(user){
       }
     }
   }
-  const[p,c,t,sh,links,invItems,invMoves,inv]=await Promise.all([
+  const[p,c,t,sh,links,invItems,invMoves,invBatches,inv]=await Promise.all([
     fetchPersons(userId),
     fetchAllPaged(()=>sb.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at")),
     fetchAllPaged(()=>sb.from("transactions").select("id,owner_user_id,person_id,category_id,draft_id,tx_type,amount_minor,description,notes,occurred_at,seq,source").order("occurred_at").order("seq")),
@@ -603,10 +603,11 @@ async function fetchCoreDataOnce(user){
     fetchAllPaged(()=>sb.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at")),
     fetchAllPaged(()=>sb.from("inventory_items").select("id,owner_user_id,person_id,name,unit,quantity,min_quantity,purchase_price_minor,avg_cost_minor,last_purchase_price_minor,margin_type,margin_percent,margin_amount_minor,is_archived,created_at").order("created_at")),
     fetchAllPaged(()=>sb.from("inventory_movements").select("id,owner_user_id,person_id,item_id,kind,qty_entered,unit_entered,qty_delta,qty_after,unit_price_minor,total_minor,cost_minor,profit_minor,avg_cost_after_minor,supplier,reason,note,transaction_id,created_at").order("created_at",{ascending:false})),
+    fetchAllPaged(()=>sb.from("inventory_batches").select("id,owner_user_id,person_id,item_id,batch_date,qty_initial,qty_remaining,purchase_price_minor,margin_type,margin_percent,margin_amount_minor,supplier,created_at").order("batch_date").order("created_at")),
     fetchAllPaged(()=>sb.from("invoices").select("id,owner_user_id,person_id,category_id,transaction_id,invoice_number,supplier,description,amount_minor,issued_at,due_at,status,file_path,file_name,file_mime,file_size,created_at,updated_at").order("issued_at",{ascending:false}).order("created_at",{ascending:false}))]);
   if(links.error)state.inviteLinkReady=false;else state.inviteLinkReady=true;
   state.invoicesReady=!inv.error;
-  return{p,c,t,sh,links,inv,invItems,invMoves};
+  return{p,c,t,sh,links,inv,invItems,invMoves,invBatches};
 }
 async function fetchCoreData(user){
   const first=await fetchCoreDataOnce(user);
@@ -641,6 +642,8 @@ async function loadAll(user,generation=state.authGeneration){
     state.inventoryReady=!!(core.invItems&&!core.invItems.error&&core.invMoves&&!core.invMoves.error);
     state.inventoryItems=state.inventoryReady?(core.invItems.data||[]):[];
     state.inventoryMovements=state.inventoryReady?(core.invMoves.data||[]):[];
+    state.inventoryBatchesReady=!!(core.invBatches&&!core.invBatches.error);
+    state.inventoryBatches=state.inventoryBatchesReady?(core.invBatches.data||[]):[];
     await loadPersonLocks();
     state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
     state.inviteLinks=links&&!links.error?(links.data||[]):[];
@@ -2361,6 +2364,8 @@ async function loadAllKeepView(options={}){
     state.inventoryReady=!!(core.invItems&&!core.invItems.error&&core.invMoves&&!core.invMoves.error);
     state.inventoryItems=state.inventoryReady?(core.invItems.data||[]):[];
     state.inventoryMovements=state.inventoryReady?(core.invMoves.data||[]):[];
+    state.inventoryBatchesReady=!!(core.invBatches&&!core.invBatches.error);
+    state.inventoryBatches=state.inventoryBatchesReady?(core.invBatches.data||[]):[];
   state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
   state.inviteLinks=links&&!links.error?(links.data||[]):[];
   state.lastRefreshAt=new Date();
@@ -2866,9 +2871,41 @@ function renderPerson(pid){
 }
 /* ===== المخزون — اختياري ومرتبط بالشخص ===== */
 function personInventoryItems(pid){return state.inventoryItems.filter(i=>i.person_id===pid&&!i.is_archived);}
-function inventoryItemValueMinor(i){return Math.round(Number(i.quantity||0)*inventoryAvgCostMinor(i));}
+/* Real dated batches once step 27 ran; before that one derived batch
+   from the item itself so the table still shows date/remaining/price. */
+function inventoryItemBatches(i){
+  const real=inventorySortBatches(state.inventoryBatches.filter(b=>b.item_id===i.id));
+  if(real.length||state.inventoryBatchesReady)return real;
+  if(!(Number(i.quantity)>0))return[];
+  return[{id:"",item_id:i.id,batch_date:String(i.created_at||"").slice(0,10),
+    qty_initial:Number(i.quantity),qty_remaining:Number(i.quantity),
+    purchase_price_minor:Math.round(inventoryAvgCostMinor(i)),
+    margin_type:i.margin_type,margin_percent:i.margin_percent,
+    margin_amount_minor:i.margin_amount_minor,created_at:i.created_at,derived:true}];
+}
+function inventoryItemValueMinor(i){
+  const batches=inventoryItemBatches(i);
+  if(batches.length&&!batches[0].derived)
+    return batches.reduce((sum,b)=>sum+Math.round(Number(b.qty_remaining)*Number(b.purchase_price_minor||0)),0);
+  return Math.round(Number(i.quantity||0)*inventoryAvgCostMinor(i));
+}
+function inventoryItemExpectedProfitMinor(i){
+  const batches=inventoryItemBatches(i);
+  if(batches.length&&!batches[0].derived)
+    return batches.reduce((sum,b)=>sum+Math.round(Number(b.qty_remaining)*
+      (inventoryBatchSalePriceMinor(b)-Number(b.purchase_price_minor||0))),0);
+  return Math.round(Number(i.quantity||0)*(inventorySalePriceMinor(i)-inventoryAvgCostMinor(i)));
+}
 function inventoryMarginText(i){
   return i.margin_type==="amount"?fmt(i.margin_amount_minor):(Math.round(Number(i.margin_percent||0)*100)/100)+"%";
+}
+function inventoryBatchDateText(b){
+  const d=String(b.batch_date||"").slice(0,10).split("-");
+  return d.length===3?d[2]+"/"+d[1]+"/"+d[0]:"—";
+}
+function inventoryBatchMarginText(b){
+  return b.margin_type==="amount"?fmt(b.margin_amount_minor)
+    :(Math.round(Number(b.margin_percent||0)*100)/100)+"%";
 }
 const INV_KIND_LABEL={purchase:"شراء",sale:"بيع",issue:"صرف",stocktake:"جرد"};
 function renderInventoryHub(){
@@ -2904,7 +2941,7 @@ function renderInventoryHub(){
           <span class="inv-hub-ico">${mvIco("box")}</span>
           <strong data-no-translate>${esc(p.name)}</strong>
           <small>${items.length} صنف${gl?` · ${gl} قرب يخلص`:""}${isSharedPerson(p)?" · 👁 متابعة فقط":""}</small>
-          <b class="num" dir="ltr">${mvMoney(gv)}</b><small>ج.م بمتوسط التكلفة</small>
+          <b class="num" dir="ltr">${mvMoney(gv)}</b><small>ج.م بسعر شراء الدفعات</small>
         </button>`;}).join("")}
       <button type="button" class="inv-hub-new" id="invHubNew">+ نشاط جديد</button>
     </div>
@@ -2912,6 +2949,62 @@ function renderInventoryHub(){
   </div>`;
   document.querySelectorAll("[data-inv-open]").forEach(b=>b.onclick=()=>navigate({name:"inventory",personId:b.dataset.invOpen}));
   const nb=$("invHubNew");if(nb)nb.onclick=()=>personModal(null,{fromInventory:true});
+}
+
+/* Design 2 v3 (Mohamed's choice): item total, then one row per dated
+   batch — remaining, purchase price, margin (+profit per unit), sale
+   price capsule — oldest highlighted, value/expected-profit cards. */
+function inventoryItemCardHtml(i,readOnly){
+  const batches=inventoryItemBatches(i);
+  const unit=INVENTORY_UNITS[i.unit].label;
+  const isLow=Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity);
+  const batchWord=batches.length===1?"دفعة واحدة":batches.length===2?"دفعتين":batches.length+" دفعات";
+  const rows=batches.map((b,idx)=>{
+    const sale=inventoryBatchSalePriceMinor(b);
+    const profitUnit=sale-Number(b.purchase_price_minor||0);
+    const pct=Number(b.qty_initial)>0?Math.max(0,Math.min(100,Number(b.qty_remaining)/Number(b.qty_initial)*100)):0;
+    return `<div class="inv-batch-row${idx===0?" is-oldest":""}" data-inv-batch="${b.id}">
+      <div class="inv-batch-date"><b class="num" dir="ltr">${inventoryBatchDateText(b)}</b>
+        ${idx===0?`<span class="inv-batch-badge">الأقدم · يتباع الأول</span>`
+          :idx===batches.length-1&&batches.length>1?`<small>الأحدث</small>`:""}</div>
+      <div class="inv-batch-remain"><b class="num" dir="ltr">${esc(inventoryQtyText(b.qty_remaining,i.unit).replace(" "+unit,""))}</b><small>${unit}</small>
+        <span class="inv-batch-bar" aria-hidden="true"><i style="width:${pct}%"></i></span></div>
+      <div class="inv-batch-buy"><b class="num" dir="ltr">${mvMoney(b.purchase_price_minor)}</b></div>
+      <div class="inv-batch-margin"><b data-no-translate>${esc(inventoryBatchMarginText(b))}</b>
+        <small>+<span class="num" dir="ltr">${mvMoney(profitUnit)}</span> جنيه</small>
+        ${!readOnly&&b.id?`<button type="button" class="inv-batch-edit" data-inv-batch-margin="${b.id}" data-inv-id="${i.id}">تعديل الهامش</button>`:""}</div>
+      <div class="inv-batch-sale"><span class="num" dir="ltr">${mvMoney(sale)}</span></div>
+    </div>`;}).join("");
+  return `<article class="inv-item" data-inv-item="${i.id}">
+    <div class="inv-item-top"><strong data-no-translate>${esc(i.name)}</strong>
+      ${isLow?`<span class="inv-low-badge">قرب يخلص</span>`:""}</div>
+    <p class="inv-item-sub">إجمالي الباقي <b class="num" dir="ltr">${esc(inventoryQtyText(i.quantity,i.unit))}</b>${batches.length?` · ${batchWord}، كل دفعة بسعرها`:""}</p>
+    ${batches.length?`<div class="inv-batch-table" role="table" aria-label="دفعات الصنف">
+      <div class="inv-batch-head" role="row">
+        <span>تاريخ الدفعة</span><span>الباقي</span>
+        <span>الشراء<small>جنيه / ${unit}</small></span>
+        <span>الهامش<small>ربح ال${unit}</small></span>
+        <span>البيع<small>جنيه / ${unit}</small></span>
+      </div>
+      ${rows}
+      <div class="inv-batch-total"><span>الإجمالي</span>
+        <b class="num" dir="ltr">${esc(inventoryQtyText(i.quantity,i.unit))}</b></div>
+    </div>
+    <div class="inv-batch-cards">
+      <div><span>قيمة الباقي بسعر الشراء</span>
+        <strong><b class="num" dir="ltr">${mvMoney(inventoryItemValueMinor(i))}</b> جنيه</strong></div>
+      <div><span>الربح المتوقع لو اتباع كله</span>
+        <strong><b class="num" dir="ltr">${mvMoney(inventoryItemExpectedProfitMinor(i))}</b> جنيه</strong></div>
+    </div>
+    <p class="inv-batch-note">البيع يخصم من الأقدم الأول — وتقدر تغيّر الدفعة أو تبيع بسعر موحّد قبل الحفظ</p>`
+    :`<p class="inv-none">مفيش دفعات باقية من الصنف ده.</p>`}
+    ${readOnly?"":`<div class="inv-actions">
+      <button type="button" class="primary" data-inv-move="purchase" data-inv-id="${i.id}">+ شراء دفعة</button>
+      <button type="button" data-inv-move="sale" data-inv-id="${i.id}">بيع</button>
+      <button type="button" data-inv-move="stocktake" data-inv-id="${i.id}">جرد</button>
+      <button type="button" data-inv-edit="${i.id}">تعديل</button>
+    </div>`}
+  </article>`;
 }
 function renderInventory(pid){
   const p=personById(pid);if(!p){replaceView({name:"home"});return;}
@@ -2940,34 +3033,13 @@ function renderInventory(pid){
       ${readOnly?"":`<button type="button" class="pp-add" id="invAddItem">صنف جديد <b aria-hidden="true">+</b></button>`}
     </header>
     <section class="inv-summary" aria-label="ملخص المخزون">
-      <div><span>قيمة المخزون</span><strong class="num" dir="ltr">${mvMoney(totalValue)}</strong><small>ج.م بمتوسط التكلفة</small></div>
+      <div><span>قيمة المخزون</span><strong class="num" dir="ltr">${mvMoney(totalValue)}</strong><small>ج.م بسعر شراء الدفعات</small></div>
       <div><span>الأصناف</span><strong class="num" dir="ltr">${items.length}</strong><small>صنف</small></div>
       <div class="${low.length?"is-low":""}"><span>قرب يخلص</span><strong class="num" dir="ltr">${low.length}</strong><small>صنف تحت الحد الأدنى</small></div>
     </section>
     <label class="inv-search">${mvIco("search")}<input id="invSearch" type="search" data-no-translate value="${esc(state.invSearch||"")}" placeholder="ابحث عن صنف..." aria-label="بحث في المخزون"></label>
     <div class="inv-items">
-    ${shown.length?shown.map(i=>{
-      const sale=inventorySalePriceMinor(i);
-      const isLow=Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity);
-      return `<article class="inv-item" data-inv-item="${i.id}">
-        <div class="inv-item-top"><strong data-no-translate>${esc(i.name)}</strong>
-          ${isLow?`<span class="inv-low-badge">قرب يخلص</span>`:""}</div>
-        <div class="inv-qty"><b class="num" dir="ltr">${esc(inventoryQtyText(i.quantity,i.unit))}</b>
-          <span>قيمته <b class="num" dir="ltr">${mvMoney(inventoryItemValueMinor(i))}</b> ج.م</span></div>
-        <div class="inv-prices">
-          <span>متوسط التكلفة <b class="num" dir="ltr">${mvMoney(Math.round(inventoryAvgCostMinor(i)))}</b></span>
-          <span>آخر شراء <b class="num" dir="ltr">${mvMoney(inventoryLastPriceMinor(i))}</b></span>
-          <span>هامش <b data-no-translate>${esc(inventoryMarginText(i))}</b></span>
-          <span>بيع <b class="num" dir="ltr">${mvMoney(sale)}</b></span>
-          <small>لل${INVENTORY_UNITS[i.unit].label}</small>
-        </div>
-        ${readOnly?"":`<div class="inv-actions">
-          <button type="button" class="primary" data-inv-move="purchase" data-inv-id="${i.id}">شراء</button>
-          <button type="button" data-inv-move="sale" data-inv-id="${i.id}">بيع</button>
-          <button type="button" data-inv-move="stocktake" data-inv-id="${i.id}">جرد</button>
-          <button type="button" data-inv-edit="${i.id}">تعديل</button>
-        </div>`}
-      </article>`;}).join("")
+    ${shown.length?shown.map(i=>inventoryItemCardHtml(i,readOnly)).join("")
     :`<p class="inv-none">${items.length?"مفيش صنف بالاسم ده.":"مفيش أصناف لسه. ضيف أول صنف بتكلفة شراه وهامش ربحه."}</p>`}
     </div>
     <section class="inv-moves" aria-label="حركات المخزون">
@@ -2989,6 +3061,53 @@ function renderInventory(pid){
   document.querySelectorAll("[data-inv-move]").forEach(b=>b.onclick=()=>{
     const item=state.inventoryItems.find(i=>i.id===b.dataset.invId);
     if(item)inventoryMoveModal(item,b.dataset.invMove);});
+  document.querySelectorAll("[data-inv-batch-margin]").forEach(b=>b.onclick=()=>{
+    const item=state.inventoryItems.find(i=>i.id===b.dataset.invId);
+    const batch=state.inventoryBatches.find(x=>x.id===b.dataset.invBatchMargin);
+    if(item&&batch)inventoryBatchMarginModal(item,batch);});
+}
+function inventoryBatchMarginModal(item,batch){
+  const p=personById(item.person_id);
+  if(!p||!canManagePerson(p)){denyReadOnly();return;}
+  modal(`<div class="row spread"><h3>هامش دفعة ${inventoryBatchDateText(batch)} — <span data-no-translate>${esc(item.name)}</span></h3>
+    <button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+  <form id="invBatchMarginForm">
+    <div class="inv-form-grid">
+      <label>هامش الربح<select id="invBatchMarginType">
+        <option value="percent" ${batch.margin_type==="percent"?"selected":""}>بالنسبة %</option>
+        <option value="amount" ${batch.margin_type==="amount"?"selected":""}>بمبلغ (جنيه)</option></select></label>
+      <label>قيمة الهامش<input id="invBatchMargin" inputmode="decimal" value="${esc(batch.margin_type==="amount"?minorToMajor(batch.margin_amount_minor):batch.margin_percent)}"></label>
+    </div>
+    <p class="inv-preview" id="invBatchMarginPreview" aria-live="polite"></p>
+    <div class="row"><button class="primary" type="submit" id="invBatchMarginSave">حفظ هامش الدفعة</button>
+    <button type="button" data-close-modal>إلغاء</button></div>
+    <p class="msg" id="invBatchMarginMsg" role="status"></p>
+  </form>`);
+  const preview=()=>{
+    const type=$("invBatchMarginType").value;
+    const val=parsePercentValue($("invBatchMargin").value)||0;
+    const sale=inventoryBatchSalePriceMinor({...batch,margin_type:type,
+      margin_percent:type==="percent"?val:0,
+      margin_amount_minor:type==="amount"?(parseAmountToMinor($("invBatchMargin").value)||0):0});
+    $("invBatchMarginPreview").textContent="سعر بيع الدفعة: "+fmt(sale)+" لل"+INVENTORY_UNITS[item.unit].label;
+  };
+  ["invBatchMargin","invBatchMarginType"].forEach(id=>{
+    $(id).addEventListener("input",preview);$(id).addEventListener("change",preview);});
+  preview();
+  $("invBatchMarginForm").onsubmit=async e=>{
+    e.preventDefault();
+    const type=$("invBatchMarginType").value;
+    const val=parsePercentValue($("invBatchMargin").value);
+    if(!Number.isFinite(val)||val<0){$("invBatchMarginMsg").textContent="راجع قيمة الهامش";return;}
+    $("invBatchMarginSave").disabled=true;
+    const{error}=await sb.from("inventory_batches").update({
+      margin_type:type,margin_percent:type==="percent"?val:0,
+      margin_amount_minor:type==="amount"?(parseAmountToMinor($("invBatchMargin").value)||0):0
+    }).eq("id",batch.id);
+    $("invBatchMarginSave").disabled=false;
+    if(error){$("invBatchMarginMsg").textContent="تعذر حفظ هامش الدفعة الآن، حاول مرة أخرى";return;}
+    closeModal();toast("اتعدل هامش الدفعة");await loadAllKeepView();
+  };
 }
 function inventoryItemModal(pid,item){
   const p=personById(pid);
@@ -3004,11 +3123,13 @@ function inventoryItemModal(pid,item){
       <label>الكمية ${item?"الحالية":"الافتتاحية"}<input id="invQty" inputmode="decimal" value="${item?esc(item.quantity):"0"}"></label>
       <label>الحد الأدنى للتنبيه<input id="invMin" inputmode="decimal" value="${item?esc(item.min_quantity):"0"}"></label>
       <label>${item?"متوسط تكلفة الشراء للوحدة (جنيه)":"تكلفة الشراء الافتتاحية للوحدة (جنيه)"}<input id="invBuy" inputmode="decimal" value="${item?esc(minorToMajor(Math.round(inventoryAvgCostMinor(item)))):""}"></label>
-      <label>هامش الربح<select id="invMarginType">
+      <label>${item?"هامش الدفعات الجديدة":"هامش ربح الدفعة الافتتاحية"}<select id="invMarginType">
         <option value="percent" ${!item||item.margin_type==="percent"?"selected":""}>بالنسبة %</option>
         <option value="amount" ${item&&item.margin_type==="amount"?"selected":""}>بمبلغ (جنيه)</option></select></label>
       <label>قيمة الهامش<input id="invMargin" inputmode="decimal" value="${item?esc(item.margin_type==="amount"?minorToMajor(item.margin_amount_minor):item.margin_percent):""}"></label>
+      ${item?"":`<label>تاريخ الدفعة الافتتاحية<input id="invOpeningDate" type="date" value="${todayInput()}"></label>`}
     </div>
+    ${item?`<p class="muted small">هامش كل دفعة موجودة يتعدل من جدول الدفعات نفسه.</p>`:""}
     <p class="inv-preview" id="invUnitWarn" role="status"></p>
     <p class="inv-preview" id="invSalePreview" aria-live="polite"></p>
     <div class="row"><button class="primary" type="submit" id="invItemSave">حفظ الصنف</button>
@@ -3064,7 +3185,8 @@ function inventoryItemModal(pid,item){
     const row={person_id:pid,name,unit:$("invUnit").value,quantity:qty,min_quantity:min,
       purchase_price_minor:buy,avg_cost_minor:buy,last_purchase_price_minor:item?(INVENTORY_UNITS[item.unit].family===INVENTORY_UNITS[$("invUnit").value].family?Math.round(inventoryLastPriceMinor(item)/unitRatio):buy):buy,margin_type:type,
       margin_percent:type==="percent"?marginVal:0,
-      margin_amount_minor:type==="amount"?(parseAmountToMinor($("invMargin").value)||0):0};
+      margin_amount_minor:type==="amount"?(parseAmountToMinor($("invMargin").value)||0):0,
+      ...(!item&&state.inventoryBatchesReady?{opening_batch_date:$("invOpeningDate").value||null}:{})};
     $("invItemSave").disabled=true;
     const{error}=item
       ?await sb.from("inventory_items").update(row).eq("id",item.id)
@@ -3079,8 +3201,10 @@ function inventoryMoveModal(item,kind){
   if(!p||!canManagePerson(p)){denyReadOnly();return;}
   const family=INVENTORY_UNITS[item.unit].family;
   const units=Object.keys(INVENTORY_UNITS).filter(u=>INVENTORY_UNITS[u].family===family);
-  const titles={purchase:"شراء / إضافة كمية",sale:"بيع من المخزون",issue:"صرف من المخزون",stocktake:"جرد فعلي"};
+  const titles={purchase:"شراء دفعة جديدة",sale:"بيع من المخزون",issue:"صرف من المخزون",stocktake:"جرد فعلي"};
   const mine=ownPersons().filter(x=>!x.is_archived);
+  const batches=inventoryItemBatches(item);
+  const realBatches=state.inventoryBatchesReady&&batches.some(b=>b.id);
   // One request id per modal: a double tap / retry replays the same id
   // and the database returns the original movement instead of deducting
   // stock or posting cash twice (designed duplicate boundary).
@@ -3094,7 +3218,18 @@ function inventoryMoveModal(item,kind){
       <label>${kind==="stocktake"?"الكمية الفعلية بعد العد":"الكمية"}<input id="invMoveQty" inputmode="decimal" required placeholder="0"></label>
       <label>الوحدة<select id="invMoveUnit">${units.map(u=>`<option value="${u}" ${u===item.unit?"selected":""}>${INVENTORY_UNITS[u].label}</option>`).join("")}</select></label>
       ${kind==="purchase"?`<label>سعر الشراء لل${INVENTORY_UNITS[item.unit].label} (جنيه)<input id="invMovePrice" inputmode="decimal" value="${esc(minorToMajor(inventoryLastPriceMinor(item)))}"></label>
+      <label>تاريخ الدفعة<input id="invBatchDate" type="date" value="${todayInput()}"></label>
+      <label>هامش ربح الدفعة<select id="invBatchMarginType">
+        <option value="percent" ${item.margin_type==="percent"?"selected":""}>بالنسبة %</option>
+        <option value="amount" ${item.margin_type==="amount"?"selected":""}>بمبلغ (جنيه)</option></select></label>
+      <label>قيمة الهامش<input id="invBatchMargin" inputmode="decimal" value="${esc(item.margin_type==="amount"?minorToMajor(item.margin_amount_minor):item.margin_percent)}"></label>
       <label>المورد (اختياري)<input id="invSupplier" data-no-translate maxlength="120"></label>`:""}
+      ${kind==="sale"?`<label>الدفعة<select id="invSaleBatch">
+        <option value="">الأقدم أولًا (تلقائي)</option>
+        ${batches.filter(b=>b.id).map((b,idx)=>`<option value="${b.id}">دفعة ${inventoryBatchDateText(b)} — باقي ${esc(inventoryQtyText(b.qty_remaining,item.unit))} · بيع ${mvMoney(inventoryBatchSalePriceMinor(b))}${idx===0?" (الأقدم)":""}</option>`).join("")}
+      </select></label>
+      <label class="inv-check"><input type="checkbox" id="invUnifiedPrice"> بيع بسعر موحّد لكل الدفعات</label>
+      <label id="invUnifiedWrap" class="hidden">السعر الموحّد لل${INVENTORY_UNITS[item.unit].label} (جنيه)<input id="invUnifiedPriceValue" inputmode="decimal" placeholder="0"></label>`:""}
       ${kind==="stocktake"?`<label>سبب الفرق<select id="invReason">
         <option value="">من غير سبب</option><option>تالف</option><option>استهلاك غير مسجل</option>
         <option>خطأ عد سابق</option><option>سبب آخر</option></select></label>`:""}
@@ -3116,23 +3251,54 @@ function inventoryMoveModal(item,kind){
     if(!Number.isFinite(qty)||qty<0||(kind!=="stocktake"&&qty===0)||(priceEl&&price===null))return null;
     return inventoryMovePreview(item,kind,qty,$("invMoveUnit").value,price);
   };
+  const readAllocations=()=>{
+    if(kind!=="sale"||!realBatches)return null;
+    const qty=Number(arabicToLatinDigits($("invMoveQty").value).replace(/,/g,""));
+    if(!Number.isFinite(qty)||qty<=0)return null;
+    const unified=$("invUnifiedPrice")&&$("invUnifiedPrice").checked
+      ?parseAmountToMinor($("invUnifiedPriceValue").value):null;
+    if($("invUnifiedPrice")&&$("invUnifiedPrice").checked&&unified===null)return null;
+    return inventoryBatchAllocations(item,batches,qty,$("invMoveUnit").value,
+      $("invSaleBatch")?$("invSaleBatch").value||null:null,unified);
+  };
   const preview=()=>{
     const r=readPreview(),box=$("invMovePreview");
     if(!r){box.textContent="اكتب الكمية عشان تشوف النتيجة قبل الحفظ";return;}
     if(r.after<0){box.textContent="الكمية أكبر من الموجود في المخزون";return;}
     let text="هيبقى عندك "+inventoryQtyText(r.after,item.unit);
     if(kind==="purchase")text+=" · الإجمالي "+fmt(r.totalMinor)+" · متوسط التكلفة الجديد "+fmt(Math.round(r.newAvgCostMinor))+" لل"+INVENTORY_UNITS[item.unit].label+" · قيمة المخزون "+fmt(r.afterValueMinor);
-    if(kind==="sale")text+=" · البيع "+fmt(r.totalMinor)+" · التكلفة "+fmt(r.costMinor)+" · المكسب "+fmt(r.profitMinor);
+    if(kind==="sale"){
+      const alloc=readAllocations();
+      if(alloc&&alloc.shortBy>0){box.textContent="الكمية أكبر من باقي الدفعة المختارة والدفعات اللي بعدها";return;}
+      if(alloc&&alloc.allocations.length){
+        text+=" · "+alloc.allocations.map(a=>{
+          const b=batches.find(x=>x.id===a.batchId);
+          return "من دفعة "+(b?inventoryBatchDateText(b):"")+" "+inventoryQtyText(a.qty,item.unit)
+            +" × "+fmt(a.salePriceMinor);}).join(" + ");
+        text+=" · البيع "+fmt(alloc.totalMinor)+" · التكلفة "+fmt(alloc.costMinor)+" · المكسب "+fmt(alloc.profitMinor);
+      }else text+=" · البيع "+fmt(r.totalMinor)+" · التكلفة "+fmt(r.costMinor)+" · المكسب "+fmt(r.profitMinor);
+    }
     if(kind==="stocktake")text+=" · الفرق "+inventoryQtyText(Math.abs(r.delta),item.unit)+(r.delta<0?" نقص":r.delta>0?" زيادة":"")+" بقيمة "+fmt(r.totalMinor);
     box.textContent=text;
   };
-  ["invMoveQty","invMoveUnit","invMovePrice"].forEach(id=>{
+  ["invMoveQty","invMoveUnit","invMovePrice","invSaleBatch","invUnifiedPrice","invUnifiedPriceValue","invBatchMargin","invBatchMarginType"].forEach(id=>{
     const el=$(id);if(el){el.addEventListener("input",preview);el.addEventListener("change",preview);}});
+  const unifiedToggle=$("invUnifiedPrice");
+  if(unifiedToggle)unifiedToggle.addEventListener("change",()=>{
+    $("invUnifiedWrap").classList.toggle("hidden",!unifiedToggle.checked);preview();});
   preview();
   $("invMoveForm").onsubmit=async e=>{
     e.preventDefault();
     const r=readPreview();
     if(!r||r.after<0){$("invMoveMsg").textContent="راجع الكمية قبل الحفظ";return;}
+    const alloc=readAllocations();
+    if(kind==="sale"&&realBatches&&(!alloc||alloc.shortBy>0)){
+      $("invMoveMsg").textContent="الكمية أكبر من باقي الدفعة المختارة والدفعات اللي بعدها";return;}
+    if(kind==="purchase"&&realBatches){
+      const mv=parsePercentValue($("invBatchMargin").value);
+      if(!Number.isFinite(mv)||mv<0||!$("invBatchDate").value){
+        $("invMoveMsg").textContent="راجع تاريخ الدفعة وقيمة الهامش";return;}
+    }
     const qty=Number(arabicToLatinDigits($("invMoveQty").value).replace(/,/g,""));
     const priceEl=$("invMovePrice");
     $("invMoveSave").disabled=true;
@@ -3145,7 +3311,18 @@ function inventoryMoveModal(item,kind){
       p_note:"",
       p_record_cash:$("invRecordCash")?$("invRecordCash").checked:false,
       p_cash_person_id:$("invCashPerson")?$("invCashPerson").value:null,
-      p_client_request_id:clientRequestId
+      p_client_request_id:clientRequestId,
+      ...(realBatches?{
+        p_batch_id:kind==="sale"&&$("invSaleBatch")?$("invSaleBatch").value||null:null,
+        p_unified_price_minor:kind==="sale"&&$("invUnifiedPrice")&&$("invUnifiedPrice").checked
+          ?parseAmountToMinor($("invUnifiedPriceValue").value):null,
+        p_batch_date:kind==="purchase"?$("invBatchDate").value:null,
+        p_margin_type:kind==="purchase"?$("invBatchMarginType").value:null,
+        p_margin_percent:kind==="purchase"&&$("invBatchMarginType").value==="percent"
+          ?parsePercentValue($("invBatchMargin").value):null,
+        p_margin_amount_minor:kind==="purchase"&&$("invBatchMarginType").value==="amount"
+          ?parseAmountToMinor($("invBatchMargin").value):null
+      }:{})
     });
     $("invMoveSave").disabled=false;
     if(error){
@@ -3153,6 +3330,8 @@ function inventoryMoveModal(item,kind){
         ?"الكمية أكبر من الموجود في المخزون، ما اتخصمش حاجة"
         :/DUPLICATE_MOVEMENT/.test(error.message||"")
         ?"الحركة دي اتسجلت قبل كده، ما اتكررتش"
+        :/BAD_BATCH/.test(error.message||"")
+        ?"الدفعة المختارة مش موجودة أو خلصت، حدّث الصفحة واختار دفعة تانية"
         :/ITEM_NOT_FOUND|CASH_PERSON_NOT_FOUND/.test(error.message||"")
         ?"ما عندكش صلاحية على الحساب ده"
         :bandWriteErrorText(error,"تعذر تسجيل حركة المخزون الآن، حاول مرة أخرى");

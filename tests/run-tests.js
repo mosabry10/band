@@ -613,6 +613,35 @@ console.log("ALL_FRONTEND_TESTS_OK");
     assert.ok(b.includes("transactions_cash_in_category_inventory_only")
       && !b.includes("transactions_cash_in_no_category"),"bootstrap narrow cash_in CHECK: "+f);
   }
+  // Mohamed's batches (design 2 v3): 100kg @1000 on 20/12, then
+  // 100kg @1100 on 22/12, margin 50% each; sold 80 from the old batch.
+  const coffeeItem={unit:"kg",quantity:120};
+  const coffeeBatches=[
+    {id:"b-old",batch_date:"2026-12-20",qty_initial:100,qty_remaining:20,purchase_price_minor:100000,margin_type:"percent",margin_percent:50,margin_amount_minor:0,created_at:"2026-12-20"},
+    {id:"b-new",batch_date:"2026-12-22",qty_initial:100,qty_remaining:100,purchase_price_minor:110000,margin_type:"percent",margin_percent:50,margin_amount_minor:0,created_at:"2026-12-22"}];
+  assert.strictEqual(m.inventoryBatchSalePriceMinor(coffeeBatches[0]),150000,"old batch sells 1500");
+  assert.strictEqual(m.inventoryBatchSalePriceMinor(coffeeBatches[1]),165000,"new batch sells 1650");
+  const oldestFirst=m.inventoryBatchAllocations(coffeeItem,coffeeBatches,30,"kg",null,null);
+  assert.strictEqual(oldestFirst.allocations.length,2,"30kg spills old -> new");
+  assert.strictEqual(oldestFirst.allocations[0].qty,20,"20 from old batch first");
+  assert.strictEqual(oldestFirst.allocations[1].qty,10,"10 from new batch");
+  assert.strictEqual(oldestFirst.totalMinor,20*150000+10*165000,"per-batch sale total");
+  assert.strictEqual(oldestFirst.costMinor,20*100000+10*110000,"cost from actual batches");
+  assert.strictEqual(oldestFirst.profitMinor,oldestFirst.totalMinor-oldestFirst.costMinor,"batch profit");
+  const chosen=m.inventoryBatchAllocations(coffeeItem,coffeeBatches,10,"kg","b-new",null);
+  assert.strictEqual(chosen.allocations.length,1,"chosen batch only");
+  assert.strictEqual(chosen.allocations[0].batchId,"b-new","sell from new batch at its price");
+  assert.strictEqual(chosen.totalMinor,10*165000,"chosen batch total");
+  const unified=m.inventoryBatchAllocations(coffeeItem,coffeeBatches,30,"kg",null,160000);
+  assert.strictEqual(unified.totalMinor,30*160000,"unified price for every batch");
+  assert.strictEqual(unified.costMinor,20*100000+10*110000,"unified sale keeps batch cost");
+  const short=m.inventoryBatchAllocations(coffeeItem,coffeeBatches,150,"kg","b-new",null);
+  assert.strictEqual(short.shortBy,50,"chosen batch cannot borrow from older batch");
+  assert.ok(src.includes("تاريخ الدفعة")&&src.includes("الأقدم · يتباع الأول")&&src.includes("الأحدث"),"v3 batch table labels");
+  assert.ok(src.includes("قيمة الباقي بسعر الشراء")&&src.includes("الربح المتوقع لو اتباع كله"),"v3 value/profit cards");
+  assert.ok(src.includes("الأقدم أولًا (تلقائي)")&&src.includes("بيع بسعر موحّد"),"batch choice + unified price in sale modal");
+  assert.ok(invSql.includes("inventory_batches")&&invSql.includes("inventory_batch_allocations")&&invSql.includes("BAD_BATCH"),"batch tables + designed failure in SQL");
+  assert.ok(read("docs/SQL-RUN-CHECKLIST-EXPERIMENT.md").includes("خطوة 27"),"step27 batches in checklist");
   console.log("INVENTORY_OK");
   // Item 3: off-Supabase scheduled backup + restore check guardrails.
   const backupSh=read("ops/backup/band-backup.sh");

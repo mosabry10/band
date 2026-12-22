@@ -10,11 +10,15 @@
 -- duplicate submit (same client_request_id) -> the original movement is
 -- returned, stock/cash move once; no permission (viewer/other owner)
 -- -> ITEM_NOT_FOUND / RLS denial (nothing changes).
--- Valuation is weighted-average cost (avg_cost_minor, fractional minor
--- units allowed), NOT last purchase price: buying 10kg @1100 on top of
--- 100kg @1000 gives avg 1009.09, and stock value/sale cost/profit use
--- that average. last_purchase_price_minor is kept only as the default
--- price for the next purchase and for display.
+-- Batches (Mohamed, design 2 v3): every purchase is its own dated
+-- batch (inventory_batches) with its own purchase price and margin;
+-- remaining quantity, value and expected profit are per batch. Sale
+-- deducts oldest first by default; a chosen batch sells first and any
+-- remainder spills to the batches after it; a unified price overrides
+-- every batch price for that sale only. Cost/profit come from the
+-- actual batches deducted (inventory_batch_allocations), never from a
+-- blended average. avg_cost_minor stays as the weighted average of the
+-- remaining batches for summary/legacy display.
 begin;
 
 create table if not exists public.inventory_items (
@@ -32,6 +36,7 @@ create table if not exists public.inventory_items (
   margin_percent numeric(10,4) not null default 0 check (margin_percent >= 0),
   margin_amount_minor bigint not null default 0 check (margin_amount_minor >= 0),
   is_archived boolean not null default false,
+  opening_batch_date date,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -59,9 +64,40 @@ create table if not exists public.inventory_movements (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.inventory_batches (
+  id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid not null default auth.uid(),
+  person_id uuid not null references public.persons(id) on delete cascade,
+  item_id uuid not null references public.inventory_items(id) on delete cascade,
+  batch_date date not null default current_date,
+  qty_initial numeric(18,6) not null check (qty_initial >= 0),
+  qty_remaining numeric(18,6) not null check (qty_remaining >= 0),
+  purchase_price_minor bigint not null default 0 check (purchase_price_minor >= 0),
+  margin_type text not null default 'percent' check (margin_type in ('percent','amount')),
+  margin_percent numeric(10,4) not null default 0 check (margin_percent >= 0),
+  margin_amount_minor bigint not null default 0 check (margin_amount_minor >= 0),
+  supplier text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.inventory_batch_allocations (
+  id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid not null default auth.uid(),
+  person_id uuid not null references public.persons(id) on delete cascade,
+  item_id uuid not null references public.inventory_items(id) on delete cascade,
+  movement_id uuid not null references public.inventory_movements(id) on delete cascade,
+  batch_id uuid not null references public.inventory_batches(id) on delete cascade,
+  qty numeric(18,6) not null check (qty > 0),
+  purchase_price_minor bigint not null default 0,
+  sale_price_minor bigint not null default 0,
+  created_at timestamptz not null default now()
+);
+
 alter table public.inventory_items
   add column if not exists avg_cost_minor numeric(18,4),
-  add column if not exists last_purchase_price_minor bigint;
+  add column if not exists last_purchase_price_minor bigint,
+  add column if not exists opening_batch_date date;
 update public.inventory_items
   set avg_cost_minor = purchase_price_minor
   where avg_cost_minor is null;
@@ -75,7 +111,9 @@ alter table public.inventory_items
   alter column last_purchase_price_minor set not null;
 alter table public.inventory_movements
   add column if not exists avg_cost_after_minor numeric(18,4) not null default 0,
-  add column if not exists client_request_id uuid;
+  add column if not exists client_request_id uuid,
+  add column if not exists batch_id uuid references public.inventory_batches(id) on delete set null,
+  add column if not exists unified_price_minor bigint;
 -- Duplicate-submit guard: one movement per (owner, client request).
 create unique index if not exists inventory_movements_client_request_uidx
   on public.inventory_movements (owner_user_id, client_request_id)
@@ -87,9 +125,16 @@ create index if not exists inventory_movements_item_idx
   on public.inventory_movements (item_id, created_at desc);
 create index if not exists inventory_movements_person_idx
   on public.inventory_movements (person_id, created_at desc);
+create index if not exists inventory_batches_item_idx
+  on public.inventory_batches (item_id, batch_date, created_at)
+  where qty_remaining > 0;
+create index if not exists inventory_batch_allocations_movement_idx
+  on public.inventory_batch_allocations (movement_id);
 
 alter table public.inventory_items enable row level security;
 alter table public.inventory_movements enable row level security;
+alter table public.inventory_batches enable row level security;
+alter table public.inventory_batch_allocations enable row level security;
 
 -- Owner manages own inventory; an active viewer of the person account can
 -- read it only. Writes must belong to a person the caller owns.
@@ -132,10 +177,51 @@ create policy inventory_movements_select on public.inventory_movements
     )
   );
 
+drop policy if exists inventory_batches_select on public.inventory_batches;
+create policy inventory_batches_select on public.inventory_batches
+  for select to authenticated
+  using (
+    owner_user_id = auth.uid()
+    or exists (
+      select 1 from public.person_shares s
+      where s.person_id = inventory_batches.person_id
+        and s.viewer_user_id = auth.uid()
+        and s.status = 'active'
+    )
+  );
+
+-- Owner may edit a batch margin only (column grant below); quantities
+-- and prices move only through the RPC, never by direct update.
+drop policy if exists inventory_batches_update on public.inventory_batches;
+create policy inventory_batches_update on public.inventory_batches
+  for update to authenticated
+  using (owner_user_id = auth.uid())
+  with check (owner_user_id = auth.uid());
+
+drop policy if exists inventory_batch_allocations_select
+  on public.inventory_batch_allocations;
+create policy inventory_batch_allocations_select
+  on public.inventory_batch_allocations
+  for select to authenticated
+  using (
+    owner_user_id = auth.uid()
+    or exists (
+      select 1 from public.person_shares s
+      where s.person_id = inventory_batch_allocations.person_id
+        and s.viewer_user_id = auth.uid()
+        and s.status = 'active'
+    )
+  );
+
 -- Movements are written only through the RPC below (atomic with stock).
 revoke insert, update, delete on public.inventory_movements from authenticated;
-grant select on public.inventory_items, public.inventory_movements to authenticated;
+revoke insert, delete on public.inventory_batches from authenticated;
+revoke insert, update, delete on public.inventory_batch_allocations from authenticated;
+grant select on public.inventory_items, public.inventory_movements,
+  public.inventory_batches, public.inventory_batch_allocations to authenticated;
 grant insert, update, delete on public.inventory_items to authenticated;
+grant update (margin_type, margin_percent, margin_amount_minor, updated_at)
+  on public.inventory_batches to authenticated;
 
 -- If the person-lock SQL already ran, locked persons hide inventory too.
 do $$
@@ -152,6 +238,16 @@ begin
       with check (public.band_person_is_unlocked(person_id))';
     execute 'drop policy if exists band_person_lock_guard on public.inventory_movements';
     execute 'create policy band_person_lock_guard on public.inventory_movements
+      as restrictive for all to authenticated
+      using (public.band_person_is_unlocked(person_id))
+      with check (public.band_person_is_unlocked(person_id))';
+    execute 'drop policy if exists band_person_lock_guard on public.inventory_batches';
+    execute 'create policy band_person_lock_guard on public.inventory_batches
+      as restrictive for all to authenticated
+      using (public.band_person_is_unlocked(person_id))
+      with check (public.band_person_is_unlocked(person_id))';
+    execute 'drop policy if exists band_person_lock_guard on public.inventory_batch_allocations';
+    execute 'create policy band_person_lock_guard on public.inventory_batch_allocations
       as restrictive for all to authenticated
       using (public.band_person_is_unlocked(person_id))
       with check (public.band_person_is_unlocked(person_id))';
@@ -282,6 +378,139 @@ as $$
   end;
 $$;
 
+-- Batch sale price: the batch's own purchase price + its own margin.
+create or replace function public.band_inventory_batch_sale_price(
+  p_purchase_price_minor bigint, p_margin_type text,
+  p_margin_percent numeric, p_margin_amount_minor bigint)
+returns bigint
+language sql immutable
+as $$
+  select case when p_margin_type = 'amount'
+    then p_purchase_price_minor + p_margin_amount_minor
+    else round(p_purchase_price_minor * (1 + p_margin_percent / 100.0))::bigint
+  end;
+$$;
+
+-- Backfill: stock that existed before batches becomes ONE opening
+-- batch per item (date = opening/creation date, price = average cost,
+-- margin = item margin). Items that already have batches are untouched,
+-- so rerunning this file never duplicates a batch.
+insert into public.inventory_batches
+  (owner_user_id, person_id, item_id, batch_date, qty_initial,
+   qty_remaining, purchase_price_minor, margin_type, margin_percent,
+   margin_amount_minor)
+select i.owner_user_id, i.person_id, i.id,
+  coalesce(i.opening_batch_date, i.created_at::date),
+  i.quantity, i.quantity,
+  round(case when i.avg_cost_minor > 0 then i.avg_cost_minor
+             else i.purchase_price_minor::numeric end)::bigint,
+  i.margin_type, i.margin_percent, i.margin_amount_minor
+from public.inventory_items i
+where i.quantity > 0
+  and not exists (
+    select 1 from public.inventory_batches b where b.item_id = i.id);
+
+-- New item with an opening quantity starts its first dated batch.
+-- Direct item edits (quantity correction / unit correction) keep the
+-- batches in sync; RPC movements set band.inventory_posting so this
+-- trigger never double-adjusts a movement it already applied.
+create or replace function public.band_inventory_item_batch_sync()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_sum numeric;
+  v_delta numeric;
+  v_ratio numeric;
+  v_batch public.inventory_batches;
+  v_left numeric;
+  v_take numeric;
+begin
+  if coalesce(current_setting('band.inventory_posting', true), '') = '1' then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    if new.quantity > 0 then
+      insert into public.inventory_batches
+        (owner_user_id, person_id, item_id, batch_date, qty_initial,
+         qty_remaining, purchase_price_minor, margin_type, margin_percent,
+         margin_amount_minor)
+      values (new.owner_user_id, new.person_id, new.id,
+        coalesce(new.opening_batch_date, current_date),
+        new.quantity, new.quantity,
+        round(case when new.avg_cost_minor > 0 then new.avg_cost_minor
+                   else new.purchase_price_minor::numeric end)::bigint,
+        new.margin_type, new.margin_percent, new.margin_amount_minor);
+    end if;
+    return new;
+  end if;
+  -- Unit correction inside one family converts batch quantities/prices
+  -- by the same ratio the app applied to the item (kg <-> g, l <-> ml).
+  if new.unit <> old.unit
+     and ((old.unit in ('kg','g') and new.unit in ('kg','g'))
+       or (old.unit in ('l','ml') and new.unit in ('l','ml'))) then
+    v_ratio := public.band_inventory_unit_factor(old.unit)
+               / public.band_inventory_unit_factor(new.unit);
+    update public.inventory_batches
+    set qty_initial = round(qty_initial * v_ratio, 6),
+        qty_remaining = round(qty_remaining * v_ratio, 6),
+        purchase_price_minor = round(purchase_price_minor / v_ratio)::bigint,
+        margin_amount_minor = round(margin_amount_minor / v_ratio)::bigint,
+        updated_at = now()
+    where item_id = new.id;
+  end if;
+  select coalesce(sum(qty_remaining), 0) into v_sum
+  from public.inventory_batches where item_id = new.id;
+  v_delta := new.quantity - v_sum;
+  if v_delta > 0 then
+    select * into v_batch from public.inventory_batches
+    where item_id = new.id
+    order by batch_date desc, created_at desc limit 1;
+    if found then
+      update public.inventory_batches
+      set qty_initial = qty_initial + v_delta,
+          qty_remaining = qty_remaining + v_delta, updated_at = now()
+      where id = v_batch.id;
+    else
+      insert into public.inventory_batches
+        (owner_user_id, person_id, item_id, batch_date, qty_initial,
+         qty_remaining, purchase_price_minor, margin_type, margin_percent,
+         margin_amount_minor)
+      values (new.owner_user_id, new.person_id, new.id,
+        coalesce(new.opening_batch_date, current_date),
+        v_delta, v_delta,
+        round(case when new.avg_cost_minor > 0 then new.avg_cost_minor
+                   else new.purchase_price_minor::numeric end)::bigint,
+        new.margin_type, new.margin_percent, new.margin_amount_minor);
+    end if;
+  elsif v_delta < 0 then
+    v_left := -v_delta;
+    for v_batch in
+      select * from public.inventory_batches
+      where item_id = new.id and qty_remaining > 0
+      order by batch_date, created_at
+    loop
+      exit when v_left <= 0;
+      v_take := least(v_left, v_batch.qty_remaining);
+      update public.inventory_batches
+      set qty_remaining = qty_remaining - v_take, updated_at = now()
+      where id = v_batch.id;
+      v_left := v_left - v_take;
+    end loop;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.band_inventory_item_batch_sync()
+  from public, anon, authenticated;
+drop trigger if exists trg_inventory_item_batch_sync
+  on public.inventory_items;
+create trigger trg_inventory_item_batch_sync
+after insert or update of quantity, unit on public.inventory_items
+for each row execute function public.band_inventory_item_batch_sync();
+
 -- Custody-ledger boundary: the ONLY place inventory touches cash.
 -- Internal (no execute grant): band_inventory_move calls it inside the
 -- same transaction, so quantity deduction and the cash entry commit or
@@ -339,12 +568,20 @@ revoke all on function public.band_post_inventory_cash(
   uuid, uuid, text, bigint, text, text, numeric, text, text, bigint)
   from public, anon, authenticated;
 
--- One atomic movement: stock change + movement row + optional cash entry.
--- kind: purchase (adds, optional expense), sale (removes, optional cash-in
--- at sale price, cost/profit computed), issue (removes, no cash),
--- stocktake (sets actual quantity, variance only, never an expense).
+-- One atomic movement: batch change + movement row + allocations +
+-- optional cash entry. kind: purchase (new dated batch, optional
+-- expense), sale (deducts oldest first, or the chosen batch first then
+-- the batches after it; per-batch price or one unified price; optional
+-- cash-in), issue (deducts oldest first, no cash), stocktake (sets
+-- actual quantity; shortage deducts oldest first, surplus becomes an
+-- adjustment batch at average cost; variance only, never an expense).
 drop function if exists public.band_inventory_move(
   uuid, text, numeric, text, bigint, text, text, text, boolean, uuid);
+drop function if exists public.band_inventory_move(
+  uuid, text, numeric, text, bigint, text, text, text, boolean, uuid, uuid);
+drop function if exists public.band_inventory_move(
+  uuid, text, numeric, text, bigint, text, text, text, boolean, uuid, uuid,
+  uuid, bigint, date, text, numeric, bigint);
 create or replace function public.band_inventory_move(
   p_item_id uuid,
   p_kind text,
@@ -356,7 +593,13 @@ create or replace function public.band_inventory_move(
   p_note text default '',
   p_record_cash boolean default false,
   p_cash_person_id uuid default null,
-  p_client_request_id uuid default null
+  p_client_request_id uuid default null,
+  p_batch_id uuid default null,
+  p_unified_price_minor bigint default null,
+  p_batch_date date default null,
+  p_margin_type text default null,
+  p_margin_percent numeric default null,
+  p_margin_amount_minor bigint default null
 )
 returns public.inventory_movements
 language plpgsql
@@ -378,6 +621,16 @@ declare
   v_new_avg numeric;
   v_existing public.inventory_movements;
   v_row public.inventory_movements;
+  v_batch public.inventory_batches;
+  v_selected public.inventory_batches;
+  v_new_batch_id uuid := null;
+  v_allocs jsonb := '[]'::jsonb;
+  v_left numeric;
+  v_take numeric;
+  v_sale_price bigint;
+  v_margin_type text;
+  v_margin_percent numeric;
+  v_margin_amount bigint;
 begin
   if auth.uid() is null then raise exception 'NOT_AUTHENTICATED'; end if;
   if p_kind not in ('purchase','sale','issue','stocktake') then
@@ -386,6 +639,9 @@ begin
   if p_qty_entered is null or p_qty_entered < 0
      or (p_kind <> 'stocktake' and p_qty_entered = 0) then
     raise exception 'BAD_QTY';
+  end if;
+  if p_unified_price_minor is not null and p_unified_price_minor < 0 then
+    raise exception 'BAD_PRICE';
   end if;
 
   -- Duplicate-submit boundary: serialize retries of the same client
@@ -401,7 +657,9 @@ begin
     if found then
       if v_existing.item_id <> p_item_id or v_existing.kind <> p_kind
          or v_existing.qty_entered <> p_qty_entered
-         or v_existing.unit_entered <> p_unit_entered then
+         or v_existing.unit_entered <> p_unit_entered
+         or (p_kind = 'sale' and v_existing.batch_id is distinct from p_batch_id)
+         or v_existing.unified_price_minor is distinct from p_unified_price_minor then
         raise exception 'DUPLICATE_MOVEMENT';
       end if;
       return v_existing;
@@ -423,45 +681,135 @@ begin
     * public.band_inventory_unit_factor(p_unit_entered)
     / public.band_inventory_unit_factor(v_item.unit);
 
-  -- Weighted-average cost before this movement. Legacy rows (avg still
-  -- 0 while a purchase price exists) fall back to that price once.
   v_avg := case when v_item.avg_cost_minor > 0 then v_item.avg_cost_minor
                 else v_item.purchase_price_minor::numeric end;
-  v_new_avg := v_avg;
+
+  -- Stock that predates batches (or an item edited before step 27)
+  -- becomes one opening batch before any deduction.
+  if v_item.quantity > 0 and not exists (
+    select 1 from public.inventory_batches where item_id = v_item.id) then
+    insert into public.inventory_batches
+      (owner_user_id, person_id, item_id, batch_date, qty_initial,
+       qty_remaining, purchase_price_minor, margin_type, margin_percent,
+       margin_amount_minor)
+    values (v_item.owner_user_id, v_item.person_id, v_item.id,
+      coalesce(v_item.opening_batch_date, v_item.created_at::date),
+      v_item.quantity, v_item.quantity, round(v_avg)::bigint,
+      v_item.margin_type, v_item.margin_percent, v_item.margin_amount_minor);
+  end if;
+
+  if p_batch_id is not null then
+    select * into v_selected from public.inventory_batches
+    where id = p_batch_id and item_id = v_item.id
+      and owner_user_id = auth.uid() and qty_remaining > 0;
+    if not found then raise exception 'BAD_BATCH'; end if;
+  end if;
+
   if p_kind = 'purchase' then
     v_unit_price := coalesce(p_unit_price_minor,
                              v_item.last_purchase_price_minor);
     if v_unit_price < 0 then raise exception 'BAD_PRICE'; end if;
+    v_margin_type := coalesce(p_margin_type, v_item.margin_type);
+    if v_margin_type not in ('percent','amount') then
+      raise exception 'BAD_MARGIN';
+    end if;
+    v_margin_percent := coalesce(p_margin_percent,
+      case when v_margin_type = 'percent' then v_item.margin_percent else 0 end);
+    v_margin_amount := coalesce(p_margin_amount_minor,
+      case when v_margin_type = 'amount' then v_item.margin_amount_minor else 0 end);
+    if v_margin_percent < 0 or v_margin_amount < 0 then
+      raise exception 'BAD_MARGIN';
+    end if;
     v_delta := v_qty;
     v_total := round(v_qty * v_unit_price)::bigint;
     v_cost := v_total;
-    -- (on-hand value + incoming value) / new quantity. With zero on
-    -- hand this is exactly the new price, so a stale average from a
-    -- sold-out item never contaminates the next batch.
-    v_new_avg := (v_item.quantity * v_avg + v_qty * v_unit_price)
-                 / (v_item.quantity + v_qty);
-  elsif p_kind = 'sale' then
-    v_unit_price := public.band_inventory_sale_price(
-      v_avg, v_item.margin_type,
-      v_item.margin_percent, v_item.margin_amount_minor);
-    v_delta := -v_qty;
-    v_total := round(v_qty * v_unit_price)::bigint;
-    v_cost := round(v_qty * v_avg)::bigint;
-    v_profit := v_total - v_cost;
-  elsif p_kind = 'issue' then
-    v_unit_price := round(v_avg)::bigint;
-    v_delta := -v_qty;
-    v_cost := round(v_qty * v_avg)::bigint;
-    v_total := v_cost;
-  else -- stocktake: variance valued at average cost; average unchanged
-    v_unit_price := round(v_avg)::bigint;
-    v_delta := v_qty - v_item.quantity;
-    v_cost := round(abs(v_delta) * v_avg)::bigint;
-    v_total := v_cost;
+    insert into public.inventory_batches
+      (owner_user_id, person_id, item_id, batch_date, qty_initial,
+       qty_remaining, purchase_price_minor, margin_type, margin_percent,
+       margin_amount_minor, supplier)
+    values (auth.uid(), v_item.person_id, v_item.id,
+      coalesce(p_batch_date, current_date), v_qty, v_qty, v_unit_price,
+      v_margin_type, v_margin_percent, v_margin_amount,
+      coalesce(p_supplier, ''))
+    returning id into v_new_batch_id;
+  else
+    -- sale / issue deduct v_qty; stocktake deducts only the shortage.
+    if p_kind = 'stocktake' then
+      v_delta := v_qty - v_item.quantity;
+      v_left := greatest(-v_delta, 0);
+    else
+      v_delta := -v_qty;
+      v_left := v_qty;
+    end if;
+    if v_item.quantity + v_delta < 0 then
+      raise exception 'NOT_ENOUGH_STOCK';
+    end if;
+    for v_batch in
+      select * from public.inventory_batches
+      where item_id = v_item.id and qty_remaining > 0
+        and (v_selected.id is null
+             or (batch_date, created_at)
+                >= (v_selected.batch_date, v_selected.created_at))
+      order by batch_date, created_at
+      for update
+    loop
+      exit when v_left <= 0;
+      v_take := least(v_left, v_batch.qty_remaining);
+      v_sale_price := case
+        when p_kind = 'sale' and p_unified_price_minor is not null
+          then p_unified_price_minor
+        when p_kind = 'sale'
+          then public.band_inventory_batch_sale_price(
+            v_batch.purchase_price_minor, v_batch.margin_type,
+            v_batch.margin_percent, v_batch.margin_amount_minor)
+        else v_batch.purchase_price_minor end;
+      update public.inventory_batches
+      set qty_remaining = qty_remaining - v_take, updated_at = now()
+      where id = v_batch.id;
+      v_allocs := v_allocs || jsonb_build_object(
+        'batch_id', v_batch.id, 'qty', v_take,
+        'purchase_price_minor', v_batch.purchase_price_minor,
+        'sale_price_minor', v_sale_price);
+      v_cost := v_cost + round(v_take * v_batch.purchase_price_minor)::bigint;
+      if p_kind = 'sale' then
+        v_total := v_total + round(v_take * v_sale_price)::bigint;
+      end if;
+      v_left := v_left - v_take;
+    end loop;
+    if v_left > 0 then raise exception 'NOT_ENOUGH_STOCK'; end if;
+    if p_kind = 'sale' then
+      v_profit := v_total - v_cost;
+      v_unit_price := round(v_total / v_qty)::bigint;
+    elsif p_kind = 'issue' then
+      v_total := v_cost;
+      v_unit_price := round(v_cost / v_qty)::bigint;
+    else -- stocktake
+      if v_delta > 0 then
+        insert into public.inventory_batches
+          (owner_user_id, person_id, item_id, batch_date, qty_initial,
+           qty_remaining, purchase_price_minor, margin_type, margin_percent,
+           margin_amount_minor, supplier)
+        values (auth.uid(), v_item.person_id, v_item.id, current_date,
+          v_delta, v_delta, round(v_avg)::bigint,
+          v_item.margin_type, v_item.margin_percent,
+          v_item.margin_amount_minor, 'تسوية جرد')
+        returning id into v_new_batch_id;
+        v_cost := round(v_delta * v_avg)::bigint;
+      end if;
+      v_total := v_cost;
+      v_unit_price := round(v_avg)::bigint;
+    end if;
   end if;
 
   v_after := v_item.quantity + v_delta;
   if v_after < 0 then raise exception 'NOT_ENOUGH_STOCK'; end if;
+
+  -- Average cost of what remains, from the batches themselves.
+  select case when coalesce(sum(qty_remaining), 0) > 0
+    then sum(qty_remaining * purchase_price_minor) / sum(qty_remaining)
+    else v_avg end
+  into v_new_avg
+  from public.inventory_batches where item_id = v_item.id;
 
   if p_record_cash and p_kind in ('purchase','sale') and v_total > 0 then
     v_cash_person := coalesce(p_cash_person_id, v_item.person_id);
@@ -470,6 +818,7 @@ begin
       p_qty_entered, p_unit_entered, v_item.unit, v_unit_price);
   end if;
 
+  perform set_config('band.inventory_posting', '1', true);
   update public.inventory_items
   set quantity = v_after,
       avg_cost_minor = v_new_avg,
@@ -477,30 +826,50 @@ begin
         then v_unit_price else last_purchase_price_minor end,
       purchase_price_minor = case when p_kind = 'purchase'
         then v_unit_price else purchase_price_minor end,
+      margin_type = case when p_kind = 'purchase'
+        then v_margin_type else margin_type end,
+      margin_percent = case when p_kind = 'purchase'
+        then v_margin_percent else margin_percent end,
+      margin_amount_minor = case when p_kind = 'purchase'
+        then v_margin_amount else margin_amount_minor end,
       updated_at = now()
   where id = v_item.id;
+  perform set_config('band.inventory_posting', '', true);
 
   insert into public.inventory_movements
     (owner_user_id, person_id, item_id, kind, qty_entered, unit_entered,
      qty_delta, qty_after, unit_price_minor, total_minor, cost_minor,
      profit_minor, avg_cost_after_minor, client_request_id,
-     supplier, reason, note, transaction_id)
+     supplier, reason, note, transaction_id, batch_id,
+     unified_price_minor)
   values (
     auth.uid(), v_item.person_id, v_item.id, p_kind, p_qty_entered,
     p_unit_entered, v_delta, v_after, v_unit_price, v_total, v_cost,
     v_profit, v_new_avg, p_client_request_id,
     coalesce(p_supplier,''), coalesce(p_reason,''),
-    coalesce(p_note,''), v_tx_id)
+    coalesce(p_note,''), v_tx_id,
+    coalesce(v_new_batch_id, p_batch_id), p_unified_price_minor)
   returning * into v_row;
+
+  insert into public.inventory_batch_allocations
+    (owner_user_id, person_id, item_id, movement_id, batch_id, qty,
+     purchase_price_minor, sale_price_minor)
+  select auth.uid(), v_item.person_id, v_item.id, v_row.id,
+    (a->>'batch_id')::uuid, (a->>'qty')::numeric,
+    (a->>'purchase_price_minor')::bigint,
+    (a->>'sale_price_minor')::bigint
+  from jsonb_array_elements(v_allocs) a;
   return v_row;
 end;
 $$;
 
 revoke all on function public.band_inventory_move(
-  uuid, text, numeric, text, bigint, text, text, text, boolean, uuid, uuid)
+  uuid, text, numeric, text, bigint, text, text, text, boolean, uuid, uuid,
+  uuid, bigint, date, text, numeric, bigint)
   from public, anon;
 grant execute on function public.band_inventory_move(
-  uuid, text, numeric, text, bigint, text, text, text, boolean, uuid, uuid)
+  uuid, text, numeric, text, bigint, text, text, text, boolean, uuid, uuid,
+  uuid, bigint, date, text, numeric, bigint)
   to authenticated;
 
 -- If subscription enforcement already ran, guard these new tables too
@@ -514,7 +883,7 @@ begin
   and exists (select 1 from pg_proc
     where proname='band_guard_subscription_write'
       and pronamespace='public'::regnamespace) then
-    foreach t in array array['inventory_items','inventory_movements'] loop
+    foreach t in array array['inventory_items','inventory_movements','inventory_batches','inventory_batch_allocations'] loop
       execute format('drop policy if exists band_subscription_write_guard_insert on public.%I',t);
       execute format('create policy band_subscription_write_guard_insert on public.%I
         as restrictive for insert to authenticated
