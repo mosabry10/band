@@ -134,9 +134,7 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.ok(text().includes("خط الحركات") && text().includes("أسمنت"), "timeline content");
   assert.ok(window.document.querySelector("[data-design='7']"), "categories");
   assert.ok(text().includes("مواد بناء"), "month category");
-  const dayBtn = window.document.querySelector("[data-design='11'] [data-cal-day='5']");
-  click(dayBtn);
-  assert.ok(text().includes("فاتورة ناقصة محتاجة مراجعة"), "calendar missing invoice detail");
+  assert.ok(!text().includes("تقويم العهدة"), "calendar removed");
 
   // bottom nav: invoices hub -> person invoices; add movement modal; home back
   click(window.document.querySelector("[data-mv-nav='invoices']"));
@@ -146,10 +144,10 @@ async function waitFor(fn, label, timeout = 5000) {
   click(window.document.querySelector("[data-close-modal]"));
   click(window.document.querySelector("[data-bottom-nav='home']"));
   await waitFor(() => window.document.querySelector("[data-home-row][data-person='p1']"), "home again");
-  // Person page keeps timeline/calendar; invoices gallery chips (10)
+  // Person page keeps timeline; invoices gallery chips (10)
   click(window.document.querySelector("[data-home-row][data-person='p1']"));
   await waitFor(() => text().includes("دفتر الحركات"), "person page");
-  assert.ok(window.document.querySelector("[data-design='11']"), "person calendar");
+  assert.ok(!window.document.querySelector("[data-design='11']"), "person calendar removed");
   click($("invoicesBtn"));
   await waitFor(() => text().includes("معرض") || window.document.querySelector("[data-invoice-chip]"), "invoice chips");
   click(window.document.querySelector("[data-invoice-chip='missing']"));

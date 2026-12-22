@@ -74,7 +74,8 @@ async function waitFor(fn, label, timeout = 5000) {
   await waitFor(() => window.document.querySelector("[data-pp-filter]"), "persons view");
   assert.ok(text().includes("لا توجد حسابات بعد"), "work center empty state");
   window.document.querySelector("[data-bottom-nav='reports']").click();
-  await waitFor(() => text().includes("تقويم العهدة"), "reports calendar");
+  await waitFor(() => text().includes("التقارير"), "reports view");
+  assert.ok(!text().includes("تقويم العهدة"), "calendar removed");
   console.log("DOM_EMPTY_HOME_OK");
   window.close();
 })().catch(e => { console.error(e); process.exit(1); });

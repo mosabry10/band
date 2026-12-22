@@ -515,7 +515,6 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(designCss.includes("button{font:inherit;cursor:pointer;")&&designCss.includes("padding:8px 14px;min-height:44px}"),"buttons need 44px touch target");
   assert.ok(designCss.includes("input:not([type=checkbox]):not([type=radio]),select,textarea{width:100%;margin-top:6px;padding:11px;min-height:44px;"),"fields need 44px touch target");
   assert.ok(designCss.includes(".announcement-close{position:absolute;inset-inline-end:10px;top:10px;width:44px;height:44px;min-height:44px;"),"announcement close needs 44px touch target");
-  assert.ok(designCss.includes(".cal-day{min-height:44px;padding:6px 2px}"),"calendar days need 44px touch target on mobile");
   assert.ok(!/purple|violet|#7c3aed|#8b5cf6/i.test(designCss),"no generic purple AI-template palette");
   console.log("DESIGN_SKILLS_TOUCH_OK");
   // Person lock: stays open while active, relocks after 15 idle minutes.

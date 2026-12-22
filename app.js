@@ -1642,41 +1642,6 @@ function monthCategoriesHtml(){
     :`<p class="muted">لا توجد مصروفات في الشهر الحالي بعد.</p>`}
   </section>`;
 }
-function calendarHtml(sourceTxs,personId){
-  const now=new Date(),year=now.getFullYear(),month=now.getMonth();
-  const daysInMonth=new Date(year,month+1,0).getDate();
-  const firstOffset=(new Date(year,month,1).getDay()+1)%7;
-  const netByDay={},missingDays=new Set();
-  sourceTxs.forEach(t=>{const d=new Date(t.occurred_at);
-    if(d.getFullYear()===year&&d.getMonth()===month)
-      netByDay[d.getDate()]=(netByDay[d.getDate()]||0)+(t.tx_type==="cash_in"?Number(t.amount_minor):-Number(t.amount_minor));});
-  state.invoices.filter(i=>(!personId||i.person_id===personId)&&i.amount_minor==null&&i.issued_at).forEach(inv=>{
-    const d=new Date(inv.issued_at+"T12:00:00");
-    if(d.getFullYear()===year&&d.getMonth()===month)missingDays.add(d.getDate());});
-  const monthName=now.toLocaleDateString(window.BandI18n&&window.BandI18n.lang==="en"?"en-GB":"ar-EG",{month:"long",year:"numeric"});
-  const weekdays=["السبت","الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة"];
-  let cells=weekdays.map(d=>`<div class="cal-weekday">${d}</div>`).join("");
-  for(let i=0;i<firstOffset;i++)cells+=`<div class="cal-empty" aria-hidden="true"></div>`;
-  for(let day=1;day<=daysInMonth;day++){
-    const net=netByDay[day],cls=net>0?"cal-positive":net<0?"cal-negative":"";
-    const netText=net===undefined?"لا حركات":(net>0?"+":"−")+fmt(Math.abs(net));
-    cells+=`<button type="button" class="cal-day ${cls} ${day===now.getDate()?"cal-today":""}" data-cal-day="${day}" data-cal-net="${esc(netText)}" data-cal-missing="${missingDays.has(day)?"1":"0"}" aria-label="يوم ${day}، صافي الحركة ${esc(netText)}${missingDays.has(day)?"، وفيه فاتورة ناقصة":""}">${day}${missingDays.has(day)?'<span class="cal-dot" aria-hidden="true"></span>':""}</button>`;
-  }
-  return `<section class="card" data-design="11" aria-label="تقويم العهدة">
-    <div class="row spread"><h3>تقويم العهدة</h3><span class="muted small">${esc(monthName)} · النقطة الذهبي = فاتورة ناقصة</span></div>
-    <div class="cal-grid">${cells}</div>
-    <div class="cal-detail" data-cal-detail aria-live="polite"><p class="muted">اضغط أي يوم عشان تشوف صافي حركته هنا.</p></div>
-  </section>`;
-}
-function bindCalendars(){
-  document.querySelectorAll("[data-design='11']").forEach(section=>{
-    const detail=section.querySelector("[data-cal-detail]");
-    section.querySelectorAll("[data-cal-day]").forEach(btn=>btn.onclick=()=>{
-      section.querySelectorAll("[data-cal-day]").forEach(x=>x.classList.toggle("cal-selected",x===btn));
-      detail.innerHTML=`<strong>يوم ${btn.dataset.calDay} — صافي الحركة <span class="num">${esc(btn.dataset.calNet)}</span></strong><p class="muted small">${btn.dataset.calMissing==="1"?"فيه فاتورة ناقصة محتاجة مراجعة.":"مفيش فاتورة ناقصة في اليوم ده."}</p>`;
-    });
-  });
-}
 function workCenterHtml(persons){
   return `<section class="card" data-design="8" aria-label="مركز الشغل">
     <div class="row spread"><h3>مركز الشغل</h3>
@@ -2843,7 +2808,7 @@ function renderPerson(pid){
       <button id="inventoryBtn">📦 المخزون</button>
       <button id="mvPersonBtn">صفحة الحركات</button>
       <button id="reportsBtn">${readOnly?"التقارير":"التقارير والنسخة الاحتياطية"}</button></div></div>
-    <div class="design-two-col">${timelineHtml(txs,6)}${calendarHtml(txs,pid)}</div>
+    ${timelineHtml(txs,6)}
     ${filtersHtml()}
     <div id="ledger">${ledgerHtml(filterTxs(txs),pid,readOnly)}</div>
     <details class="ps-tools" data-person-tools>
@@ -2888,7 +2853,7 @@ function renderPerson(pid){
   document.querySelectorAll("[data-scan-cat]").forEach(b=>{b.onclick=()=>scanModal(pid,b.dataset.scanCat);b.onkeydown=e=>e.stopPropagation();});
   $("csvBtn").onclick=()=>exportExcel(pid,filterTxs(txs));
   $("printBtn").onclick=()=>printStatement(pid,filterTxs(txs));
-  bindFilters(()=>renderPerson(pid),()=>{$("ledger").innerHTML=ledgerHtml(filterTxs(txs),pid,readOnly);bindLedger();});bindLedger();bindCalendars();
+  bindFilters(()=>renderPerson(pid),()=>{$("ledger").innerHTML=ledgerHtml(filterTxs(txs),pid,readOnly);bindLedger();});bindLedger();
 }
 /* ===== المخزون — اختياري ومرتبط بالشخص ===== */
 function invQtyText(qty,unit){
@@ -4017,9 +3982,6 @@ function renderReports(pid){
     ${card("cats","invoice","بنود الشهر",
       top?`<span data-no-translate>${esc(top.name)}</span> الأعلى — ${top.pct}% من مصروف الشهر`:"مفيش مصروف في الفترة دي",
       monthCategoriesHtml())}
-    ${card("calendar","calendar","تقويم العهدة",
-      invMissing.length?`${invMissing.length} فاتورة ناقصة مبلغ`:"مفيش فواتير ناقصة",
-      calendarHtml(allTxs,null))}
     ${card("stats","chart","إحصائيات الشهر",
       `صرفت <span class="num" dir="ltr">${mvMoney(rt.expenses)}</span> ج.م — استلمت <span class="num" dir="ltr">${mvMoney(rt.received)}</span> ج.م`,
       kpis(per?rt:tot)+dashboardActivityHtml(rangeTxs))}
@@ -4060,7 +4022,6 @@ function renderReports(pid){
   }
   $("rBackup").onclick=()=>exportBackup().catch(e=>toast("لم تُنزّل النسخة الاحتياطية: "+(e.message||e),true));
   $("rRestore").onchange=e=>{if(e.target.files[0])restoreBackup(e.target.files[0]);};
-  bindCalendars();
 }
 async function buildBackup(){
   const draftsRes=await fetchAllPaged(()=>sb.from("scan_drafts").select("id,owner_user_id,person_id,category_id,status,batch_count,items,content_fingerprint,confirmed_at,created_at,updated_at").eq("owner_user_id",state.user.id).order("created_at"));
