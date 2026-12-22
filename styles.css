@@ -1280,3 +1280,7 @@ html[data-theme=dark] .inv-batch-margin b{color:#8fd6a8}
   .inv-batch-cards{grid-template-columns:1fr 1fr;gap:8px}
   .inv-batch-cards strong b{font-size:16px}
 }
+.lock-bio-or{margin:10px 0 12px!important}
+.bio-box{border:1px solid var(--mv-line);border-radius:14px;padding:12px;margin:0 0 12px;text-align:start}
+.bio-box p{margin:0 0 10px}
+.bio-device{margin:0 0 8px}

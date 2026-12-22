@@ -533,6 +533,22 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(src.includes('if(pid&&personLocked(pid)&&!personUnlocked(pid))return{key:"locked",label:"مغلق",cls:"is-locked"}'),"home status shows locked person as مغلق");
   assert.ok(src.includes("homeStatusOf(t,p.id)"),"home and persons pass person id to status");
   console.log("PERSON_LOCK_IDLE_OK");
+  // Optional real biometrics (WebAuthn): server-verified, PIN fallback.
+  const bioSql=read("sql/band-webauthn.sql");
+  assert.strictEqual(bioSql,read("sql/band-webauthn.txt"),"webauthn sql/txt must match");
+  assert.ok(bioSql.includes("band_webauthn_credentials")&&bioSql.includes("public_key"),"only the public key is stored");
+  assert.ok(bioSql.includes("revoke all on table public.band_webauthn_credentials"),"credential table closed to clients");
+  assert.ok(bioSql.includes("band_webauthn_clear_on_pin_change"),"PIN change kills enrolled biometrics");
+  assert.ok(/revoke all on function public\.band_webauthn_verify_pin[\s\S]*?authenticated/.test(bioSql),"PIN oracle not reachable from browser");
+  assert.ok(bioSql.includes("grant execute on function public.band_webauthn_verify_pin(uuid, uuid, text)\n  to service_role"),"PIN check only for the Edge Function");
+  const bioFn=read("supabase/functions/band-webauthn/index.ts");
+  assert.ok(bioFn.includes("verifyAuthenticationResponse")&&bioFn.includes("requireUserVerification: true"),"assertion verified server-side with user verification");
+  assert.ok(bioFn.includes("band_person_unlock_sessions"),"biometric unlock uses the same device session");
+  assert.ok(!bioFn.includes("sb_publishable")&&!src.includes("SERVICE_ROLE"),"no service key in frontend");
+  assert.ok(src.includes("افتح بالبصمة")&&src.includes("أو استخدم الرقم السري"),"biometric button with PIN fallback on the gate");
+  assert.ok(src.includes("تفعيل البصمة على الجهاز ده")&&src.includes("band_webauthn_revoke"),"enrol and revoke devices in lock settings");
+  assert.ok(src.includes("البصمة لسه مش مفعّلة على السيرفر"),"honest message until SQL + Edge Function are deployed");
+  console.log("PERSON_LOCK_WEBAUTHN_OK");
   // Inventory: Mohamed's coffee example, exact numbers.
   const coffee={unit:"kg",quantity:100,purchase_price_minor:100000,margin_type:"amount",margin_amount_minor:50000,margin_percent:0};
   assert.strictEqual(m.inventorySalePriceMinor(coffee),150000,"sale = buy 1000 + margin 500");

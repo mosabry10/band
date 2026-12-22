@@ -2548,6 +2548,105 @@ function ensureLockHeartbeat(){
   if(!lockHeartbeatTimer)lockHeartbeatTimer=setInterval(lockHeartbeat,LOCK_HEARTBEAT_MS);
 }
 function scheduleRelock(pid){ensureLockHeartbeat();}
+/* فتح بالبصمة (وش/صباع) اختياري: التحقق الحقيقي على السيرفر
+   (Edge Function) والرقم السري يفضل بديل دايمًا. صورة البصمة
+   نفسها ما بتتبعتش ولا بتتخزن؛ المفتاح العام بس على السيرفر. */
+let bioSupportPromise=null;
+function bioSupported(){
+  if(!bioSupportPromise){
+    bioSupportPromise=(async()=>{
+      try{
+        if(!window.PublicKeyCredential||!navigator.credentials)return false;
+        if(typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable!=="function")return false;
+        return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+      }catch(e){return false;}
+    })();
+  }
+  return bioSupportPromise;
+}
+const bioB64ToBuf=s=>{const b=String(s).replace(/-/g,"+").replace(/_/g,"/");const pad="=".repeat((4-b.length%4)%4);const bin=atob(b+pad);const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out.buffer;};
+const bioBufToB64=buf=>{const bytes=new Uint8Array(buf);let bin="";bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");};
+function bioOptionsFromServer(options){
+  const out={...options,challenge:bioB64ToBuf(options.challenge)};
+  if(options.user)out.user={...options.user,id:bioB64ToBuf(options.user.id)};
+  const fix=list=>(list||[]).map(c=>({...c,id:bioB64ToBuf(c.id)}));
+  if(options.excludeCredentials)out.excludeCredentials=fix(options.excludeCredentials);
+  if(options.allowCredentials)out.allowCredentials=fix(options.allowCredentials);
+  return out;
+}
+function bioCredentialToServer(cred){
+  const r=cred.response,out={id:cred.id,rawId:bioBufToB64(cred.rawId),type:cred.type,clientExtensionResults:cred.getClientExtensionResults?cred.getClientExtensionResults():{},response:{clientDataJSON:bioBufToB64(r.clientDataJSON)}};
+  if(r.attestationObject)out.response.attestationObject=bioBufToB64(r.attestationObject);
+  if(r.authenticatorData)out.response.authenticatorData=bioBufToB64(r.authenticatorData);
+  if(r.signature)out.response.signature=bioBufToB64(r.signature);
+  if(r.userHandle)out.response.userHandle=bioBufToB64(r.userHandle);
+  if(typeof r.getTransports==="function")out.response.transports=r.getTransports();
+  return out;
+}
+async function bioInvoke(body){
+  try{
+    const{data,error}=await sb.functions.invoke("band-webauthn",{body});
+    if(error){
+      let code="";
+      try{const j=await error.context.json();code=j&&j.error||"";}catch(e){}
+      return{error:code||"not_activated"};
+    }
+    if(data&&data.error)return{error:data.error};
+    return{data};
+  }catch(e){return{error:"not_activated"};}
+}
+function bioErrorText(code){
+  return code==="wrong_pin"?"الرقم السري الحالي غلط."
+    :code==="temp_locked"?"محاولات غلط كتير. القفل مقفول مؤقتًا 15 دقيقة."
+    :code==="no_credentials"?"مفيش بصمة مفعّلة للشخص ده على العنوان ده. فعّلها من إعدادات القفل بعد الفتح بالرقم السري."
+    :code==="not_activated"?"البصمة لسه مش مفعّلة على السيرفر. الرقم السري شغال عادي."
+    :code==="rate_limited"?"محاولات بصمة كتير، استنى شوية وحاول تاني أو استخدم الرقم السري."
+    :code==="too_many_devices"?"وصلت لحد الأجهزة المفعّلة. ألغي جهاز قديم الأول."
+    :code==="session_required"?"سجّل خروج ودخول تاني عشان الفتح يتربط بالجهاز ده."
+    :"ما قدرناش نتحقق من البصمة. جرّب تاني أو استخدم الرقم السري.";
+}
+function bioDeviceLabel(){
+  const ua=navigator.userAgent||"";
+  const kind=/iPhone/.test(ua)?"آيفون":/iPad/.test(ua)?"آيباد":/Android/.test(ua)?"أندرويد":/Windows/.test(ua)?"لاب ويندوز":/Mac/.test(ua)?"ماك":"جهاز";
+  return kind+" · "+new Date().toLocaleDateString("ar-EG");
+}
+async function bioStatus(pid){
+  try{
+    const{data,error}=await sb.rpc("band_webauthn_status",{p_person_id:pid});
+    if(error||!data)return null;
+    return data;
+  }catch(e){return null;}
+}
+async function bioUnlock(pid,msgEl,btn){
+  btn.disabled=true;
+  try{
+    const opt=await bioInvoke({action:"auth-options",personId:pid});
+    if(opt.error){msgEl.textContent=bioErrorText(opt.error);return;}
+    const cred=await navigator.credentials.get({publicKey:bioOptionsFromServer(opt.data.options)});
+    if(!cred)throw new Error("cancelled");
+    const ver=await bioInvoke({action:"auth-verify",personId:pid,challengeId:opt.data.challengeId,response:bioCredentialToServer(cred)});
+    if(ver.error){msgEl.textContent=bioErrorText(ver.error);return;}
+    state.unlocked[pid]=true;scheduleRelock(pid);
+    await loadAllKeepView();
+  }catch(e){
+    msgEl.textContent="اتلغت البصمة أو ما اتعرفتش. جرّب تاني أو استخدم الرقم السري.";
+  }finally{btn.disabled=false;}
+}
+async function bioEnroll(pid,pin,msgEl,btn,onDone){
+  btn.disabled=true;
+  try{
+    const opt=await bioInvoke({action:"register-options",personId:pid,pin});
+    if(opt.error){msgEl.textContent=bioErrorText(opt.error);return;}
+    const cred=await navigator.credentials.create({publicKey:bioOptionsFromServer(opt.data.options)});
+    if(!cred)throw new Error("cancelled");
+    const ver=await bioInvoke({action:"register-verify",personId:pid,challengeId:opt.data.challengeId,response:bioCredentialToServer(cred),deviceLabel:bioDeviceLabel()});
+    if(ver.error){msgEl.textContent=bioErrorText(ver.error);return;}
+    toast("اتفعّلت البصمة على الجهاز ده");
+    if(onDone)await onDone();
+  }catch(e){
+    msgEl.textContent=e&&e.name==="InvalidStateError"?"الجهاز ده مفعّل أصلًا للشخص ده.":"اتلغت البصمة أو الجهاز مش بيدعمها هنا. الرقم السري شغال عادي.";
+  }finally{btn.disabled=false;}
+}
 function renderPersonGate(pid){
   const p=personById(pid),readOnly=isSharedPerson(p);
   document.body.classList.add("page-warm");
@@ -2557,6 +2656,7 @@ function renderPersonGate(pid){
       <div class="lock-ico">${mvIco("lock")}</div>
       <h2><span data-no-translate>${esc(p?p.name:"")}</span> مقفول</h2>
       ${readOnly?`<p class="muted">الحساب ده مقفول من صاحبه.</p>`:`<p class="muted">اكتب الرقم السري ويفضل مفتوح طول ما انت شغال في البرنامج، ويقفل بعد 15 دقيقة من خروجك أو عدم نشاطك.</p>
+      <div id="lockBio"></div>
       <input id="lockCode" type="password" autocomplete="off" maxlength="32" placeholder="الرقم السري" aria-label="الرقم السري">
       <p class="msg" id="lockMsg"></p>
       <button class="primary" id="lockOpenBtn" type="button">فتح</button>
@@ -2576,6 +2676,13 @@ function renderPersonGate(pid){
     await loadAllKeepView();
   };
   btn.onclick=tryOpen;
+  (async()=>{
+    const box=$("lockBio");if(!box)return;
+    const[supported,status]=await Promise.all([bioSupported(),bioStatus(pid)]);
+    if(!supported||!status||!status.enrolled||!document.body.contains(box))return;
+    box.innerHTML=`<button class="primary" id="lockBioBtn" type="button">افتح بالبصمة</button><p class="muted lock-bio-or">أو استخدم الرقم السري</p>`;
+    $("lockBioBtn").onclick=()=>bioUnlock(pid,msg,$("lockBioBtn"));
+  })();
   const forgot=$("lockForgotBtn");
   if(forgot)forgot.onclick=()=>lockRecoveryModal(pid);
   code.onkeydown=e=>{if(e.key==="Enter")tryOpen();};
@@ -2628,6 +2735,7 @@ function passcodeModal(pid){
     <label>${locked?"الرقم السري الجديد":"الرقم السري"}<input id="pcNew" type="password" autocomplete="new-password" maxlength="32"></label>
     <label>تأكيد الرقم السري<input id="pcConfirm" type="password" autocomplete="new-password" maxlength="32"></label>
     <p class="msg" id="pcMsg"></p>
+    ${locked?`<div class="bio-box" id="pcBio"><p class="muted">الفتح بالبصمة على الجهاز ده (وش أو صباع) اختياري، والرقم السري يفضل شغال دايمًا. تغيير الرقم السري بيلغي كل البصمات المفعّلة.</p><div id="pcBioBody"></div></div>`:""}
     <div class="row"><button class="primary" id="pcSave" type="button">${locked?"تغيير الرقم السري":"تفعيل القفل"}</button>
     ${locked?`<button class="danger" id="pcRemove" type="button">إلغاء القفل</button>`:""}
     <button type="button" data-close-modal>إلغاء</button></div>`);
@@ -2640,6 +2748,30 @@ function passcodeModal(pid){
     state.locks[pid]=true;state.unlocked[pid]=false;
     closeModal();toast("اتفعّل قفل الشخص");await loadAllKeepView();
   };
+  if(locked){
+    const renderBio=async()=>{
+      const bodyEl=$("pcBioBody");if(!bodyEl)return;
+      const[supported,status]=await Promise.all([bioSupported(),bioStatus(pid)]);
+      if(!document.body.contains(bodyEl))return;
+      if(!status){bodyEl.innerHTML=`<p class="muted">البصمة لسه مش مفعّلة على السيرفر. الرقم السري شغال عادي.</p>`;return;}
+      const devices=(status.devices||[]).map(d=>`<div class="row spread bio-device"><span data-no-translate>${esc(d.label||"جهاز")}</span><button type="button" data-bio-revoke="${esc(d.id)}">إلغاء</button></div>`).join("");
+      bodyEl.innerHTML=`${devices}
+        ${supported?`<button type="button" id="pcBioEnroll">تفعيل البصمة على الجهاز ده</button><p class="muted">هيطلب الرقم السري الحالي اللي كتبته فوق، وبعدها وشك أو صباعك.</p>`:`<p class="muted">الجهاز أو المتصفح ده مش بيدعم بصمة هنا. افتح الرابط في Safari أو Chrome، والرقم السري شغال في كل الحالات.</p>`}`;
+      bodyEl.querySelectorAll("[data-bio-revoke]").forEach(b=>b.onclick=async()=>{
+        b.disabled=true;
+        const{data,error}=await sb.rpc("band_webauthn_revoke",{p_credential_row_id:b.dataset.bioRevoke});
+        if(error||data!==true){$("pcMsg").textContent="ما قدرناش نلغي الجهاز ده، حاول تاني.";b.disabled=false;return;}
+        toast("اتلغت بصمة الجهاز");await renderBio();
+      });
+      const enroll=$("pcBioEnroll");
+      if(enroll)enroll.onclick=()=>{
+        const pin=$("pcCurrent").value;
+        if(!pin){$("pcMsg").textContent="اكتب الرقم السري الحالي الأول عشان تفعّل البصمة.";$("pcCurrent").focus();return;}
+        bioEnroll(pid,pin,$("pcMsg"),enroll,renderBio);
+      };
+    };
+    renderBio();
+  }
   const rm=$("pcRemove");
   if(rm)rm.onclick=async()=>{
     const{data,error}=await sb.rpc("band_remove_person_lock",{p_person_id:pid,p_pin:$("pcCurrent").value});

@@ -155,7 +155,7 @@ def main():
         conn.autocommit = True
         cur = conn.cursor()
         cur.execute(SIM)
-        for name in ("band-person-lock.sql", "band-inventory.sql"):
+        for name in ("band-person-lock.sql", "band-inventory.sql", "band-webauthn.sql"):
             cur.execute((ROOT / "sql" / name).read_text())
 
         def as_user(uid, session=None, aal="aal1"):
@@ -443,6 +443,44 @@ def main():
         expect_error("BAND_LOCK_NOT_OWNER",
                      "select band_reset_person_lock_with_reauth(%s,'9999')", (PERSON,))
         print("PERSON_LOCK_RECOVERY_SQL_OK")
+
+        # ---- Biometrics (WebAuthn) SQL boundaries ----
+        # Enrolment row as the Edge Function (service role) would write it.
+        cred_row = scalar(
+            """insert into public.band_webauthn_credentials
+               (person_id,owner_user_id,credential_id,public_key,counter,
+                transports,device_label,rp_id)
+               values (%s,%s,'dummy-cred','dummy-pubkey',0,'{internal}',
+                       'آيفون تجريبي','raw.githack.com') returning id""",
+            (PERSON, OWNER))
+        as_user(OWNER, SESSION_A)
+        status = scalar("select band_webauthn_status(%s)", (PERSON,))
+        if isinstance(status, str):
+            status = json.loads(status)
+        assert status["enrolled"] == 1, status
+        assert status["devices"][0]["label"] == "آيفون تجريبي", status
+        assert "public_key" not in json.dumps(status), status
+        # Viewer sees nothing and cannot revoke.
+        as_user(VIEWER, SESSION_B)
+        vstatus = scalar("select band_webauthn_status(%s)", (PERSON,))
+        if isinstance(vstatus, str):
+            vstatus = json.loads(vstatus)
+        assert vstatus["enrolled"] == 0, vstatus
+        assert scalar("select band_webauthn_revoke(%s)", (cred_row,)) is False
+        # PIN re-check for enrolment (Edge Function only in production).
+        assert scalar("select band_webauthn_verify_pin(%s,%s,'0000')",
+                      (PERSON, OWNER)) == "wrong_pin"
+        assert scalar("select band_webauthn_verify_pin(%s,%s,'1357')",
+                      (PERSON, OWNER)) == "ok"
+        assert scalar("select band_webauthn_verify_pin(%s,%s,'1357')",
+                      (PERSON, VIEWER)) == "not_owner"
+        # Changing the PIN kills every enrolled biometric credential.
+        as_user(OWNER, SESSION_A)
+        assert scalar("select band_set_person_lock(%s,'8642','1357')",
+                      (PERSON,)) == "ok"
+        assert scalar("select count(*) from public.band_webauthn_credentials "
+                      "where person_id=%s", (PERSON,)) == 0
+        print("PERSON_LOCK_WEBAUTHN_SQL_OK")
         conn.close()
     finally:
         if started:
