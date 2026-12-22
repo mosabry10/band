@@ -84,7 +84,7 @@ const EN={
 "العجز":"Deficit","الرصيد (متوازن)":"Balance (balanced)","عجز":"Deficit","متابعة فقط":"View only",
 "👁 متابعة فقط":"👁 View only","حساباتي":"My accounts","عدد الأشخاص":"People","المؤرشفون":"Archived",
 "+ شخص جديد":"+ New person","+ إضافة أول شخص":"+ Add first person","شخص جديد":"New person","تعديل شخص":"Edit person",
-"الاسم":"Name","ملاحظة":"Note","حفظ":"Save","إلغاء":"Cancel","إلغاء الأرشفة":"Unarchive","أرشفة الشخص":"Archive person",
+"الاسم":"Name","ملاحظة":"Note","ملاحظات":"Notes","المجموع":"Total","المستلم":"Received","المصروف":"Spent","إجراءات الحركة":"Transaction actions","حفظ":"Save","إلغاء":"Cancel","إلغاء الأرشفة":"Unarchive","أرشفة الشخص":"Archive person",
 "حذف الشخص وكل حركاته":"Delete person and all transactions","تم الحفظ":"Saved",
 "أُعيد الشخص من الأرشيف":"Person restored from archive","أُرشف الشخص":"Person archived",
 "سيُحذف الشخص وجميع بنوده وحركاته نهائيًا. هل أنت متأكد؟":"The person and all their categories and transactions will be permanently deleted. Are you sure?",

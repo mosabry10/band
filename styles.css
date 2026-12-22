@@ -484,3 +484,43 @@ html[data-theme=dark] .bottom-nav-item.active{color:var(--accent)}
 #content>h2,#content .row.spread>h2{margin:0 0 14px}
 .grid{gap:16px}
 .wallet-card{gap:10px;padding:20px}
+
+/* الشكل 10 — شيت الإكسل: جدول حركات مضغوط بشبكة وصفوف مرقمة */
+.ledger-total-bar{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:12px 0 8px;padding:10px 14px;border:1px solid var(--accent);border-radius:12px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));font-weight:700}
+.ledger-fx{font-style:italic;font-weight:900;color:var(--accent)}
+.ledger-wrap{overflow-x:auto;overflow-y:hidden;border:1px solid var(--border);border-radius:14px;background:var(--surface);-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain}
+.ledger-wrap:has(.ledger-row-menu[open]){padding-bottom:104px}
+.ledger-sheet{min-width:880px;width:100%;border-collapse:collapse;background:var(--surface);font-size:14px}
+.ledger-sheet th{background:#123F31;color:#E9D9AE;padding:9px 8px;border:1px solid #1E4A3A;text-align:right;white-space:nowrap;font-size:13px}
+html[data-theme=dark] .ledger-sheet th{background:#0F3529;color:#D8BC7F;border-color:#26362E}
+.ledger-sheet td{padding:5px 8px;border:1px solid var(--border);vertical-align:middle;text-align:right}
+.ledger-sheet tbody tr:nth-child(even){background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.ledger-sheet tbody tr:hover{background:color-mix(in srgb,var(--accent) 13%,var(--surface))}
+.ledger-row-num{width:38px;text-align:center!important;font-weight:800;color:var(--muted);background:color-mix(in srgb,var(--accent) 14%,var(--surface));position:sticky;inset-inline-start:0;z-index:2}
+.ledger-sheet th.ledger-num-col{position:sticky;inset-inline-start:0;z-index:3;text-align:center}
+.ledger-sheet .ledger-date{white-space:nowrap}
+.ledger-sheet .ledger-desc{min-width:150px;font-weight:700;overflow-wrap:anywhere}
+.ledger-sheet .ledger-notes{min-width:140px;max-width:240px;color:var(--muted);overflow-wrap:anywhere}
+.ledger-sheet .ledger-category,.ledger-sheet .ledger-type{white-space:nowrap}
+.ledger-sheet .ledger-amount,.ledger-sheet .ledger-balance{white-space:nowrap;text-align:left;font-variant-numeric:tabular-nums}
+.ledger-sheet .ledger-actions{width:52px;text-align:center;white-space:nowrap}
+.ledger-row-menu{position:relative;display:inline-block}
+.ledger-row-menu>summary{list-style:none;cursor:pointer;display:grid;place-items:center;width:44px;height:44px;border-radius:10px;font-size:22px;font-weight:900;color:var(--muted)}
+.ledger-row-menu>summary::-webkit-details-marker{display:none}
+.ledger-row-menu>summary:hover,.ledger-row-menu[open]>summary{background:color-mix(in srgb,var(--accent) 18%,var(--surface));color:var(--text)}
+.ledger-row-menu-items{position:absolute;inset-inline-end:0;top:calc(100% + 4px);z-index:30;display:grid;min-width:132px;padding:6px;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:var(--shadow)}
+.ledger-row-menu-items button{border:0;background:transparent;text-align:start;min-height:44px;padding:8px 12px;font-weight:700}
+.ledger-row-menu-items button:hover{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+@media(max-width:900px){
+  .ledger-wrap{overflow-x:auto;overflow-y:hidden;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+  .ledger-sheet{min-width:840px;width:100%;background:var(--surface);font-size:13.5px}
+  .ledger-sheet thead{display:table-header-group}
+  .ledger-sheet tbody{display:table-row-group}
+  .ledger-sheet tr{display:table-row;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+  .ledger-sheet td{display:table-cell;padding:5px 8px;border:1px solid var(--border);text-align:right}
+  .ledger-sheet td::before{content:none}
+  .ledger-sheet .ledger-value{white-space:normal}
+  .ledger-sheet .ledger-amount .ledger-value,.ledger-sheet .ledger-balance .ledger-value,.ledger-sheet .ledger-date .ledger-value{white-space:nowrap}
+  .ledger-sheet .ledger-actions{display:table-cell}
+  .ledger-total-bar{gap:4px 12px;font-size:13.5px}
+}

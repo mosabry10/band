@@ -5,7 +5,7 @@
   "scripts": {
     "test": "node tests/run-tests.js",
     "test:phase1-sql": "node tests/run-phase1-sql.js",
-    "test:dom": "node tests/dom-navigation.js && node tests/dom-bulk-amounts.js && node tests/dom-scan-review.js && node tests/dom-category-search.js && node tests/dom-share-invite.js && node tests/dom-language.js && node tests/dom-category-print.js && node tests/dom-admin-stats.js && node tests/dom-invoices.js && node tests/dom-subscriptions.js && node tests/dom-accounting.js && node tests/dom-auth-login.js && node tests/dom-designs.js && node tests/dom-chosen-designs.js && node tests/dom-empty-home.js",
+    "test:dom": "node tests/dom-navigation.js && node tests/dom-bulk-amounts.js && node tests/dom-scan-review.js && node tests/dom-category-search.js && node tests/dom-share-invite.js && node tests/dom-language.js && node tests/dom-category-print.js && node tests/dom-admin-stats.js && node tests/dom-invoices.js && node tests/dom-subscriptions.js && node tests/dom-accounting.js && node tests/dom-auth-login.js && node tests/dom-designs.js && node tests/dom-chosen-designs.js && node tests/dom-empty-home.js && node tests/dom-ledger-sheet.js",
     "test:phases2-10-sql": "python3 tests/run-phases2-10-sql.py",
     "test:experiment-sql": "python3 tests/run-experiment-activation-sql.py"
   },

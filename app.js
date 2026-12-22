@@ -1956,20 +1956,28 @@ function ledgerHtml(txs,personId,readOnly,emptyText){
     :new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
   const shown=sorted.slice(0,state.ledgerLimit);
   if(!shown.length)return `<div class="card center muted">${esc(emptyText||"لا توجد حركات في هذه الفترة.")}</div>`;
-  return `<div class="table-wrap ledger-wrap"><table class="ledger-table"><thead><tr><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>المبلغ</th><th>الرصيد بعد الحركة</th>${readOnly?"":'<th class="no-print"></th>'}</tr></thead>
-  <tbody>${shown.map(t=>`<tr>
+  const received=sorted.filter(t=>t.tx_type==="cash_in").reduce((sum,t)=>sum+Number(t.amount_minor),0);
+  const expenses=sorted.filter(t=>t.tx_type==="expense").reduce((sum,t)=>sum+Number(t.amount_minor),0);
+  return `<div class="ledger-total-bar" data-ledger-total-bar><span class="ledger-fx" aria-hidden="true">fx</span><span>المجموع: <b class="num">${fmt(received-expenses)}</b></span><span>المستلم: <b class="num income">${fmt(received)}</b></span><span>المصروف: <b class="num expense">${fmt(expenses)}</b></span><span>${sorted.length} حركة</span></div>
+  <div class="table-wrap ledger-wrap"><table class="ledger-table ledger-sheet"><thead><tr><th class="ledger-num-col">م</th><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>ملاحظات</th><th>المبلغ</th><th>الرصيد بعد الحركة</th>${readOnly?"":'<th class="no-print" aria-label="إجراءات الحركة"></th>'}</tr></thead>
+  <tbody>${shown.map((t,i)=>`<tr data-ledger-row="${t.id}">
+    <td class="num ledger-row-num" data-label="م">${i+1}</td>
     <td class="num ledger-date" data-label="التاريخ"><span class="ledger-value">${fmtDate(t.occurred_at)}</span></td>
     <td class="ledger-type ${t.tx_type==="cash_in"?"income":"expense"}" data-label="النوع"><span class="ledger-value">${t.tx_type==="cash_in"?"نقدية مستلمة":"مصروف"}</span></td>
     <td class="ledger-category" data-label="البند"><span class="ledger-value" data-no-translate>${t.category_id&&catById(t.category_id)?esc(catById(t.category_id).name):"—"}</span></td>
-    <td class="ledger-desc" data-label="الوصف"><span class="ledger-value"><span data-no-translate>${esc(t.description)}</span>${t.notes?`<br><small class="muted" data-no-translate>${esc(t.notes)}</small>`:""}</span></td>
+    <td class="ledger-desc" data-label="الوصف"><span class="ledger-value" data-no-translate>${esc(t.description)}</span></td>
+    <td class="ledger-notes" data-label="ملاحظات"><span class="ledger-value" data-no-translate>${t.notes?esc(t.notes):"—"}</span></td>
     <td class="num ledger-amount ${t.tx_type==="cash_in"?"income":"expense"}" data-label="المبلغ"><span class="ledger-value">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</span></td>
     <td class="num ledger-balance" data-label="الرصيد بعد الحركة"><span class="ledger-value"><b>${fmt(balMap.get(t.id))}</b></span></td>
-    ${readOnly?"":`<td class="no-print ledger-actions"><button data-edit-tx="${t.id}">تعديل</button><button class="danger" data-del-tx="${t.id}">حذف</button></td>`}
+    ${readOnly?"":`<td class="no-print ledger-actions"><details class="ledger-row-menu"><summary aria-label="إجراءات الحركة" title="إجراءات الحركة">⋯</summary><div class="ledger-row-menu-items"><button type="button" data-edit-tx="${t.id}">تعديل</button><button type="button" class="danger" data-del-tx="${t.id}">حذف</button></div></details></td>`}
   </tr>`).join("")}</tbody></table></div>
   <p class="muted small center">عرض ${shown.length} من ${sorted.length} حركة</p>
   ${sorted.length>shown.length?`<div class="center"><button id="moreLedger">عرض المزيد</button></div>`:""}`;
 }
 function bindLedger(){
+  document.querySelectorAll(".ledger-row-menu").forEach(menu=>menu.addEventListener("toggle",()=>{
+    if(menu.open)document.querySelectorAll(".ledger-row-menu[open]").forEach(other=>{if(other!==menu)other.open=false;});
+  }));
   const more=$("moreLedger");if(more)more.onclick=()=>{state.ledgerLimit+=20;render();};
   document.querySelectorAll("[data-edit-tx]").forEach(b=>b.onclick=()=>{
     const t=state.transactions.find(x=>x.id===b.dataset.editTx);
@@ -2466,7 +2474,7 @@ function txModal(pid,type,tx,pinnedCat){if(!canManagePerson(personById(pid))){de
       ${cats.map(c=>`<option data-no-translate value="${c.id}" ${(tx?tx.category_id:pinnedCat)===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}
     </select></label>`:""}
     <label>التاريخ<input id="tDate" type="date" required value="${tx?todayInput(new Date(tx.occurred_at)):todayInput()}"></label>
-    <label>ملاحظة<input id="tNotes" data-no-translate value="${esc(tx?tx.notes:"")}"></label>
+    <label>ملاحظات<input id="tNotes" data-no-translate value="${esc(tx?tx.notes:"")}"></label>
     <div class="row"><button class="primary" type="submit">حفظ</button>
     ${type==="expense"&&!tx?`<button type="button" class="accent" id="tScan">📷 مسح كشف ضوئيًا بدل الإدخال</button>`:""}
     <button type="button" data-close-modal>إلغاء</button></div>
