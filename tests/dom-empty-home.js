@@ -56,7 +56,8 @@ async function waitFor(fn, label, timeout = 5000) {
   const $ = id => window.document.getElementById(id);
   const text = () => window.document.body.textContent;
   await waitFor(() => !$("authView").classList.contains("hidden"), "auth form");
-  assert.ok(text().includes("نسخة تجربة وتعديلات"), "experiment banner visible before login");
+  assert.ok(text().includes("نسخة تجريبية"), "trial badge in single header");
+  assert.ok(!window.document.querySelector(".experiment-banner"), "no separate experiment banner");
   $("authEmail").value = "test@example.com";
   $("authPassword").value = "12345678";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));

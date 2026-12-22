@@ -79,6 +79,7 @@ async function waitFor(fn, label, timeout = 5000) {
   const { window } = dom;
   window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener() {} }));
   window.scrollTo = () => {};
+  window.confirm = () => true;
   window.eval(stub);
   window.eval(appJs);
   const $ = id => window.document.getElementById(id);

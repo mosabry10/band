@@ -18,23 +18,33 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png?v=20261222-movements1">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261222-movements1">
 <script src="theme-init.js?v=20261222-movements1"></script>
-<link rel="stylesheet" href="styles.css?v=20261222-bg9visible1">
+<link rel="stylesheet" href="styles.css?v=20261222-header1">
 <script src="vendor/supabase.min.js"></script>
 </head>
 <body>
-<header class="topbar no-print">
-  <div class="brand"><img class="logo" src="assets/logo.png?v=20261222-movements1" alt="بند Band"><div><strong class="brand-ar">بند</strong><small class="brand-en">Band</small></div></div>
-  <div class="top-actions">
-    <button id="langBtn" class="ghost" type="button" title="Switch to English" aria-label="Switch to English">English</button>
-    <button id="numeralsBtn" class="ghost" type="button" title="تبديل الأرقام" aria-label="تبديل الأرقام العربية والإنجليزية">١٢٣</button>
-    <button id="themeBtn" class="ghost" type="button" title="الوضع الليلي" aria-label="تبديل الوضع الليلي والنهاري">🌙</button>
-    <span id="userEmail" class="user-email" data-no-translate></span>
-    <button id="logoutBtn" class="ghost hidden" type="button">تسجيل الخروج</button>
+<header class="topbar band-header no-print">
+  <div class="brand band-header-brand"><img class="logo" src="assets/logo.png?v=20261222-movements1" alt="بند Band"><div><strong class="brand-ar">بند</strong><small class="brand-en">BAND</small></div></div>
+  <div class="band-header-search">
+    <button id="headerSearchBtn" class="band-header-search-icon" type="button" aria-label="بحث" aria-expanded="false"></button>
+    <input id="headerSearchInput" type="search" data-no-translate placeholder="ابحث عن شخص أو حركة أو فاتورة…" aria-label="ابحث عن شخص أو حركة أو فاتورة" autocomplete="off">
+    <div id="headerSearchResults" class="band-header-results hidden" role="listbox" aria-label="نتائج البحث"></div>
   </div>
+  <button id="headerAddBtn" class="band-header-add" type="button">+ إضافة حركة</button>
+  <div class="band-header-trial" id="headerTrial">
+    <span class="band-trial-badge"><i aria-hidden="true"></i><span id="headerTrialText">نسخة تجريبية</span></span>
+    <button id="headerSubscribeBtn" class="band-header-subscribe" type="button">اشترك</button>
+  </div>
+  <div class="band-header-icons" role="group" aria-label="إعدادات سريعة">
+    <button id="langBtn" type="button" title="Switch to English" aria-label="Switch to English">EN</button>
+    <button id="themeBtn" type="button" title="الوضع الليلي" aria-label="تبديل الوضع الليلي والنهاري"></button>
+    <button id="logoutBtn" type="button" title="تسجيل الخروج" aria-label="تسجيل الخروج"></button>
+  </div>
+  <span id="userAvatar" class="band-header-avatar" data-no-translate aria-label="الحساب">ب</span>
+  <span id="userEmail" class="hidden" data-no-translate></span>
+  <button id="numeralsBtn" class="hidden" type="button" aria-hidden="true" tabindex="-1">١٢٣</button>
 </header>
 
 <main id="app" class="wrap">
-  <div class="experiment-banner" role="status">نسخة تجربة وتعديلات — ليست النسخة الأصلية ولا تصل للمستخدمين</div>
   <section id="announcements" class="hidden no-print" aria-live="polite"></section>
   <section id="authView" class="auth-card auth-shell hidden">
     <div class="auth-brand">
@@ -92,6 +102,6 @@
 <script src="i18n.js?v=20261222-item8"></script>
 <script src="xlsx.js?v=20261222-movements1"></script>
 <script src="app-core.js?v=20261222-split1"></script>
-<script src="app.js?v=20261222-item8"></script>
+<script src="app.js?v=20261222-header1"></script>
 </body>
 </html>

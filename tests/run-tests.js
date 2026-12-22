@@ -633,3 +633,15 @@ console.log("ALL_FRONTEND_TESTS_OK");
   console.log("MIGRATION_PLAN_OK");
   console.log("DEFECT_LIST_REGRESSIONS_OK");
 }
+
+{ // Single-bar header (option A): no separate banner, trial days from data.
+  const fs=require("fs");const html=fs.readFileSync("index.html","utf8"),css=fs.readFileSync("styles.css","utf8"),js=fs.readFileSync("app.js","utf8");
+  assert.ok(html.includes('class="topbar band-header no-print"'),"single header bar");
+  assert.ok(!html.includes("experiment-banner"),"no separate experiment banner");
+  assert.ok(html.includes('placeholder="ابحث عن شخص أو حركة أو فاتورة…"'),"header search placeholder");
+  assert.ok(html.includes('id="headerAddBtn"')&&html.includes('id="headerSubscribeBtn"')&&html.includes('id="userAvatar"'),"header actions present");
+  assert.ok(js.includes("bandHeaderTrialText")&&js.includes("trial_ends_at")&&js.includes("انتهت التجربة"),"trial days from subscription data");
+  assert.ok(js.includes('confirm("تسجيل الخروج من بند؟")'),"logout asks confirmation");
+  assert.ok(css.includes(".band-header{height:64px")&&css.includes("border-radius:999px"),"fixed-height pill header");
+  console.log("HEADER_SINGLE_BAR_OK");
+}

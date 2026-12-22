@@ -108,7 +108,7 @@ window.supabase = { createClient() {
   assert.ok(document.body.textContent.includes("Email"));
   assert.ok(!document.body.textContent.includes("items Band"), "Band brand must never translate to items");
   assert.ok(/Password|Passcode/.test(document.body.textContent), "password label translated");
-  assert.strictEqual($("langBtn").textContent, "عربي");
+  assert.strictEqual($("langBtn").textContent, "ع");
 
   document.querySelector("[data-auth-tab='signup']").click();
   assert.strictEqual($("authPassword").minLength, 8, "signup keeps 8-character rule");
@@ -167,7 +167,7 @@ window.supabase = { createClient() {
   assert.strictEqual(window.localStorage.getItem("band-lang"), "ar");
   assert.ok(document.body.textContent.includes("جمع مبالغ قديمة"));
   assert.ok(document.body.textContent.includes("تنبيه عربي") && document.body.textContent.includes("نص عربي"), "Arabic announcement shown after toggle");
-  assert.strictEqual($("langBtn").textContent, "English");
+  assert.strictEqual($("langBtn").textContent, "EN");
 
   window.close();
 

@@ -100,7 +100,8 @@ window.supabase = { createClient() {
   assert.strictEqual(document.documentElement.lang, "ar");
   assert.strictEqual(document.documentElement.dir, "rtl");
   assert.ok(document.body.textContent.includes("تسجيل الدخول"));
-  assert.ok(document.body.textContent.includes("نسخة تجربة وتعديلات"));
+  assert.ok(document.body.textContent.includes("نسخة تجريبية"), "trial badge in single header");
+  assert.ok(!document.querySelector(".experiment-banner"), "no separate experiment banner");
 
   $("langBtn").click();
   await waitFor(() => document.documentElement.dir === "ltr" && document.body.textContent.includes("Log in"), "English auth");
@@ -109,7 +110,7 @@ window.supabase = { createClient() {
   assert.ok(document.body.textContent.includes("Email"));
   assert.ok(!document.body.textContent.includes("items Band"), "Band brand must never translate to items");
   assert.ok(/Password|Passcode/.test(document.body.textContent), "password label translated");
-  assert.strictEqual($("langBtn").textContent, "عربي");
+  assert.strictEqual($("langBtn").textContent, "ع");
 
   document.querySelector("[data-auth-tab='signup']").click();
   assert.strictEqual($("authPassword").minLength, 8, "signup keeps 8-character rule");
@@ -130,7 +131,7 @@ window.supabase = { createClient() {
   assert.ok(document.body.textContent.includes("Backup"), "more page rows translated");
   assert.ok(document.body.textContent.includes("Followers"));
 
-  assert.ok(document.body.textContent.includes("Experiment and edits version"), "experiment label visible in English");
+  assert.ok(document.body.textContent.includes("Free trial"), "trial badge visible in English header");
   document.querySelector("[data-more-row='plans']").click();
   await waitFor(() => document.body.textContent.includes("Plans and subscription") && document.body.textContent.includes("Start") && document.body.textContent.includes("free trial"), "English plans and trial");
   assert.ok(document.body.textContent.includes("Pro") && document.body.textContent.includes("Subscribe now"));
