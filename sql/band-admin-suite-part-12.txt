@@ -54,7 +54,7 @@ create table if not exists public.band_tool_events (
 create index if not exists band_tool_events_tool_idx on public.band_tool_events(tool, created_at desc);
 create index if not exists band_admin_audit_idx on public.band_admin_audit_log(created_at desc);
 insert into public.band_plans(code,name,accounts_limit,invoices_limit)
-values ('free','مجانية',null,null),('pro','احترافية (مستقبلية)',50,500)
+values ('free','مجانية',3,20),('pro','احترافية',null,null)
 on conflict(code) do nothing;
 alter table public.band_user_profiles enable row level security;
 alter table public.band_admin_audit_log enable row level security;

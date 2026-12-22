@@ -13,7 +13,8 @@ alter table public.band_plans add column if not exists currency text not null de
 alter table public.band_plans add column if not exists billing_period_days integer check(billing_period_days is null or billing_period_days>0);
 alter table public.band_plans add column if not exists storage_mb_limit integer check(storage_mb_limit is null or storage_mb_limit>=0);
 alter table public.band_plans add column if not exists is_paid boolean not null default false;
-update public.band_plans set is_paid=true,billing_period_days=30,storage_mb_limit=500 where code='pro';
+update public.band_plans set is_paid=false,price_minor=0,billing_period_days=null,storage_mb_limit=50 where code='free';
+update public.band_plans set is_paid=true,billing_period_days=coalesce(billing_period_days,30),storage_mb_limit=null where code='pro';
 alter table public.band_user_limits add column if not exists subscription_status text not null default 'free'
   check(subscription_status in ('free','trial','active','past_due','cancelled','expired'));
 alter table public.band_user_limits add column if not exists subscription_starts_at timestamptz;

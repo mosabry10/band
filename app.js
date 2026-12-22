@@ -1463,7 +1463,7 @@ function demoSubscriptionCatalog(){
   return {demo:true,state:{enabled:true,require_subscription:true,trial_days:14,trial_plan_code:"pro",plan_code:trialEnd?"pro":"free",status:trialEnd?(new Date(trialEnd)>new Date()?"trial":"expired"):"free",trial_available:!trialEnd,trial_ends_at:trialEnd,access_allowed:!trialEnd||new Date(trialEnd)>new Date(),payment_instructions:"حوّل قيمة الباقة ثم اكتب رقم العملية هنا، وسيتم تفعيل اشتراكك بعد المراجعة.",payment_instructions_en:"Transfer the plan price, enter the transaction reference here, and your subscription will be activated after review."},
   plans:[
    {code:"free",name:"مجانية",name_en:"Free",description:"البداية الأساسية لإدارة الحسابات.",description_en:"The basics for managing accounts.",price_minor:0,currency:"EGP",billing_period_days:null,accounts_limit:3,invoices_limit:20,storage_mb_limit:50,is_paid:false,is_active:true},
-   {code:"pro",name:"احترافية",name_en:"Pro",description:"سعة أكبر للحسابات والفواتير والمساحة.",description_en:"More capacity for accounts, invoices, and storage.",price_minor:19900,currency:"EGP",billing_period_days:30,accounts_limit:50,invoices_limit:500,storage_mb_limit:500,is_paid:true,is_active:true}],
+   {code:"pro",name:"احترافية",name_en:"Pro",description:"حسابات وفواتير ومساحة بلا حدود.",description_en:"Unlimited accounts, invoices, and storage.",price_minor:0,currency:"EGP",billing_period_days:30,accounts_limit:null,invoices_limit:null,storage_mb_limit:null,is_paid:true,is_active:true}],
   requests:pending?[pending]:[]};
 }
 async function loadSubscriptionCatalog(){
@@ -1498,7 +1498,7 @@ function subscriptionPlansHtml(catalog){
   ${st.trial_available?`<button class="primary big" id="startTrialBtn" type="button">${en?"Start":"ابدأ"} ${st.trial_days||14} ${en?"-day free trial":"يوم فترة تجريبية مجانية"}</button>`:""}
   <div class="subscription-grid">${(catalog.plans||[]).map(plan=>`<article class="plan-card ${plan.is_paid?"featured":""}">
     <h3 data-no-translate>${esc(en&&plan.name_en?plan.name_en:plan.name)}</h3>
-    <div class="plan-price">${plan.price_minor?esc((plan.price_minor/100).toLocaleString(en?"en-GB":"ar-EG"))+" "+esc(plan.currency||"EGP"):(en?"Free":"مجاني")}${plan.billing_period_days?`<small> / ${plan.billing_period_days} ${en?"days":"يوم"}</small>`:""}</div>
+    <div class="plan-price">${plan.price_minor?esc((plan.price_minor/100).toLocaleString(en?"en-GB":"ar-EG"))+" "+esc(plan.currency||"EGP"):(plan.is_paid?(en?"Price set by admin":"السعر يحدده المسؤول"):(en?"Free":"مجاني"))}${plan.billing_period_days?`<small> / ${plan.billing_period_days} ${en?"days":"يوم"}</small>`:""}</div>
     <p data-no-translate>${esc(en&&plan.description_en?plan.description_en:plan.description||"")}</p>
     <ul><li>${en?"Accounts":"الحسابات"}: ${planLimitText(plan.accounts_limit,en)}</li><li>${en?"Invoices":"الفواتير"}: ${planLimitText(plan.invoices_limit,en)}</li><li>${en?"Storage":"المساحة"}: ${plan.storage_mb_limit==null?planLimitText(null,en):plan.storage_mb_limit+" MB"}</li></ul>
     ${st.plan_code===plan.code&&st.access_allowed!==false?`<button type="button" disabled>${en?"Current plan":"باقتك الحالية"}</button>`:`<button class="primary" type="button" data-subscribe-plan="${esc(plan.code)}">${plan.is_paid?(en?"Subscribe now":"اشترك الآن"):(en?"Choose free plan":"اختر المجانية")}</button>`}
@@ -3000,7 +3000,7 @@ function inventoryItemModal(pid,item){
   <form id="invItemForm">
     <label>اسم الصنف<input id="invName" data-no-translate required maxlength="120" value="${esc(item?item.name:"")}" placeholder="مثال: قهوة برازيلي"></label>
     <div class="inv-form-grid">
-      <label>الوحدة<select id="invUnit" ${item?"disabled":""}>${unitOptions}</select></label>
+      <label>الوحدة<select id="invUnit">${unitOptions}</select></label>
       <label>الكمية ${item?"الحالية":"الافتتاحية"}<input id="invQty" inputmode="decimal" value="${item?esc(item.quantity):"0"}"></label>
       <label>الحد الأدنى للتنبيه<input id="invMin" inputmode="decimal" value="${item?esc(item.min_quantity):"0"}"></label>
       <label>${item?"متوسط تكلفة الشراء للوحدة (جنيه)":"تكلفة الشراء الافتتاحية للوحدة (جنيه)"}<input id="invBuy" inputmode="decimal" value="${item?esc(minorToMajor(Math.round(inventoryAvgCostMinor(item)))):""}"></label>
@@ -3009,6 +3009,7 @@ function inventoryItemModal(pid,item){
         <option value="amount" ${item&&item.margin_type==="amount"?"selected":""}>بمبلغ (جنيه)</option></select></label>
       <label>قيمة الهامش<input id="invMargin" inputmode="decimal" value="${item?esc(item.margin_type==="amount"?minorToMajor(item.margin_amount_minor):item.margin_percent):""}"></label>
     </div>
+    <p class="inv-preview" id="invUnitWarn" role="status"></p>
     <p class="inv-preview" id="invSalePreview" aria-live="polite"></p>
     <div class="row"><button class="primary" type="submit" id="invItemSave">حفظ الصنف</button>
     ${item?`<button type="button" class="danger" id="invItemArchive">أرشفة الصنف</button>`:""}
@@ -3024,6 +3025,22 @@ function inventoryItemModal(pid,item){
       margin_amount_minor:type==="amount"?(parseAmountToMinor($("invMargin").value)||0):0});
     $("invSalePreview").textContent="سعر البيع المحسوب: "+fmt(sale)+" لل"+INVENTORY_UNITS[$("invUnit").value].label;
   };
+  let currentUnit=item?item.unit:$("invUnit").value;
+  $("invUnit").addEventListener("change",()=>{
+    const next=$("invUnit").value,from=INVENTORY_UNITS[currentUnit],to=INVENTORY_UNITS[next];
+    if(item&&next!==item.unit){
+      if(from.family===to.family){
+        const ratio=from.factor/to.factor;
+        ["invQty","invMin"].forEach(id=>{const v=Number(arabicToLatinDigits($(id).value).replace(/,/g,""));if(Number.isFinite(v))$(id).value=Math.round(v*ratio*1e6)/1e6;});
+        const buy=parseAmountToMinor($("invBuy").value);if(buy!==null)$("invBuy").value=minorToMajor(Math.round(buy/ratio));
+        if($("invMarginType").value==="amount"){const m=parseAmountToMinor($("invMargin").value);if(m!==null)$("invMargin").value=minorToMajor(Math.round(m/ratio));}
+        $("invUnitWarn").textContent="⚠ غيّرت الوحدة من "+from.label+" لـ"+to.label+": الكميات والأسعار اتحوّلت تلقائيًا بنفس القيمة، راجعها قبل الحفظ.";
+      }else{
+        $("invUnitWarn").textContent="⚠ غيّرت الوحدة من "+from.label+" لـ"+to.label+": دي وحدة مختلفة فالأرقام هتفضل زي ما هي بس معناها هيبقى بال"+to.label+"، راجع الكمية والسعر وعدّلهم قبل الحفظ.";
+      }
+    }else $("invUnitWarn").textContent="";
+    currentUnit=next;
+  });
   ["invBuy","invMargin","invMarginType","invUnit"].forEach(id=>{
     $(id).addEventListener("input",preview);$(id).addEventListener("change",preview);});
   preview();
@@ -3042,8 +3059,10 @@ function inventoryItemModal(pid,item){
     const marginVal=parsePercentValue($("invMargin").value);
     if(!name||!Number.isFinite(qty)||qty<0||!Number.isFinite(min)||min<0||buy===null||!Number.isFinite(marginVal)||marginVal<0){
       $("invItemMsg").textContent="راجع الاسم والكميات ومتوسط التكلفة والهامش";return;}
+    if(item&&$("invUnit").value!==item.unit&&!confirm("هتغيّر وحدة الصنف من "+INVENTORY_UNITS[item.unit].label+" لـ"+INVENTORY_UNITS[$("invUnit").value].label+". اتأكدت إن الكمية والسعر مظبوطين بالوحدة الجديدة؟"))return;
+    const unitRatio=item?INVENTORY_UNITS[item.unit].factor/INVENTORY_UNITS[$("invUnit").value].factor:1;
     const row={person_id:pid,name,unit:$("invUnit").value,quantity:qty,min_quantity:min,
-      purchase_price_minor:buy,avg_cost_minor:buy,last_purchase_price_minor:item?inventoryLastPriceMinor(item):buy,margin_type:type,
+      purchase_price_minor:buy,avg_cost_minor:buy,last_purchase_price_minor:item?(INVENTORY_UNITS[item.unit].family===INVENTORY_UNITS[$("invUnit").value].family?Math.round(inventoryLastPriceMinor(item)/unitRatio):buy):buy,margin_type:type,
       margin_percent:type==="percent"?marginVal:0,
       margin_amount_minor:type==="amount"?(parseAmountToMinor($("invMargin").value)||0):0};
     $("invItemSave").disabled=true;

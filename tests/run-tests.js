@@ -643,6 +643,18 @@ console.log("ALL_FRONTEND_TESTS_OK");
   for(const name of ["sql/band-five-vulns-hardening.sql","sql/band-five-vulns-hardening.txt"])
     assert.ok(read(name).includes("BAND_STEP19_PREREQUISITE_MISSING"),"step19 prerequisite guard: "+name);
   assert.ok(checklist.includes("BAND_STEP19_PREREQUISITE_MISSING"),"checklist explains step19 prerequisite error");
+  // Mohamed: free plan was unlimited while pro had limits (reversed).
+  const plansFix=read("sql/band-plans-limits-fix.sql");
+  assert.strictEqual(plansFix,read("sql/band-plans-limits-fix.txt"),"plans fix sql/txt must match");
+  assert.ok(plansFix.includes("'free','مجانية'")&&plansFix.includes(",3,20,50,0,null,false,true)"),"free plan small limits");
+  assert.ok(plansFix.includes("'pro','احترافية'")&&plansFix.includes(",null,null,null,0,30,true,true)"),"pro plan unlimited");
+  assert.ok(!read("sql/band-admin-suite.sql").includes("'free','مجانية',null,null"),"admin suite seed no longer reversed");
+  assert.ok(src.includes("accounts_limit:3,invoices_limit:20,storage_mb_limit:50"),"demo free limits small");
+  assert.ok(src.includes("accounts_limit:null,invoices_limit:null,storage_mb_limit:null"),"demo pro unlimited");
+  assert.ok(src.includes("السعر يحدده المسؤول"),"paid plan with unset price not shown as free");
+  assert.ok(checklist.includes("خطوة 26")&&checklist.includes("band_plans_limits_fix_ready"),"step26 plans fix in checklist");
+  assert.ok(read("admin.html").includes('id="planPrice"')&&read("admin.js").includes("band_admin_save_plan_pricing"),"price/limits editable from admin dashboard");
+  console.log("PLANS_LIMITS_FIX_OK");
   console.log("SQL_RUN_CHECKLIST_OK");
   // Item 10: migration-to-original is a plan only; every stage carries
   // Mohamed approval, a restore-tested backup and a written rollback.

@@ -25,8 +25,8 @@ alter table public.band_subscription_requests enable row level security;
 revoke all on table public.band_subscription_requests from public,anon,authenticated;
 update public.band_settings set trial_plan_code=coalesce(trial_plan_code,'pro') where id=true;
 update public.band_plans set name_en=case code when 'free' then 'Free' when 'pro' then 'Pro' else name_en end,
- description=coalesce(description,case code when 'free' then 'البداية الأساسية لإدارة الحسابات.' when 'pro' then 'سعة أكبر للحسابات والفواتير والمساحة.' end),
- description_en=coalesce(description_en,case code when 'free' then 'The basics for managing accounts.' when 'pro' then 'More capacity for accounts, invoices, and storage.' end);
+ description=coalesce(description,case code when 'free' then 'البداية الأساسية لإدارة الحسابات.' when 'pro' then 'حسابات وفواتير ومساحة بلا حدود.' end),
+ description_en=coalesce(description_en,case code when 'free' then 'The basics for managing accounts.' when 'pro' then 'Unlimited accounts, invoices, and storage.' end);
 
 create or replace function public.band_subscription_state(p_user uuid)
 returns jsonb language sql stable security definer set search_path=public,auth as $$
