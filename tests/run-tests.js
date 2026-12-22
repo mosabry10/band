@@ -620,5 +620,16 @@ console.log("ALL_FRONTEND_TESTS_OK");
   const registry=read("docs/SQL-MIGRATION-REGISTRY.md");
   assert.ok(registry.includes("خطوة 21 لسه")&&registry.includes("خطوة 24 لسه"),"registry step numbers match checklist");
   console.log("SQL_RUN_CHECKLIST_OK");
+  // Item 10: migration-to-original is a plan only; every stage carries
+  // Mohamed approval, a restore-tested backup and a written rollback.
+  const migration=read("docs/MIGRATION-TO-ORIGINAL-PLAN.md");
+  assert.ok(migration.includes("خطة بس")&&migration.includes("ما اتنقلش أي حاجة"),"migration is plan only");
+  for(const stage of ["مرحلة ٠","مرحلة ١","مرحلة ٢","مرحلة ٣","مرحلة ٤","مرحلة ٥","مرحلة ٦","مرحلة ٧","مرحلة ٨","مرحلة ٩"])
+    assert.ok(migration.includes(stage),"migration stage "+stage);
+  assert.ok((migration.match(/موافقة محمد/g)||[]).length>=10,"every stage needs Mohamed approval");
+  assert.ok((migration.match(/مجربة الاسترجاع/g)||[]).length>=8,"every stage needs restore-tested backup");
+  assert.ok((migration.match(/الرجوع:/g)||[]).length>=10,"every stage has written rollback");
+  assert.ok(migration.includes("الصمت مش موافقة"),"silence is not approval");
+  console.log("MIGRATION_PLAN_OK");
   console.log("DEFECT_LIST_REGRESSIONS_OK");
 }
