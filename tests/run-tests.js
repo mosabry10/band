@@ -444,14 +444,28 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(!css.includes(".kpi .v{overflow-wrap:anywhere}"));
   assert.ok(css.includes(".kpi .v{font-size:clamp(")&&css.includes("word-break:normal"));
   assert.ok((src.match(/data-no-translate/g)||[]).length>=30,"user data must be marked no-translate");
-  // Five-vulns checklist: no secret key in frontend, .env stays ignored.
+  // Secret API keys stay on the server, never in frontend code (Ahmed Ashraf
+  // video 2026-12-22): scan every shipped page/script, not a hand-picked list.
+  // VITE_/NEXT_PUBLIC_ variables are bundled into browser JS, so a secret
+  // behind one is still public. Publishable/anon keys are allowed by design.
   const fs=require("fs"),path=require("path");
-  for(const f of ["app.js","accounting.js","admin.js","index.html","accounting.html","admin.html","experiment-config.js"]){
-    const body=fs.readFileSync(path.join(__dirname,"..",f),"utf8");
-    assert.ok(!/sb_secret_[A-Za-z0-9_-]{10,}/.test(body),f+" must not contain a secret key");
-    assert.ok(!/sk-(live|proj)-[A-Za-z0-9_-]{10,}/.test(body),f+" must not contain an API secret");
-    assert.ok(!body.includes("PRIVATE KEY-----"),f+" must not contain a private key");
+  const root=path.join(__dirname,"..");
+  const frontendFiles=fs.readdirSync(root).filter(f=>/\.(js|html)$/.test(f));
+  assert.ok(frontendFiles.length>=10,"frontend scan must cover the shipped files");
+  const secretPatterns=[
+    /sb_secret_[A-Za-z0-9_-]{10,}/,
+    /sk-[A-Za-z0-9_-]{16,}/,
+    /sk_(live|test)_[A-Za-z0-9]{10,}/,
+    /(VITE|NEXT_PUBLIC)_[A-Z0-9_]*(SECRET|PRIVATE|TOKEN)[A-Z0-9_]*/,
+    /PRIVATE KEY-----/
+  ];
+  for(const f of frontendFiles){
+    const body=fs.readFileSync(path.join(root,f),"utf8");
+    for(const pattern of secretPatterns){
+      assert.ok(!pattern.test(body),f+" must not contain a secret API key ("+pattern+")");
+    }
   }
+  console.log("SECRET_KEYS_FRONTEND_OK");
   const ignore=fs.readFileSync(path.join(__dirname,"..",".gitignore"),"utf8");
   assert.ok(ignore.split(/\r?\n/).includes(".env"),".env must stay git-ignored");
   console.log("FIVE_VULNS_STATIC_OK");
