@@ -587,5 +587,10 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(read("app-core.js").includes("function parseAmountToMinor"),"pure core lives in app-core.js");
   assert.ok(read("docs/APP-SPLIT-PLAN.md").includes("الخطوة الأولى"),"split plan documented");
   console.log("APP_SPLIT_STEP1_OK");
+  // Item 7: local perf measurement + documented budgets/limits.
+  assert.ok(read("ops/perf/measure-local.js").includes("PERF_BUDGET_EXCEEDED"),"perf budgets enforced by script");
+  assert.ok(read("docs/PERF-LOCAL.md").includes("ميزانيات"),"perf report documented");
+  assert.ok(JSON.parse(read("package.json")).scripts["perf:local"],"perf:local script wired");
+  console.log("PERF_LOCAL_GUARD_OK");
   console.log("DEFECT_LIST_REGRESSIONS_OK");
 }

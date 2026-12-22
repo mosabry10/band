@@ -9,7 +9,8 @@
     "test:phases2-10-sql": "python3 tests/run-phases2-10-sql.py",
     "test:experiment-sql": "python3 tests/run-experiment-activation-sql.py",
     "test:backup": "python3 tests/run-backup-restore.py",
-    "test:inventory-lock-sql": "python3 tests/run-inventory-lock-sql.py"
+    "test:inventory-lock-sql": "python3 tests/run-inventory-lock-sql.py",
+    "perf:local": "node ops/perf/measure-local.js"
   },
   "devDependencies": {
     "jsdom": "^26.1.0"
