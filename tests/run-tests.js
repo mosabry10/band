@@ -530,6 +530,8 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(!lockSql.includes("encrypted_password"),"SQL never compares account passwords");
   assert.ok(src.includes("lockForgotBtn")&&src.includes("band_reset_person_lock_with_reauth"),"forgot-PIN recovery in UI");
   assert.ok(src.includes("على الجهاز ده بس"),"device-only unlock explained in UI");
+  assert.ok(src.includes('if(pid&&personLocked(pid)&&!personUnlocked(pid))return{key:"locked",label:"مغلق",cls:"is-locked"}'),"home status shows locked person as مغلق");
+  assert.ok(src.includes("homeStatusOf(t,p.id)"),"home and persons pass person id to status");
   console.log("PERSON_LOCK_IDLE_OK");
   // Inventory: Mohamed's coffee example, exact numbers.
   const coffee={unit:"kg",quantity:100,purchase_price_minor:100000,margin_type:"amount",margin_amount_minor:50000,margin_percent:0};

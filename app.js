@@ -1299,7 +1299,7 @@ function personCard(p,shared,compact){
   return `<article class="card wallet-card ${shared?"shared-card":""}" data-wallet-card="${p.id}">
     <div class="row spread wallet-head">
       <span class="wallet-name"><span class="wallet-avatar" data-no-translate aria-hidden="true">${esc(initial)}</span><strong data-no-translate>${esc(p.name)}</strong></span>
-      ${shared?`<span class="badge-view">متابعة فقط</span>`:`<span class="wallet-state">${p.is_archived?"مؤرشفة":"مفتوحة"}</span>`}
+      ${shared?`<span class="badge-view">متابعة فقط</span>`:`<span class="wallet-state">${p.is_archived?"مؤرشفة":personLocked(p.id)&&!personUnlocked(p.id)?"مغلق":"مفتوحة"}</span>`}
     </div>
     <div class="wallet-money num ${t.balance<0?"expense":""}">${t.balance<0?"عجز ":""}${fmt(Math.abs(t.balance))}</div>
     <div class="muted small">${t.balance<0?"عجز يحتاج تغطية":"جنيه متبقي"}</div>
@@ -1929,11 +1929,11 @@ function ppLastTx(pid){
 }
 function ppCardHtml(p,shared){
   const t=computeTotals(personTxs(p.id));
-  const st=homeStatusOf(t);
+  const st=homeStatusOf(t,p.id);
   const used=t.received>0?Math.min(100,Math.round(t.expenses/t.received*100)):0;
   const rawPct=t.received>0?Math.round(t.expenses/t.received*100):0;
   const last=ppLastTx(p.id);
-  const cls=st.key==="over"?"is-over":st.key==="low"?"is-low":"is-open";
+  const cls=st.cls;
   const barCls=t.balance<0?"is-red":used>=90?"is-gold":"is-green";
   const searchKey=normalizeSearchText([p.name,last?last.description:""].join(" "));
   return `<article class="pp-card" data-work-row data-person="${p.id}" data-search="${esc(searchKey)}" tabindex="0">
@@ -2136,7 +2136,8 @@ function homePeriod(){
 function lastTxOf(txs){
   return [...txs].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null;
 }
-function homeStatusOf(t){
+function homeStatusOf(t,pid){
+  if(pid&&personLocked(pid)&&!personUnlocked(pid))return{key:"locked",label:"مغلق",cls:"is-locked"};
   const pct=remainingPct(t);
   if(t.balance<0)return{key:"over",label:"عجز",cls:"is-over"};
   if(t.received>0&&pct<=10)return{key:"low",label:"قربت تخلص",cls:"is-low"};
@@ -2168,7 +2169,7 @@ function homeTasksHtml(items){
 function homePersonRow(p){
   const t=computeTotals(personTxs(p.id));
   const used=t.received>0?Math.min(100,Math.round(t.expenses/t.received*100)):0;
-  const st=homeStatusOf(t);
+  const st=homeStatusOf(t,p.id);
   const initial=String(p.name||"؟").trim().charAt(0)||"؟";
   return `<tr data-home-row data-person="${p.id}" data-search="${esc(normalizeSearchText(p.name))}">
     <td class="hp-name"><span class="hp-avatar" aria-hidden="true" data-no-translate>${esc(initial)}</span><strong data-no-translate>${esc(p.name)}</strong></td>
@@ -2280,7 +2281,7 @@ function bindHome(mine){
     const rows=mine.map(p=>{
       const t=computeTotals(personTxs(p.id));
       const used=t.received>0?Math.min(100,Math.round(t.expenses/t.received*100)):0;
-      return [p.name,minorToMajor(t.received),minorToMajor(t.expenses),minorToMajor(t.balance),used+"%",homeStatusOf(t).label];
+      return [p.name,minorToMajor(t.received),minorToMajor(t.expenses),minorToMajor(t.balance),used+"%",homeStatusOf(t,p.id).label];
     });
     const bytes=window.BandXlsx.buildBandRowsXlsx({
       sheetName:"الأشخاص",

@@ -791,6 +791,7 @@ html[data-theme=dark] .hp-avatar{color:var(--accent)}
 .hp-status.is-open{background:color-mix(in srgb,var(--mv-green) 12%,var(--mv-card));color:#0f5c4d}
 .hp-status.is-low{background:color-mix(in srgb,var(--mv-gold) 20%,var(--mv-card));color:#8a5a12}
 .hp-status.is-over{background:color-mix(in srgb,var(--expense) 14%,var(--mv-card));color:var(--expense)}
+.hp-status.is-locked{background:color-mix(in srgb,var(--mv-muted) 18%,var(--mv-card));color:var(--mv-muted)}
 html[data-theme=dark] .hp-status.is-open{color:#8fd6bd}
 html[data-theme=dark] .hp-status.is-low{color:var(--accent)}
 .hp-actions{display:flex;gap:5px}
@@ -977,6 +978,7 @@ html[data-theme=dark] .rep-open-inv{background:var(--mv-gold);color:#231a05}
 .pp-chip.is-over{background:#fbe3e1;color:#b4231d}
 .pp-chip.is-low{background:#f7ecd7;color:#8a5c15}
 .pp-chip.is-open{background:color-mix(in srgb,var(--mv-green) 7%,var(--mv-card));color:var(--mv-green)}
+.pp-chip.is-locked{background:color-mix(in srgb,var(--mv-muted) 16%,var(--mv-card));color:var(--mv-muted)}
 .pp-money{display:flex;align-items:baseline;justify-content:flex-end;gap:5px;margin:14px 0 2px}
 .pp-money b{font-size:24px;font-weight:900;letter-spacing:-.5px}
 .pp-money b.is-over{color:#b4231d}
