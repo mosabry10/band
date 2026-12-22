@@ -14,7 +14,6 @@ const BAND_LOGO_SRC="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAMAA
 const state={user:null,persons:[],categories:[],transactions:[],invoices:[],invoicesReady:true,inventoryItems:[],inventoryMovements:[],inventoryBatches:[],inventoryBatchesReady:true,inventoryReady:true,invSearch:"",invoiceSearch:{},shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,locks:{},unlocked:{},settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
   view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,lastRefreshAt:null,refreshInFlight:false,governorate:"",maintenance:null,announcements:[],beta:null,subscription:null,subscriptionCatalog:null,subscriptionReadOnly:false};
 
-
 let bandAccessCheckedFor="";
 let bandErrorReportCount=0;
 function currentBandLang(){return window.BandI18n&&window.BandI18n.lang==="en"?"en":"ar";}
@@ -164,7 +163,7 @@ function confirmLargeAmount(minor,label){
 function fmtDate(iso){const d=new Date(iso);const en=window.BandI18n&&window.BandI18n.lang==="en";return d.toLocaleDateString(en?"en-GB":state.settings.numerals==="arab"?"ar-EG":"en-GB",{year:"numeric",month:"2-digit",day:"2-digit"});}
 function todayInput(d=new Date()){return localDateInput(d);}
 
-/* ---- حقول التاريخ: شكل ثابت يوم/شهر/سنة على كل الأجهزة ---- */
+/* حقول التاريخ: يوم/شهر/سنة على كل الأجهزة */
 const dateNative=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value");
 function dmyFromIso(iso){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||""));return m?`${m[3]}/${m[2]}/${m[1]}`:"";}
 function isoFromDmy(txt){
@@ -813,8 +812,7 @@ function kpis(tot,extra=""){
     <div class="kpi gold-top"><div class="muted">${balLabel}</div><div class="v num ${balCls}">${fmt(Math.abs(tot.balance))}</div></div>
     ${extra}</div>`;
 }
-/* ===== صفحة الحركات — تصميم الكمبيوتر المعتمد (شيت إكسل) =====
-   تُستخدم في عرض "الكمبيوتر" فقط: الجوال يظل كما هو بدون أي تغيير. */
+/* صفحة الحركات (شيت إكسل) — عرض الكمبيوتر فقط */
 const MV_PAGE_SIZE=20;
 const MV_AR_MONTHS=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
 const MV_PALETTE=["#0f3d34","#c88a2b","#8fae9b","#d8c9ae","#6f8f83"];
@@ -1077,31 +1075,6 @@ function mvFiltersHtml(person){
     <button type="button" class="mv-clear" id="mvClear">مسح الفلتر ${mvIco("close")}</button>
   </div>`;
 }
-function mvSidebarHtml(person){
-  const nav=[
-    ["home","home","الرئيسية"],
-    ["movements","table","الحركات"],
-    ["persons","people","الأشخاص"],
-    ["invoices","invoice","الفواتير"],
-    ["inventoryHub","box","المخزون"],
-    ["reports","chart","التقارير"]
-  ];
-  const active=state.view&&state.view.name==="movements"?"movements":"";
-  const cats=person?personCats(person.id):[];
-  const initial=String((state.user&&state.user.email)||"م").trim().charAt(0).toUpperCase();
-  const email=(state.user&&state.user.email)||"";
-  return `<aside class="mv-side no-print" aria-label="تنقل سطح المكتب">
-    <div class="mv-brand"><img class="mv-logo" src="${BAND_LOGO_SRC}" alt="بند Band"><div class="mv-brand-text"><strong>بند</strong><small>BAND</small></div></div>
-    <nav class="mv-nav">${nav.map(([key,icon,label])=>`<button type="button" class="mv-nav-item ${key===active?"active":""}" data-mv-nav="${key}" ${key===active?'aria-current="page"':""}>${mvIco(icon)}<span>${label}</span></button>`).join("")}</nav>
-    <div class="mv-side-sep" aria-hidden="true"></div>
-    <p class="mv-side-label">البنود</p>
-    <ul class="mv-cats">${cats.length?cats.map((c,i)=>`<li><button type="button" class="mv-cat-link" data-mv-cat="${c.id}"><i class="mv-dot" style="background:${/^#[0-9a-f]{6}$/i.test(String(c.color||""))?c.color:MV_PALETTE[i%MV_PALETTE.length]}"></i><span data-no-translate>${esc(c.name)}</span></button></li>`).join(""):`<li class="mv-side-empty">لا توجد بنود بعد</li>`}</ul>
-    <div class="mv-user">
-      <span class="mv-avatar" aria-hidden="true">${esc(initial)}</span>
-      <div class="mv-user-text"><strong data-no-translate>${esc(person?person.name:"حسابي")}</strong><small dir="ltr" data-no-translate>${esc(email)}</small></div>
-    </div>
-  </aside>`;
-}
 function mvBodyHtml(person,readOnly){
   const{rows,balMap}=mvRows(person);
   return mvSummaryHtml(rows,person)+mvTableHtml(rows,balMap,person,readOnly);
@@ -1291,25 +1264,6 @@ function personLastTx(pid){
 function remainingPct(t){
   if(!t.received)return t.balance<0?0:100;
   return Math.max(0,Math.min(100,Math.round(t.balance/t.received*100)));
-}
-function personCard(p,shared,compact){
-  const t=computeTotals(personTxs(p.id));
-  const pct=remainingPct(t),last=personLastTx(p.id);
-  const initial=String(p.name||"؟").trim().charAt(0)||"؟";
-  return `<article class="card wallet-card ${shared?"shared-card":""}" data-wallet-card="${p.id}">
-    <div class="row spread wallet-head">
-      <span class="wallet-name"><span class="wallet-avatar" data-no-translate aria-hidden="true">${esc(initial)}</span><strong data-no-translate>${esc(p.name)}</strong></span>
-      ${shared?`<span class="badge-view">متابعة فقط</span>`:`<span class="wallet-state">${p.is_archived?"مؤرشفة":personLocked(p.id)&&!personUnlocked(p.id)?"مغلق":"مفتوحة"}</span>`}
-    </div>
-    <div class="wallet-money num ${t.balance<0?"expense":""}">${t.balance<0?"عجز ":""}${fmt(Math.abs(t.balance))}</div>
-    <div class="muted small">${t.balance<0?"عجز يحتاج تغطية":"جنيه متبقي"}</div>
-    <div class="bar wallet-bar" role="img" aria-label="استخدمت ${100-pct}% من العهدة، المتبقي ${pct}%"><i class="${t.balance<0||pct<10?"bar-red":"bar-gold"}" style="width:${100-pct}%"></i></div>
-    <p class="muted small wallet-usage">استخدمت ${100-pct}% من العهدة · المتبقي ${pct}%</p>
-    ${compact?"":`<p class="muted small wallet-last">${last?`آخر حركة: <span data-no-translate>${esc(last.description)}</span> · ${fmtDate(last.occurred_at)}`:"لا توجد حركات بعد"}</p>`}
-    <div class="row wallet-actions">
-      <button type="button" class="open-person-hint" data-person="${p.id}" aria-label="فتح حساب" title="اضغط لفتح الحساب">افتح الحساب</button>
-      ${shared||compact?"":`<button type="button" data-quick-expense="${p.id}">+ مصروف</button><button type="button" data-quick-cash="${p.id}">+ مستلم</button>`}
-    </div></article>`;
 }
 function dashboardActivityHtml(sourceTxs){
   const txs=[...(sourceTxs||ownTxs())].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
@@ -1560,7 +1514,6 @@ function subscriptionCheckoutModal(planCode){
   };
 }
 
-/* Integrated chosen designs 2,4,5,6,7,8,9,10,11,14 — experiment only, real data. */
 function reviewDismissed(){
   try{return JSON.parse(localStorage.getItem("band-review-dismissed")||"{}");}catch(e){return {};}
 }
@@ -1592,21 +1545,6 @@ function reviewItems(){
   });
   return items.sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)).slice(0,8);
 }
-function tasksReviewHtml(){
-  const allItems=reviewItems(),items=allItems.slice(0,3);
-  return `<section class="card tasks-card" data-design="2-14" aria-label="مهام اليوم وصندوق المراجعة">
-    <div class="row spread"><h3>محتاجك النهاردة</h3><span class="muted small">صندوق المراجعة — الاستثناءات الأول</span></div>
-    ${items.length?items.map(item=>`<article class="task-row ${item.urgent?"urgent":""}" data-review-item="${esc(item.key)}">
-      <div class="task-text"><strong>${esc(item.title)}</strong><p class="muted small" data-no-translate>${esc(item.note)}</p></div>
-      <div class="row task-actions">
-        <button type="button" class="primary" data-review-open="${esc(item.key)}" data-review-person="${item.personId}" data-review-view="${item.view}">راجع</button>
-        <button type="button" data-review-snooze="${esc(item.key)}">أجّل لبكرة</button>
-        <button type="button" data-review-done="${esc(item.key)}">تمت مراجعتها</button>
-      </div></article>`).join("")
-    :`<p class="muted">مفيش حاجة محتاجة قرارك دلوقتي. كل الحسابات والفواتير تمام.</p>`}
-    ${allItems.length>items.length?`<p class="muted small">وفيه ${allItems.length-items.length} حاجة تانية للمراجعة.</p>`:""}
-  </section>`;
-}
 function bindTasksReview(){
   const save=(key,days)=>{
     const all=reviewDismissed();all[key]=new Date(Date.now()+days*86400000).toISOString();
@@ -1616,16 +1554,6 @@ function bindTasksReview(){
   document.querySelectorAll("[data-review-open]").forEach(b=>b.onclick=()=>navigate({name:b.dataset.reviewView,personId:b.dataset.reviewPerson}));
   document.querySelectorAll("[data-review-snooze]").forEach(b=>b.onclick=()=>save(b.dataset.reviewSnooze,1));
   document.querySelectorAll("[data-review-done]").forEach(b=>b.onclick=()=>save(b.dataset.reviewDone,30));
-}
-function darkHeroHtml(tot,label){
-  const last=[...ownTxs()].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0];
-  return `<section class="dark-hero" data-design="4" aria-label="ملخص العُهد">
-    <div class="dark-hero-label">${esc(label||"المتبقي من كل العُهد")}</div>
-    <div class="dark-hero-money num">${tot.balance<0?"عجز ":""}${fmt(Math.abs(tot.balance))}</div>
-    <div class="dark-hero-kpis">
-      <div><span>استلمت</span><strong class="num">${fmt(tot.received)}</strong></div>
-      <div><span>صرفت</span><strong class="num">${fmt(tot.expenses)}</strong></div>
-    </div></section>`;
 }
 function timelineHtml(sourceTxs,limit){
   const txs=[...sourceTxs].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0)).slice(0,limit||8);
@@ -1653,44 +1581,6 @@ function monthCategoriesHtml(){
       <p class="muted small">${pct}% من مصروف الشهر</p></article>`;}).join("")
     :`<p class="muted">لا توجد مصروفات في الشهر الحالي بعد.</p>`}
   </section>`;
-}
-function workCenterHtml(persons){
-  return `<section class="card" data-design="8" aria-label="مركز الشغل">
-    <div class="row spread"><h3>مركز الشغل</h3>
-      <div class="row"><button type="button" class="primary" id="workNewBtn">حركة جديدة</button>
-      <button type="button" id="workReportsBtn">التقارير وExcel</button></div></div>
-    <label class="sr-only" for="workSearch">ابحث عن شخص</label>
-    <input id="workSearch" type="search" placeholder="ابحث عن شخص" data-no-translate>
-    <div class="table-wrap work-table-wrap"><table class="work-table">
-      <thead><tr><th>الشخص</th><th>استلم</th><th>صرف</th><th>المتبقي</th><th></th></tr></thead>
-      <tbody>${persons.length?persons.map(p=>{const t=computeTotals(personTxs(p.id));
-        return `<tr data-work-row data-search="${esc(normalizeSearchText(p.name))}">
-          <td><strong data-no-translate>${esc(p.name)}</strong></td>
-          <td class="num">${fmt(t.received)}</td><td class="num">${fmt(t.expenses)}</td>
-          <td class="num"><b class="${t.balance<0?"expense":""}">${t.balance<0?"عجز ":""}${fmt(Math.abs(t.balance))}</b></td>
-          <td><button type="button" data-person="${p.id}">افتح</button></td></tr>`;}).join("")
-      :`<tr><td colspan="5" class="muted">لا توجد حسابات بعد. أضف أول شخص وسيظهر هنا في مركز الشغل.</td></tr>`}
-      </tbody></table></div>
-    <p class="muted small hidden" id="workEmpty">مفيش نتيجة مطابقة للبحث.</p>
-  </section>`;
-}
-function bindWorkCenter(mine){
-  const search=$("workSearch");
-  if(search)search.oninput=()=>{
-    const q=normalizeSearchText(search.value);let visible=0;
-    document.querySelectorAll("[data-work-row]").forEach(row=>{
-      const show=!q||row.dataset.search.includes(q);
-      row.classList.toggle("hidden",!show);if(show)visible++;});
-    const empty=$("workEmpty");if(empty)empty.classList.toggle("hidden",visible>0);
-  };
-  const nb=$("workNewBtn");
-  if(nb)nb.onclick=()=>{
-    if(mine.length===1)txModal(mine[0].id,"expense");
-    else if(mine.length>1)toast("اختار حساب من محافظ العُهد واضغط + مصروف");
-    else personModal();
-  };
-  const rb=$("workReportsBtn");
-  if(rb)rb.onclick=()=>navigate({name:"reports",personId:mine[0]?mine[0].id:null});
 }
 
 function subscriptionReadOnlyBannerHtml(){
@@ -1800,11 +1690,6 @@ function renderBottomNav(){
     else addMovementModal();
   });
 }
-function bindPersonCards(){
-  document.querySelectorAll("[data-person]").forEach(el=>el.onclick=(e)=>{if(e.target.closest("[data-quick-expense],[data-quick-cash]"))return;navigate({name:"person",personId:el.dataset.person});});
-  document.querySelectorAll("[data-quick-expense]").forEach(el=>el.onclick=()=>txModal(el.dataset.quickExpense,"expense"));
-  document.querySelectorAll("[data-quick-cash]").forEach(el=>el.onclick=()=>txModal(el.dataset.quickCash,"cash_in"));
-}
 function addMovementModal(){
   const mine=ownPersons().filter(p=>!p.is_archived);
   if(!mine.length){personModal();return;}
@@ -1888,31 +1773,6 @@ function renderMore(){
   document.querySelectorAll("[data-more-row]").forEach(b=>{b.onclick=()=>{const h=handlers[b.dataset.moreRow];if(h)h();};});
   const gs=$("saveGovernorateBtn");
   if(gs)gs.onclick=async()=>{
-    const value=$("governorateInput").value.trim();
-    const{data,error}=await sb.rpc("set_my_governorate",{p_governorate:value});
-    if(error){toast("تعذر حفظ المحافظة الآن");return;}
-    state.governorate=data||"";toast("حُفظت المحافظة");
-  };
-}
-function moreModal(){
-  const mine=ownPersons().filter(p=>!p.is_archived);
-  modal(`<div class="row spread"><h3>المزيد</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
-    <div class="more-list">
-      <button type="button" class="more-item" id="moreReportsBtn">الإعدادات والنسخ الاحتياطي</button>
-      <button type="button" class="more-item" id="moreCloudBtn">نسخي والمحذوفات</button>
-      <button type="button" class="more-item" id="morePlansBtn">الباقات والاشتراك</button>
-      <button type="button" class="more-item" id="moreSupportBtn">الدعم والتقييم</button>
-    </div>
-    <section class="more-settings"><h4>إعداداتي</h4>
-      <label>المحافظة (اختيارية)<input id="governorateInput" data-no-translate maxlength="80" value="${esc(state.governorate||"")}" placeholder="اكتب محافظتك إن أردت"></label>
-      <p class="muted small">المحافظة اختيارية وتظهر لصاحب البرنامج فقط، دون تتبع موقع. عند تسجيل الدخول يُحفظ نوع الجهاز والمتصفح ونظام التشغيل فقط لمعرفة آخر جهاز، دون بصمة تتبع أو موقع.</p>
-      <button id="saveGovernorateBtn" type="button">حفظ المحافظة</button>
-    </section>`);
-  $("moreReportsBtn").onclick=()=>{closeModal();navigate({name:"reports",personId:mine[0]?mine[0].id:null});};
-  $("moreCloudBtn").onclick=()=>cloudBackupsModal();
-  $("morePlansBtn").onclick=()=>subscriptionModal();
-  $("moreSupportBtn").onclick=()=>supportModal();
-  $("saveGovernorateBtn").onclick=async()=>{
     const value=$("governorateInput").value.trim();
     const{data,error}=await sb.rpc("set_my_governorate",{p_governorate:value});
     if(error){toast("تعذر حفظ المحافظة الآن");return;}
@@ -2121,7 +1981,7 @@ function renderInvoicesHub(){
     const inv=(state.invoices||[]).find(i=>i.id===el.dataset.invLate);
     if(inv)navigate({name:"invoice",personId:inv.person_id,invoiceId:inv.id});});
 }
-/* ===== الرئيسية — تصميم الكمبيوتر والجوال المعتمد ===== */
+/* الرئيسية */
 function homeRangeValue(){
   if(state.homeRange!=="last")state.homeRange="month";
   return state.homeRange;
@@ -2193,16 +2053,6 @@ function homePeopleHtml(mine,following){
     ${following&&following.length?`<div class="hf-list" data-following-section>${following.map(p=>`<button type="button" class="hf-item" data-person="${p.id}"><strong data-no-translate>${esc(p.name)}</strong><span class="num" dir="ltr">${mvMoney(computeTotals(personTxs(p.id)).balance)}</span></button>`).join("")}</div>`:""}
     <div class="hp-foot"><span>عرض <b>${Math.min(4,mine.length)}</b> من <b>${mine.length}</b> ${mine.length===1?"شخص":"أشخاص"}</span>
       <button type="button" id="showAllPersonsBtn">عرض الكل</button></div>
-  </section>`;
-}
-function homeLastHtml(last){
-  if(!last)return "";
-  const p=personById(last.person_id);
-  return `<section class="home-last" data-design="2" aria-label="آخر حركة">
-    <div class="hl-text"><strong>آخر حركة: <span data-no-translate>${esc(last.description)}</span></strong>
-      <small><span data-no-translate>${esc(p?p.name:"")}</span> — ${fmtDate(last.occurred_at)}</small></div>
-    <b class="num" dir="ltr">${mvMoney(last.amount_minor)} ج.م</b>
-    <span class="hl-icon" aria-hidden="true">⇅</span>
   </section>`;
 }
 function renderHome(){
@@ -2870,7 +2720,7 @@ function renderPerson(pid){
   $("printBtn").onclick=()=>printStatement(pid,filterTxs(txs));
   bindFilters(()=>renderPerson(pid),()=>{$("ledger").innerHTML=ledgerHtml(filterTxs(txs),pid,readOnly);bindLedger();});bindLedger();
 }
-/* ===== المخزون — اختياري ومرتبط بالشخص ===== */
+/* المخزون */
 function personInventoryItems(pid){return state.inventoryItems.filter(i=>i.person_id===pid&&!i.is_archived);}
 /* Real dated batches once step 27 ran; before that one derived batch
    from the item itself so the table still shows date/remaining/price. */
@@ -2896,9 +2746,6 @@ function inventoryItemExpectedProfitMinor(i){
     return batches.reduce((sum,b)=>sum+Math.round(Number(b.qty_remaining)*
       (inventoryBatchSalePriceMinor(b)-Number(b.purchase_price_minor||0))),0);
   return Math.round(Number(i.quantity||0)*(inventorySalePriceMinor(i)-inventoryAvgCostMinor(i)));
-}
-function inventoryMarginText(i){
-  return i.margin_type==="amount"?fmt(i.margin_amount_minor):(Math.round(Number(i.margin_percent||0)*100)/100)+"%";
 }
 function inventoryBatchDateText(b){
   const d=String(b.batch_date||"").slice(0,10).split("-");
@@ -2962,9 +2809,6 @@ function renderInventoryHub(){
   const nb=$("invHubNew");if(nb)nb.onclick=()=>personModal(null,{fromInventory:true});
 }
 
-/* Design 2 v3 (Mohamed's choice): item total, then one row per dated
-   batch — remaining, purchase price, margin (+profit per unit), sale
-   price capsule — oldest highlighted, value/expected-profit cards. */
 function inventoryItemCardHtml(i,readOnly){
   const batches=inventoryItemBatches(i);
   const unit=INVENTORY_UNITS[i.unit].label;
@@ -3857,7 +3701,7 @@ function renderInvoices(pid){
   document.querySelectorAll("[data-invoice-delete]").forEach(b=>b.onclick=()=>deleteInvoice(pid,b.dataset.invoiceDelete));
 }
 
-/* ===== تفاصيل فاتورة (تصميم 08) ===== */
+/* تفاصيل فاتورة */
 function invById(id){return (state.invoices||[]).find(i=>i.id===id)||null;}
 function invNeedLabels(inv){
   const out=[];
