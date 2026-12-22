@@ -548,6 +548,8 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(src.includes("افتح بالبصمة")&&src.includes("أو استخدم الرقم السري"),"biometric button with PIN fallback on the gate");
   assert.ok(src.includes("تفعيل البصمة على الجهاز ده")&&src.includes("band_webauthn_revoke"),"enrol and revoke devices in lock settings");
   assert.ok(src.includes("البصمة لسه مش مفعّلة على السيرفر"),"honest message until SQL + Edge Function are deployed");
+  assert.ok(src.includes("فعّل القفل بالرقم السري الأول"),"biometric section visible before the lock exists");
+  assert.ok(src.includes("passcodeModal(pid,pin)"),"first lock activation lands on biometric enrolment");
   console.log("PERSON_LOCK_WEBAUTHN_OK");
   // Inventory: Mohamed's coffee example, exact numbers.
   const coffee={unit:"kg",quantity:100,purchase_price_minor:100000,margin_type:"amount",margin_amount_minor:50000,margin_percent:0};

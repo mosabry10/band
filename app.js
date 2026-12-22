@@ -2727,7 +2727,7 @@ function lockRecoveryModal(pid){
     await loadAllKeepView();
   };
 }
-function passcodeModal(pid){
+function passcodeModal(pid,presetPin){
   const locked=personLocked(pid);
   modal(`<div class="row spread"><h3>${locked?"تغيير أو إلغاء القفل":"قفل الشخص"}</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
     <p class="muted">الرقم السري بيتحفظ مجزأً في قاعدة البيانات. بعد الفتح يفضل الشخص مفتوح طول ما انت شغال، ويقفل بعد 15 دقيقة من خروجك من البرنامج أو عدم نشاطك، ولو رجعت بعدها تكتب الرقم السري تاني.</p>
@@ -2735,7 +2735,7 @@ function passcodeModal(pid){
     <label>${locked?"الرقم السري الجديد":"الرقم السري"}<input id="pcNew" type="password" autocomplete="new-password" maxlength="32"></label>
     <label>تأكيد الرقم السري<input id="pcConfirm" type="password" autocomplete="new-password" maxlength="32"></label>
     <p class="msg" id="pcMsg"></p>
-    ${locked?`<div class="bio-box" id="pcBio"><p class="muted">الفتح بالبصمة على الجهاز ده (وش أو صباع) اختياري، والرقم السري يفضل شغال دايمًا. تغيير الرقم السري بيلغي كل البصمات المفعّلة.</p><div id="pcBioBody"></div></div>`:""}
+    <div class="bio-box" id="pcBio"><p class="muted">الفتح بالبصمة على الجهاز ده (وش أو صباع) اختياري، والرقم السري يفضل شغال دايمًا. تغيير الرقم السري بيلغي كل البصمات المفعّلة.</p><div id="pcBioBody">${locked?"":`<p class="muted">فعّل القفل بالرقم السري الأول، وبعدها هيظهر هنا زرار «تفعيل البصمة على الجهاز ده» على طول.</p>`}</div></div>
     <div class="row"><button class="primary" id="pcSave" type="button">${locked?"تغيير الرقم السري":"تفعيل القفل"}</button>
     ${locked?`<button class="danger" id="pcRemove" type="button">إلغاء القفل</button>`:""}
     <button type="button" data-close-modal>إلغاء</button></div>`);
@@ -2746,8 +2746,10 @@ function passcodeModal(pid){
     const{data,error}=await sb.rpc("band_set_person_lock",{p_person_id:pid,p_pin:pin,p_current_pin:locked?$("pcCurrent").value:null});
     if(error||data!=="ok"){$("pcMsg").textContent=data==="temp_locked"?"محاولات غلط كتير. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري الحالي غلط.":lockErrorText(error);return;}
     state.locks[pid]=true;state.unlocked[pid]=false;
-    closeModal();toast("اتفعّل قفل الشخص");await loadAllKeepView();
+    if(!locked){toast("اتفعّل قفل الشخص — فعّل البصمة من هنا لو حابب");passcodeModal(pid,pin);return;}
+    closeModal();toast("اتغيّر الرقم السري");await loadAllKeepView();
   };
+  if(locked&&presetPin)$("pcCurrent").value=presetPin;
   if(locked){
     const renderBio=async()=>{
       const bodyEl=$("pcBioBody");if(!bodyEl)return;
