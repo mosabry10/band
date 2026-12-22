@@ -67,6 +67,21 @@ create policy band_person_lock_guard on public.invoices
   using (public.band_person_is_unlocked(person_id))
   with check (public.band_person_is_unlocked(person_id));
 
+-- Inventory tables too, when they already exist (either file may run first).
+do $$
+declare t text;
+begin
+  foreach t in array array['inventory_items','inventory_movements'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('drop policy if exists band_person_lock_guard on public.%I', t);
+      execute format('create policy band_person_lock_guard on public.%I
+        as restrictive for all to authenticated
+        using (public.band_person_is_unlocked(person_id))
+        with check (public.band_person_is_unlocked(person_id))', t);
+    end if;
+  end loop;
+end $$;
+
 create or replace function public.band_person_lock_status()
 returns table (person_id uuid, is_unlocked boolean, locked_until timestamptz)
 language sql

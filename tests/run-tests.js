@@ -512,5 +512,28 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(lockSql,read("sql/band-person-lock.txt"),"person lock sql/txt must match");
   assert.ok(lockSql.includes("band_touch_person_unlock")&&lockSql.includes("expires_at > now()"),"heartbeat only extends a live session");
   console.log("PERSON_LOCK_IDLE_OK");
+  // Inventory: Mohamed's coffee example, exact numbers.
+  const coffee={unit:"kg",quantity:100,purchase_price_minor:100000,margin_type:"amount",margin_amount_minor:50000,margin_percent:0};
+  assert.strictEqual(m.inventorySalePriceMinor(coffee),150000,"sale = buy 1000 + margin 500");
+  assert.strictEqual(m.inventorySalePriceMinor({...coffee,margin_type:"percent",margin_percent:50}),150000,"50% margin gives same sale price");
+  assert.strictEqual(m.inventoryConvertQty(100,"g","kg"),0.1,"100g = 0.1kg");
+  assert.strictEqual(m.inventoryConvertQty(250,"ml","l"),0.25,"250ml = 0.25l");
+  assert.strictEqual(m.inventoryConvertQty(1,"kg","l"),null,"weight cannot convert to volume");
+  const sale=m.inventoryMovePreview(coffee,"sale",100,"g");
+  assert.strictEqual(sale.after,99.9,"remaining 99.9kg");
+  assert.strictEqual(sale.totalMinor,15000,"sale total 150 EGP");
+  assert.strictEqual(sale.costMinor,10000,"cost 100 EGP");
+  assert.strictEqual(sale.profitMinor,5000,"profit 50 EGP");
+  const buy=m.inventoryMovePreview(coffee,"purchase",10,"kg",110000);
+  assert.strictEqual(buy.after,110);assert.strictEqual(buy.totalMinor,1100000,"purchase total at new price");
+  const count=m.inventoryMovePreview(coffee,"stocktake",98,"kg");
+  assert.strictEqual(count.delta,-2);assert.strictEqual(count.after,98);
+  assert.ok(src.includes("المخزون لسه مش مفعّل في قاعدة البيانات"),"honest not-activated state");
+  assert.ok(src.includes("صنف قرب يخلص من المخزون"),"low stock reaches Needs Your Attention");
+  const invSql=read("sql/band-inventory.sql");
+  assert.strictEqual(invSql,read("sql/band-inventory.txt"),"inventory sql/txt must match");
+  assert.ok(invSql.includes("band_inventory_move")&&invSql.includes("NOT_ENOUGH_STOCK"),"atomic server movement");
+  assert.ok(invSql.includes("status = 'active'"),"viewer read-only via active share");
+  console.log("INVENTORY_OK");
   console.log("DEFECT_LIST_REGRESSIONS_OK");
 }
