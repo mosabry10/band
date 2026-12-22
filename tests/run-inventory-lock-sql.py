@@ -67,7 +67,9 @@ create table public.transactions(id uuid primary key default gen_random_uuid(),
   owner_user_id uuid not null, person_id uuid not null references public.persons(id),
   category_id uuid, tx_type text not null, amount_minor bigint not null,
   description text default '', notes text, occurred_at timestamptz default now(),
-  source text, draft_id uuid, created_at timestamptz not null default now());
+  source text, draft_id uuid, created_at timestamptz not null default now(),
+  constraint transactions_cash_in_no_category
+    check (tx_type <> 'cash_in' or category_id is null));
 create table public.invoices(id uuid primary key default gen_random_uuid(),
   owner_user_id uuid not null, person_id uuid not null references public.persons(id));
 create table public.person_shares(id uuid primary key default gen_random_uuid(),
@@ -88,9 +90,11 @@ insert into public.persons(id,owner_user_id,name)
 insert into public.person_shares(person_id,owner_user_id,viewer_user_id,viewer_email,status)
   values ('{PERSON}','{OWNER}','{VIEWER}','viewer@example.invalid','active');
 
--- Pre-fix audit guard as it exists on «التجربه»: cash_in may never carry
--- a category. Step 25 failed against exactly this; band-inventory.sql
--- must reconcile it with the narrow inventory-sale exception.
+-- Pre-fix audit guard + bootstrap CHECK as they exist on «التجربه»:
+-- cash_in may never carry a category. Step 25 failed against the
+-- guard first, then against transactions_cash_in_no_category;
+-- band-inventory.sql must reconcile BOTH with the narrow
+-- inventory-sale exception.
 create table public.scan_drafts(id uuid primary key default gen_random_uuid(),
   owner_user_id uuid not null, person_id uuid not null, category_id uuid);
 create or replace function public.guard_transaction_relations()
@@ -311,6 +315,13 @@ def main():
         cur.execute(
             "update public.transactions set category_id=%s, amount_minor=541890 "
             "where id=%s", (sales_cat, old_tx))
+        # The blanket CHECK was replaced by the inventory-only one.
+        assert scalar(
+            "select count(*) from pg_constraint where conname="
+            "'transactions_cash_in_no_category'") == 0
+        assert "source" in scalar(
+            "select pg_get_constraintdef(oid) from pg_constraint where "
+            "conname='transactions_cash_in_category_inventory_only'")
 
         # Oversell: rejected, nothing changes (quantity or cash).
         tx_before = scalar("select count(*) from public.transactions")

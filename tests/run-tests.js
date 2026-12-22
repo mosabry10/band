@@ -602,6 +602,17 @@ console.log("ALL_FRONTEND_TESTS_OK");
     assert.ok(g.includes("band.inventory_posting")&&g.includes("new.source = 'inventory'")&&g.includes("CASH_IN_CATEGORY"),"narrow cash_in category exception: "+f);
   }
   assert.strictEqual(read("sql/band-audit-fixes.sql"),read("sql/band-audit-fixes.txt"),"audit sql/txt must match");
+  // Step 25 vs bootstrap CHECK: blanket cash_in category ban replaced
+  // by the inventory-only constraint; bootstrap ships the narrow one.
+  assert.ok(invSql.includes("drop constraint if exists transactions_cash_in_no_category")
+    && invSql.includes("transactions_cash_in_category_inventory_only")
+    && invSql.includes("or source = 'inventory'"),"inventory SQL reconciles cash_in CHECK");
+  assert.strictEqual(read("sql/band-inventory.sql"),read("sql/band-inventory.txt"),"inventory sql/txt must match");
+  for(const f of ["sql/band-experiment-bootstrap.sql","sql/band-experiment-bootstrap.txt"]){
+    const b=read(f);
+    assert.ok(b.includes("transactions_cash_in_category_inventory_only")
+      && !b.includes("transactions_cash_in_no_category"),"bootstrap narrow cash_in CHECK: "+f);
+  }
   console.log("INVENTORY_OK");
   // Item 3: off-Supabase scheduled backup + restore check guardrails.
   const backupSh=read("ops/backup/band-backup.sh");

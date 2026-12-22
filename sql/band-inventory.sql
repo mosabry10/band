@@ -545,8 +545,7 @@ end $$;
 -- exception needs source='inventory', the person's own store-sales
 -- category, and the transaction-local flag only the internal posting
 -- function / this repair sets (or an edit keeping an existing sale
--- entry's category). If the audit trigger was never installed, this
--- only defines the function; it does not add the trigger.
+-- entry's category).
 create or replace function public.guard_transaction_relations()
 returns trigger
 language plpgsql
@@ -603,6 +602,39 @@ begin
   return new;
 end;
 $$;
+
+-- Step-25 CHECK reconciliation: the experiment bootstrap created
+-- transactions_cash_in_no_category as a blanket ban, so the repair
+-- below (and every inventory sale posting) died on the CHECK even
+-- with the guard exception above. Replace it with the same ONE
+-- narrow exception at CHECK level: a cash_in may carry a category
+-- only when source='inventory'. A CHECK cannot look up the category
+-- name, so the guard trigger stays the authority that narrows it
+-- further to the person's own «مبيعات المخزن» plus the internal
+-- posting flag; ensure that trigger is installed (when scan_drafts
+-- exists, as the guard references it) so forging source='inventory'
+-- from the client is still rejected. Manual cash_in with a category
+-- remains impossible at both levels.
+alter table public.transactions
+  drop constraint if exists transactions_cash_in_no_category;
+alter table public.transactions
+  drop constraint if exists transactions_cash_in_category_inventory_only;
+alter table public.transactions
+  add constraint transactions_cash_in_category_inventory_only
+  check (tx_type <> 'cash_in' or category_id is null
+         or source = 'inventory');
+do $$
+begin
+  if to_regclass('public.scan_drafts') is not null then
+    drop trigger if exists trg_transactions_guard_relations
+      on public.transactions;
+    create trigger trg_transactions_guard_relations
+    before insert or update of person_id, category_id, draft_id,
+      owner_user_id, tx_type, source
+    on public.transactions
+    for each row execute function public.guard_transaction_relations();
+  end if;
+end $$;
 
 -- Repair cash entries created before sale category/quantity/price were
 -- recorded: create the missing store category and fill the description

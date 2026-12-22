@@ -93,8 +93,12 @@ create table if not exists public.transactions (
   source text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint transactions_cash_in_no_category
-    check (tx_type <> 'cash_in' or category_id is null),
+  -- cash_in carries a category only for inventory sales
+  -- («مبيعات المخزن»); guard_transaction_relations narrows it further
+  -- to that category plus the internal posting flag.
+  constraint transactions_cash_in_category_inventory_only
+    check (tx_type <> 'cash_in' or category_id is null
+           or source = 'inventory'),
   constraint fk_transactions_person_owner
     foreign key (person_id, owner_user_id)
     references public.persons (id, owner_user_id) on delete cascade

@@ -130,7 +130,7 @@ $$;
 
 drop trigger if exists trg_transactions_guard_relations on public.transactions;
 create trigger trg_transactions_guard_relations
-before insert or update of person_id, category_id, draft_id, owner_user_id, tx_type
+before insert or update of person_id, category_id, draft_id, owner_user_id, tx_type, source
 on public.transactions
 for each row execute function public.guard_transaction_relations();
 
