@@ -1205,35 +1205,51 @@ html[data-theme=dark] .inv-group-val b{color:var(--mv-gold)}
 .inv-group-item small{display:block;color:var(--mv-muted);font-size:12px;margin-top:2px}
 .inv-group-none{color:var(--mv-muted);padding:12px 14px;margin:0;font-size:13px}
 
-/* خلفية 9 — ليلي أخضر على البرنامج كله */
-body{background:
- radial-gradient(1.5px 1.5px at 12% 18%,rgba(201,164,92,.55) 50%,transparent 51%),
- radial-gradient(1px 1px at 82% 12%,rgba(18,63,49,.35) 50%,transparent 51%),
- radial-gradient(1.5px 1.5px at 68% 38%,rgba(201,164,92,.45) 50%,transparent 51%),
- radial-gradient(1px 1px at 24% 64%,rgba(18,63,49,.28) 50%,transparent 51%),
- radial-gradient(1.5px 1.5px at 90% 72%,rgba(201,164,92,.4) 50%,transparent 51%),
- radial-gradient(420px 300px at 88% -60px,rgba(201,164,92,.20),transparent 70%),
- radial-gradient(700px 420px at 50% 115%,rgba(18,63,49,.16),transparent 70%),
- linear-gradient(180deg,#eef0e6,#f6f3ec 42%,#e9efe4);
+/* خلفية 9 — ليلي أخضر باين بوضوح على كل الصفحات */
+body,body.page-warm{background:
+ radial-gradient(6px 6px at 8% 10%,rgba(176,132,32,0.95) 50%,transparent 52%),
+ radial-gradient(4px 4px at 22% 6%,rgba(176,132,32,0.8) 50%,transparent 52%),
+ radial-gradient(5px 5px at 38% 14%,rgba(176,132,32,0.9) 50%,transparent 52%),
+ radial-gradient(4px 4px at 55% 8%,rgba(176,132,32,0.75) 50%,transparent 52%),
+ radial-gradient(6px 6px at 72% 16%,rgba(176,132,32,0.95) 50%,transparent 52%),
+ radial-gradient(4px 4px at 88% 9%,rgba(176,132,32,0.85) 50%,transparent 52%),
+ radial-gradient(5px 5px at 94% 28%,rgba(176,132,32,0.9) 50%,transparent 52%),
+ radial-gradient(4px 4px at 6% 34%,rgba(176,132,32,0.8) 50%,transparent 52%),
+ radial-gradient(6px 6px at 18% 46%,rgba(176,132,32,0.85) 50%,transparent 52%),
+ radial-gradient(4px 4px at 84% 48%,rgba(176,132,32,0.8) 50%,transparent 52%),
+ radial-gradient(5px 5px at 10% 68%,rgba(176,132,32,0.9) 50%,transparent 52%),
+ radial-gradient(4px 4px at 30% 82%,rgba(176,132,32,0.75) 50%,transparent 52%),
+ radial-gradient(6px 6px at 64% 76%,rgba(176,132,32,0.9) 50%,transparent 52%),
+ radial-gradient(4px 4px at 92% 86%,rgba(176,132,32,0.85) 50%,transparent 52%),
+ radial-gradient(5px 5px at 46% 94%,rgba(176,132,32,0.8) 50%,transparent 52%),
+ radial-gradient(520px 340px at 92% -80px,rgba(201,164,92,.45),transparent 70%),
+ radial-gradient(820px 520px at 50% 118%,rgba(18,63,49,.38),transparent 72%),
+ radial-gradient(600px 300px at -10% 55%,rgba(18,63,49,.22),transparent 70%),
+ linear-gradient(180deg,#cfdfca 0,#eef0e2 26%,#f6f3ec 52%,#d9e6d2 100%);
  background-attachment:fixed}
-body.page-warm{background:
- radial-gradient(1.5px 1.5px at 12% 18%,rgba(201,164,92,.55) 50%,transparent 51%),
- radial-gradient(1px 1px at 82% 12%,rgba(18,63,49,.35) 50%,transparent 51%),
- radial-gradient(1.5px 1.5px at 68% 38%,rgba(201,164,92,.45) 50%,transparent 51%),
- radial-gradient(420px 300px at 88% -60px,rgba(201,164,92,.20),transparent 70%),
- radial-gradient(700px 420px at 50% 115%,rgba(18,63,49,.16),transparent 70%),
- linear-gradient(180deg,#eef0e6,#f6f3ec 42%,#e9efe4);
- background-attachment:fixed;color:var(--mv-ink)}
 html[data-theme=dark] body,html[data-theme=dark] body.page-warm{background:
- radial-gradient(1.5px 1.5px at 12% 18%,rgba(216,188,127,.8) 50%,transparent 51%),
- radial-gradient(1px 1px at 82% 12%,rgba(216,188,127,.65) 50%,transparent 51%),
- radial-gradient(1.5px 1.5px at 68% 38%,rgba(216,188,127,.55) 50%,transparent 51%),
- radial-gradient(1px 1px at 24% 64%,rgba(216,188,127,.5) 50%,transparent 51%),
- radial-gradient(1.5px 1.5px at 90% 72%,rgba(216,188,127,.6) 50%,transparent 51%),
- radial-gradient(460px 320px at 88% -70px,rgba(216,188,127,.16),transparent 70%),
- radial-gradient(760px 460px at 50% 118%,rgba(27,91,69,.42),transparent 72%),
- linear-gradient(180deg,#08130f,#0d1d16 45%,#10261c);
+ radial-gradient(6px 6px at 8% 10%,rgba(232,215,168,0.95) 50%,transparent 52%),
+ radial-gradient(4px 4px at 22% 6%,rgba(232,215,168,0.8) 50%,transparent 52%),
+ radial-gradient(5px 5px at 38% 14%,rgba(232,215,168,0.9) 50%,transparent 52%),
+ radial-gradient(4px 4px at 55% 8%,rgba(232,215,168,0.75) 50%,transparent 52%),
+ radial-gradient(6px 6px at 72% 16%,rgba(232,215,168,0.95) 50%,transparent 52%),
+ radial-gradient(4px 4px at 88% 9%,rgba(232,215,168,0.85) 50%,transparent 52%),
+ radial-gradient(5px 5px at 94% 28%,rgba(232,215,168,0.9) 50%,transparent 52%),
+ radial-gradient(4px 4px at 6% 34%,rgba(232,215,168,0.8) 50%,transparent 52%),
+ radial-gradient(6px 6px at 18% 46%,rgba(232,215,168,0.85) 50%,transparent 52%),
+ radial-gradient(4px 4px at 84% 48%,rgba(232,215,168,0.8) 50%,transparent 52%),
+ radial-gradient(5px 5px at 10% 68%,rgba(232,215,168,0.9) 50%,transparent 52%),
+ radial-gradient(4px 4px at 30% 82%,rgba(232,215,168,0.75) 50%,transparent 52%),
+ radial-gradient(6px 6px at 64% 76%,rgba(232,215,168,0.9) 50%,transparent 52%),
+ radial-gradient(4px 4px at 92% 86%,rgba(232,215,168,0.85) 50%,transparent 52%),
+ radial-gradient(5px 5px at 46% 94%,rgba(232,215,168,0.8) 50%,transparent 52%),
+ radial-gradient(540px 360px at 92% -80px,rgba(216,188,127,.30),transparent 70%),
+ radial-gradient(860px 560px at 50% 118%,rgba(27,91,69,.65),transparent 72%),
+ radial-gradient(640px 340px at -10% 55%,rgba(27,91,69,.40),transparent 70%),
+ linear-gradient(180deg,#06110c 0,#0b1e15 42%,#123324 100%);
  background-attachment:fixed}
+.topbar{background:color-mix(in srgb,var(--surface) 78%,transparent);backdrop-filter:blur(10px)}
+.bottom-nav{background:color-mix(in srgb,var(--surface) 82%,transparent)}
 /* صفحة المخزون المستقلة — التصميم المدمج */
 .inv-hub-total{background:linear-gradient(160deg,#164a39,#0f3529);color:#fff;border:1px solid rgba(201,164,92,.55);border-radius:22px;padding:20px;margin-bottom:14px;box-shadow:0 14px 34px rgba(15,53,41,.25)}
 .inv-hub-total>span{opacity:.88;font-weight:700}

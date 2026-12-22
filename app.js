@@ -3355,7 +3355,7 @@ function renderInventoryHub(){
     $("content").innerHTML=`<div class="inv-page">
       <header class="more-head"><h1>المخزون</h1><p>إجمالي مخزون كل الناس في مكان واحد.</p></header>
       <section class="card center"><h2>المخزون لسه مش مفعّل في قاعدة البيانات</h2>
-      <p class="muted">الواجهة جاهزة، ولسه محتاج ملف تفعيل المخزون يتشغل مرة واحدة على قاعدة «التجربه». لحد ما يتشغل مش هيتسجل أي صنف أو حركة مخزون.</p></section></div>`;
+      <p class="muted">هيتفعّل بعد تشغيل ملف المخزون مرة واحدة على قاعدة «التجربه» من اللاب.</p></section></div>`;
     return;
   }
   const visible=state.persons.filter(p=>!p.is_archived&&!(personLocked(p.id)&&!personUnlocked(p.id)));
@@ -3400,7 +3400,7 @@ function renderInventory(pid){
     $("content").innerHTML=`<div class="inv-page">
       <header class="more-head"><h1>المخزون</h1><p><span data-no-translate>${esc(p.name)}</span></p></header>
       <section class="card center"><h2>المخزون لسه مش مفعّل في قاعدة البيانات</h2>
-      <p class="muted">الواجهة جاهزة، ولسه محتاج ملف تفعيل المخزون يتشغل مرة واحدة على قاعدة «التجربه». لحد ما يتشغل مش هيتسجل أي صنف أو حركة مخزون.</p>
+      <p class="muted">هيتفعّل بعد تشغيل ملف المخزون مرة واحدة على قاعدة «التجربه» من اللاب.</p>
       <button type="button" id="invBackBtn">رجوع للحساب</button></section></div>`;
     $("invBackBtn").onclick=()=>navigate({name:"person",personId:pid});
     return;
