@@ -576,6 +576,19 @@ console.log("ALL_FRONTEND_TESTS_OK");
   const panadol={unit:"kg",quantity:100,purchase_price_minor:5000,avg_cost_minor:5000,margin_type:"percent",margin_percent:m.parsePercentValue("10%")};
   assert.strictEqual(m.inventorySalePriceMinor(panadol),5500,"50 EGP + 10% margin = 55 EGP sale price");
   assert.ok(src.includes("نشاط مخزون جديد")&&src.includes("فهيظهر في الرئيسية والأشخاص"),"inventory activity explains home link");
+  // Mohamed's ledger: sale gets its own category, quantity and unit price.
+  const panadolSale={kind:"sale",qty_entered:98.525,unit_entered:"kg",unit_price_minor:5500};
+  assert.strictEqual(m.inventoryTxCategoryName(panadolSale),"مبيعات المخزن","sale category is store sales");
+  assert.strictEqual(m.inventoryTxDetailsText(panadolSale,"kg"),"98.525 كيلو × 55.00 ج.م/كيلو","sale qty and unit price visible");
+  assert.strictEqual(m.inventoryTxDescription({description:"بيع مخزون: بنادول"},panadolSale,"kg"),
+    "بيع مخزون: بنادول — 98.525 كيلو × 55.00 ج.م/كيلو","old sale description enriched once");
+  assert.strictEqual(m.inventoryTxDescription({description:"بيع مخزون: بنادول — 98.525 كيلو × 55.00 ج.م/كيلو"},panadolSale,"kg"),
+    "بيع مخزون: بنادول — 98.525 كيلو × 55.00 ج.م/كيلو","enriched description not duplicated");
+  assert.strictEqual(m.inventoryTxDetailsText({kind:"sale",qty_entered:100,unit_entered:"g",unit_price_minor:150000},"kg"),
+    "100 جرام × 1.50 ج.م/جرام","gram sale price converted from kg price");
+  assert.ok(src.includes("txCategoryName(t)")&&src.includes("txDescriptionText(t)"),"ledger uses inventory category/details");
+  assert.ok(invSql.includes("مبيعات المخزن")&&invSql.includes("band_inventory_cash_description"),"SQL posts sale category/details");
+  assert.ok(invSql.includes("Repair cash entries created before sale category"),"SQL backfills old inventory cash entries");
   console.log("INVENTORY_OK");
   // Item 3: off-Supabase scheduled backup + restore check guardrails.
   const backupSh=read("ops/backup/band-backup.sh");
@@ -625,7 +638,8 @@ console.log("ALL_FRONTEND_TESTS_OK");
   for(const name of pendingOrder)
     assert.ok(activation.includes(name),"activation lists "+name);
   const registry=read("docs/SQL-MIGRATION-REGISTRY.md");
-  assert.ok(registry.includes("خطوة 21 لسه")&&registry.includes("خطوة 24 لسه"),"registry step numbers match checklist");
+  assert.ok(registry.includes("✅ 2026-12-22 خطوة 21")&&registry.includes("✅ 2026-12-22 خطوة 24"),"registry records steps 19-24 run");
+  assert.ok(checklist.includes("خطوة 25")&&checklist.includes("مبيعات المخزن")&&registry.includes("إعادة المحدّث خطوة 25 لسه"),"step25 inventory sale category/details pending");
   for(const name of ["sql/band-five-vulns-hardening.sql","sql/band-five-vulns-hardening.txt"])
     assert.ok(read(name).includes("BAND_STEP19_PREREQUISITE_MISSING"),"step19 prerequisite guard: "+name);
   assert.ok(checklist.includes("BAND_STEP19_PREREQUISITE_MISSING"),"checklist explains step19 prerequisite error");

@@ -717,6 +717,16 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 window.addEventListener("focus",refreshSharedSilently);
 const personById=id=>state.persons.find(p=>p.id===id);
 const catById=id=>state.categories.find(c=>c.id===id);
+const inventoryMoveForTx=t=>state.inventoryMovements.find(m=>m.transaction_id===t.id&&(m.kind==="sale"||m.kind==="purchase"))||null;
+function txCategoryName(t,fallback="—"){
+  const c=t.category_id&&catById(t.category_id);
+  return c?c.name:(inventoryTxCategoryName(inventoryMoveForTx(t))||fallback);
+}
+function txDescriptionText(t){
+  const move=inventoryMoveForTx(t);
+  const item=move&&state.inventoryItems.find(i=>i.id===move.item_id);
+  return inventoryTxDescription(t,move,item&&item.unit);
+}
 const personTxs=pid=>state.transactions.filter(t=>t.person_id===pid);
 const personCats=pid=>state.categories.filter(c=>c.person_id===pid);
 const isOwnPerson=p=>!!p&&!!state.user&&p.owner_user_id===state.user.id;
@@ -880,8 +890,7 @@ function mvRangeLabel(f){
 }
 function mvMatches(t,q){
   if(txMatchesSearch(t,q))return true;
-  const c=t.category_id&&catById(t.category_id);
-  return c?normalizeSearchText(c.name).includes(normalizeSearchText(q)):false;
+  return normalizeSearchText(txCategoryName(t,"")+" "+txDescriptionText(t)).includes(normalizeSearchText(q));
 }
 function mvRows(person){
   const f=mvFilterState();
@@ -963,12 +972,12 @@ function mvSummaryHtml(rows,person){
 }
 function mvRowHtml(t,bal){
   const isIn=t.tx_type==="cash_in";
-  const cat=t.category_id&&catById(t.category_id)?catById(t.category_id).name:"بدون بند";
+  const cat=txCategoryName(t,"بدون بند");
   return `<tr data-mv-row="${t.id}">
     <td class="mv-col-date num" dir="ltr">${fmtDate(t.occurred_at)}</td>
     <td class="mv-col-type"><span class="mv-badge ${isIn?"is-in":"is-out"}">${mvIco(isIn?"up":"down")}<span>${isIn?"استلام":"مصروف"}</span></span></td>
     <td class="mv-col-cat"><span class="mv-cat" data-no-translate>${esc(cat)}</span></td>
-    <td class="mv-col-desc"><span class="mv-desc" data-no-translate>${esc(t.description)}</span></td>
+    <td class="mv-col-desc"><span class="mv-desc" data-no-translate>${esc(txDescriptionText(t))}</span></td>
     <td class="mv-col-notes"><span class="mv-note" data-no-translate>${t.notes?esc(t.notes):"—"}</span></td>
     <td class="mv-col-amount num"><span class="mv-amount ${isIn?"is-in":"is-out"}" dir="ltr">${isIn?"+":"−"}${mvMoney(t.amount_minor)}</span></td>
     <td class="mv-col-bal num" dir="ltr">${mvMoney(bal)}</td>
@@ -1571,7 +1580,7 @@ function reviewItems(){
   });
   if(state.inventoryReady)state.inventoryItems.filter(i=>!i.is_archived&&state.user&&i.owner_user_id===state.user.id&&Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity)).forEach(i=>{
     const p=personById(i.person_id);
-    push({key:"inv-low:"+i.id+":"+i.quantity,urgent:Number(i.quantity)===0,title:"صنف قرب يخلص من المخزون",note:i.name+" — باقي "+invQtyText(i.quantity,i.unit)+(p?" ("+p.name+")":""),personId:i.person_id,view:"inventory"});
+    push({key:"inv-low:"+i.id+":"+i.quantity,urgent:Number(i.quantity)===0,title:"صنف قرب يخلص من المخزون",note:i.name+" — باقي "+inventoryQtyText(i.quantity,i.unit)+(p?" ("+p.name+")":""),personId:i.person_id,view:"inventory"});
   });
   state.inviteLinks.filter(l=>!l.revoked_at&&Number(l.used_count)<Number(l.max_uses)).forEach(link=>{
     const days=Math.ceil((new Date(link.expires_at)-now)/86400000);
@@ -2429,8 +2438,8 @@ function ledgerHtml(txs,personId,readOnly,emptyText){
     <td class="num ledger-row-num" data-label="م">${i+1}</td>
     <td class="num ledger-date" data-label="التاريخ"><span class="ledger-value">${fmtDate(t.occurred_at)}</span></td>
     <td class="ledger-type ${t.tx_type==="cash_in"?"income":"expense"}" data-label="النوع"><span class="ledger-value">${t.tx_type==="cash_in"?"نقدية مستلمة":"مصروف"}</span></td>
-    <td class="ledger-category" data-label="البند"><span class="ledger-value" data-no-translate>${t.category_id&&catById(t.category_id)?esc(catById(t.category_id).name):"—"}</span></td>
-    <td class="ledger-desc" data-label="الوصف"><span class="ledger-value" data-no-translate>${esc(t.description)}</span></td>
+    <td class="ledger-category" data-label="البند"><span class="ledger-value" data-no-translate>${esc(txCategoryName(t))}</span></td>
+    <td class="ledger-desc" data-label="الوصف"><span class="ledger-value" data-no-translate>${esc(txDescriptionText(t))}</span></td>
     <td class="ledger-notes" data-label="ملاحظات"><span class="ledger-value" data-no-translate>${t.notes?esc(t.notes):"—"}</span></td>
     <td class="num ledger-amount ${t.tx_type==="cash_in"?"income":"expense"}" data-label="المبلغ"><span class="ledger-value">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</span></td>
     <td class="num ledger-balance" data-label="الرصيد بعد الحركة"><span class="ledger-value"><b>${fmt(balMap.get(t.id))}</b></span></td>
@@ -2856,11 +2865,6 @@ function renderPerson(pid){
   bindFilters(()=>renderPerson(pid),()=>{$("ledger").innerHTML=ledgerHtml(filterTxs(txs),pid,readOnly);bindLedger();});bindLedger();
 }
 /* ===== المخزون — اختياري ومرتبط بالشخص ===== */
-function invQtyText(qty,unit){
-  const n=Math.round(Number(qty||0)*1e6)/1e6;
-  const s=Number.isInteger(n)?String(n):String(n).replace(/0+$/,"").replace(/\.$/,"");
-  return s+" "+(INVENTORY_UNITS[unit]?INVENTORY_UNITS[unit].label:unit);
-}
 function personInventoryItems(pid){return state.inventoryItems.filter(i=>i.person_id===pid&&!i.is_archived);}
 function inventoryItemValueMinor(i){return Math.round(Number(i.quantity||0)*inventoryAvgCostMinor(i));}
 function inventoryMarginText(i){
@@ -2948,7 +2952,7 @@ function renderInventory(pid){
       return `<article class="inv-item" data-inv-item="${i.id}">
         <div class="inv-item-top"><strong data-no-translate>${esc(i.name)}</strong>
           ${isLow?`<span class="inv-low-badge">قرب يخلص</span>`:""}</div>
-        <div class="inv-qty"><b class="num" dir="ltr">${esc(invQtyText(i.quantity,i.unit))}</b>
+        <div class="inv-qty"><b class="num" dir="ltr">${esc(inventoryQtyText(i.quantity,i.unit))}</b>
           <span>قيمته <b class="num" dir="ltr">${mvMoney(inventoryItemValueMinor(i))}</b> ج.م</span></div>
         <div class="inv-prices">
           <span>متوسط التكلفة <b class="num" dir="ltr">${mvMoney(Math.round(inventoryAvgCostMinor(i)))}</b></span>
@@ -2970,7 +2974,7 @@ function renderInventory(pid){
       <h2>حركات المخزون</h2>
       ${moves.length?moves.map(m=>`<article class="inv-move">
         <div><strong>${INV_KIND_LABEL[m.kind]||m.kind} — <span data-no-translate>${esc(itemName(m.item_id))}</span></strong>
-        <small>${fmtDate(m.created_at)} · باقي ${esc(invQtyText(m.qty_after,(state.inventoryItems.find(x=>x.id===m.item_id)||{}).unit||m.unit_entered))}${m.supplier?` · مورد: <span data-no-translate>${esc(m.supplier)}</span>`:""}${m.reason?` · <span data-no-translate>${esc(m.reason)}</span>`:""}</small></div>
+        <small>${fmtDate(m.created_at)} · باقي ${esc(inventoryQtyText(m.qty_after,(state.inventoryItems.find(x=>x.id===m.item_id)||{}).unit||m.unit_entered))}${m.supplier?` · مورد: <span data-no-translate>${esc(m.supplier)}</span>`:""}${m.reason?` · <span data-no-translate>${esc(m.reason)}</span>`:""}</small></div>
         <div class="inv-move-money"><b class="num" dir="ltr">${mvMoney(m.total_minor)}</b><small>ج.م${m.kind==="sale"?` · مكسب <span class="num" dir="ltr">${mvMoney(m.profit_minor)}</span>`:""}</small></div>
       </article>`).join(""):`<p class="muted">لسه مفيش حركات مخزون.</p>`}
     </section>
@@ -3065,7 +3069,7 @@ function inventoryMoveModal(item,kind){
     "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&0x3|0x8)).toString(16);});
   modal(`<div class="row spread"><h3>${titles[kind]} — <span data-no-translate>${esc(item.name)}</span></h3>
     <button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
-  <p class="muted">الموجود دلوقتي: <b data-no-translate>${esc(invQtyText(item.quantity,item.unit))}</b></p>
+  <p class="muted">الموجود دلوقتي: <b data-no-translate>${esc(inventoryQtyText(item.quantity,item.unit))}</b></p>
   <form id="invMoveForm">
     <div class="inv-form-grid">
       <label>${kind==="stocktake"?"الكمية الفعلية بعد العد":"الكمية"}<input id="invMoveQty" inputmode="decimal" required placeholder="0"></label>
@@ -3097,10 +3101,10 @@ function inventoryMoveModal(item,kind){
     const r=readPreview(),box=$("invMovePreview");
     if(!r){box.textContent="اكتب الكمية عشان تشوف النتيجة قبل الحفظ";return;}
     if(r.after<0){box.textContent="الكمية أكبر من الموجود في المخزون";return;}
-    let text="هيبقى عندك "+invQtyText(r.after,item.unit);
+    let text="هيبقى عندك "+inventoryQtyText(r.after,item.unit);
     if(kind==="purchase")text+=" · الإجمالي "+fmt(r.totalMinor)+" · متوسط التكلفة الجديد "+fmt(Math.round(r.newAvgCostMinor))+" لل"+INVENTORY_UNITS[item.unit].label+" · قيمة المخزون "+fmt(r.afterValueMinor);
     if(kind==="sale")text+=" · البيع "+fmt(r.totalMinor)+" · التكلفة "+fmt(r.costMinor)+" · المكسب "+fmt(r.profitMinor);
-    if(kind==="stocktake")text+=" · الفرق "+invQtyText(Math.abs(r.delta),item.unit)+(r.delta<0?" نقص":r.delta>0?" زيادة":"")+" بقيمة "+fmt(r.totalMinor);
+    if(kind==="stocktake")text+=" · الفرق "+inventoryQtyText(Math.abs(r.delta),item.unit)+(r.delta<0?" نقص":r.delta>0?" زيادة":"")+" بقيمة "+fmt(r.totalMinor);
     box.textContent=text;
   };
   ["invMoveQty","invMoveUnit","invMovePrice"].forEach(id=>{
@@ -3456,7 +3460,7 @@ function txModal(pid,type,tx,pinnedCat){if(!canManagePerson(personById(pid))){de
     const row={person_id:pid,tx_type:type,amount_minor:minor,
       description:$("tDesc").value.trim()||(type==="cash_in"?"نقدية مستلمة":"مصروف"),
       notes:$("tNotes")?$("tNotes").value.trim():(tx?tx.notes||"":""),
-      category_id:type==="expense"?($("tCat").value||null):null,
+      category_id:type==="expense"?($("tCat").value||null):(tx?tx.category_id||null:null),
       occurred_at:occurredAtForDate($("tDate").value)};
     const q=tx?sb.from("transactions").update(row).eq("id",tx.id):sb.from("transactions").insert(row);
     const{error}=await q;if(error){$("tMsg").textContent=bandWriteErrorText(error);return;}
@@ -3521,7 +3525,7 @@ function printCategoryStatement(pid,cid,txs){recordToolUse("print");
     <table><thead><tr><th>التاريخ</th><th>الوصف</th><th>المبلغ</th></tr></thead>
     <tbody>${printed.length?printed.map(t=>`<tr>
       <td>${fmtDate(t.occurred_at)}</td>
-      <td data-no-translate>${esc(t.description)}${t.notes?`<br><small>${esc(t.notes)}</small>`:""}</td>
+      <td data-no-translate>${esc(txDescriptionText(t))}${t.notes?`<br><small>${esc(t.notes)}</small>`:""}</td>
       <td>${fmt(t.amount_minor)}</td></tr>`).join(""):`<tr><td colspan="3">لا توجد حركات في هذه الفترة.</td></tr>`}</tbody></table>
     <p class="print-footer">بند Band — كشف بند <span data-no-translate>${esc(c.name)}</span> · <span data-no-translate>${esc(p.name)}</span></p>`;
   if(window.BandI18n)window.BandI18n.apply($("printArea"));
@@ -3548,8 +3552,8 @@ function printStatement(pid,txs){recordToolUse("print");
     <table><tr><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>المبلغ</th><th>الرصيد بعد الحركة</th></tr>
     ${[...txs].sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)).map(t=>`<tr>
       <td>${fmtDate(t.occurred_at)}</td><td>${t.tx_type==="cash_in"?"نقدية مستلمة":"مصروف"}</td>
-      <td data-no-translate>${t.category_id&&catById(t.category_id)?esc(catById(t.category_id).name):"—"}</td>
-      <td data-no-translate>${esc(t.description)}</td>
+      <td data-no-translate>${esc(txCategoryName(t))}</td>
+      <td data-no-translate>${esc(txDescriptionText(t))}</td>
       <td>${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</td>
       <td>${fmt(bal.get(t.id))}</td></tr>`).join("")}</table>
     <p class="print-footer">بند Band — كشف حساب <span data-no-translate>${esc(p?p.name:"")}</span></p>`;

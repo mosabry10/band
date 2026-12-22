@@ -187,6 +187,52 @@ def main():
         total, cost, profit, after = cur.fetchone()
         assert (total, cost, profit) == (15091, 10091, 5000), (total, cost, profit)
         assert float(after) == 109.9
+        cur.execute(
+            """select c.name, t.description from public.transactions t
+               left join public.categories c on c.id=t.category_id
+               where t.source='inventory' order by t.created_at, t.description""")
+        cash_rows = cur.fetchall()
+        assert ("مشتريات المخزن",
+                "شراء مخزون: قهوة برازيلي — 10 كيلو × 1100.00 ج.م/كيلو") in cash_rows, cash_rows
+        assert ("مبيعات المخزن",
+                "بيع مخزون: قهوة برازيلي — 100 جرام × 1.5091 ج.م/جرام") in cash_rows, cash_rows
+
+        # Entries created before this fix are repaired by rerunning the
+        # inventory file once: category + qty/unit price filled from the
+        # linked movement, notes preserved, no duplicate category.
+        old_tx = scalar(
+            """insert into public.transactions
+               (owner_user_id,person_id,category_id,tx_type,amount_minor,
+                description,notes,source)
+               values (%s,%s,null,'cash_in',541890,
+                       'بيع مخزون: بنادول','ملاحظة محمد','inventory')
+               returning id""", (OWNER, PERSON))
+        old_item = scalar(
+            """insert into public.inventory_items
+               (owner_user_id,person_id,name,unit,quantity,purchase_price_minor,
+                avg_cost_minor,last_purchase_price_minor,margin_type,margin_percent)
+               values (%s,%s,'بنادول','kg',1.475,5000,5000,5000,'percent',10)
+               returning id""", (OWNER, PERSON))
+        cur.execute(
+            """insert into public.inventory_movements
+               (owner_user_id,person_id,item_id,kind,qty_entered,unit_entered,
+                qty_delta,qty_after,unit_price_minor,total_minor,cost_minor,
+                profit_minor,transaction_id)
+               values (%s,%s,%s,'sale',98.525,'kg',-98.525,1.475,
+                       5500,541890,492625,49265,%s)""",
+            (OWNER, PERSON, old_item, old_tx))
+        cur.execute((ROOT / "sql" / "band-inventory.sql").read_text())
+        cur.execute(
+            """select c.name,t.description,t.notes from public.transactions t
+               left join public.categories c on c.id=t.category_id
+               where t.id=%s""", (old_tx,))
+        assert cur.fetchone() == (
+            "مبيعات المخزن",
+            "بيع مخزون: بنادول — 98.525 كيلو × 55.00 ج.م/كيلو",
+            "ملاحظة محمد")
+        assert scalar(
+            "select count(*) from public.categories where person_id=%s "
+            "and name='مبيعات المخزن'", (PERSON,)) == 1
 
         # Oversell: rejected, nothing changes (quantity or cash).
         tx_before = scalar("select count(*) from public.transactions")

@@ -222,6 +222,32 @@ function inventorySalePriceMinor(item){
   if(item&&item.margin_type==="amount")return Math.round(avg)+Number(item.margin_amount_minor||0);
   return Math.round(avg*(1+Number(item&&item.margin_percent||0)/100));
 }
+function inventoryQtyText(qty,unit){
+  const n=Math.round(Number(qty||0)*1e6)/1e6;
+  const s=Number.isInteger(n)?String(n):String(n).replace(/0+$/,"").replace(/\.$/,"");
+  return s+" "+(INVENTORY_UNITS[unit]?INVENTORY_UNITS[unit].label:unit);
+}
+function inventoryTxCategoryName(move){
+  if(!move)return "";
+  if(move.kind==="sale")return "مبيعات المخزن";
+  if(move.kind==="purchase")return "مشتريات المخزن";
+  return "";
+}
+function inventoryTxDetailsText(move,itemUnit){
+  if(!move||!inventoryTxCategoryName(move))return "";
+  const entered=INVENTORY_UNITS[move.unit_entered],base=INVENTORY_UNITS[itemUnit||move.unit_entered];
+  if(!entered||!base||entered.family!==base.family)return "";
+  const priceEgp=Number(move.unit_price_minor||0)*entered.factor/base.factor/100;
+  const price=priceEgp.toFixed(4).replace(/0+$/,"").replace(/\.$/,".00");
+  const priceText=!price.includes(".")?price+".00":price.split(".")[1].length===1?price+"0":price;
+  return inventoryQtyText(move.qty_entered,move.unit_entered)+" × "+priceText+" ج.م/"+entered.label;
+}
+function inventoryTxDescription(tx,move,itemUnit){
+  const desc=String(tx&&tx.description||"");
+  const details=inventoryTxDetailsText(move,itemUnit);
+  if(!details||desc.includes(details))return desc;
+  return desc?desc+" — "+details:details;
+}
 function inventoryMovePreview(item,kind,qtyEntered,unitEntered,unitPriceMinor){
   const qty=inventoryConvertQty(qtyEntered,unitEntered,item.unit);
   if(qty===null)return null;
@@ -597,4 +623,4 @@ function inviteMessage(accountName,email,link){
     return `Hello,\nI invite you to view the “${accountName}” account on Band through this link:\n${link}\nRegister with your personal email: ${email}\nOr log in if you already have an account, then confirm your email. You will be able to view cash received, expenses, the balance and new activity, for viewing only.\nIf you face any problem, please contact me.`;
   return `السلام عليكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإلكتروني الشخصي: ${email}\nأو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText,LARGE_AMOUNT_MINOR,cleanAppUrl,authRedirectUrl,restoreShareDecision,cleanOcrDescription,INVENTORY_UNITS,inventoryConvertQty,inventoryAvgCostMinor,inventoryLastPriceMinor,inventorySalePriceMinor,inventoryMovePreview,parsePercentValue};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText,LARGE_AMOUNT_MINOR,cleanAppUrl,authRedirectUrl,restoreShareDecision,cleanOcrDescription,INVENTORY_UNITS,inventoryConvertQty,inventoryAvgCostMinor,inventoryLastPriceMinor,inventorySalePriceMinor,inventoryMovePreview,parsePercentValue,inventoryQtyText,inventoryTxCategoryName,inventoryTxDetailsText,inventoryTxDescription};}

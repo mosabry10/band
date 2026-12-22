@@ -168,6 +168,67 @@ as $$
     else 1 end;
 $$;
 
+create or replace function public.band_inventory_unit_label(p_unit text)
+returns text
+language sql immutable
+as $$
+  select case p_unit
+    when 'kg' then 'كيلو' when 'g' then 'جرام'
+    when 'l' then 'لتر' when 'ml' then 'مل'
+    when 'piece' then 'قطعة' else p_unit end;
+$$;
+
+create or replace function public.band_inventory_qty_text(p_qty numeric)
+returns text
+language sql immutable
+as $$
+  select trim_scale(round(p_qty, 6))::text;
+$$;
+
+create or replace function public.band_inventory_unit_price_text(
+  p_unit_price_minor bigint, p_unit_entered text, p_item_unit text)
+returns text
+language sql immutable
+as $$
+  select case
+    when position('.' in formatted) = 0 then formatted || '.00'
+    when length(split_part(formatted, '.', 2)) = 1 then formatted || '0'
+    else formatted end
+  from (
+    select regexp_replace(regexp_replace(
+      to_char(
+        p_unit_price_minor::numeric
+          * public.band_inventory_unit_factor(p_unit_entered)
+          / public.band_inventory_unit_factor(p_item_unit) / 100,
+        'FM999999999999990.0000'),
+      '0+$', ''), '\.$', '') as formatted
+  ) x;
+$$;
+
+create or replace function public.band_inventory_cash_category_name(p_kind text)
+returns text
+language sql immutable
+as $$
+  select case when p_kind = 'purchase'
+    then 'مشتريات المخزن' else 'مبيعات المخزن' end;
+$$;
+
+create or replace function public.band_inventory_cash_description(
+  p_kind text, p_item_name text, p_qty_entered numeric,
+  p_unit_entered text, p_item_unit text, p_unit_price_minor bigint)
+returns text
+language sql immutable
+as $$
+  select case when p_kind = 'purchase'
+      then 'شراء مخزون: ' else 'بيع مخزون: ' end
+    || p_item_name || ' — '
+    || public.band_inventory_qty_text(p_qty_entered) || ' '
+    || public.band_inventory_unit_label(p_unit_entered) || ' × '
+    || public.band_inventory_unit_price_text(
+         p_unit_price_minor, p_unit_entered, p_item_unit)
+    || ' ج.م/' || public.band_inventory_unit_label(p_unit_entered);
+$$;
+
 -- Sale price derives from the WEIGHTED-AVERAGE cost, never last price.
 create or replace function public.band_inventory_sale_price(
   p_avg_cost_minor numeric, p_margin_type text,
@@ -185,9 +246,13 @@ $$;
 -- Internal (no execute grant): band_inventory_move calls it inside the
 -- same transaction, so quantity deduction and the cash entry commit or
 -- roll back together, exactly once. Invoices/documents are not created.
+drop function if exists public.band_post_inventory_cash(
+  uuid, uuid, text, bigint, text, text);
 create or replace function public.band_post_inventory_cash(
   p_owner uuid, p_cash_person_id uuid, p_kind text,
-  p_total_minor bigint, p_item_name text, p_note text)
+  p_total_minor bigint, p_item_name text, p_note text,
+  p_qty_entered numeric, p_unit_entered text, p_item_unit text,
+  p_unit_price_minor bigint)
 returns uuid
 language plpgsql
 security definer
@@ -201,18 +266,17 @@ begin
     select 1 from public.persons p
     where p.id = p_cash_person_id and p.owner_user_id = p_owner
   ) then raise exception 'CASH_PERSON_NOT_FOUND'; end if;
-  if p_kind = 'purchase' then
-    select id into v_cat_id from public.categories
-    where person_id = p_cash_person_id and owner_user_id = p_owner
-      and name = 'مشتريات المخزن'
-    order by sort_order, created_at limit 1;
-    if v_cat_id is null then
-      insert into public.categories (owner_user_id, person_id, name, sort_order)
-      values (p_owner, p_cash_person_id, 'مشتريات المخزن',
-        coalesce((select max(sort_order) + 1 from public.categories
-                  where person_id = p_cash_person_id), 0))
-      returning id into v_cat_id;
-    end if;
+  select id into v_cat_id from public.categories
+  where person_id = p_cash_person_id and owner_user_id = p_owner
+    and name = public.band_inventory_cash_category_name(p_kind)
+  order by sort_order, created_at limit 1;
+  if v_cat_id is null then
+    insert into public.categories (owner_user_id, person_id, name, sort_order)
+    values (p_owner, p_cash_person_id,
+      public.band_inventory_cash_category_name(p_kind),
+      coalesce((select max(sort_order) + 1 from public.categories
+                where person_id = p_cash_person_id), 0))
+    returning id into v_cat_id;
   end if;
   insert into public.transactions
     (owner_user_id, person_id, category_id, tx_type, amount_minor,
@@ -221,16 +285,17 @@ begin
     p_owner, p_cash_person_id, v_cat_id,
     case when p_kind = 'purchase' then 'expense' else 'cash_in' end,
     p_total_minor,
-    case when p_kind = 'purchase'
-      then 'شراء مخزون: ' || p_item_name
-      else 'بيع مخزون: ' || p_item_name end,
+    public.band_inventory_cash_description(
+      p_kind, p_item_name, p_qty_entered, p_unit_entered,
+      p_item_unit, p_unit_price_minor),
     coalesce(p_note, ''), now(), 'inventory')
   returning id into v_tx_id;
   return v_tx_id;
 end;
 $$;
 revoke all on function public.band_post_inventory_cash(
-  uuid, uuid, text, bigint, text, text) from public, anon, authenticated;
+  uuid, uuid, text, bigint, text, text, numeric, text, text, bigint)
+  from public, anon, authenticated;
 
 -- One atomic movement: stock change + movement row + optional cash entry.
 -- kind: purchase (adds, optional expense), sale (removes, optional cash-in
@@ -359,7 +424,8 @@ begin
   if p_record_cash and p_kind in ('purchase','sale') and v_total > 0 then
     v_cash_person := coalesce(p_cash_person_id, v_item.person_id);
     v_tx_id := public.band_post_inventory_cash(
-      auth.uid(), v_cash_person, p_kind, v_total, v_item.name, p_note);
+      auth.uid(), v_cash_person, p_kind, v_total, v_item.name, p_note,
+      p_qty_entered, p_unit_entered, v_item.unit, v_unit_price);
   end if;
 
   update public.inventory_items
@@ -427,6 +493,54 @@ begin
     end loop;
   end if;
 end $$;
+
+-- Repair cash entries created before sale category/quantity/price were
+-- recorded: create the missing store category and fill the description
+-- from the linked inventory movement. Manual category/description edits
+-- and notes are preserved; rerunning this file changes nothing twice.
+insert into public.categories (owner_user_id, person_id, name, sort_order)
+select distinct t.owner_user_id, t.person_id,
+  public.band_inventory_cash_category_name(m.kind),
+  coalesce((select max(c.sort_order) + 1 from public.categories c
+            where c.person_id = t.person_id), 0)
+from public.inventory_movements m
+join public.transactions t on t.id = m.transaction_id
+where m.kind in ('purchase','sale')
+  and t.source = 'inventory'
+  and t.category_id is null
+  and not exists (
+    select 1 from public.categories c
+    where c.owner_user_id = t.owner_user_id
+      and c.person_id = t.person_id
+      and c.name = public.band_inventory_cash_category_name(m.kind));
+
+update public.transactions t
+set category_id = case
+      when t.category_id is null
+        or (select c.name from public.categories c
+            where c.id = t.category_id)
+           in ('مشتريات المخزن','مبيعات المخزن')
+      then (select c.id from public.categories c
+            where c.owner_user_id = t.owner_user_id
+              and c.person_id = t.person_id
+              and c.name = public.band_inventory_cash_category_name(m.kind)
+            order by c.sort_order, c.created_at limit 1)
+      else t.category_id end,
+    description = case
+      when t.description in (
+             'شراء مخزون: ' || i.name, 'بيع مخزون: ' || i.name)
+        or t.description = public.band_inventory_cash_description(
+             m.kind, i.name, m.qty_entered, m.unit_entered,
+             i.unit, m.unit_price_minor)
+      then public.band_inventory_cash_description(
+             m.kind, i.name, m.qty_entered, m.unit_entered,
+             i.unit, m.unit_price_minor)
+      else t.description end
+from public.inventory_movements m
+join public.inventory_items i on i.id = m.item_id
+where m.transaction_id = t.id
+  and m.kind in ('purchase','sale')
+  and t.source = 'inventory';
 
 commit;
 
