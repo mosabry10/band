@@ -1255,6 +1255,8 @@ html[data-theme=dark] body,html[data-theme=dark] body.page-warm{background:
 html[data-theme=dark] .inv-hub-card>b{color:var(--mv-gold)}
 .inv-hub-ico{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#123f31;color:#e8d7a8}
 .inv-hub-ico svg{width:32px;height:32px}
+.inv-hub-card.is-locked{border-style:dashed}
+.inv-hub-card.is-locked .inv-hub-ico{background:var(--mv-muted);color:#fff}
 .inv-hub-new{border:1.5px dashed var(--mv-line);border-radius:20px;background:transparent;color:var(--mv-muted);font:inherit;font-weight:800;font-size:17px;cursor:pointer;min-height:196px}
 .inv-hub-hint{text-align:center;color:var(--mv-muted);font-size:13px;margin:14px 0}
 @media(min-width:900px){.inv-hub-grid{grid-template-columns:repeat(3,1fr)}}

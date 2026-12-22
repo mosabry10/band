@@ -8,7 +8,7 @@ const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8").replace(/<script[^>]*><\/script>/g,"");
 const appJs=(fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const stub=`
-window.__rpcCalls=[];
+window.__rpcCalls=[];window.__pharmacyUnlocked=false;
 window.supabase={createClient(){
   const user={id:"u1",email:"test@example.com"};
   let session=null,cb=null;
@@ -46,7 +46,10 @@ window.supabase={createClient(){
     },
     from(table){return builder(table);},
     rpc(name,args){window.__rpcCalls.push([name,args]);
-      const q={abortSignal(){return q;},then(res,rej){return Promise.resolve({data:null,error:null}).then(res,rej);}};return q;}
+      let data=null;
+      if(name==="band_person_lock_status")data=[{person_id:"p2",is_unlocked:window.__pharmacyUnlocked,locked_until:null}];
+      if(name==="band_unlock_person"){window.__pharmacyUnlocked=true;data="ok";}
+      const q={abortSignal(){return q;},then(res,rej){return Promise.resolve({data,error:null}).then(res,rej);}};return q;}
   };
 }};`;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -74,10 +77,22 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   window.document.querySelector("[data-more-row='inventory']").click();
   await waitFor(()=>window.document.querySelector(".inv-group"),"inventory hub page");
   assert.ok(text().includes("إجمالي قيمة المخزون"),"hub total");
-  assert.ok(text().includes("130,900"),"hub total valued at batch purchase prices");
-  assert.strictEqual(window.document.querySelectorAll(".inv-group").length,2,"group per person");
-  assert.ok(text().includes("صيدلية"),"pharmacy group card");
-  assert.ok(!text().includes("فيتامين"),"item details hidden on hub");
+  assert.strictEqual(window.document.querySelectorAll(".inv-group").length,2,"group per person, locked included");
+  const lockedCard=window.document.querySelector("[data-inv-open='p2']");
+  assert.ok(lockedCard&&lockedCard.dataset.invLocked==="1","locked pharmacy stays on inventory hub");
+  assert.ok(lockedCard.textContent.includes("صيدلية")&&lockedCard.textContent.includes("🔒")&&lockedCard.textContent.includes("مقفول"),"locked card shows name and lock");
+  assert.ok(!lockedCard.textContent.includes("900")&&!text().includes("فيتامين"),"locked items/value hidden on hub");
+  assert.ok(!text().includes("130,900"),"locked value excluded from hub total");
+  lockedCard.click();
+  await waitFor(()=>$("lockCode"),"PIN gate from locked inventory card");
+  $("lockCode").value="1234";
+  $("lockOpenBtn").click();
+  await waitFor(()=>text().includes("فيتامين"),"pharmacy inventory usable after unlock");
+  window.document.querySelector("[data-bottom-nav='more']").click();
+  await waitFor(()=>window.document.querySelector("[data-more-row='inventory']"),"inventory row after unlock");
+  window.document.querySelector("[data-more-row='inventory']").click();
+  await waitFor(()=>window.document.querySelector(".inv-group"),"inventory hub after unlock");
+  assert.ok(text().includes("130,900"),"hub total valued at batch purchase prices after unlock");
   window.document.querySelector("[data-inv-open='p1']").click();
   await waitFor(()=>window.document.querySelector(".inv-item"),"person inventory from hub");
   const items=window.document.querySelectorAll(".inv-item");
