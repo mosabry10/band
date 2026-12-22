@@ -601,6 +601,17 @@ def main():
             status = json.loads(status)
         assert status["enrolled"] == 1, status
         assert status["devices"][0]["label"] == "آيفون تجريبي", status
+        # enrolled counts only the current site origin; a credential
+        # from another address must not offer biometrics here.
+        same = scalar("select band_webauthn_status(%s,%s)",
+                      (PERSON, "raw.githack.com"))
+        other = scalar("select band_webauthn_status(%s,%s)",
+                       (PERSON, "mosabry10.github.io"))
+        same = json.loads(same) if isinstance(same, str) else same
+        other = json.loads(other) if isinstance(other, str) else other
+        assert same["enrolled"] == 1, same
+        assert other["enrolled"] == 0, other
+        assert other["devices"][0]["rp_id"] == "raw.githack.com", other
         assert "public_key" not in json.dumps(status), status
         # Viewer sees nothing and cannot revoke.
         as_user(VIEWER, SESSION_B)

@@ -551,6 +551,36 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(src.includes("فعّل القفل بالرقم السري الأول"),"biometric section visible before the lock exists");
   assert.ok(src.includes("passcodeModal(pid,pin)"),"first lock activation lands on biometric enrolment");
   console.log("PERSON_LOCK_WEBAUTHN_OK");
+  // Every biometric failure is distinguishable in the UI: distinct
+  // Arabic message + short stage/code suffix for a screenshot.
+  {
+    const start=src.indexOf("const BIO_ERROR_TEXTS=");
+    const end=src.indexOf("function bioDeviceLabel(){");
+    assert.ok(start>0&&end>start,"bio error helpers present");
+    const bio=new Function(src.slice(start,end)+";return{bioErrorText,bioExtractCode,bioBrowserErrorText};")();
+    const codes=["wrong_pin","temp_locked","no_credentials","not_activated","rate_limited","too_many_devices","session_required","origin_not_allowed","challenge_expired","verification_failed","store_failed","not_owner","no_lock","unknown_credential","unlock_failed","bad_request","unknown_action","method_not_allowed","gateway_jwt_rejected","function_not_deployed","function_unreachable","server_error","malformed_response","unknown_error"];
+    const texts=codes.map(c=>bio.bioErrorText(c,"register-verify"));
+    assert.strictEqual(new Set(texts).size,codes.length,"each bio code maps to a distinct message");
+    codes.forEach((c,i)=>assert.ok(texts[i].includes("(كود: register-verify/"+c+")"),"stage+code suffix for "+c));
+    assert.ok(!texts.some(t=>t.startsWith("ما قدرناش نتحقق من البصمة. جرّب تاني أو استخدم الرقم السري.")),"old generic message is gone");
+    // Gateway / non-{error:string} bodies never collapse to generic.
+    assert.strictEqual(bio.bioExtractCode({error:"origin_not_allowed"},403),"origin_not_allowed");
+    assert.strictEqual(bio.bioExtractCode({code:401,message:"Invalid JWT"},401),"gateway_jwt_rejected");
+    assert.strictEqual(bio.bioExtractCode({message:"Invalid JWT"},0),"gateway_jwt_rejected");
+    assert.strictEqual(bio.bioExtractCode({error:{code:"store_failed",message:"x"}},500),"store_failed");
+    assert.strictEqual(bio.bioExtractCode(null,404),"function_not_deployed");
+    assert.strictEqual(bio.bioExtractCode(null,500),"server_error");
+    assert.strictEqual(bio.bioExtractCode({error:"<script>alert(1)</script>"},400),"unknown_error","raw server text never reaches the UI");
+    assert.ok(bio.bioBrowserErrorText({name:"NotAllowedError"},"register-browser").includes("register-browser/NotAllowedError"));
+    assert.ok(bio.bioBrowserErrorText({name:"SecurityError"},"register-browser").includes("register-browser/SecurityError"));
+    assert.ok(src.includes('return{error:"function_unreachable",stage}'),"fetch/CORS failure is its own code");
+    assert.ok(src.includes("p_rp_id:location.hostname"),"status counts only this origin");
+    assert.ok(bioSql.includes("p_rp_id text default null")&&bioSql.includes("rp_id = p_rp_id"),"SQL status filters enrolled by origin");
+    assert.ok(bioFn.includes('.eq("rp_id", rpId)')&&bioFn.includes('"server_error"'),"edge filters excludeCredentials by RP and splits server errors");
+    assert.ok(!bioFn.includes('return fail(origin, "verification_failed", 403);\n  }\n});'),"outer catch is not verification_failed");
+    assert.ok(read("supabase/config.toml").includes("[functions.band-webauthn]\nverify_jwt = false"),"gateway JWT off, function does its own auth");
+  }
+  console.log("PERSON_LOCK_WEBAUTHN_ERRORS_OK");
   // Inventory: Mohamed's coffee example, exact numbers.
   const coffee={unit:"kg",quantity:100,purchase_price_minor:100000,margin_type:"amount",margin_amount_minor:50000,margin_percent:0};
   assert.strictEqual(m.inventorySalePriceMinor(coffee),150000,"sale = buy 1000 + margin 500");

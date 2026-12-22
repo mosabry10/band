@@ -88,7 +88,14 @@ create trigger band_webauthn_clear_on_pin_change
 
 -- Owner-only status for the UI: how many devices, and their labels.
 -- Never returns credential ids or public keys to the browser.
-create or replace function public.band_webauthn_status(p_person_id uuid)
+-- enrolled counts ONLY the caller's current site origin (p_rp_id):
+-- a credential enrolled on another address cannot unlock here, so
+-- the gate must not offer biometrics for it. devices lists every
+-- origin (with rp_id) so old-address devices can still be revoked.
+-- Re-running replaces the old one-argument version.
+drop function if exists public.band_webauthn_status(uuid);
+create or replace function public.band_webauthn_status(
+  p_person_id uuid, p_rp_id text default null)
 returns jsonb
 language plpgsql
 stable
@@ -105,10 +112,11 @@ begin
   end if;
   return jsonb_build_object(
     'enrolled', (select count(*) from public.band_webauthn_credentials
-                  where person_id = p_person_id and owner_user_id = auth.uid()),
+                  where person_id = p_person_id and owner_user_id = auth.uid()
+                    and (p_rp_id is null or rp_id = p_rp_id)),
     'devices', coalesce((
       select jsonb_agg(jsonb_build_object(
-               'id', c.id, 'label', c.device_label,
+               'id', c.id, 'label', c.device_label, 'rp_id', c.rp_id,
                'created_at', c.created_at, 'last_used_at', c.last_used_at)
              order by c.created_at)
         from public.band_webauthn_credentials c
@@ -172,10 +180,10 @@ begin
 end;
 $$;
 
-revoke all on function public.band_webauthn_status(uuid),
+revoke all on function public.band_webauthn_status(uuid, text),
   public.band_webauthn_revoke(uuid)
   from public, anon;
-grant execute on function public.band_webauthn_status(uuid),
+grant execute on function public.band_webauthn_status(uuid, text),
   public.band_webauthn_revoke(uuid)
   to authenticated;
 

@@ -2592,27 +2592,90 @@ function bioCredentialToServer(cred){
   if(typeof r.getTransports==="function")out.response.transports=r.getTransports();
   return out;
 }
+/* كل فشل له رسالة عربية مميزة + كود قصير غير حساس يتصور
+   ويتبعت، بدل رسالة عامة واحدة تخفي السبب والمرحلة. */
+const BIO_ERROR_TEXTS={
+  wrong_pin:"الرقم السري الحالي غلط.",
+  temp_locked:"محاولات غلط كتير. القفل مقفول مؤقتًا 15 دقيقة.",
+  no_credentials:"مفيش بصمة مفعّلة للشخص ده على العنوان ده. فعّلها من إعدادات القفل بعد الفتح بالرقم السري.",
+  not_activated:"البصمة لسه مش مفعّلة على السيرفر (خطوة 28). الرقم السري شغال عادي.",
+  rate_limited:"محاولات بصمة كتير، استنى شوية وحاول تاني أو استخدم الرقم السري.",
+  too_many_devices:"وصلت لحد الأجهزة المفعّلة على العنوان ده. ألغي جهاز قديم الأول.",
+  session_required:"جلسة الدخول مش مقبولة عند دالة البصمة. سجّل خروج ودخول تاني وبعدين حاول.",
+  origin_not_allowed:"عنوان الموقع ده مش مسموح له يستخدم البصمة على السيرفر. افتح رابط التجربة الرسمي وحاول منه.",
+  challenge_expired:"طلب البصمة انتهى أو اتستخدم قبل كده. اضغط تفعيل/فتح من الأول وحاول تاني بسرعة.",
+  verification_failed:"السيرفر رفض التحقق من البصمة نفسها. جرّب تاني، ولو اتكررت ابعت صورة الكود اللي تحت.",
+  store_failed:"البصمة اتحققت بس ما اتحفظتش على السيرفر. حاول تاني، ولو اتكررت ابعت صورة الكود اللي تحت.",
+  not_owner:"السيرفر مش شايفك صاحب الشخص ده. اتأكد إنك داخل بنفس الحساب صاحب الحساب المقفول.",
+  no_lock:"الشخص ده ما عندوش قفل رقم سري على السيرفر. فعّل القفل الأول وبعدها البصمة.",
+  unknown_credential:"البصمة دي مش متسجلة للشخص ده على العنوان ده. فعّلها من إعدادات القفل الأول.",
+  unlock_failed:"البصمة اتحققت بس الفتح ما اتسجلش على السيرفر. افتح بالرقم السري وحاول البصمة بعدها.",
+  bad_request:"طلب البصمة وصل السيرفر ناقص أو غلط. حدّث الصفحة وحاول تاني.",
+  unknown_action:"طلب البصمة وصل السيرفر بنوع مش معروف. حدّث الصفحة عشان تجيب أحدث نسخة وحاول تاني.",
+  method_not_allowed:"طلب البصمة وصل السيرفر بطريقة مش مسموحة. حدّث الصفحة وحاول تاني.",
+  gateway_jwt_rejected:"بوابة Supabase رفضت جلسة الدخول قبل ما توصل لدالة البصمة. دي محتاجة إطفاء التحقق القديم من إعدادات الدالة على مشروع التجربة، والرقم السري شغال عادي.",
+  function_not_deployed:"دالة البصمة مش منشورة على مشروع التجربة أو اسمها غلط. الرقم السري شغال عادي.",
+  function_unreachable:"ما وصلناش لدالة البصمة أصلًا: يا النت قطع، يا عنوان الموقع مش مسموح، يا الدالة واقفة. جرّب تاني من رابط التجربة الرسمي.",
+  server_error:"حصل خطأ جوه سيرفر البصمة. حاول تاني، ولو اتكرر ابعت صورة الكود اللي تحت.",
+  malformed_response:"رد سيرفر البصمة وصل ناقص أو بصيغة مش متوقعة. حدّث الصفحة وحاول تاني.",
+  unknown_error:"ما قدرناش نتحقق من البصمة لسبب مش معروف. جرّب تاني أو استخدم الرقم السري، وابعت صورة الكود اللي تحت."
+};
+function bioSafeCode(code){
+  const c=String(code==null?"":code).trim();
+  return /^[a-z][a-z0-9_]{0,39}$/i.test(c)?c:"unknown_error";
+}
+function bioErrorText(code,stage){
+  const safe=bioSafeCode(code);
+  const text=BIO_ERROR_TEXTS[safe]||BIO_ERROR_TEXTS.unknown_error;
+  const where=/^[a-z][a-z-]{0,30}$/.test(String(stage||""))?String(stage)+"/":"";
+  return text+" (كود: "+where+safe+")";
+}
+/* استخراج كود الخطأ من كل صيغ الرد الممكنة: صيغتنا {error:"code"}،
+   وصيغ بوابة Supabase {code:401,message:"..."} أو {error:{...}}،
+   من غير ما نعرض أي نص خام من السيرفر على الشاشة. */
+function bioExtractCode(payload,status){
+  let code="";
+  if(payload&&typeof payload==="object"){
+    if(typeof payload.error==="string")code=payload.error;
+    else if(payload.error&&typeof payload.error==="object"&&typeof payload.error.code==="string")code=payload.error.code;
+    else if(typeof payload.code==="string")code=payload.code;
+    else if(typeof payload.error_code==="string")code=payload.error_code;
+  }
+  if(code)return bioSafeCode(code);
+  const message=payload&&typeof payload==="object"?String(payload.message||(payload.error&&payload.error.message)||""):"";
+  if(status===401||/invalid jwt|jwt.*(expired|invalid)|unauthorized/i.test(message))return "gateway_jwt_rejected";
+  if(status===404)return "function_not_deployed";
+  if(status&&status>=500)return "server_error";
+  return "unknown_error";
+}
 async function bioInvoke(body){
+  const stage=body&&body.action?String(body.action):"";
   try{
     const{data,error}=await sb.functions.invoke("band-webauthn",{body});
     if(error){
-      let code="";
-      try{const j=await error.context.json();code=j&&j.error||"";}catch(e){}
-      return{error:code||"not_activated"};
+      const ctx=error.context;
+      const status=ctx&&typeof ctx.status==="number"?ctx.status:0;
+      if(!ctx||typeof ctx.text!=="function")return{error:"function_unreachable",stage};
+      let payload=null;
+      try{payload=JSON.parse(await ctx.clone().text());}catch(e){payload=null;}
+      return{error:bioExtractCode(payload,status),stage,status};
     }
-    if(data&&data.error)return{error:data.error};
-    return{data};
-  }catch(e){return{error:"not_activated"};}
+    if(data&&data.error)return{error:bioExtractCode(data,200),stage};
+    if(!data||typeof data!=="object")return{error:"malformed_response",stage};
+    return{data,stage};
+  }catch(e){return{error:"function_unreachable",stage};}
 }
-function bioErrorText(code){
-  return code==="wrong_pin"?"الرقم السري الحالي غلط."
-    :code==="temp_locked"?"محاولات غلط كتير. القفل مقفول مؤقتًا 15 دقيقة."
-    :code==="no_credentials"?"مفيش بصمة مفعّلة للشخص ده على العنوان ده. فعّلها من إعدادات القفل بعد الفتح بالرقم السري."
-    :code==="not_activated"?"البصمة لسه مش مفعّلة على السيرفر. الرقم السري شغال عادي."
-    :code==="rate_limited"?"محاولات بصمة كتير، استنى شوية وحاول تاني أو استخدم الرقم السري."
-    :code==="too_many_devices"?"وصلت لحد الأجهزة المفعّلة. ألغي جهاز قديم الأول."
-    :code==="session_required"?"سجّل خروج ودخول تاني عشان الفتح يتربط بالجهاز ده."
-    :"ما قدرناش نتحقق من البصمة. جرّب تاني أو استخدم الرقم السري.";
+function bioBrowserErrorText(e,stage){
+  const name=e&&e.name?String(e.name):"";
+  const text=name==="InvalidStateError"?"الجهاز ده مفعّل أصلًا للشخص ده على العنوان ده."
+    :name==="NotAllowedError"?"نافذة البصمة اتلغت أو الوقت خلص أو الجهاز رفض. حاول تاني ووافق على نافذة الوش/الصباع."
+    :name==="NotSupportedError"?"الجهاز أو المتصفح ده مش بيدعم نوع البصمة المطلوب هنا. الرقم السري شغال عادي."
+    :name==="SecurityError"?"المتصفح منع البصمة على العنوان ده. افتح رابط التجربة الرسمي مباشرة في المتصفح وحاول منه."
+    :name==="AbortError"?"طلب البصمة اتوقف قبل ما يكمل. حاول تاني."
+    :"اتلغت البصمة أو الجهاز مش بيدعمها هنا. الرقم السري شغال عادي.";
+  const where=/^[a-z][a-z-]{0,30}$/.test(String(stage||""))?String(stage)+"/":"";
+  const safe=/^[A-Za-z]{1,40}$/.test(name)?name:"browser_error";
+  return text+" (كود: "+where+safe+")";
 }
 function bioDeviceLabel(){
   const ua=navigator.userAgent||"";
@@ -2621,7 +2684,11 @@ function bioDeviceLabel(){
 }
 async function bioStatus(pid){
   try{
-    const{data,error}=await sb.rpc("band_webauthn_status",{p_person_id:pid});
+    /* enrolled يتحسب لعنوان الموقع الحالي بس؛ البصمة المفعّلة على
+       عنوان تاني ما تشتغلش هنا. لو SQL لسه بالنسخة القديمة،
+       نرجع للصيغة القديمة بدل ما نخفي القسم كله. */
+    let{data,error}=await sb.rpc("band_webauthn_status",{p_person_id:pid,p_rp_id:location.hostname});
+    if(error){({data,error}=await sb.rpc("band_webauthn_status",{p_person_id:pid}));}
     if(error||!data)return null;
     return data;
   }catch(e){return null;}
@@ -2630,30 +2697,32 @@ async function bioUnlock(pid,msgEl,btn){
   btn.disabled=true;
   try{
     const opt=await bioInvoke({action:"auth-options",personId:pid});
-    if(opt.error){msgEl.textContent=bioErrorText(opt.error);return;}
+    if(opt.error){msgEl.textContent=bioErrorText(opt.error,opt.stage);return;}
+    if(!opt.data.options||!opt.data.challengeId){msgEl.textContent=bioErrorText("malformed_response",opt.stage);return;}
     const cred=await navigator.credentials.get({publicKey:bioOptionsFromServer(opt.data.options)});
     if(!cred)throw new Error("cancelled");
     const ver=await bioInvoke({action:"auth-verify",personId:pid,challengeId:opt.data.challengeId,response:bioCredentialToServer(cred)});
-    if(ver.error){msgEl.textContent=bioErrorText(ver.error);return;}
+    if(ver.error){msgEl.textContent=bioErrorText(ver.error,ver.stage);return;}
     state.unlocked[pid]=true;scheduleRelock(pid);
     await loadAllKeepView();
   }catch(e){
-    msgEl.textContent="اتلغت البصمة أو ما اتعرفتش. جرّب تاني أو استخدم الرقم السري.";
+    msgEl.textContent=bioBrowserErrorText(e,"auth-browser");
   }finally{btn.disabled=false;}
 }
 async function bioEnroll(pid,pin,msgEl,btn,onDone){
   btn.disabled=true;
   try{
     const opt=await bioInvoke({action:"register-options",personId:pid,pin});
-    if(opt.error){msgEl.textContent=bioErrorText(opt.error);return;}
+    if(opt.error){msgEl.textContent=bioErrorText(opt.error,opt.stage);return;}
+    if(!opt.data.options||!opt.data.challengeId){msgEl.textContent=bioErrorText("malformed_response",opt.stage);return;}
     const cred=await navigator.credentials.create({publicKey:bioOptionsFromServer(opt.data.options)});
     if(!cred)throw new Error("cancelled");
     const ver=await bioInvoke({action:"register-verify",personId:pid,challengeId:opt.data.challengeId,response:bioCredentialToServer(cred),deviceLabel:bioDeviceLabel()});
-    if(ver.error){msgEl.textContent=bioErrorText(ver.error);return;}
+    if(ver.error){msgEl.textContent=bioErrorText(ver.error,ver.stage);return;}
     toast("اتفعّلت البصمة على الجهاز ده");
     if(onDone)await onDone();
   }catch(e){
-    msgEl.textContent=e&&e.name==="InvalidStateError"?"الجهاز ده مفعّل أصلًا للشخص ده.":"اتلغت البصمة أو الجهاز مش بيدعمها هنا. الرقم السري شغال عادي.";
+    msgEl.textContent=bioBrowserErrorText(e,"register-browser");
   }finally{btn.disabled=false;}
 }
 function renderPersonGate(pid){
@@ -2765,7 +2834,7 @@ function passcodeModal(pid,presetPin){
       const[supported,status]=await Promise.all([bioSupported(),bioStatus(pid)]);
       if(!document.body.contains(bodyEl))return;
       if(!status){bodyEl.innerHTML=`<p class="muted">البصمة لسه مش مفعّلة على السيرفر. الرقم السري شغال عادي.</p>`;return;}
-      const devices=(status.devices||[]).map(d=>`<div class="row spread bio-device"><span data-no-translate>${esc(d.label||"جهاز")}</span><button type="button" data-bio-revoke="${esc(d.id)}">إلغاء</button></div>`).join("");
+      const devices=(status.devices||[]).map(d=>`<div class="row spread bio-device"><span data-no-translate>${esc(d.label||"جهاز")}${d.rp_id&&d.rp_id!==location.hostname?" · عنوان تاني":""}</span><button type="button" data-bio-revoke="${esc(d.id)}">إلغاء</button></div>`).join("");
       bodyEl.innerHTML=`${devices}
         ${supported?`<button type="button" id="pcBioEnroll">تفعيل البصمة على الجهاز ده</button><p class="muted">هيطلب الرقم السري الحالي اللي كتبته فوق، وبعدها وشك أو صباعك.</p>`:`<p class="muted">الجهاز أو المتصفح ده مش بيدعم بصمة هنا. افتح الرابط في Safari أو Chrome، والرقم السري شغال في كل الحالات.</p>`}`;
       bodyEl.querySelectorAll("[data-bio-revoke]").forEach(b=>b.onclick=async()=>{

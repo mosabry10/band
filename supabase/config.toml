@@ -1,0 +1,15 @@
+# Band — experiment/trial project «التجربه» ONLY.
+# This file is read by the Supabase CLI on deploy. If the function is
+# deployed from the dashboard instead, turn OFF
+# "Verify JWT with legacy secret" for band-webauthn there — same
+# setting, dashboard deploys do not read this file.
+#
+# verify_jwt = false is safe here ONLY because band-webauthn does
+# its own auth on every action before touching data: origin
+# allowlist, supabase.auth.getUser(token), and a person-owner check
+# (plus PIN re-check for enrolment and server-side WebAuthn
+# verification for unlock). The gateway legacy-secret check would
+# otherwise risk rejecting valid user sessions before that code
+# runs, surfacing as a generic biometric failure in the UI.
+[functions.band-webauthn]
+verify_jwt = false
