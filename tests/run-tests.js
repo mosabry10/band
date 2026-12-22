@@ -646,5 +646,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(js.includes("bandHeaderTrialText")&&js.includes("trial_ends_at")&&js.includes("انتهت التجربة"),"trial days from subscription data");
   assert.ok(js.includes('confirm("تسجيل الخروج من بند؟")'),"logout asks confirmation");
   assert.ok(css.includes(".band-header{height:64px")&&css.includes("border-radius:999px"),"fixed-height pill header");
+  assert.ok(/<img class="logo" src="data:image\/png;base64,/.test(html),"header logo embedded so preview hosts cannot break it");
+  assert.ok(js.includes("BAND_LOGO_SRC")&&!js.includes('class="mv-logo" src="assets/logo.png"'),"sidebar logo embedded too");
   console.log("HEADER_SINGLE_BAR_OK");
 }
