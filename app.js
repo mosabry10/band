@@ -3108,7 +3108,8 @@ function personHeroHtml(tot,txs){
   </section>`;
 }
 /* قفل الشخص الفعلي: الرقم السري مجزأ في قاعدة البيانات والتحقق خادمي.
-   لا سر في الواجهة ولا في التخزين المحلي. الفتح جلسة 15 دقيقة. */
+   لا سر في الواجهة ولا في التخزين المحلي. الفتح يفضل طول النشاط،
+   ويقفل بعد 15 دقيقة من الخروج أو عدم النشاط (نبضة تجديد خادمية). */
 async function loadPersonLocks(){
   state.locks={};state.unlocked={};state.lockReady=true;
   try{localStorage.removeItem("band-locks");}catch(e){}
@@ -3116,6 +3117,7 @@ async function loadPersonLocks(){
     const{data,error}=await sb.rpc("band_person_lock_status");
     if(error){state.lockReady=false;return;}
     (data||[]).forEach(r=>{state.locks[r.person_id]=true;state.unlocked[r.person_id]=!!r.is_unlocked;});
+    if(unlockedPids().length)ensureLockHeartbeat();
   }catch(e){state.lockReady=false;}
 }
 const personLocked=pid=>!!(state.locks&&state.locks[pid]);
@@ -3128,14 +3130,34 @@ function lockErrorText(error){
   if(m.includes("BAND_LOCK_NOT_OWNER"))return "القفل ده لصاحب الحساب بس.";
   return "القفل لسه مش مفعّل في قاعدة البيانات.";
 }
-let relockTimers={};
-function scheduleRelock(pid){
-  clearTimeout(relockTimers[pid]);
-  relockTimers[pid]=setTimeout(async()=>{
-    try{await sb.rpc("band_relock_person",{p_person_id:pid});}catch(e){}
-    state.unlocked[pid]=false;await loadAllKeepView();
-  },15*60*1000);
+const LOCK_IDLE_MS=15*60*1000,LOCK_HEARTBEAT_MS=60*1000;
+let lockLastActivity=Date.now(),lockHeartbeatTimer=null,lockActivityBound=false;
+const unlockedPids=()=>Object.keys(state.unlocked||{}).filter(pid=>state.unlocked[pid]);
+async function relockPersons(pids){
+  for(const pid of pids){try{await sb.rpc("band_relock_person",{p_person_id:pid});}catch(e){}state.unlocked[pid]=false;}
+  if(pids.length)await loadAllKeepView();
 }
+async function lockHeartbeat(){
+  const pids=unlockedPids();if(!pids.length)return;
+  if(Date.now()-lockLastActivity>=LOCK_IDLE_MS){await relockPersons(pids);return;}
+  if(document.hidden)return;
+  const expired=[];
+  for(const pid of pids){
+    try{const{data,error}=await sb.rpc("band_touch_person_unlock",{p_person_id:pid});
+      if(error||data!==true)expired.push(pid);}catch(e){expired.push(pid);}
+  }
+  if(expired.length)await relockPersons(expired);
+}
+function ensureLockHeartbeat(){
+  lockLastActivity=Date.now();
+  if(!lockActivityBound){lockActivityBound=true;
+    const mark=()=>{lockLastActivity=Date.now();};
+    ["pointerdown","keydown","touchstart","scroll"].forEach(ev=>document.addEventListener(ev,mark,{passive:true,capture:true}));
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)lockHeartbeat();});
+  }
+  if(!lockHeartbeatTimer)lockHeartbeatTimer=setInterval(lockHeartbeat,LOCK_HEARTBEAT_MS);
+}
+function scheduleRelock(pid){ensureLockHeartbeat();}
 function renderPersonGate(pid){
   const p=personById(pid),readOnly=isSharedPerson(p);
   document.body.classList.add("page-warm");
@@ -3144,7 +3166,7 @@ function renderPersonGate(pid){
     <div class="lock-card">
       <div class="lock-ico">${mvIco("lock")}</div>
       <h2><span data-no-translate>${esc(p?p.name:"")}</span> مقفول</h2>
-      ${readOnly?`<p class="muted">الحساب ده مقفول من صاحبه.</p>`:`<p class="muted">اكتب الرقم السري عشان تفتح بياناته لمدة 15 دقيقة.</p>
+      ${readOnly?`<p class="muted">الحساب ده مقفول من صاحبه.</p>`:`<p class="muted">اكتب الرقم السري ويفضل مفتوح طول ما انت شغال في البرنامج، ويقفل بعد 15 دقيقة من خروجك أو عدم نشاطك.</p>
       <input id="lockCode" type="password" autocomplete="off" maxlength="32" placeholder="الرقم السري" aria-label="الرقم السري">
       <p class="msg" id="lockMsg"></p>
       <button class="primary" id="lockOpenBtn" type="button">فتح</button>`}
@@ -3169,7 +3191,7 @@ function renderPersonGate(pid){
 function passcodeModal(pid){
   const locked=personLocked(pid);
   modal(`<div class="row spread"><h3>${locked?"تغيير أو إلغاء القفل":"قفل الشخص"}</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
-    <p class="muted">الرقم السري بيتحفظ مجزأً في قاعدة البيانات، والفتح بيبقى 15 دقيقة وبعدها يرجع مقفول.</p>
+    <p class="muted">الرقم السري بيتحفظ مجزأً في قاعدة البيانات. بعد الفتح يفضل الشخص مفتوح طول ما انت شغال، ويقفل بعد 15 دقيقة من خروجك من البرنامج أو عدم نشاطك، ولو رجعت بعدها تكتب الرقم السري تاني.</p>
     ${locked?`<label>الرقم السري الحالي<input id="pcCurrent" type="password" autocomplete="off" maxlength="32"></label>`:""}
     <label>${locked?"الرقم السري الجديد":"الرقم السري"}<input id="pcNew" type="password" autocomplete="new-password" maxlength="32"></label>
     <label>تأكيد الرقم السري<input id="pcConfirm" type="password" autocomplete="new-password" maxlength="32"></label>

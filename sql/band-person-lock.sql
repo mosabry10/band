@@ -1,6 +1,8 @@
 -- Band person lock (experiment/trial database ONLY).
 -- PIN is stored only as a bcrypt hash. Unlock is verified server-side,
--- rate-limited (5 wrong tries -> 15 minutes), and opens a 15-minute session.
+-- rate-limited (5 wrong tries -> 15 minutes). Unlock stays open while the
+-- user is active (heartbeat extends it) and expires 15 minutes after the
+-- last activity / leaving the app.
 -- While locked, restrictive RLS hides the person's categories,
 -- transactions and invoices from everyone (owner included) until unlock.
 begin;
@@ -221,19 +223,44 @@ begin
 end;
 $$;
 
+create or replace function public.band_touch_person_unlock(p_person_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_updated integer;
+begin
+  if auth.uid() is null then raise exception 'BAND_LOCK_AUTH_REQUIRED'; end if;
+  update public.band_person_unlock_sessions
+    set expires_at = now() + interval '15 minutes'
+    where person_id = p_person_id
+      and user_id = auth.uid()
+      and expires_at > now()
+      and exists (select 1 from public.band_person_locks l
+                  where l.person_id = p_person_id
+                    and l.owner_user_id = auth.uid());
+  get diagnostics v_updated = row_count;
+  return v_updated > 0;
+end;
+$$;
+
 revoke all on function public.band_person_is_unlocked(uuid),
   public.band_person_lock_status(),
   public.band_set_person_lock(uuid, text, text),
   public.band_unlock_person(uuid, text),
   public.band_remove_person_lock(uuid, text),
-  public.band_relock_person(uuid)
+  public.band_relock_person(uuid),
+  public.band_touch_person_unlock(uuid)
   from public, anon;
 grant execute on function public.band_person_is_unlocked(uuid),
   public.band_person_lock_status(),
   public.band_set_person_lock(uuid, text, text),
   public.band_unlock_person(uuid, text),
   public.band_remove_person_lock(uuid, text),
-  public.band_relock_person(uuid)
+  public.band_relock_person(uuid),
+  public.band_touch_person_unlock(uuid)
   to authenticated;
 
 select true as band_person_lock_ready;

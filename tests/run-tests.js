@@ -504,5 +504,13 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(designCss.includes(".cal-day{min-height:44px;padding:6px 2px}"),"calendar days need 44px touch target on mobile");
   assert.ok(!/purple|violet|#7c3aed|#8b5cf6/i.test(designCss),"no generic purple AI-template palette");
   console.log("DESIGN_SKILLS_TOUCH_OK");
+  // Person lock: stays open while active, relocks after 15 idle minutes.
+  assert.ok(src.includes("LOCK_IDLE_MS=15*60*1000")&&src.includes("band_touch_person_unlock"),"lock heartbeat renews while active");
+  assert.ok(src.includes("lockLastActivity")&&src.includes("relockPersons(pids)"),"idle relock after inactivity");
+  assert.ok(!src.includes("},15*60*1000);"),"fixed 15-minute relock timer must be gone");
+  const lockSql=read("sql/band-person-lock.sql");
+  assert.strictEqual(lockSql,read("sql/band-person-lock.txt"),"person lock sql/txt must match");
+  assert.ok(lockSql.includes("band_touch_person_unlock")&&lockSql.includes("expires_at > now()"),"heartbeat only extends a live session");
+  console.log("PERSON_LOCK_IDLE_OK");
   console.log("DEFECT_LIST_REGRESSIONS_OK");
 }
