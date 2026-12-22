@@ -2342,8 +2342,9 @@ document.addEventListener("keydown",e=>{if($("modal").classList.contains("hidden
     if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
     else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
 
-function personModal(person){if(person&&!canManagePerson(person)){denyReadOnly();return;}
-  modal(`<h3>${person?"تعديل شخص":"شخص جديد"}</h3><form id="pf">
+function personModal(person,options){if(person&&!canManagePerson(person)){denyReadOnly();return;}
+  const fromInventory=!person&&options&&options.fromInventory;
+  modal(`<h3>${person?"تعديل شخص":fromInventory?"نشاط مخزون جديد":"شخص جديد"}</h3>${fromInventory?`<p class="muted">النشاط ده حساب في بند: مشترياته ومبيعاته بتتسجل عليه، فهيظهر في الرئيسية والأشخاص زي أي حساب.</p>`:""}<form id="pf">
     <label>الاسم<input id="pName" data-no-translate required value="${esc(person?person.name:"")}"></label>
     <label>ملاحظة<input id="pNote" data-no-translate value="${esc(person?person.note:"")}"></label>
     <div class="row"><button class="primary" type="submit">حفظ</button>
@@ -2941,7 +2942,7 @@ function renderInventoryHub(){
     <p class="inv-hub-hint">اضغط على أي نشاط عشان تفتح أصنافه والتحكم فيها</p>
   </div>`;
   document.querySelectorAll("[data-inv-open]").forEach(b=>b.onclick=()=>navigate({name:"inventory",personId:b.dataset.invOpen}));
-  const nb=$("invHubNew");if(nb)nb.onclick=()=>personModal();
+  const nb=$("invHubNew");if(nb)nb.onclick=()=>personModal(null,{fromInventory:true});
 }
 function renderInventory(pid){
   const p=personById(pid);if(!p){replaceView({name:"home"});return;}
@@ -3048,7 +3049,7 @@ function inventoryItemModal(pid,item){
   const preview=()=>{
     const buy=parseAmountToMinor($("invBuy").value)||0;
     const type=$("invMarginType").value;
-    const marginVal=Number(arabicToLatinDigits($("invMargin").value).replace(/,/g,""))||0;
+    const marginVal=parsePercentValue($("invMargin").value)||0;
     const sale=inventorySalePriceMinor({avg_cost_minor:buy,purchase_price_minor:buy,margin_type:type,
       margin_percent:type==="percent"?marginVal:0,
       margin_amount_minor:type==="amount"?(parseAmountToMinor($("invMargin").value)||0):0});
@@ -3069,7 +3070,7 @@ function inventoryItemModal(pid,item){
     const min=Number(arabicToLatinDigits($("invMin").value).replace(/,/g,""));
     const buy=parseAmountToMinor($("invBuy").value);
     const type=$("invMarginType").value;
-    const marginVal=Number(arabicToLatinDigits($("invMargin").value).replace(/,/g,""));
+    const marginVal=parsePercentValue($("invMargin").value);
     if(!name||!Number.isFinite(qty)||qty<0||!Number.isFinite(min)||min<0||buy===null||!Number.isFinite(marginVal)||marginVal<0){
       $("invItemMsg").textContent="راجع الاسم والكميات ومتوسط التكلفة والهامش";return;}
     const row={person_id:pid,name,unit:$("invUnit").value,quantity:qty,min_quantity:min,

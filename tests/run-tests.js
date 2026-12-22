@@ -569,6 +569,14 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(invSql.includes("avg_cost_minor")&&invSql.includes("NOT_ENOUGH_STOCK")&&invSql.includes("DUPLICATE_MOVEMENT"),"WAC + designed failure boundaries in SQL");
   assert.ok(invSql.includes("band_post_inventory_cash"),"single custody-cash boundary function");
   assert.ok(read("docs/MODULE-BOUNDARIES.md").includes("حدود فشل مصممة ومختبَرة"),"module boundaries documented");
+  // Mohamed's Panadol test: margin typed as "10%" must read as 10.
+  assert.strictEqual(m.parsePercentValue("10%"),10,"percent sign accepted");
+  assert.strictEqual(m.parsePercentValue("١٠٪"),10,"Arabic digits and percent sign accepted");
+  assert.strictEqual(m.parsePercentValue("10"),10,"plain percent accepted");
+  assert.ok(Number.isNaN(m.parsePercentValue("abc")),"garbage margin rejected");
+  const panadol={unit:"kg",quantity:100,purchase_price_minor:5000,avg_cost_minor:5000,margin_type:"percent",margin_percent:m.parsePercentValue("10%")};
+  assert.strictEqual(m.inventorySalePriceMinor(panadol),5500,"50 EGP + 10% margin = 55 EGP sale price");
+  assert.ok(src.includes("نشاط مخزون جديد")&&src.includes("فهيظهر في الرئيسية والأشخاص"),"inventory activity explains home link");
   console.log("INVENTORY_OK");
   // Item 3: off-Supabase scheduled backup + restore check guardrails.
   const backupSh=read("ops/backup/band-backup.sh");
