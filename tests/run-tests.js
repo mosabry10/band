@@ -586,6 +586,12 @@ console.log("ALL_FRONTEND_TESTS_OK");
     "بيع مخزون: بنادول — 98.525 كيلو × 55.00 ج.م/كيلو","enriched description not duplicated");
   assert.strictEqual(m.inventoryTxDetailsText({kind:"sale",qty_entered:100,unit_entered:"g",unit_price_minor:150000},"kg"),
     "100 جرام × 1.50 ج.م/جرام","gram sale price converted from kg price");
+  // Mohamed's purchase after correcting the item unit kg -> piece:
+  // qty/unit price must still show, from the movement total.
+  const panadolPurchase={kind:"purchase",qty_entered:90,unit_entered:"kg",unit_price_minor:6000,total_minor:540000};
+  assert.strictEqual(m.inventoryTxCategoryName(panadolPurchase),"مشتريات المخزن","purchase category is store purchases");
+  assert.strictEqual(m.inventoryTxDescription({description:"شراء مخزون: بنادول"},panadolPurchase,"piece"),
+    "شراء مخزون: بنادول — 90 كيلو × 60.00 ج.م/كيلو","purchase qty and unit price visible after unit correction");
   assert.ok(src.includes("txCategoryName(t)")&&src.includes("txDescriptionText(t)"),"ledger uses inventory category/details");
   assert.ok(invSql.includes("مبيعات المخزن")&&invSql.includes("band_inventory_cash_description"),"SQL posts sale category/details");
   assert.ok(invSql.includes("Repair cash entries created before sale category"),"SQL backfills old inventory cash entries");

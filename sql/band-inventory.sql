@@ -205,6 +205,21 @@ as $$
   ) x;
 $$;
 
+create or replace function public.band_inventory_money_text(p_egp numeric)
+returns text
+language sql immutable
+as $$
+  select case
+    when position('.' in formatted) = 0 then formatted || '.00'
+    when length(split_part(formatted, '.', 2)) = 1 then formatted || '0'
+    else formatted end
+  from (
+    select regexp_replace(regexp_replace(
+      to_char(p_egp, 'FM999999999999990.0000'),
+      '0+$', ''), '\.$', '') as formatted
+  ) x;
+$$;
+
 create or replace function public.band_inventory_cash_category_name(p_kind text)
 returns text
 language sql immutable
@@ -226,6 +241,31 @@ as $$
     || public.band_inventory_unit_label(p_unit_entered) || ' × '
     || public.band_inventory_unit_price_text(
          p_unit_price_minor, p_unit_entered, p_item_unit)
+    || ' ج.م/' || public.band_inventory_unit_label(p_unit_entered);
+$$;
+
+-- Repair path: price per entered unit from the movement total, so an
+-- entry stays correct even after the item unit was corrected
+-- (kg -> piece), where converting unit_price_minor by the new unit
+-- would inflate it. New postings use the function above at move time.
+create or replace function public.band_inventory_cash_description_from_total(
+  p_kind text, p_item_name text, p_qty_entered numeric,
+  p_unit_entered text, p_total_minor bigint)
+returns text
+language sql immutable
+as $$
+  select case when p_kind = 'purchase'
+      then 'شراء مخزون: ' else 'بيع مخزون: ' end
+    || p_item_name || ' — '
+    || public.band_inventory_qty_text(p_qty_entered) || ' '
+    || public.band_inventory_unit_label(p_unit_entered) || ' × '
+    || public.band_inventory_money_text(case
+         when abs(p_total_minor::numeric / nullif(p_qty_entered, 0) / 100
+                  - round(p_total_minor::numeric
+                          / nullif(p_qty_entered, 0) / 100, 2)) < 0.0005
+         then round(p_total_minor::numeric
+                    / nullif(p_qty_entered, 0) / 100, 2)
+         else p_total_minor::numeric / nullif(p_qty_entered, 0) / 100 end)
     || ' ج.م/' || public.band_inventory_unit_label(p_unit_entered);
 $$;
 
@@ -603,9 +643,18 @@ set category_id = case
         or t.description = public.band_inventory_cash_description(
              m.kind, i.name, m.qty_entered, m.unit_entered,
              i.unit, m.unit_price_minor)
-      then public.band_inventory_cash_description(
-             m.kind, i.name, m.qty_entered, m.unit_entered,
-             i.unit, m.unit_price_minor)
+        or t.description = public.band_inventory_cash_description_from_total(
+             m.kind, i.name, m.qty_entered, m.unit_entered, m.total_minor)
+      then case
+        when (i.unit in ('kg','g') and m.unit_entered in ('kg','g'))
+          or (i.unit in ('l','ml') and m.unit_entered in ('l','ml'))
+          or (i.unit = 'piece' and m.unit_entered = 'piece')
+        then public.band_inventory_cash_description(
+               m.kind, i.name, m.qty_entered, m.unit_entered,
+               i.unit, m.unit_price_minor)
+        else public.band_inventory_cash_description_from_total(
+               m.kind, i.name, m.qty_entered, m.unit_entered, m.total_minor)
+        end
       else t.description end
 from public.inventory_movements m
 join public.inventory_items i on i.id = m.item_id

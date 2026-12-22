@@ -254,6 +254,25 @@ def main():
                values (%s,%s,%s,'sale',98.525,'kg',-98.525,1.475,
                        5500,541890,492625,49265,%s)""",
             (OWNER, PERSON, old_item, old_tx))
+        # Mohamed's purchase: entered in kg, item unit later corrected
+        # to piece; repair must show 90 kg x 60.00, not an inflated price.
+        old_buy_tx = scalar(
+            """insert into public.transactions
+               (owner_user_id,person_id,category_id,tx_type,amount_minor,
+                description,notes,source)
+               values (%s,%s,null,'expense',540000,
+                       'شراء مخزون: بنادول','','inventory')
+               returning id""", (OWNER, PERSON))
+        cur.execute(
+            """insert into public.inventory_movements
+               (owner_user_id,person_id,item_id,kind,qty_entered,unit_entered,
+                qty_delta,qty_after,unit_price_minor,total_minor,cost_minor,
+                profit_minor,transaction_id)
+               values (%s,%s,%s,'purchase',90,'kg',90,190,
+                       6000,540000,540000,0,%s)""",
+            (OWNER, PERSON, old_item, old_buy_tx))
+        cur.execute("update public.inventory_items set unit='piece' where id=%s",
+                    (old_item,))
         cur.execute((ROOT / "sql" / "band-inventory.sql").read_text())
         cur.execute(
             """select c.name,t.description,t.notes from public.transactions t
@@ -263,6 +282,13 @@ def main():
             "مبيعات المخزن",
             "بيع مخزون: بنادول — 98.525 كيلو × 55.00 ج.م/كيلو",
             "ملاحظة محمد")
+        cur.execute(
+            """select c.name,t.description from public.transactions t
+               left join public.categories c on c.id=t.category_id
+               where t.id=%s""", (old_buy_tx,))
+        assert cur.fetchone() == (
+            "مشتريات المخزن",
+            "شراء مخزون: بنادول — 90 كيلو × 60.00 ج.م/كيلو")
         assert scalar(
             "select count(*) from public.categories where person_id=%s "
             "and name='مبيعات المخزن'", (PERSON,)) == 1

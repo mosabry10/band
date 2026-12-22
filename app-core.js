@@ -236,8 +236,18 @@ function inventoryTxCategoryName(move){
 function inventoryTxDetailsText(move,itemUnit){
   if(!move||!inventoryTxCategoryName(move))return "";
   const entered=INVENTORY_UNITS[move.unit_entered],base=INVENTORY_UNITS[itemUnit||move.unit_entered];
-  if(!entered||!base||entered.family!==base.family)return "";
-  const priceEgp=Number(move.unit_price_minor||0)*entered.factor/base.factor/100;
+  const qty=Number(move.qty_entered||0),total=Number(move.total_minor||0);
+  if(!entered||!(qty>0))return "";
+  /* Price per entered unit from the movement total: still correct after
+     the item unit itself was corrected (kg -> piece), where converting
+     unit_price_minor by the new unit would hide or inflate the price. */
+  let priceEgp;
+  if(base&&entered.family===base.family)
+    priceEgp=Number(move.unit_price_minor||0)*entered.factor/base.factor/100;
+  else if(total>0){priceEgp=total/qty/100;
+    const rounded=Math.round(priceEgp*100)/100;
+    if(Math.abs(priceEgp-rounded)<0.0005)priceEgp=rounded;}
+  else return "";
   const price=priceEgp.toFixed(4).replace(/0+$/,"").replace(/\.$/,".00");
   const priceText=!price.includes(".")?price+".00":price.split(".")[1].length===1?price+"0":price;
   return inventoryQtyText(move.qty_entered,move.unit_entered)+" × "+priceText+" ج.م/"+entered.label;
