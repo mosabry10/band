@@ -51,10 +51,10 @@ body[data-page="home"] .band-header-add-person,body[data-page="persons"] .band-h
 @media(min-width:1100px){
   .bottom-nav{display:none}
   body.has-bottom-nav .wrap{padding-bottom:40px}
-  .page-shell{display:grid;grid-template-columns:232px minmax(0,1fr);gap:20px;align-items:start}
+  .page-shell{direction:rtl;display:grid;grid-template-columns:232px minmax(0,1fr);gap:20px;align-items:start}
   .page-main{min-width:0;grid-column:2;grid-row:1}
   .page-shell>.mv-side{grid-column:1;grid-row:1}
-  .mv-side{background:#FFFFFF;border:1px solid #E7E4DD;border-radius:12px;color:#14181B;padding:18px 14px 14px;top:70px;height:calc(100vh - 94px);max-height:calc(100vh - 94px);box-shadow:none}
+  .mv-side{background:#FFFFFF!important;border:1px solid #E7E4DD;border-radius:12px;color:#14181B;padding:18px 14px 14px;top:70px;height:calc(100vh - 94px);max-height:calc(100vh - 94px);box-shadow:none}
   html[data-theme=dark] .mv-side{background:#151D1A;border-color:#27312D;color:#ECF1EE}
   .mv-brand{padding:4px 6px 18px}
   .mv-brand-text strong{color:#113B2F;font-size:17px}

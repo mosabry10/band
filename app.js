@@ -486,7 +486,7 @@ function isMissingRelation(error,name){
 }
 async function fetchOwnPersons(userId){
   const visible=await fetchAllPaged(()=>sb.from("band_persons_visible").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at"));
-  if(!visible.error&&visible.data&&visible.data.length)return visible;
+  if(!visible.error)return visible;
   if(visible.error&&!isMissingRelation(visible.error,"band_persons_visible"))return visible;
   const legacy=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at"));
   if(!visible.error){
