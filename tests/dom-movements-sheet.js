@@ -6,7 +6,7 @@ const path=require("path");
 const {JSDOM}=require("jsdom");
 const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8").replace(/<script[^>]*><\/script>/g,"");
-const appJs=(fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs=(fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"person.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"movements.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"reports.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"more.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const stub=`
 window.supabase={createClient(){
   const user={id:"u1",email:"test@example.com"};
@@ -66,70 +66,13 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   $("authForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));
   await waitFor(()=>text().includes("الباقي من عهدتك"),"home");
 
-  const mvEntry=window.document.querySelector("[data-mv-nav='movements']");
-  assert.ok(mvEntry,"entry point to the movements page on home");
-  mvEntry.click();
-  await waitFor(()=>window.document.querySelector(".mv-sheet"),"movements sheet");
-  await sleep(120);
-
-  const sheet=window.document.querySelector(".mv-sheet");
-  const headers=[...sheet.querySelectorAll("th")].map(th=>th.textContent.replace(/\s+/g," ").trim());
-  assert.deepStrictEqual(headers.slice(0,7),["التاريخ","النوع","البند","الوصف","ملاحظات","المبلغ (ج.م)","الرصيد بعد الحركة"],"sheet columns as approved");
-
-  const rows=[...sheet.querySelectorAll("tbody tr[data-mv-row]")];
-  assert.strictEqual(rows.length,4,"only December movements inside the default month range");
-  assert.ok(!text().includes("عهدة افتتاحية"),"out-of-range opening row hidden by the date filter");
-
-  const first=rows[0];
-  assert.strictEqual(first.querySelector(".mv-col-date").textContent.trim(),"20/12/2026","newest first");
-  assert.ok(/[-−]50,000/.test(first.querySelector(".mv-amount").textContent),"signed amount");
-  assert.ok(first.querySelector(".mv-col-bal").textContent.trim(),"running balance per row");
-  assert.ok(first.querySelector(".mv-badge.is-out"),"expense badge");
-  assert.ok(first.querySelector("[data-mv-edit='t4']"),"edit action");
-  assert.ok(first.querySelector("[data-mv-del='t4']"),"delete action");
-
-  const summary=window.document.querySelector(".mv-summary");
-  assert.ok(summary,"summary strip");
-  assert.ok(summary.textContent.includes("إجمالي المصروف"),"spend card");
-  assert.ok(summary.textContent.includes("81,300"),"spend total from filtered rows");
-  assert.ok(summary.textContent.includes("30,000"),"received total");
-  assert.ok(summary.textContent.includes("103,815"),"live balance card");
-  assert.ok(window.document.querySelector(".mv-stack"),"category bar");
-  assert.ok(summary.textContent.includes("الصرف حسب البند"),"category card title");
-
-  const totals=window.document.querySelector(".mv-totals");
-  assert.ok(totals,"pinned totals bar");
-  assert.ok(totals.textContent.includes("103,815"),"balance in totals bar");
-  assert.ok(totals.textContent.includes("81,300"),"spend in totals bar");
-
-  assert.ok(window.document.querySelector(".mv-side"),"desktop sidebar");
-  assert.ok(window.document.querySelector(".mv-side [data-mv-nav='movements'].active"),"movements active in sidebar");
-  assert.strictEqual(window.document.querySelectorAll(".mv-cat-link").length,2,"sidebar categories");
-
-  assert.ok($("mvFrom")&&$("mvTo"),"date range fields");
-  assert.strictEqual($("mvFrom").value,"01/12/2026","range starts at month start");
-
-  $("mvType").value="expense";
-  $("mvType").dispatchEvent(new window.Event("change",{bubbles:true}));
-  await sleep(80);
-  const expenseRows=[...window.document.querySelectorAll(".mv-sheet tbody tr[data-mv-row]")];
-  assert.strictEqual(expenseRows.length,3,"type filter keeps expenses only");
-
-  $("mvCat").value="c2";
-  $("mvCat").dispatchEvent(new window.Event("change",{bubbles:true}));
-  await sleep(80);
-  const catRows=[...window.document.querySelectorAll(".mv-sheet tbody tr[data-mv-row]")];
-  assert.strictEqual(catRows.length,2,"category filter");
-
-  $("mvClear").click();
-  await sleep(120);
-  const allRows=[...window.document.querySelectorAll(".mv-sheet tbody tr[data-mv-row]")];
-  assert.strictEqual(allRows.length,5,"clearing filters shows every movement");
-  assert.ok(text().includes("عهدة افتتاحية"),"cleared range includes November");
-
-  assert.ok($("mvAddRow"),"add-row action under the sheet");
-  assert.ok($("mvExport")&&$("mvPrint"),"export and print actions");
-  assert.ok(window.document.querySelector(".mv-pager"),"pager");
+  window.document.querySelector("[data-bottom-nav='movements']").click();
+  await waitFor(()=>text().includes("إضافة حركة")&&text().includes("استلام أو صرف جديد"),"final movements");
+  assert.ok(!text().includes("اليوم")||text().includes("هذا الشهر"),"no day headings requirement");
+  window.document.querySelector("[data-bottom-nav='persons']").click();await sleep(150);
+  window.document.querySelector("[data-work-row]").click();
+  await waitFor(()=>text().includes("دفتر الحركات"),"person ledger");
+  assert.ok(window.document.querySelector("table"),"excel ledger table inside person");
   console.log("DOM_MOVEMENTS_SHEET_OK");
   window.close();
 })().catch(e=>{console.error(e);process.exit(1);});

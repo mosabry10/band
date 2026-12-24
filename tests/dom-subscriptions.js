@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
 const i18nJs = fs.readFileSync(path.join(root, "i18n.js"), "utf8");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"person.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"movements.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"reports.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"more.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(fn, label, timeout = 5000) {
   const start = Date.now();
@@ -136,12 +136,9 @@ window.supabase = { createClient() {
   await waitFor(() => document.body.textContent.includes("Plans and subscription") && document.body.textContent.includes("Start") && document.body.textContent.includes("free trial"), "English plans and trial");
   assert.ok(document.body.textContent.includes("Pro") && document.body.textContent.includes("Subscribe now"));
   document.querySelector("[data-subscribe-plan='pro']").click();
-  await waitFor(() => document.body.textContent.includes("Send subscription request"), "checkout");
-  document.getElementById("subscriptionPaymentReference").value = "TXN-123";
-  document.getElementById("subscriptionCheckoutForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => document.body.textContent.includes("Subscription request sent"), "request sent");
-  assert.strictEqual(JSON.parse(window.localStorage.getItem("band-experiment-subscription-request")).status, "pending");
-  document.querySelector("[data-close-modal]").click();
+  await waitFor(() => document.body.textContent.includes("Payment") && document.body.textContent.includes("VISA"), "payment page");
+  document.getElementById("mrPayConfirm").click(); await sleep(200);
+  assert.ok(document.body.textContent.includes("Price set by admin") || document.body.textContent.includes("يحدده المسؤول"), "no invented price on payment");
   document.getElementById("moreBtn").click();
   await waitFor(() => document.querySelector("[data-more-row='plans']"), "more page again");
   document.querySelector("[data-more-row='plans']").click();

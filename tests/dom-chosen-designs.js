@@ -8,7 +8,7 @@ const { JSDOM } = require("jsdom");
 
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"person.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"movements.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"reports.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"more.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const now = new Date();
 const iso = d => d.toISOString();
 const thisMonth = day => iso(new Date(now.getFullYear(), now.getMonth(), Math.min(day, 28), 12));
@@ -132,16 +132,15 @@ async function waitFor(fn, label, timeout = 5000) {
 
   // bottom nav: reports opens 6 timeline, 7 month categories, 11 calendar
   click(window.document.querySelector("[data-bottom-nav='reports']"));
-  await waitFor(() => window.document.querySelector("[data-design='6']"), "reports view");
-  assert.ok(window.document.querySelector("[data-design='6']"), "timeline");
-  assert.ok(text().includes("خط الحركات") && text().includes("أسمنت"), "timeline content");
-  assert.ok(window.document.querySelector("[data-design='7']"), "categories");
+  await waitFor(() => text().includes("الصرف حسب البند"), "reports view");
+  assert.ok(text().includes("الصرف حسب الشخص"), "reports by person");
   assert.ok(text().includes("مواد بناء"), "month category");
   assert.ok(!text().includes("تقويم العهدة"), "calendar removed");
 
   // bottom nav: invoices hub -> person invoices; add movement modal; home back
-  click(window.document.querySelector("[data-mv-nav='invoices']"));
-  await waitFor(() => text().includes("كل فاتورة مربوطة بحركتها وشخصها"), "invoices list");
+  click(window.document.querySelector("[data-bottom-nav='more']")); await sleep(200);
+  click(window.document.querySelector("[data-more-row='invoices']"));
+  await waitFor(() => text().includes("تصوير فاتورة"), "invoices list");
   click(window.document.querySelector("[data-bottom-nav='movements']"));
   await waitFor(() => text().includes("الحركات"), "movements view from bottom tab");
   click(window.document.querySelector("[data-bottom-nav='home']"));

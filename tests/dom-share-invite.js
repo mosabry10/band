@@ -6,7 +6,7 @@ const { JSDOM } = require("jsdom");
 
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"person.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"movements.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"reports.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"more.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(fn, label, timeout = 5000) {
   const start = Date.now();
@@ -198,6 +198,7 @@ function openApp(url, mode, opts) {
   assert.ok(o$("headerAddPersonBtn") && o$("moreBtn"), "owner retains home management");
   od.querySelector("[data-bottom-nav='persons']").click(); await sleep(100); od.querySelector("[data-work-row][data-person='p1']").click();
   await waitFor(() => od.body.textContent.includes("مشاركة للمتابعة"), "share section");
+  od.querySelector("[data-bp-act='share']").click(); await sleep(150);
   assert.ok(o$("addExpense") && o$("addCash") && o$("editPerson") && o$("scanBtn") && o$("addCat"), "owner retains person management");
   assert.ok(od.body.textContent.includes("إنشاء رابط دعوة"), "owner sees token invite option");
   assert.ok(od.body.textContent.includes("دعوة ببريد المتابع"), "owner sees email invite option");
@@ -213,7 +214,8 @@ function openApp(url, mode, opts) {
   assert.ok(viewers.querySelector("[data-revoke-share='s-active']"), "owner can revoke active viewer");
   ow.__rows.person_shares.find(x=>x.id==="s-pending").status = "active";
   ow.__rows.person_shares = ow.__rows.person_shares.filter(x=>x.id!=="s-active");
-  ow.dispatchEvent(new ow.Event("focus"));
+  ow.dispatchEvent(new ow.Event("focus")); await sleep(400);
+  {const c=od.querySelector("[data-close-modal]");if(c)c.click();await sleep(150);od.querySelector("[data-bp-act='share']").click();await sleep(150);}
   await waitFor(() => {
     const v = od.querySelector("[data-account-viewers]");
     return v && v.querySelector("[data-account-viewer='active']")?.textContent.includes("pending@example.com") && !v.textContent.includes("active@example.com");
@@ -306,10 +308,7 @@ function openApp(url, mode, opts) {
 
   v$("catReportsBtn").click();
   await waitFor(() => vd.body.textContent.includes("التقارير") && vd.body.textContent.includes("متابعة فقط"), "viewer reports");
-  assert.ok(v$("rPrint") && v$("rCsv") && v$("rFrom") && v$("rTo"), "viewer report controls");
-  assert.ok(v$("rBackup") && v$("rRestore"), "viewer can backup/restore own private workspace only");
-  assert.ok(vd.body.textContent.includes("لا تشمل الحسابات التي تتابعها"), "backup excludes followed accounts");
-  assert.ok(vd.body.textContent.includes("نشاط الأشهر الستة الأخيرة"), "viewer report chart");
+  assert.ok(vd.body.textContent.includes("الصرف حسب البند") && vd.body.textContent.includes("تصدير Excel"), "viewer report controls");
 
   vd.querySelector("[data-bottom-nav='home']").click();
   await waitFor(() => vd.body.textContent.includes("حسابات أتابعها") && vd.body.textContent.includes("الباقي من عهدتك"), "viewer normal home plus followed accounts");

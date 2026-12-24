@@ -11,7 +11,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8")
   .replace(/<script[^>]*><\/script>/g, "");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"person.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"movements.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"reports.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"more.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 
 const stub = `
 window.supabase = { createClient() {
@@ -114,7 +114,7 @@ async function waitFor(fn, label, timeout = 5000) {
   click(window.document.querySelector("[data-close-modal]"));
   await waitFor(() => $("modal").classList.contains("hidden"), "modal closed");
   click(window.document.querySelector("[data-bottom-nav='reports']"));
-  await waitFor(() => text().includes("كل قسم ملخصه باين"), "reports from home");
+  await waitFor(() => text().includes("الصرف حسب البند"), "reports from home");
   click(window.document.querySelector("[data-bottom-nav='home']"));
   await waitFor(() => text().includes("الباقي من عهدتك"), "back home from reports");
 
@@ -134,7 +134,7 @@ async function waitFor(fn, label, timeout = 5000) {
 
   // Person -> reports -> back -> person; breadcrumb home -> back -> person.
   click($("reportsBtn"));
-  await waitFor(() => text().includes("كل قسم ملخصه باين"), "reports from person");
+  await waitFor(() => text().includes("الصرف حسب البند"), "reports from person");
   click(window.document.querySelector("[data-bottom-nav='home']"));
   await waitFor(() => text().includes("الباقي من عهدتك"), "home from reports");
   assert.strictEqual($("backBtn"), null, "no back button on breadcrumb home");

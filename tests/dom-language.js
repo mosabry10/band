@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
 const i18nJs = fs.readFileSync(path.join(root, "i18n.js"), "utf8");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"person.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"movements.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"reports.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"more.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(fn, label, timeout = 5000) {
   const start = Date.now();
@@ -133,6 +133,7 @@ window.supabase = { createClient() {
   assert.ok(document.body.textContent.includes("Yesterday"));
   assert.ok(document.body.textContent.includes("Week"));
   assert.ok(document.body.textContent.includes("Custom period"));
+  document.querySelector("[data-bp-act='share']").click(); await sleep(200);
   assert.ok(document.body.textContent.includes("Account Viewers"));
   assert.ok(document.body.textContent.includes("Active viewers"));
   assert.ok(document.body.textContent.includes("Pending invitations"));
@@ -151,6 +152,7 @@ window.supabase = { createClient() {
   assert.ok(document.body.textContent.includes("Invitation link ready to send"));
   assert.ok(document.body.textContent.includes("Send via WhatsApp"));
 
+  document.querySelector("[data-close-modal]").click(); await sleep(100);
   document.querySelector("[data-cat='c1']").click();
   await waitFor(() => document.body.textContent.includes("Add old amounts"), "English category");
   assert.ok(document.body.textContent.includes("Category total"));
