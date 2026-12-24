@@ -69,7 +69,7 @@ function renderPersons(){
     </div>
     <h1 class="pl-title">الأشخاص</h1>
     <p class="pl-sub">${mine.length} ${mine.length===1?"شخص":"أشخاص"} — إجمالي الباقي <b class="num" dir="ltr">${A.mvMoney(totalBalance)}</b> ج.م</p>
-    <label class="pl-search"><span aria-hidden="true">⌕</span><input id="workSearch" type="search" data-no-translate value="${A.esc(f.q)}" placeholder="ابحث عن شخص أو حركة أو فاتورة..." aria-label="بحث في الأشخاص"></label>
+    <label class="pl-search"><span class="pl-search-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span><input id="workSearch" type="search" data-no-translate value="${A.esc(f.q)}" placeholder="ابحث عن شخص أو حركة أو فاتورة..." aria-label="بحث في الأشخاص"></label>
     <div class="pl-chips" role="group" aria-label="تصفية الأشخاص">
       ${chips.map(([k,l])=>`<button type="button" data-pp-filter="${k}" aria-pressed="${f.filter===k}" class="${f.filter===k?"active":""}">${l}</button>`).join("")}
     </div>

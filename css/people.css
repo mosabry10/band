@@ -79,3 +79,8 @@ html[data-theme=dark] .pl-open{color:#7FC3AC}
 @media(prefers-reduced-motion:reduce){.pl-card{animation:none}}
 .pl-search input{border:0;box-shadow:none;background:transparent;padding:0}
 .pl-search input{border:0!important;background:transparent!important;margin:0!important;padding:0!important;width:auto!important}
+
+.pl-search-ico{flex:0 0 20px;width:20px;height:20px;display:flex;color:#55605B}
+.pl-search-ico svg{width:20px;height:20px}
+html[data-theme=dark] .pl-search-ico{color:#A8B4AF}
+.pl-search input{min-width:0}

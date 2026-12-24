@@ -45,7 +45,9 @@ html[data-theme=dark] .bottom-nav-item.active.c3 .band-icon{color:#8FD9BE}
 html[data-theme=dark] .bottom-nav-item.active.c4 .band-icon{color:#E7CE9A}
 html[data-theme=dark] .bottom-nav-item.active.c5 .band-icon{color:#FFFFFF}
 html[data-theme=dark] .bottom-nav-item.active span{color:#FFFFFF}
-body.has-bottom-nav .wrap{padding-bottom:calc(58px + env(safe-area-inset-bottom) + 24px)}
+html{scroll-padding-bottom:calc(58px + env(safe-area-inset-bottom) + 24px)}
+body.has-bottom-nav .wrap{padding-bottom:calc(58px + env(safe-area-inset-bottom) + 36px)}
+body[data-page="home"] .band-header-add-person,body[data-page="persons"] .band-header-add-person,body[data-page="home"] .band-header-search,body[data-page="persons"] .band-header-search{display:none!important}
 @media(min-width:1100px){
   .bottom-nav{display:none}
   body.has-bottom-nav .wrap{padding-bottom:40px}
@@ -81,3 +83,5 @@ body.has-bottom-nav .wrap{padding-bottom:calc(58px + env(safe-area-inset-bottom)
 }
 @keyframes v43-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.hmhero,.lh-kpis,.hmrow,.entry-card{animation:none}}
+
+@media(max-width:700px){body[data-page="home"] .band-header,body[data-page="persons"] .band-header{display:none}body[data-page="home"] .wrap,body[data-page="persons"] .wrap{padding-top:14px}}

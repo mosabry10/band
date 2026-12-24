@@ -1112,7 +1112,7 @@ function bindMovements(person,readOnly){
   if(printBtn)printBtn.onclick=()=>printStatement(person.id,mvRows(person).rows);
   bindMvBody(person,readOnly);
 }
-function render(){recordPageUse();updateBandHeader();crumbs();
+function render(){recordPageUse();updateBandHeader();crumbs();document.body.dataset.page=(state.view&&state.view.name)||"home";
   document.body.classList.remove("page-warm");
   document.body.classList.add("mv-page");
   const v=state.view;
@@ -1525,6 +1525,7 @@ function bandIcon(name){
     invoice:'<path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6"/>',
     chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
     plus:'<path d="M12 5v14M5 12h14"/>',
+    menu:'<path d="M7 4v13"/><path d="M3.5 13.5 7 17l3.5-3.5"/><path d="M17 20V7"/><path d="M13.5 10.5 17 7l3.5 3.5"/>',
     more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
     moon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>',
     sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.5 4.5l1.4 1.4M18.1 18.1l1.4 1.4M19.5 4.5l-1.4 1.4M5.9 18.1l-1.4 1.4"/>'

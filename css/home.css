@@ -1,4 +1,4 @@
-.hm-brand{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05;margin:2px 0 12px}
+.hm-brand{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05;margin:0 0 10px}
 .hm-brand b{font-size:22px;color:#113B2F}
 html[data-theme=dark] .hm-brand b{color:#ECF1EE}
 .hm-brand small{font-size:9px;letter-spacing:3px;color:#96631B;font-weight:700}
@@ -61,3 +61,8 @@ html[data-theme=dark] .hm-following-item{background:#151D1A;border-color:#27312D
 @media(prefers-reduced-motion:reduce){.hm-hero,.hm-alerts,.hm-search{animation:none}}
 .hm-search-box input{border:0;box-shadow:none;background:transparent;padding:0}
 .hm-search-box input{border:0!important;background:transparent!important;margin:0!important;padding:0!important;width:auto!important}
+
+.hm-search-ico{flex:0 0 20px;width:20px;height:20px;display:flex;color:#55605B}
+.hm-search-ico svg{width:20px;height:20px}
+html[data-theme=dark] .hm-search-ico{color:#A8B4AF}
+.hm-search-box input{min-width:0}

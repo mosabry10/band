@@ -39,7 +39,7 @@ function alertsHtml(a){
 }
 function searchHtml(){
   return `<div class="hm-search">
-    <label class="hm-search-box"><span aria-hidden="true">⌕</span>
+    <label class="hm-search-box"><span class="hm-search-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
       <input id="homeSearch" type="search" data-no-translate placeholder="ابحث عن شخص أو حركة أو فاتورة" aria-label="بحث سريع" autocomplete="off">
     </label>
     <div id="homeSearchResults" class="hm-search-results hidden" role="listbox" aria-label="نتائج البحث"></div>
