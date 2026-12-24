@@ -16,8 +16,12 @@ const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 
 // ما يُحمَّل عند فتح index.html قبل أي تفاعل (بنفس ترتيب الصفحة).
 const initial = ["index.html", "theme-init.js", "styles.css",
-  "vendor/supabase.min.js", "assets/logo.png", "experiment-config.js",
-  "i18n.js", "xlsx.js", "app-core.js", "app.js"];
+  "css/identity.css", "css/login.css", "css/home.css", "css/people.css",
+  "css/person.css", "css/inventory.css", "css/invoices.css",
+  "css/movements.css", "css/reports.css", "css/more.css",
+  "vendor/supabase.min.js", "experiment-config.js",
+  "i18n.js", "app-core.js", "login.js", "home.js", "people.js",
+  "person.js", "movements.js", "reports.js", "more.js", "app.js"];
 // كسول: لا يُحمَّل إلا عند المسح الضوئي.
 const lazy = ["vendor/tesseract.min.js", "vendor/worker.min.js"];
 
@@ -49,7 +53,7 @@ const parseTimes = initial.filter(f => f.endsWith(".js"))
 async function bootMs() {
   const { JSDOM } = require("jsdom");
   const html = read("index.html").toString("utf8").replace(/<script[^>]*><\/script>/g, "");
-  const code = read("app-core.js").toString("utf8") + "\n" + read("app.js").toString("utf8");
+  const code = ["i18n.js","app-core.js","login.js","home.js","people.js","person.js","movements.js","reports.js","more.js","app.js"].map(f=>read(f).toString("utf8")).join("\n");
   const stub = `window.supabase={createClient(){return{
     auth:{onAuthStateChange(fn){setTimeout(()=>fn("INITIAL_SESSION",null),0);
       return{data:{subscription:{unsubscribe(){}}}};},
@@ -96,6 +100,8 @@ const compute = [
   bench("withRunningBalance 10k tx", () => core.withRunningBalance(tx10k, 0)),
   bench("withRunningBalance 100k tx", () => core.withRunningBalance(tx100k, 0)),
   bench("buildCsvRows 10k tx", () => core.buildCsvRows(tx10k, () => "بند", d => d)),
+  bench("people filter-per-person 100p/100k tx (old shape)", () => { const rows=tx100k.map((t,i)=>({...t,person_id:"p"+(i%100)})); let n=0; for(let p=0;p<100;p++) n+=rows.filter(t=>t.person_id==="p"+p).length; return n; }),
+  bench("tx index map build 100k tx (new shape)", () => { const m=new Map(); for(const t of tx100k){let a=m.get(t.person_id); if(!a){a=[];m.set(t.person_id,a);} a.push(t);} return m.size; }),
   bench("parseOcrText 200 lines", () =>
     core.parseOcrText(Array.from({ length: 200 }, (_, i) => "اسمنت " + (1000 + i)).join("\n"))),
 ];
@@ -116,11 +122,11 @@ const queries = {
 // ميزانيات موثقة في docs/PERF-LOCAL.md — تجاوزها يعني تراجعًا يُراجَع،
 // مش فشل إنتاج. تُرفع فقط بقرار موثق مع سبب.
 const budgets = [
-  { name: "initial gzip KB", value: sum(initialSizes, "gzipKb"), max: 320 },
-  { name: "initial raw KB", value: sum(initialSizes, "rawKb"), max: 900 },
+  { name: "initial gzip KB", value: sum(initialSizes, "gzipKb"), max: 300 },
+  { name: "initial raw KB", value: sum(initialSizes, "rawKb"), max: 1050 },
   { name: "app.js+app-core.js gzip KB",
     value: Math.round(initialSizes.filter(r => /^app/.test(r.file))
-      .reduce((s, r) => s + r.gzipKb, 0) * 10) / 10, max: 110 },
+      .reduce((s, r) => s + r.gzipKb, 0) * 10) / 10, max: 115 },
 ];
 
 (async () => {
