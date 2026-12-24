@@ -12,6 +12,10 @@ html[data-theme=dark] body,html[data-theme=dark] body.page-warm{background:#0D13
 .inv-hub-total{background:linear-gradient(135deg,#0B4F3A 0%,#0E6B4F 55%,#12805C 100%);border:0;border-radius:24px;box-shadow:none}
 .inv-summary>div:first-child{background:linear-gradient(135deg,#0B4F3A,#12805C);border-radius:20px}
 .inv-summary>div{border-radius:20px}
+.inv-summary>div.is-low{background:#FCF0D9;color:#6B4A12;border:1px solid #EAD9B0}
+.inv-summary>div.is-low span{opacity:1;font-weight:700}
+.inv-summary>div.is-low small{opacity:.92}
+.inv-low-badge{background:#FCF0D9;color:#6B4A12;border:1px solid #EAD9B0}
 .inv-search{background:#FFFFFF;border-color:#E3E8E4;border-radius:14px;min-height:52px}
 .bp-inv-tabs{display:flex;gap:8px;flex-wrap:wrap;max-width:820px;margin:0 auto 12px}
 .bp-inv-tabs button{min-height:44px;padding:0 18px;border:1px solid #E3E8E4;border-radius:999px;background:#FFFFFF;color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
@@ -86,6 +90,7 @@ html[data-theme=dark] .inv-hub-card.is-locked .inv-hub-ico{background:#232B28;co
 html[data-theme=dark] .inv-hub-card>b{color:#A9DCC7}
 html[data-theme=dark] .inv-hub-new{background:#151D1A}
 html[data-theme=dark] .inv-move,html[data-theme=dark] .inv-none{background:#151D1A;border-color:#27312D}
+html[data-theme=dark] .inv-summary>div.is-low,html[data-theme=dark] .inv-low-badge{background:#2A2418;color:#E8CF9A;border-color:#4A3D22}
 @media(min-width:900px){
   .inv-hub-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .inv-items{gap:14px}
