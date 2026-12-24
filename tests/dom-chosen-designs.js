@@ -8,7 +8,7 @@ const { JSDOM } = require("jsdom");
 
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const now = new Date();
 const iso = d => d.toISOString();
 const thisMonth = day => iso(new Date(now.getFullYear(), now.getMonth(), Math.min(day, 28), 12));
@@ -92,7 +92,7 @@ async function waitFor(fn, label, timeout = 5000) {
 
   // 4 dark hero + 2/14 tasks & review inbox with real exceptions
   assert.ok(window.document.querySelector("[data-design='4']"), "dark hero present");
-  assert.ok(text().includes("قربت تخلص"), "low balance status");
+  assert.ok(text().includes("اقترب من النفاد"), "low balance status");
   assert.ok(text().includes("عجز"), "deficit status");
   assert.ok(text().includes("فاتورة من غير مبلغ"), "missing invoice review item");
   assert.ok(window.document.querySelectorAll("[data-review-item]").length > 0, "review inbox has items");

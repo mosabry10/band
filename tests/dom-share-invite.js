@@ -6,7 +6,7 @@ const { JSDOM } = require("jsdom");
 
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(fn, label, timeout = 5000) {
   const start = Date.now();
@@ -194,7 +194,7 @@ function openApp(url, mode, opts) {
   o$("authEmail").value = "owner@example.com";
   o$("authPassword").value = "12345678";
   o$("authForm").dispatchEvent(new ow.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => od.body.textContent.includes("محتاجك النهاردة"), "owner home");
+  await waitFor(() => od.body.textContent.includes("يحتاجك اليوم"), "owner home");
   assert.ok(o$("addPersonBtn") && o$("moreBtn"), "owner retains home management");
   od.querySelector("[data-person='p1']").click();
   await waitFor(() => od.body.textContent.includes("مشاركة للمتابعة"), "share section");
@@ -268,7 +268,7 @@ function openApp(url, mode, opts) {
   assert.strictEqual(vw.__claimCalls, 0, "login never claims every pending invite");
   assert.ok(vw.__scopedClaimCalls.length > 0 && vw.__scopedClaimCalls.every(x=>x.p_share_id==="11111111-1111-4111-8111-111111111111"), "only opened email invite is claimed");
   assert.ok(vd.body.textContent.includes("شخص تجريبي"), "shared account visible");
-  assert.ok(!vd.body.textContent.includes("محتاجك النهاردة"), "viewer does not land on owner home");
+  assert.ok(!vd.body.textContent.includes("يحتاجك اليوم"), "viewer does not land on owner home");
   assert.strictEqual(v$("addExpense"), null, "viewer cannot add expense");
   assert.strictEqual(v$("shareForm"), null, "viewer cannot share further");
   assert.strictEqual(vd.querySelector("[data-account-viewers]"), null, "viewer cannot see Account Viewers list");
@@ -312,7 +312,7 @@ function openApp(url, mode, opts) {
   assert.ok(vd.body.textContent.includes("نشاط الأشهر الستة الأخيرة"), "viewer report chart");
 
   vd.querySelector("[data-bottom-nav='home']").click();
-  await waitFor(() => vd.body.textContent.includes("حسابات أتابعها") && vd.body.textContent.includes("محتاجك النهاردة"), "viewer normal home plus followed accounts");
+  await waitFor(() => vd.body.textContent.includes("حسابات أتابعها") && vd.body.textContent.includes("يحتاجك اليوم"), "viewer normal home plus followed accounts");
   assert.ok(v$("addPersonBtn") && v$("moreBtn"), "viewer can use own private workspace normally");
   assert.ok(vd.querySelector("[data-following-section]"), "followed accounts section is explicit on home");
   assert.ok(vd.body.innerHTML.indexOf("حسابات أتابعها") < vd.body.innerHTML.indexOf("إضافة أول شخص"), "followed account appears before empty own workspace");

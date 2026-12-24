@@ -6,7 +6,7 @@ const path = require("path");
 const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const stub = `
 window.supabase = { createClient() {
   const user = { id: "u1", email: "test@example.com" };
@@ -68,7 +68,7 @@ async function waitFor(fn, label, timeout = 5000) {
   for (const design of ["8", "6", "7", "11"]) {
     assert.ok(!window.document.querySelector(`[data-design='${design}']`), "section " + design + " not crowded on home");
   }
-  assert.ok(text().includes("مفيش حاجة محتاجة قرارك"), "tasks empty state");
+  assert.ok(text().includes("لا شيء يحتاج إلى قرارك"), "tasks empty state");
   assert.ok(window.document.querySelector("[data-bottom-nav='persons']"), "bottom nav visible");
   window.document.querySelector("[data-bottom-nav='persons']").click();
   await waitFor(() => window.document.querySelector("[data-pp-filter]"), "persons view");

@@ -6,7 +6,7 @@ const path=require("path");
 const {JSDOM}=require("jsdom");
 const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8").replace(/<script[^>]*><\/script>/g,"");
-const appJs=(fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs=(fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const stub=`
 window.supabase={createClient(){
   const user={id:"u1",email:"test@example.com"};
@@ -64,7 +64,7 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   $("authEmail").value="test@example.com";
   $("authPassword").value="12345678";
   $("authForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));
-  await waitFor(()=>text().includes("محتاجك النهاردة"),"home");
+  await waitFor(()=>text().includes("يحتاجك اليوم"),"home");
 
   const mvEntry=window.document.querySelector("[data-mv-nav='movements']");
   assert.ok(mvEntry,"entry point to the movements page on home");

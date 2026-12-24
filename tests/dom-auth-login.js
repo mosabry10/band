@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
 const i18nJs = fs.readFileSync(path.join(root, "i18n.js"), "utf8");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(fn, label, timeout = 5000) {
   const start = Date.now();
@@ -76,7 +76,7 @@ window.supabase = { createClient() {
   submit();
   await sleep(50);
   assert.strictEqual(window.__signInCalls, 0, "invalid email sends no request");
-  assert.ok($("authMsg").textContent.includes("بصورة صحيحة"), "invalid email message");
+  assert.ok($("authMsg").textContent.includes("غير مفعّل بعد"), "username/mobile honestly not activated yet");
   assert.strictEqual($("authEmail").getAttribute("aria-invalid"), "true", "email marked invalid");
 
   // 2) Duplicate submit while a request is in flight = one request.

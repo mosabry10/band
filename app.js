@@ -13,6 +13,8 @@ const uesc=s=>`<span data-no-translate>${esc(s)}</span>`;
 const BAND_LOGO_SRC="data:image/png;base64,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";
 const state={user:null,persons:[],categories:[],transactions:[],invoices:[],invoicesReady:true,inventoryItems:[],inventoryMovements:[],inventoryBatches:[],inventoryAllocations:[],inventoryBatchesReady:true,inventoryReady:true,invSearch:"",invMoveSearch:"",invMoveLimit:20,invShowArchived:false,invReportFrom:"",invReportTo:"",invoiceSearch:{},shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,locks:{},unlocked:{},settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light"},
   view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,lastRefreshAt:null,refreshInFlight:false,governorate:"",maintenance:null,announcements:[],beta:null,subscription:null,subscriptionCatalog:null,subscriptionReadOnly:false};
+const bandDeps={state,sb,$,esc,beginFreshLogin:u=>beginFreshLogin(u),pendingInviteSignupData:()=>pendingInviteSignupData(),normalizeInviteEmail,isValidInviteEmail,withTimeout,authRedirectUrl,computeTotals,personTxs:id=>personTxs(id),ownTxs:()=>ownTxs(),ownPersons:()=>ownPersons(),sharedPersons:()=>sharedPersons(),reviewItems:()=>reviewItems(),mvMoney,normalizeSearchText,personLocked:id=>personLocked(id),personUnlocked:id=>personUnlocked(id),subscriptionReadOnlyBannerHtml:()=>subscriptionReadOnlyBannerHtml(),bindSubscriptionReadOnlyBanner:r=>bindSubscriptionReadOnlyBanner(r),lastRefreshText:()=>lastRefreshText(),navigate:v=>navigate(v),addMovementModal:()=>addMovementModal(),personModal:()=>personModal(),mvFilterState:()=>mvFilterState(),render:()=>render(),download:(n,c,t)=>download(n,c,t),todayInput,minorToMajor,toast:m=>toast(m),bindTasksReview:()=>bindTasksReview(),loadAllKeepView:()=>loadAllKeepView(),txModal:(a,b)=>txModal(a,b),remainingPct};
+window.BandLogin.init(bandDeps);window.BandHome.init(bandDeps);
 
 let bandAccessCheckedFor="";
 let bandErrorReportCount=0;
@@ -263,21 +265,8 @@ function show(view){for(const v of["authView","recoveryView","mainView"])$(v).cl
   document.body.classList.toggle("auth-mode",view==="authView"||view==="recoveryView");
   $("loading").classList.add("hidden");$("logoutBtn").classList.toggle("hidden",!state.user);const bn=$("bottomNav");if(bn)bn.classList.toggle("hidden",view!=="mainView"||!state.user);document.body.classList.toggle("has-bottom-nav",view==="mainView"&&!!state.user);
   $("userEmail").textContent=state.user?state.user.email:"";updateBandHeader();if(!state.user){bandAccessCheckedFor="";renderAnnouncements([]);}}
-document.querySelectorAll("[data-auth-tab]").forEach(b=>b.onclick=()=>{setAuthTab(b.dataset.authTab);$("authMsg").textContent="";});
-function setAuthTab(tab){
-  state.authTab=tab;
-  document.querySelectorAll("[data-auth-tab]").forEach(x=>x.classList.toggle("active",x.dataset.authTab===tab));
-  $("passwordLabel").style.display=tab==="reset"?"none":"block";
-  $("authPassword").required=tab!=="reset";
-  if(tab==="signup"){$("authPassword").minLength=8;$("authPassword").autocomplete="new-password";}
-  else{$("authPassword").removeAttribute("minlength");$("authPassword").autocomplete="current-password";}
-  $("authSubmit").textContent=tab==="login"?"دخول":tab==="signup"?"إنشاء الحساب":"إرسال رابط الاستعادة";
-  const title=$("authTitle"),back=$("authBackLogin"),forgot=$("authForgot"),signupLine=$("authSignupLine");
-  if(title)title.textContent=tab==="login"?"تسجيل الدخول":tab==="signup"?"حساب جديد":"استعادة كلمة السر";
-  if(back)back.classList.toggle("hidden",tab==="login");
-  if(forgot)forgot.classList.toggle("hidden",tab!=="login");
-  if(signupLine)signupLine.classList.toggle("hidden",tab!=="login");
-}
+function setAuthTab(tab){return window.BandLogin.setAuthTab(tab);}
+
 function pendingInviteSignupData(){
   const invite=state.pendingInvite;
   if(!invite)return undefined;
@@ -348,84 +337,7 @@ function beginFreshLogin(user){
   clearAccountState();
   return startLoad(user);
 }
-// Login spec (docs/LOGIN-SPEC.md): validate first, one request at a time,
-// generic errors, and a 15-minute UI lock after 5 failed sign-ins.
-// The UI lock is a deterrent only; server-side enforcement is Supabase
-// Auth rate limits / CAPTCHA (the password-verification hook that could
-// lock server-side is not on the Free plan), so never claim otherwise.
-const AUTH_MAX_FAILURES=5,AUTH_LOCK_MS=15*60*1000,AUTH_EMAIL_COOLDOWN_MS=60*1000;
-function authGuardKey(email){let h=5381;for(const c of normalizeInviteEmail(email))h=((h<<5)+h+c.charCodeAt(0))>>>0;return "band-auth-guard-"+h.toString(36);}
-function authGuardRead(email){try{const x=JSON.parse(localStorage.getItem(authGuardKey(email))||"null");if(x&&Number.isFinite(x.failures)&&Number.isFinite(x.lockedUntil))return x;}catch(e){}return{failures:0,lockedUntil:0,cooldownUntil:0};}
-function authGuardWrite(email,g){try{localStorage.setItem(authGuardKey(email),JSON.stringify(g));}catch(e){}}
-function authGuardClear(email){try{localStorage.removeItem(authGuardKey(email));}catch(e){}}
-function authMinutesLeft(until){return Math.max(1,Math.ceil((until-Date.now())/60000));}
-function authLockMessage(g){return "محاولات تسجيل دخول فاشلة كثيرة. انتظر "+authMinutesLeft(g.lockedUntil)+" دقيقة ثم حاول مرة أخرى، أو استعد كلمة المرور من «نسيت كلمة المرور».";}
-function validateAuthInput(tab,email,password){
-  if(!email)return{field:"authEmail",message:"اكتب البريد الإلكتروني."};
-  if(email.length>254||!isValidInviteEmail(email))return{field:"authEmail",message:"اكتب البريد الإلكتروني بصورة صحيحة، مثل name@example.com."};
-  if(tab==="reset")return null;
-  if(!password)return{field:"authPassword",message:"اكتب كلمة المرور."};
-  if(password.length>128)return{field:"authPassword",message:"كلمة المرور طويلة جدًا؛ الحد الأقصى ١٢٨ رمزًا."};
-  if(tab==="signup"&&password.length<8)return{field:"authPassword",message:"يجب أن تكون كلمة المرور الجديدة ٨ رموز على الأقل؛ ويمكن أن تتكون من أرقام فقط أو حروف أو رموز أو مزيج منها."};
-  return null;
-}
-function setAuthBusy(busy){
-  try{
-    for(const id of["authEmail","authPassword"])$(id).disabled=busy;
-    document.querySelectorAll("[data-auth-tab]").forEach(b=>b.disabled=busy);
-  }catch(e){}
-}
-$("authForm").onsubmit=async e=>{e.preventDefault();
-  const email=normalizeInviteEmail($("authEmail").value),password=$("authPassword").value,msg=$("authMsg");
-  $("authEmail").value=email;
-  for(const id of["authEmail","authPassword"])$(id).removeAttribute("aria-invalid");
-  const invalid=validateAuthInput(state.authTab,email,password);
-  if(invalid){msg.className="msg";msg.textContent=invalid.message;$(invalid.field).setAttribute("aria-invalid","true");$(invalid.field).focus();return;}
-  const guard=authGuardRead(email);
-  if(state.authTab==="login"&&guard.lockedUntil>Date.now()){msg.className="msg";msg.textContent=authLockMessage(guard);return;}
-  if(state.authTab!=="login"&&guard.cooldownUntil>Date.now()){msg.className="msg";msg.textContent="انتظر "+Math.max(1,Math.ceil((guard.cooldownUntil-Date.now())/1000))+" ثانية قبل إعادة المحاولة.";return;}
-  msg.className="msg";msg.textContent="جارٍ التنفيذ…";setAuthBusy(true);
-  try{
-    if(state.authTab==="signup"){
-      const{data,error}=await withTimeout(sb.auth.signUp({email,password,options:{emailRedirectTo:authRedirectUrl(location.href),data:pendingInviteSignupData()}}),20000,"انتهت مهلة إنشاء الحساب؛ تحقق من الاتصال وحاول مرة أخرى.");
-      if(error)throw error;
-      guard.cooldownUntil=Date.now()+AUTH_EMAIL_COOLDOWN_MS;authGuardWrite(email,guard);
-      if(data.session){msg.textContent="تم إنشاء الحساب. جارٍ تحميل بياناتك…";await beginFreshLogin(data.session.user);msg.textContent="";}
-      else{msg.className="msg ok";msg.textContent=state.pendingInvite?"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك؛ سيظهر لك الحساب المشترك تلقائيًا حتى لو فُتح التأكيد في متصفح آخر.":"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك من هنا.";}
-    }else if(state.authTab==="reset"){
-      const{error}=await withTimeout(sb.auth.resetPasswordForEmail(email,{redirectTo:authRedirectUrl(location.href)}),20000,"انتهت مهلة إرسال رابط الاستعادة؛ تحقق من الاتصال وحاول مرة أخرى.");
-      if(error)throw error;
-      guard.cooldownUntil=Date.now()+AUTH_EMAIL_COOLDOWN_MS;authGuardWrite(email,guard);
-      msg.className="msg ok";msg.textContent="إذا كان البريد مسجلًا، فسيصلك رابط لاستعادة كلمة المرور. افتحه واكتب كلمة مرور جديدة.";
-    }else{
-      const{data,error}=await withTimeout(sb.auth.signInWithPassword({email,password}),20000,"انتهت مهلة تسجيل الدخول؛ تحقق من الاتصال وحاول مرة أخرى.");
-      if(error)throw error;
-      authGuardClear(email);
-      msg.textContent="تم تسجيل الدخول. جارٍ تحميل بياناتك…";
-      await beginFreshLogin(data&&data.user);
-      msg.textContent="";
-    }
-  }catch(err){
-    const m=String(err&&err.message||err);
-    if(state.authTab==="login"&&/invalid login credentials/i.test(m)){
-      guard.failures=(guard.failures||0)+1;
-      if(guard.failures>=AUTH_MAX_FAILURES){guard.lockedUntil=Date.now()+AUTH_LOCK_MS;guard.failures=0;authGuardWrite(email,guard);msg.textContent=authLockMessage(guard);}
-      else{authGuardWrite(email,guard);msg.textContent=authErrorAr(err)+" تبقّى "+(AUTH_MAX_FAILURES-guard.failures)+" محاولات قبل إيقاف المحاولة مؤقتًا.";}
-    }else if(/rate|too many/i.test(m)){
-      guard.cooldownUntil=Date.now()+AUTH_EMAIL_COOLDOWN_MS;authGuardWrite(email,guard);msg.textContent=authErrorAr(err);
-    }else msg.textContent=authErrorAr(err);
-  }finally{setAuthBusy(false);}
-};
-function authErrorAr(err){
-  const m=String(err&&err.message||err);
-  if(/invalid login credentials/i.test(m))return "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد من رابط التأكيد.";
-  if(/email not confirmed/i.test(m))return "لم تؤكد بريدك الإلكتروني بعد. افتح رابط التأكيد الذي وصلك في البريد أولًا.";
-  if(/already registered/i.test(m))return "تعذر إنشاء الحساب بهذا البريد. جرّب تسجيل الدخول أو استعادة كلمة المرور.";
-  if(/password/i.test(m)&&/least|short|weak/i.test(m)){const n=(m.match(/\d+/)||[])[0];return "كلمة المرور قصيرة؛ اجعلها "+(n||"٨")+" رموز على الأقل. يمكنك كتابة ما تريد: أرقامًا أو حروفًا عربية أو إنجليزية أو رموزًا أو مزيجًا منها، دون أي شروط أخرى.";}
-  if(/rate|too many/i.test(m))return "محاولات كثيرة في وقت قصير؛ انتظر قليلًا وحاول مرة أخرى.";
-  if(/failed to fetch|network/i.test(m))return "تعذر الوصول إلى الخادم؛ تحقق من اتصال الإنترنت وحاول مرة أخرى.";
-  return "حدثت مشكلة غير متوقعة؛ حاول مرة أخرى بعد قليل.";
-}
+
 $("recoveryForm").onsubmit=async e=>{e.preventDefault();if($("newPassword").value.length<8){$("recoveryMsg").textContent="يجب أن تكون كلمة المرور ٨ رموز على الأقل؛ ويمكن أن تتكون من أرقام فقط.";return;}
   const{error}=await sb.auth.updateUser({password:$("newPassword").value});
   if(error){$("recoveryMsg").textContent=authErrorAr(error);return;}
@@ -1528,7 +1440,7 @@ function reviewItems(){
   const push=item=>{const until=dismissed[item.key];if(!until||new Date(until)<=now)items.push(item);};
   ownPersons().filter(p=>!p.is_archived).forEach(p=>{
     const t=computeTotals(personTxs(p.id));
-    if(t.balance<0)push({key:"deficit:"+p.id+":"+t.balance,urgent:true,title:"حساب فيه عجز",note:p.name+" — العجز "+fmt(Math.abs(t.balance)),personId:p.id,view:"person"});
+    if(t.balance<0)push({key:"deficit:"+p.id+":"+t.balance,urgent:true,title:"حساب به عجز",note:p.name+" — العجز "+fmt(Math.abs(t.balance)),personId:p.id,view:"person"});
     else if(t.received>0&&t.balance/t.received<0.1)push({key:"low:"+p.id+":"+t.balance,urgent:true,title:"حساب قرب يخلص",note:p.name+" — المتبقي أقل من 10% ("+fmt(t.balance)+")",personId:p.id,view:"person"});
   });
   state.invoices.filter(i=>state.user&&i.owner_user_id===state.user.id).forEach(inv=>{
@@ -1987,181 +1899,8 @@ function renderInvoicesHub(){
     const inv=(state.invoices||[]).find(i=>i.id===el.dataset.invLate);
     if(inv)navigate({name:"invoice",personId:inv.person_id,invoiceId:inv.id});});
 }
-/* الرئيسية */
-function homeRangeValue(){
-  if(state.homeRange!=="last")state.homeRange="month";
-  return state.homeRange;
-}
-function homePeriod(){
-  const now=new Date();
-  if(homeRangeValue()==="last"){
-    return{from:new Date(now.getFullYear(),now.getMonth()-1,1),to:new Date(now.getFullYear(),now.getMonth(),1),label:"الشهر اللي فات"};
-  }
-  return{from:new Date(now.getFullYear(),now.getMonth(),1),to:new Date(now.getFullYear(),now.getMonth()+1,1),label:"الشهر ده"};
-}
-function lastTxOf(txs){
-  return [...txs].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null;
-}
-function homeStatusOf(t,pid){
-  if(pid&&personLocked(pid)&&!personUnlocked(pid))return{key:"locked",label:"مغلق",cls:"is-locked"};
-  const pct=remainingPct(t);
-  if(t.balance<0)return{key:"over",label:"عجز",cls:"is-over"};
-  if(t.received>0&&pct<=10)return{key:"low",label:"قربت تخلص",cls:"is-low"};
-  return{key:"open",label:"مفتوحة",cls:"is-open"};
-}
-function homeHeroHtml(tot,pt,last){
-  const over=tot.balance<0;
-  return `<section class="home-hero" data-design="4" aria-label="ملخص العُهد">
-    <span class="hh-label">المتبقي من كل العُهد</span>
-    <div class="hh-money num" dir="ltr">${over?"−":""}${mvMoney(Math.abs(tot.balance))}<small>ج.م</small></div>
-    <div class="hh-stats">
-      <div><span>استلمت</span><strong class="num" dir="ltr">${mvMoney(pt.received)}</strong></div>
-      <div><span>صرفت</span><strong class="num" dir="ltr">${mvMoney(pt.expenses)}</strong></div>
-    </div>
-  </section>`;
-}
-function homeTasksHtml(items){
-  const shown=state.homeShowAllTasks?items:items.slice(0,3);
-  return `<section class="home-tasks" data-design="2-14" aria-label="محتاجك النهاردة">
-    <div class="ht-head"><h2>محتاجك النهاردة</h2><span class="ht-badge">${items.length?items.length+" بنود":"0"}</span></div>
-    ${shown.length?shown.map(it=>`<article class="ht-row ${it.urgent?"urgent":""}" data-review-item="${esc(it.key)}">
-        <div class="ht-text"><strong>${esc(it.title)}</strong><p data-no-translate>${esc(it.note)}</p></div>
-        <button type="button" class="ht-btn" data-review-open="${esc(it.key)}" data-review-person="${it.personId}" data-review-view="${it.view}">مراجعة</button>
-      </article>`).join("")
-    :`<div class="ht-empty"><span class="ht-check" aria-hidden="true">✓</span><strong>مفيش حاجة محتاجة قرارك</strong><p>لما تضيف شخص أو حركة، اللي محتاج مراجعة هيظهر هنا لوحده.</p></div>`}
-    ${items.length>3?`<button type="button" class="ht-all" id="homeTasksToggle">${state.homeShowAllTasks?"اقفل الصندوق":"افتح صندوق المراجعة"}</button>`:""}
-  </section>`;
-}
-function homePersonRow(p){
-  const t=computeTotals(personTxs(p.id));
-  const used=t.received>0?Math.min(100,Math.round(t.expenses/t.received*100)):0;
-  const st=homeStatusOf(t,p.id);
-  const initial=String(p.name||"؟").trim().charAt(0)||"؟";
-  return `<tr data-home-row data-person="${p.id}" data-search="${esc(normalizeSearchText(p.name))}">
-    <td class="hp-name"><span class="hp-avatar" aria-hidden="true" data-no-translate>${esc(initial)}</span><strong data-no-translate>${esc(p.name)}</strong></td>
-    <td class="num" dir="ltr">${mvMoney(t.received)}</td>
-    <td class="num" dir="ltr">${mvMoney(t.expenses)}</td>
-    <td class="num hp-bal ${t.balance<0?"is-over":""}" dir="ltr">${mvMoney(t.balance)}</td>
-    <td class="hp-use"><span class="hp-bar"><i class="${t.balance<0?"is-red":used>=90?"is-gold":"is-green"}" style="width:${used}%"></i></span><span class="hp-pct num" dir="ltr">${used}%</span></td>
-    <td><span class="hp-status ${st.cls}">${st.label}</span></td>
-  </tr>`;
-}
-function homePeopleHtml(mine,following){
-  const rows=mine.slice(0,4).map(homePersonRow).join("");
-  const totalBalance=computeTotals(ownTxs()).balance;
-  return `<section class="home-people" data-design="5-9" aria-label="الأشخاص">
-    <div class="hp-head"><h2>الأشخاص</h2><span>استلام والصرف والمتبقي — ${mine.length} ${mine.length===1?"شخص":"أشخاص"}</span><button type="button" class="hp-add" id="addPersonBtn">شخص جديد <b aria-hidden="true">+</b></button></div>
-    <div class="hp-wrap"><table class="hp-table">
-      <thead><tr><th scope="col">الشخص</th><th scope="col">استلام</th><th scope="col">صرف</th><th scope="col">المتبقي</th><th scope="col">نسبة الاستخدام</th><th scope="col">الحالة</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table></div>
-    <p class="hp-none hidden" id="homePeopleNone">مفيش شخص بالاسم ده.</p>
-    ${following&&following.length?`<div class="hf-list" data-following-section>${following.map(p=>`<button type="button" class="hf-item" data-person="${p.id}"><strong data-no-translate>${esc(p.name)}</strong><span class="num" dir="ltr">${mvMoney(computeTotals(personTxs(p.id)).balance)}</span></button>`).join("")}</div>`:""}
-    <div class="hp-foot"><span>عرض <b>${Math.min(4,mine.length)}</b> من <b>${mine.length}</b> ${mine.length===1?"شخص":"أشخاص"}</span>
-      <button type="button" id="showAllPersonsBtn">عرض الكل</button></div>
-  </section>`;
-}
-function renderHome(){
-  document.body.classList.add("page-warm");
-  const mine=ownPersons().filter(p=>!p.is_archived),following=sharedPersons();
-  document.body.dataset.role="owner";
-  const all=ownTxs();
-  const tot=computeTotals(all);
-  const period=homePeriod();
-  const pt=computeTotals(all.filter(t=>{const d=new Date(t.occurred_at);return d>=period.from&&d<period.to;}));
-  const last=lastTxOf(all);
-  const items=reviewItems();
-  const inviteNoticeHtml=(!following.length&&state.pendingInvite&&!state.inviteHandled)?`<div class="card shared-note" data-invite-notice><b>دعوة متابعة</b><p>${esc(state.inviteClaimError||"جارٍ ربط الدعوة بحسابك. إذا أكّدت بريدك للتو، اضغط تحديث.")}</p><button id="refreshInvite" type="button">تحديث</button></div>`:"";
-  const initial=String((state.user&&state.user.email)||"م").trim().charAt(0).toUpperCase();
-  const subParts=[`${mine.length} ${mine.length===1?"شخص":"أشخاص"}`,`${all.length} ${all.length===1?"حركة":"حركة"}`];
-  const emptyState=!mine.length;
-  const followingHtml=following.length?`<section class="home-following" data-following-section><div class="hf-head"><h2>حسابات أتابعها</h2><span data-last-refresh>${lastRefreshText()}</span><button type="button" id="refreshShared">تحديث</button></div>
-      <div class="hf-list">${following.map(p=>`<button type="button" class="hf-item" data-person="${p.id}"><strong data-no-translate>${esc(p.name)}</strong><span class="num" dir="ltr">${mvMoney(computeTotals(personTxs(p.id)).balance)}</span></button>`).join("")}</div></section>`:"";
-  $("content").innerHTML=`${subscriptionReadOnlyBannerHtml()}
-    <div class="home-title">
-      <div><h1>الرئيسية</h1><p class="mv-sub">${esc(subParts.join(" — "))}</p></div>
-      <div class="home-seg" role="group" aria-label="فترة الحساب">
-        <button type="button" data-home-range="month" aria-pressed="${homeRangeValue()==="month"}">الشهر ده</button>
-        <button type="button" data-home-range="last" aria-pressed="${homeRangeValue()==="last"}">الشهر اللي فات</button>
-      </div>
-    </div>
-    ${inviteNoticeHtml}
-    <div class="home-cols">
-      ${homeHeroHtml(tot,pt,last)}
-      ${homeTasksHtml(items)}
-    </div>
-    ${emptyState?followingHtml:""}
-    ${emptyState?`<section class="home-start">
-        <div class="hs-head"><h2>ابدأ من هنا</h2><span class="hs-plus" aria-hidden="true">+</span></div>
-        <p>ضيف أول شخص، وبعده أول حركة.</p>
-        <button type="button" class="mv-btn mv-btn-primary hs-btn" id="addPersonBtn">إضافة أول شخص</button>
-      </section>`
-      :homePeopleHtml(mine,following)}
-`;
-  bindHome(mine);
-}
-function bindHome(mine){
-  bindSubscriptionReadOnlyBanner($("content"));
-  const add=$("homeAdd");
-  if(add)add.onclick=()=>addMovementModal();
-  const b2=$("addPersonBtn");
-  if(b2)b2.onclick=()=>personModal();
-  document.querySelectorAll("[data-home-range]").forEach(b=>b.onclick=()=>{
-    state.homeRange=b.dataset.homeRange;renderHome();
-  });
-  const toggle=$("homeTasksToggle");
-  if(toggle)toggle.onclick=()=>{state.homeShowAllTasks=!state.homeShowAllTasks;renderHome();};
-  const search=$("homeSearch");
-  if(search){
-    search.oninput=()=>{
-      const q=normalizeSearchText(search.value);
-      let visible=0;
-      document.querySelectorAll("[data-home-row]").forEach(row=>{
-        const show=!q||row.dataset.search.includes(q);
-        row.classList.toggle("hidden",!show);if(show)visible++;
-      });
-      const none=$("homePeopleNone");
-      if(none)none.classList.toggle("hidden",visible>0);
-    };
-    search.onkeydown=e=>{
-      if(e.key!=="Enter")return;
-      e.preventDefault();
-      const q=search.value.trim();
-      state.mvFilter=null;
-      navigate({name:"movements",personId:(mine[0]||{}).id||null});
-      if(q)setTimeout(()=>{const f=mvFilterState();f.q=q;f.from="";f.to="";f.page=1;render();},0);
-    };
-  }
-  const exp=$("homeExport");
-  if(exp)exp.onclick=()=>{
-    const rows=mine.map(p=>{
-      const t=computeTotals(personTxs(p.id));
-      const used=t.received>0?Math.min(100,Math.round(t.expenses/t.received*100)):0;
-      return [p.name,minorToMajor(t.received),minorToMajor(t.expenses),minorToMajor(t.balance),used+"%",homeStatusOf(t,p.id).label];
-    });
-    const bytes=window.BandXlsx.buildBandRowsXlsx({
-      sheetName:"الأشخاص",
-      widths:[28,14,14,14,14,14],
-      headers:["الشخص","استلام","صرف","المتبقي","نسبة الاستخدام","الحالة"],
-      rows,
-      lang:window.BandI18n&&window.BandI18n.lang
-    });
-    download("band-people-"+todayInput()+".xlsx",bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    toast("تم تنزيل ملف Excel");
-  };
-  const sap=$("showAllPersonsBtn");
-  if(sap)sap.onclick=()=>navigate({name:"persons"});
-  const rep=$("homeReports");
-  if(rep)rep.onclick=()=>navigate({name:"reports",personId:(mine[0]||{}).id||null});
-  const rs=$("refreshShared");
-  if(rs)rs.onclick=()=>loadAllKeepView();
-  const ri=$("refreshInvite");
-  if(ri)ri.onclick=()=>loadAllKeepView();
-  bindTasksReview();
-  document.querySelectorAll("[data-person]").forEach(el=>el.onclick=()=>navigate({name:"person",personId:el.dataset.person}));
-  document.querySelectorAll("[data-quick-expense]").forEach(el=>el.onclick=()=>txModal(el.dataset.quickExpense,"expense"));
-  document.querySelectorAll("[data-quick-cash]").forEach(el=>el.onclick=()=>txModal(el.dataset.quickCash,"cash_in"));
-}
+function renderHome(){return window.BandHome.renderHome();}
+function homeStatusOf(t,pid){return window.BandHome.homeStatusOf(t,pid);}
 let lastFocus=null,scanObjectUrls=[];
 function modal(html){lastFocus=document.activeElement;document.body.style.overflow="hidden";$("app").inert=true;document.querySelector(".topbar").inert=true;$("modalBox").innerHTML=html;$("modal").classList.remove("hidden");
   $("modalBox").querySelectorAll("[data-close-modal]").forEach(b=>b.onclick=closeModal);

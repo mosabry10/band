@@ -1,0 +1,8 @@
+.auth-word{color:var(--text)}
+.auth-latin{color:var(--accent)}
+.auth-box{box-shadow:none;border-radius:16px}
+.auth-label input{background:var(--bg)}
+.auth-label input:focus{border-color:var(--brand);outline:3px solid color-mix(in srgb,var(--brand) 18%,transparent)}
+.auth-hint{margin:7px 0 0;color:var(--muted);font-size:12px;font-weight:600;line-height:1.7;text-align:start}
+.auth-submit{box-shadow:none}
+.home-hero,.home-tasks,.home-people,.home-start,.auth-box{animation:v43-in 220ms cubic-bezier(.22,.8,.28,1) both}

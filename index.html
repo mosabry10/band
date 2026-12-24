@@ -18,7 +18,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png?v=20261222-movements1">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261222-movements1">
 <script src="theme-init.js?v=20261222-movements1"></script>
-<link rel="stylesheet" href="styles.css?v=20261222-catsearch1">
+<link rel="stylesheet" href="styles.css?v=20261224-v43home1">
+<link rel="stylesheet" href="css/identity.css?v=20261224-v43home1">
+<link rel="stylesheet" href="css/login.css?v=20261224-v43home1">
+<link rel="stylesheet" href="css/home.css?v=20261224-v43home1">
 <script src="vendor/supabase.min.js"></script>
 </head>
 <body>
@@ -56,7 +59,8 @@
     <div class="auth-box">
       <h2 id="authTitle" class="auth-title">تسجيل الدخول</h2>
       <form id="authForm" novalidate>
-        <label class="auth-label">البريد الإلكتروني أو رقم الموبايل<input id="authEmail" type="email" required maxlength="254" autocomplete="email" dir="ltr" placeholder="name@example.com" aria-describedby="authMsg"></label>
+        <label class="auth-label">البريد الإلكتروني أو اسم المستخدم أو رقم الموبايل<input id="authEmail" type="text" required maxlength="254" autocomplete="username" dir="ltr" placeholder="name@example.com" aria-describedby="authIdentifierHint authMsg"></label>
+        <p id="authIdentifierHint" class="auth-hint">الدخول باسم المستخدم أو رقم الموبايل غير مفعّل بعد، سجّل الدخول بالبريد الإلكتروني الآن.</p>
         <label id="passwordLabel" class="auth-label">كلمة السر<input id="authPassword" type="password" maxlength="128" autocomplete="current-password" placeholder="••••••••" aria-describedby="authMsg"></label>
         <button id="authSubmit" class="primary big auth-submit" type="submit">دخول</button>
         <p id="authMsg" class="msg" role="status" aria-live="polite"></p>
@@ -66,7 +70,7 @@
       <button type="button" data-auth-tab="reset" class="auth-link auth-forgot" id="authForgot">نسيت كلمة السر؟</button>
       <button type="button" data-auth-tab="login" class="auth-link auth-forgot hidden" id="authBackLogin">رجوع لتسجيل الدخول</button>
     </div>
-    <p class="auth-signup" id="authSignupLine">حساب جديد؟ <button type="button" data-auth-tab="signup" class="auth-link auth-link-strong" id="authSignupLink">اعمل حساب في دقيقة</button></p>
+    <p class="auth-signup" id="authSignupLine">حساب جديد؟ <button type="button" data-auth-tab="signup" class="auth-link auth-link-strong" id="authSignupLink">أنشئ حسابًا في دقيقة</button></p>
     <hr class="auth-div">
     <p class="auth-note">نسخة تجريبية — البيانات هنا توضيحية</p>
   </section>
@@ -99,9 +103,11 @@
 <section id="printArea" class="print-only"></section>
 
 <script src="experiment-config.js?v=20261222-movements1"></script>
-<script src="i18n.js?v=20261222-invlock1"></script>
+<script src="i18n.js?v=20261224-v43home1"></script>
 <script src="xlsx.js?v=20261222-movements1"></script>
 <script src="app-core.js?v=20261222-invfixes1"></script>
-<script src="app.js?v=20261222-catsearch1"></script>
+<script src="login.js?v=20261224-v43home1"></script>
+<script src="home.js?v=20261224-v43home1"></script>
+<script src="app.js?v=20261224-v43home1"></script>
 </body>
 </html>
