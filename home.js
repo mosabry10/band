@@ -2,20 +2,6 @@
 (function(){
 let A=null;
 function init(deps){A=deps;}
-function homeRangeValue(){
-  if(A.state.homeRange!=="last")A.state.homeRange="month";
-  return A.state.homeRange;
-}
-function homePeriod(){
-  const now=new Date();
-  if(homeRangeValue()==="last"){
-    return{from:new Date(now.getFullYear(),now.getMonth()-1,1),to:new Date(now.getFullYear(),now.getMonth(),1),label:"الشهر الماضي"};
-  }
-  return{from:new Date(now.getFullYear(),now.getMonth(),1),to:new Date(now.getFullYear(),now.getMonth()+1,1),label:"هذا الشهر"};
-}
-function lastTxOf(txs){
-  return [...txs].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null;
-}
 function homeStatusOf(t,pid){
   if(pid&&A.personLocked(pid)&&!A.personUnlocked(pid))return{key:"locked",label:"مغلق",cls:"is-locked"};
   const pct=A.remainingPct(t);
@@ -23,57 +9,83 @@ function homeStatusOf(t,pid){
   if(t.received>0&&pct<=10)return{key:"low",label:"اقترب من النفاد",cls:"is-low"};
   return{key:"open",label:"مفتوحة",cls:"is-open"};
 }
-function homeHeroHtml(tot,pt,last){
-  const over=tot.balance<0;
-  return `<section class="home-hero" data-design="4" aria-label="ملخص العُهد">
-    <span class="hh-label">المتبقي من كل العُهد</span>
-    <div class="hh-money num" dir="ltr">${over?"−":""}${A.mvMoney(Math.abs(tot.balance))}<small>ج.م</small></div>
-    <div class="hh-stats">
-      <div><span>استلمت</span><strong class="num" dir="ltr">${A.mvMoney(pt.received)}</strong></div>
-      <div><span>صرفت</span><strong class="num" dir="ltr">${A.mvMoney(pt.expenses)}</strong></div>
-    </div>
-  </section>`;
+function moneyJ(minor){
+  return `<span class="num" dir="ltr">${A.mvMoney(minor)}</span> ج.م`;
 }
-function homeTasksHtml(items){
-  const shown=A.state.homeShowAllTasks?items:items.slice(0,3);
-  return `<section class="home-tasks" data-design="2-14" aria-label="يحتاجك اليوم">
-    <div class="ht-head"><h2>يحتاجك اليوم</h2><span class="ht-badge">${items.length?(items.length===1?"بند واحد":items.length+" بنود"):"0"}</span></div>
-    ${shown.length?shown.map(it=>`<article class="ht-row ${it.urgent?"urgent":""}" data-review-item="${A.esc(it.key)}">
-        <div class="ht-text"><strong>${A.esc(it.title)}</strong><p data-no-translate>${A.esc(it.note)}</p></div>
-        <button type="button" class="ht-btn" data-review-open="${A.esc(it.key)}" data-review-person="${it.personId}" data-review-view="${it.view}">مراجعة</button>
-      </article>`).join("")
-    :`<div class="ht-empty"><span class="ht-check" aria-hidden="true">✓</span><strong>لا شيء يحتاج إلى قرارك</strong><p>عندما تضيف شخصًا أو حركة، سيظهر هنا ما يحتاج إلى مراجعة.</p></div>`}
-    ${items.length>3?`<button type="button" class="ht-all" id="homeTasksToggle">${A.state.homeShowAllTasks?"أغلق الصندوق":"افتح صندوق المراجعة"}</button>`:""}
-  </section>`;
+function empWord(n){
+  if(n===1)return "موظف واحد";
+  if(n===2)return "موظفان";
+  if(n>=3&&n<=10)return n+" موظفين";
+  return n+" موظفًا";
 }
-function homePersonRow(p){
-  const t=A.computeTotals(A.personTxs(p.id));
-  const used=t.received>0?Math.min(100,Math.round(t.expenses/t.received*100)):0;
-  const st=homeStatusOf(t,p.id);
-  const initial=String(p.name||"؟").trim().charAt(0)||"؟";
-  return `<tr data-home-row data-person="${p.id}" data-search="${A.esc(A.normalizeSearchText(p.name))}">
-    <td class="hp-name"><span class="hp-avatar" aria-hidden="true" data-no-translate>${A.esc(initial)}</span><strong data-no-translate>${A.esc(p.name)}</strong></td>
-    <td class="num" dir="ltr">${A.mvMoney(t.received)}</td>
-    <td class="num" dir="ltr">${A.mvMoney(t.expenses)}</td>
-    <td class="num hp-bal ${t.balance<0?"is-over":""}" dir="ltr">${A.mvMoney(t.balance)}</td>
-    <td class="hp-use"><span class="hp-bar"><i class="${t.balance<0?"is-red":used>=90?"is-gold":"is-green"}" style="width:${used}%"></i></span><span class="hp-pct num" dir="ltr">${used}%</span></td>
-    <td><span class="hp-status ${st.cls}">${st.label}</span></td>
-  </tr>`;
+function homeHeroHtml(tot,count){
+  return `<div class="hmhero"><section class="v7card lh-hero is-dark" aria-label="ملخص العُهد">
+    <div class="lh-hhead"><div class="lh-hlbl">المتبقي من عُهد الموظفين</div><span class="lh-pill">${empWord(count)}</span></div>
+    <div class="lh-hbig"><span class="num" dir="ltr">${A.mvMoney(tot.balance)}</span><i>ج.م</i></div>
+    <div class="lh-formula">عُهدة ${moneyJ(tot.received)} − صُرف ${moneyJ(tot.expenses)} = <b>المتبقي</b></div>
+  </section></div>`;
 }
-function homePeopleHtml(mine,following){
-  const rows=mine.slice(0,4).map(homePersonRow).join("");
-  const totalBalance=A.computeTotals(A.ownTxs()).balance;
-  return `<section class="home-people" data-design="5-9" aria-label="الأشخاص">
-    <div class="hp-head"><h2>الأشخاص</h2><span>استلام والصرف والمتبقي — ${mine.length} ${mine.length===1?"شخص":"أشخاص"}</span><button type="button" class="hp-add" id="addPersonBtn">شخص جديد <b aria-hidden="true">+</b></button></div>
-    <div class="hp-wrap"><table class="hp-table">
-      <thead><tr><th scope="col">الشخص</th><th scope="col">استلام</th><th scope="col">صرف</th><th scope="col">المتبقي</th><th scope="col">نسبة الاستخدام</th><th scope="col">الحالة</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table></div>
-    <p class="hp-none hidden" id="homePeopleNone">مفيش شخص بالاسم ده.</p>
-    ${following&&following.length?`<div class="hf-list" data-following-section>${following.map(p=>`<button type="button" class="hf-item" data-person="${p.id}"><strong data-no-translate>${A.esc(p.name)}</strong><span class="num" dir="ltr">${A.mvMoney(A.computeTotals(A.personTxs(p.id)).balance)}</span></button>`).join("")}</div>`:""}
-    <div class="hp-foot"><span>عرض <b>${Math.min(4,mine.length)}</b> من <b>${mine.length}</b> ${mine.length===1?"شخص":"أشخاص"}</span>
-      <button type="button" id="showAllPersonsBtn">عرض الكل</button></div>
-  </section>`;
+function homeKpisHtml(k){
+  const card=(key,label,value,sub)=>`<button type="button" class="v7card lh-kpi" data-home-kpi="${key}" aria-label="${label}"><div class="lh-klbl">${label}</div><div class="lh-kval">${value}</div><div class="lh-ksub">${sub}</div></button>`;
+  return `<div class="lh-kpis">
+    ${card("stock","قيمة المخزون",`<span class="num" dir="ltr">${A.mvMoney(k.stockValue)}</span><i>ج.م</i>`,"بمتوسط التكلفة")}
+    ${card("invoices","فواتير تحتاج مراجعة",`<span class="num" dir="ltr">${k.invCount}</span><i>فاتورة</i>`,`بإجمالي ${moneyJ(k.invSum)}`)}
+    ${card("review","بنود تحتاج مراجعة",`<span class="num" dir="ltr">${k.reviewCount}</span><i>بند</i>`,k.reviewUrgent?`منها ${k.reviewUrgent} عاجل`:"لا بنود عاجلة")}
+    ${card("low","أصناف عند حد الطلب",`<span class="num" dir="ltr">${k.lowCount}</span>`,"تحتاج إلى طلب")}
+  </div>`;
+}
+function txDateText(iso){
+  const d=new Date(iso);
+  if(Number.isNaN(d.getTime()))return "—";
+  const p=n=>String(n).padStart(2,"0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+function homeLastHtml(txs,nameOf){
+  const rows=txs.map(t=>{
+    const cash=t.tx_type==="cash_in";
+    return `<button type="button" class="lh-row" data-home-tx="${t.person_id}" aria-label="حركة ${A.esc(nameOf(t.person_id))}">
+      <div><span class="num" dir="ltr">${txDateText(t.occurred_at)}</span></div>
+      <div data-no-translate>${A.esc(nameOf(t.person_id))}</div>
+      <div><span class="v7chip ${cash?"warn":"g"}">${cash?"عُهدة":"صرف"}</span></div>
+      <div><span class="num" dir="ltr">${A.mvMoney(t.amount_minor)}</span></div>
+    </button>`;
+  }).join("");
+  return `<div class="v7card">
+    <div class="lh-bar"><b>آخر الحركات</b><span class="lh-bar-actions"><button type="button" class="lh-bar-btn" id="homeAddMove">+ حركة</button><button type="button" class="lh-bar-btn" id="homeAllMoves">كل الحركات</button></span></div>
+    ${txs.length?`<div class="lh-tbl" style="--cols:.9fr 1.1fr .7fr .9fr">
+      <div class="lh-row lh-th"><div>التاريخ</div><div>الموظف</div><div>النوع</div><div>المبلغ</div></div>
+      ${rows}
+    </div>`:`<div class="lh-empty">لا توجد حركات بعد.<br><button type="button" class="lh-bar-btn" id="homeFirstMove">إضافة أول حركة</button></div>`}
+  </div>`;
+}
+function homeTopHtml(top,totReceived){
+  const max=Math.max(...top.map(r=>r.t.balance),1);
+  const body=top.length?top.map(r=>{
+    const initial=String(r.p.name||"؟").trim().charAt(0)||"؟";
+    const locked=A.personLocked(r.p.id)&&!A.personUnlocked(r.p.id);
+    const sub=locked?"مغلق":r.st.label;
+    const pct=Math.max(0,Math.round(100*r.t.balance/max));
+    return `<button type="button" class="hmtop" data-person="${r.p.id}" aria-label="فتح حساب ${A.esc(r.p.name)}">
+        <span class="hmtop-l"><span class="hmav" aria-hidden="true" data-no-translate>${A.esc(initial)}</span><span><b data-no-translate>${A.esc(r.p.name)}</b><span>${sub}</span></span></span>
+        <span class="hmtop-v num" dir="ltr">${A.mvMoney(r.t.balance)}</span>
+      </button>
+      <div class="hmbar" aria-hidden="true"><i style="width:${pct}%"></i></div>`;
+  }).join(""):`<div class="lh-empty">لا يوجد موظفون بعد.<br><button type="button" class="lh-bar-btn" id="addPersonBtn">+ إضافة موظف</button></div>`;
+  return `<div class="v7card">
+    <div class="lh-bar"><b>أعلى عُهدة</b><span>من ${moneyJ(totReceived)}</span></div>
+    ${body}
+  </div>`;
+}
+function homeReviewModal(items){
+  const rows=items.length?items.map(it=>`<article class="ht-row ${it.urgent?"urgent":""}" data-review-item="${A.esc(it.key)}">
+      <div class="ht-text"><strong>${A.esc(it.title)}</strong><p data-no-translate>${A.esc(it.note)}</p></div>
+      <button type="button" class="ht-btn" data-review-open="${A.esc(it.key)}" data-review-person="${it.personId}" data-review-view="${it.view}">مراجعة</button>
+    </article>`).join("")
+    :`<div class="ht-empty"><span class="ht-check" aria-hidden="true">✓</span><strong>لا شيء يحتاج إلى قرارك</strong><p>عندما تضيف شخصًا أو حركة، سيظهر هنا ما يحتاج إلى مراجعة.</p></div>`;
+  A.modal(`<div class="row spread"><h3>يحتاجك اليوم</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+    <div class="home-tasks" style="border:0;padding:0">${rows}</div>`);
+  A.bindTasksReview();
+  document.querySelectorAll("[data-review-open]").forEach(b=>b.addEventListener("click",()=>A.closeModal()));
 }
 function renderHome(){
   document.body.classList.add("page-warm");
@@ -81,100 +93,61 @@ function renderHome(){
   document.body.dataset.role="owner";
   const all=A.ownTxs();
   const tot=A.computeTotals(all);
-  const period=homePeriod();
-  const pt=A.computeTotals(all.filter(t=>{const d=new Date(t.occurred_at);return d>=period.from&&d<period.to;}));
-  const last=lastTxOf(all);
   const items=A.reviewItems();
+  const nameOf=pid=>{const p=A.state.persons.find(x=>x.id===pid);return p?p.name:"—";};
+  const last=[...all].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0)).slice(0,5);
+  const top=mine.map(p=>{const t=A.computeTotals(A.personTxs(p.id));return{p,t,st:homeStatusOf(t,p.id)};})
+    .sort((a,b)=>b.t.balance-a.t.balance).slice(0,5);
+  const invItems=(A.state.inventoryReady?A.state.inventoryItems:[])
+    .filter(i=>!i.is_archived&&A.state.user&&i.owner_user_id===A.state.user.id&&!(A.personLocked(i.person_id)&&!A.personUnlocked(i.person_id)));
+  const stockValue=invItems.reduce((s,i)=>s+A.inventoryItemValueMinor(i),0);
+  const lowCount=invItems.filter(i=>Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity)).length;
+  const invReview=(A.state.invoices||[]).filter(i=>A.state.user&&i.owner_user_id===A.state.user.id&&(i.amount_minor==null||!i.transaction_id));
+  const kpis={stockValue,lowCount,invCount:invReview.length,
+    invSum:invReview.reduce((s,i)=>s+Number(i.amount_minor||0),0),
+    reviewCount:items.length,reviewUrgent:items.filter(i=>i.urgent).length};
   const inviteNoticeHtml=(!following.length&&A.state.pendingInvite&&!A.state.inviteHandled)?`<div class="card shared-note" data-invite-notice><b>دعوة متابعة</b><p>${A.esc(A.state.inviteClaimError||"جارٍ ربط الدعوة بحسابك. إذا أكّدت بريدك للتو، اضغط تحديث.")}</p><button id="refreshInvite" type="button">تحديث</button></div>`:"";
-  const initial=String((A.state.user&&A.state.user.email)||"م").trim().charAt(0).toUpperCase();
-  const subParts=[`${mine.length} ${mine.length===1?"شخص":"أشخاص"}`,`${all.length} ${all.length===1?"حركة":"حركة"}`];
-  const emptyState=!mine.length;
-  const followingHtml=following.length?`<section class="home-following" data-following-section><div class="hf-head"><h2>حسابات أتابعها</h2><span data-last-refresh>${A.lastRefreshText()}</span><button type="button" id="refreshShared">تحديث</button></div>
+  const followingHtml=following.length?`<section class="v7card home-following" data-following-section><div class="hf-head"><h2>حسابات أتابعها</h2><span data-last-refresh>${A.lastRefreshText()}</span><button type="button" id="refreshShared">تحديث</button></div>
       <div class="hf-list">${following.map(p=>`<button type="button" class="hf-item" data-person="${p.id}"><strong data-no-translate>${A.esc(p.name)}</strong><span class="num" dir="ltr">${A.mvMoney(A.computeTotals(A.personTxs(p.id)).balance)}</span></button>`).join("")}</div></section>`:"";
+  const firstPid=(mine[0]||{}).id||null;
   A.$("content").innerHTML=`${A.subscriptionReadOnlyBannerHtml()}
-    <div class="home-title">
-      <div><h1>الرئيسية</h1><p class="mv-sub">${A.esc(subParts.join(" — "))}</p></div>
-      <div class="home-seg" role="group" aria-label="فترة الحساب">
-        <button type="button" data-home-range="month" aria-pressed="${homeRangeValue()==="month"}">هذا الشهر</button>
-        <button type="button" data-home-range="last" aria-pressed="${homeRangeValue()==="last"}">الشهر الماضي</button>
-      </div>
-    </div>
+    <div class="v7h1">الرئيسية</div>
     ${inviteNoticeHtml}
-    <div class="home-cols">
-      ${homeHeroHtml(tot,pt,last)}
-      ${homeTasksHtml(items)}
+    ${homeHeroHtml(tot,mine.length)}
+    ${homeKpisHtml(kpis)}
+    ${mine.length?"":followingHtml}
+    <div class="hmrow">
+      ${homeLastHtml(last,nameOf)}
+      ${homeTopHtml(top,tot.received)}
     </div>
-    ${emptyState?followingHtml:""}
-    ${emptyState?`<section class="home-start">
-        <div class="hs-head"><h2>ابدأ من هنا</h2><span class="hs-plus" aria-hidden="true">+</span></div>
-        <p>أضف أول شخص، ثم أول حركة.</p>
-        <button type="button" class="mv-btn mv-btn-primary hs-btn" id="addPersonBtn">إضافة أول شخص</button>
-      </section>`
-      :homePeopleHtml(mine,following)}
-`;
-  bindHome(mine);
+    ${mine.length?followingHtml:""}
+    ${items.length?`<div class="hmnote"><i aria-hidden="true">!</i><span>يوجد ${items.length} ${items.length===1?"بند يحتاج":"بنود تحتاج"} إلى مراجعتك اليوم.</span><button type="button" id="homeReviewBtn">مراجعة</button></div>`:""}
+  `;
+  bindHome(mine,items,firstPid);
 }
-function bindHome(mine){
+function bindHome(mine,items,firstPid){
   A.bindSubscriptionReadOnlyBanner(A.$("content"));
-  const add=A.$("homeAdd");
-  if(add)add.onclick=()=>A.addMovementModal();
-  const b2=A.$("addPersonBtn");
-  if(b2)b2.onclick=()=>A.personModal();
-  document.querySelectorAll("[data-home-range]").forEach(b=>b.onclick=()=>{
-    A.state.homeRange=b.dataset.homeRange;renderHome();
+  const addPerson=()=>A.personModal();
+  const ap=A.$("addPersonBtn");
+  if(ap)ap.onclick=addPerson;
+  const addMove=()=>A.addMovementModal();
+  for(const id of["homeAddMove","homeFirstMove"]){const b=A.$(id);if(b)b.onclick=addMove;}
+  const allMoves=A.$("homeAllMoves");
+  if(allMoves)allMoves.onclick=()=>A.navigate({name:"movements",personId:firstPid});
+  const reviewBtn=A.$("homeReviewBtn");
+  if(reviewBtn)reviewBtn.onclick=()=>homeReviewModal(items);
+  document.querySelectorAll("[data-home-kpi]").forEach(b=>b.onclick=()=>{
+    const key=b.dataset.homeKpi;
+    if(key==="stock"||key==="low")A.navigate({name:"inventoryHub"});
+    else if(key==="invoices")A.navigate({name:"invoicesHub"});
+    else homeReviewModal(items);
   });
-  const toggle=A.$("homeTasksToggle");
-  if(toggle)toggle.onclick=()=>{A.state.homeShowAllTasks=!A.state.homeShowAllTasks;renderHome();};
-  const search=A.$("homeSearch");
-  if(search){
-    search.oninput=()=>{
-      const q=A.normalizeSearchText(search.value);
-      let visible=0;
-      document.querySelectorAll("[data-home-row]").forEach(row=>{
-        const show=!q||row.dataset.search.includes(q);
-        row.classList.toggle("hidden",!show);if(show)visible++;
-      });
-      const none=A.$("homePeopleNone");
-      if(none)none.classList.toggle("hidden",visible>0);
-    };
-    search.onkeydown=e=>{
-      if(e.key!=="Enter")return;
-      e.preventDefault();
-      const q=search.value.trim();
-      A.state.mvFilter=null;
-      A.navigate({name:"movements",personId:(mine[0]||{}).id||null});
-      if(q)setTimeout(()=>{const f=A.mvFilterState();f.q=q;f.from="";f.to="";f.page=1;A.render();},0);
-    };
-  }
-  const exp=A.$("homeExport");
-  if(exp)exp.onclick=()=>{
-    const rows=mine.map(p=>{
-      const t=A.computeTotals(A.personTxs(p.id));
-      const used=t.received>0?Math.min(100,Math.round(t.expenses/t.received*100)):0;
-      return [p.name,A.minorToMajor(t.received),A.minorToMajor(t.expenses),A.minorToMajor(t.balance),used+"%",homeStatusOf(t,p.id).label];
-    });
-    const bytes=window.BandXlsx.buildBandRowsXlsx({
-      sheetName:"الأشخاص",
-      widths:[28,14,14,14,14,14],
-      headers:["الشخص","استلام","صرف","المتبقي","نسبة الاستخدام","الحالة"],
-      rows,
-      lang:window.BandI18n&&window.BandI18n.lang
-    });
-    A.download("band-people-"+A.todayInput()+".xlsx",bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    A.toast("تم تنزيل ملف Excel");
-  };
-  const sap=A.$("showAllPersonsBtn");
-  if(sap)sap.onclick=()=>A.navigate({name:"persons"});
-  const rep=A.$("homeReports");
-  if(rep)rep.onclick=()=>A.navigate({name:"reports",personId:(mine[0]||{}).id||null});
+  document.querySelectorAll("[data-home-tx]").forEach(el=>el.onclick=()=>A.navigate({name:"movements",personId:el.dataset.homeTx}));
   const rs=A.$("refreshShared");
   if(rs)rs.onclick=()=>A.loadAllKeepView();
   const ri=A.$("refreshInvite");
   if(ri)ri.onclick=()=>A.loadAllKeepView();
-  A.bindTasksReview();
   document.querySelectorAll("[data-person]").forEach(el=>el.onclick=()=>A.navigate({name:"person",personId:el.dataset.person}));
-  document.querySelectorAll("[data-quick-expense]").forEach(el=>el.onclick=()=>A.txModal(el.dataset.quickExpense,"expense"));
-  document.querySelectorAll("[data-quick-cash]").forEach(el=>el.onclick=()=>A.txModal(el.dataset.quickCash,"cash_in"));
 }
 window.BandHome={init,renderHome,homeStatusOf};
 })();

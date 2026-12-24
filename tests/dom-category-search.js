@@ -57,7 +57,7 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   $("authEmail").value="test@example.com";
   $("authPassword").value="12345678";
   $("authForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));
-  await waitFor(()=>text().includes("يحتاجك اليوم"),"home");
+  await waitFor(()=>text().includes("المتبقي من عُهد الموظفين"),"home");
   await sleep(300);
   window.document.querySelector("[data-person='p1']").click();
   await waitFor(()=>text().includes("دفتر الحركات"),"person page");

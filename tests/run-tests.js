@@ -820,9 +820,36 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(css.includes(".band-header{height:64px")&&css.includes("border-radius:999px"),"fixed-height pill header");
   assert.ok(css.includes(".band-header-search{position:relative;display:flex;align-items:center"),"header search icon sits in the pill row, never over the text");
   assert.ok(!css.includes(".band-header-search-icon{position:absolute"),"header search icon is not overlaid on the placeholder");
-  assert.ok(html.includes("styles.css?v=20261224-v43home1")&&html.includes("app.js?v=20261224-v43home1"),"v43 home/login merge busts the cached stylesheet and script");
+  assert.ok(html.includes("styles.css?v=20261224-v43home2")&&html.includes("app.js?v=20261224-v43home2"),"v43 home/login merge busts the cached stylesheet and script");
   assert.ok(js.includes("ابحث عن مصروف في هذا البند"),"category page has its own expense search");
   assert.ok(/<img class="logo" src="data:image\/png;base64,/.test(html),"header logo embedded so preview hosts cannot break it");
   assert.ok(js.includes("BAND_LOGO_SRC")&&!js.includes('class="mv-logo" src="assets/logo.png"'),"sidebar logo embedded too");
   console.log("HEADER_SINGLE_BAR_OK");
+}
+
+{ // v43 design merged as-is: colored 5-tab bottom bar fixed at screen bottom, dark hero, entry login.
+  const fs=require("fs");
+  const html=fs.readFileSync("index.html","utf8"),js=fs.readFileSync("app.js","utf8"),
+    home=fs.readFileSync("home.js","utf8"),login=fs.readFileSync("login.js","utf8"),
+    identity=fs.readFileSync("css/identity.css","utf8"),homeCss=fs.readFileSync("css/home.css","utf8"),loginCss=fs.readFileSync("css/login.css","utf8");
+  for(const label of ["الرئيسية","الموظفين","الحركات","التقارير","المزيد"])
+    assert.ok(js.includes('"'+label+'"'),"v43 bottom tab "+label);
+  assert.ok(!js.includes('data-bottom-nav="add"')&&!js.includes("bottom-nav-add"),"no center plus in v43 bottom bar");
+  for(const cls of ["c1","c2","c3","c4","c5"])
+    assert.ok(identity.includes(".bottom-nav-item."+cls+" .band-icon{color:"),"nav icon own color "+cls);
+  assert.ok(identity.includes(".bottom-nav{position:fixed;left:0;right:0;bottom:0"),"bottom bar fixed at screen bottom");
+  assert.ok(identity.includes("body.has-bottom-nav .wrap{padding-bottom:calc(58px"),"content padded above bottom bar");
+  assert.ok(home.includes("المتبقي من عُهد الموظفين")&&home.includes("lh-pill")&&home.includes("lh-formula"),"v43 dark hero with pill and formula");
+  assert.ok(homeCss.includes(".lh-hero.is-dark{background:#113B2F"),"hero dark emerald exact");
+  for(const kpi of ["قيمة المخزون","فواتير تحتاج مراجعة","بنود تحتاج مراجعة","أصناف عند حد الطلب"])
+    assert.ok(home.includes(kpi),"home KPI "+kpi);
+  assert.ok(home.includes("آخر الحركات")&&home.includes("أعلى عُهدة")&&home.includes("hmbar"),"last movements and top custody with bars");
+  assert.ok(!/3392|21450|18500|هدى كامل|أحمد فتحي/.test(home),"no v43 demo numbers or names on home");
+  assert.ok(html.includes("ليس لديك حساب؟ أنشئ حسابًا جديدًا")&&html.includes('data-auth-tab="signup"'),"signup button on login");
+  assert.ok(html.includes("entry-dots")&&html.includes("brand-block")&&html.includes("entry-card"),"v43 entry login design");
+  assert.ok(html.includes("إن كنت موظفًا، فبيانات دخولك تأتي من صاحب الحساب"),"employee line on login");
+  assert.ok(loginCss.includes("linear-gradient(180deg,#D7E6D5"),"entry gradient exact");
+  for(const src of [home,login,identity,homeCss,loginCss])
+    assert.ok(!src.includes("/*")&&!src.includes("//"),"no comments in modular home/login files");
+  console.log("V43_HOME_LOGIN_OK");
 }

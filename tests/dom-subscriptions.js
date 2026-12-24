@@ -107,7 +107,7 @@ window.supabase = { createClient() {
   await waitFor(() => document.documentElement.dir === "ltr" && document.body.textContent.includes("Log in"), "English auth");
   assert.strictEqual(document.documentElement.lang, "en");
   assert.strictEqual(window.localStorage.getItem("band-lang"), "en");
-  assert.ok(document.body.textContent.includes("Email"));
+  assert.ok(document.body.textContent.includes("Username, email or mobile number"));
   assert.ok(!document.body.textContent.includes("items Band"), "Band brand must never translate to items");
   assert.ok(/Password|Passcode/.test(document.body.textContent), "password label translated");
   assert.strictEqual($("langBtn").textContent, "ع");
@@ -124,7 +124,7 @@ window.supabase = { createClient() {
   $("authPassword").value = "123456";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => document.body.textContent.includes("Home"), "English home");
-  assert.ok(document.body.textContent.includes("Total received"));
+  assert.ok(document.body.textContent.includes("Remaining from employee custodies"));
   assert.ok(document.body.textContent.includes("English notice") && document.body.textContent.includes("English announcement body"), "English announcement shown");
   document.getElementById("moreBtn").click();
   await waitFor(() => document.body.textContent.includes("Support and help"), "English more page");

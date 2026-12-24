@@ -67,9 +67,12 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   $("authEmail").value="test@example.com";
   $("authPassword").value="12345678";
   $("authForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));
-  await waitFor(()=>text().includes("يحتاجك اليوم"),"home");
-  assert.ok(text().includes("صنف قرب يخلص من المخزون"),"low stock alert on home");
-  assert.ok(text().includes("شاي"),"low item named on home");
+  await waitFor(()=>text().includes("المتبقي من عُهد الموظفين"),"home");
+  assert.ok(window.document.querySelector("[data-home-kpi='low']"),"low stock KPI on home");
+  window.document.querySelector("[data-home-kpi='review']").click();
+  await waitFor(()=>text().includes("صنف قرب يخلص من المخزون"),"low stock alert in review inbox");
+  assert.ok(text().includes("شاي"),"low item named in review inbox");
+  window.document.querySelector("[data-close-modal]").click();
 
   const moreBtn=window.document.querySelector("[data-bottom-nav='more']");
   assert.ok(moreBtn,"more in bottom nav");moreBtn.click();

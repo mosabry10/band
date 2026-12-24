@@ -1,7 +1,10 @@
 "use strict";
 (function(){
 let A=null;
-function init(deps){A=deps;document.querySelectorAll("[data-auth-tab]").forEach(b=>b.onclick=()=>{setAuthTab(b.dataset.authTab);A.$("authMsg").textContent="";});bindAuthForm();}
+function init(deps){A=deps;document.querySelectorAll("[data-auth-tab]").forEach(b=>b.onclick=()=>{setAuthTab(b.dataset.authTab);A.$("authMsg").textContent="";});
+  const eye=A.$("authEye");
+  if(eye)eye.onclick=()=>{const pw=A.$("authPassword"),show=pw.type==="password";pw.type=show?"text":"password";eye.setAttribute("aria-pressed",String(show));eye.setAttribute("aria-label",show?"إخفاء كلمة المرور":"إظهار كلمة المرور");pw.focus();};
+  bindAuthForm();}
 function setAuthTab(tab){
   A.state.authTab=tab;
   document.querySelectorAll("[data-auth-tab]").forEach(x=>x.classList.toggle("active",x.dataset.authTab===tab));
@@ -13,7 +16,9 @@ function setAuthTab(tab){
   const title=A.$("authTitle"),back=A.$("authBackLogin"),forgot=A.$("authForgot"),signupLine=A.$("authSignupLine");
   if(title)title.textContent=tab==="login"?"تسجيل الدخول":tab==="signup"?"حساب جديد":"استعادة كلمة السر";
   if(back)back.classList.toggle("hidden",tab==="login");
-  if(forgot)forgot.classList.toggle("hidden",tab!=="login");
+  if(forgot){forgot.classList.toggle("hidden",tab!=="login");const wrap=forgot.closest(".lg-forgot");if(wrap)wrap.classList.toggle("hidden",tab!=="login");}
+  const idLabel=document.querySelector("#authView .lgf>span");
+  if(idLabel)idLabel.textContent=tab==="login"?"اسم المستخدم أو البريد الإلكتروني أو رقم الموبايل":"البريد الإلكتروني";
   if(signupLine)signupLine.classList.toggle("hidden",tab!=="login");
   const idHint=A.$("authIdentifierHint");if(idHint)idHint.classList.toggle("hidden",tab!=="login");
 }

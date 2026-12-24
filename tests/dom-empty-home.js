@@ -61,14 +61,16 @@ async function waitFor(fn, label, timeout = 5000) {
   $("authEmail").value = "test@example.com";
   $("authPassword").value = "12345678";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => window.document.querySelector("[data-design='2-14']"), "empty home");
-  for (const design of ["4", "2-14"]) {
-    assert.ok(window.document.querySelector(`[data-design='${design}']`), "home section " + design + " visible on empty account");
-  }
+  await waitFor(() => window.document.querySelector(".lh-hero.is-dark"), "empty v43 home");
+  assert.ok(text().includes("المتبقي من عُهد الموظفين"), "hero visible on empty account");
+  assert.strictEqual(window.document.querySelectorAll(".lh-kpi").length, 4, "four KPI cards on empty account");
+  assert.ok(text().includes("لا توجد حركات بعد."), "last movements empty state");
+  assert.ok(text().includes("لا يوجد موظفون بعد."), "top custody empty state");
+  assert.ok(window.document.querySelector("#addPersonBtn"), "add first employee reachable");
   for (const design of ["8", "6", "7", "11"]) {
     assert.ok(!window.document.querySelector(`[data-design='${design}']`), "section " + design + " not crowded on home");
   }
-  assert.ok(text().includes("لا شيء يحتاج إلى قرارك"), "tasks empty state");
+  assert.ok(!window.document.querySelector(".hmnote"), "no review note when nothing needs review");
   assert.ok(window.document.querySelector("[data-bottom-nav='persons']"), "bottom nav visible");
   window.document.querySelector("[data-bottom-nav='persons']").click();
   await waitFor(() => window.document.querySelector("[data-pp-filter]"), "persons view");

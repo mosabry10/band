@@ -92,7 +92,7 @@ async function waitFor(fn, label, timeout = 5000) {
     $("authEmail").value = "test@example.com";
     $("authPassword").value = "12345678";
     $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-    await waitFor(() => text().includes("يحتاجك اليوم"), "home after login");
+    await waitFor(() => text().includes("المتبقي من عُهد الموظفين"), "home after login");
   }
 
   // Simulated login opens home; back disabled; person card clearly openable.
@@ -111,14 +111,14 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.strictEqual(card.getAttribute("data-person"), "p1", "person row opens that account");
 
   // Home buttons: add person modal opens/closes; backup/reports opens; back returns.
-  click($("addPersonBtn"));
+  click($("headerAddPersonBtn"));
   await waitFor(() => !$("modal").classList.contains("hidden"), "add person modal");
   click(window.document.querySelector("[data-close-modal]"));
   await waitFor(() => $("modal").classList.contains("hidden"), "modal closed");
   click(window.document.querySelector("[data-bottom-nav='reports']"));
   await waitFor(() => text().includes("كل قسم ملخصه باين"), "reports from home");
   click(window.document.querySelector("[data-bottom-nav='home']"));
-  await waitFor(() => text().includes("يحتاجك اليوم"), "back home from reports");
+  await waitFor(() => text().includes("المتبقي من عُهد الموظفين"), "back home from reports");
 
   // Person card click opens person; category; back step by step; home back to work.
   click(window.document.querySelector("[data-person='p1']"));
@@ -128,7 +128,7 @@ async function waitFor(fn, label, timeout = 5000) {
   click($("backBtn"));
   await waitFor(() => text().includes("دفتر الحركات"), "back to person");
   click($("backBtn"));
-  await waitFor(() => text().includes("يحتاجك اليوم"), "back to home");
+  await waitFor(() => text().includes("المتبقي من عُهد الموظفين"), "back to home");
   assert.strictEqual($("backBtn"), null, "back button hidden on home");
   click(window.document.querySelector("[data-person='p1']"));
   await waitFor(() => text().includes("دفتر الحركات"), "reopen person from home");
@@ -137,7 +137,7 @@ async function waitFor(fn, label, timeout = 5000) {
   click($("reportsBtn"));
   await waitFor(() => text().includes("كل قسم ملخصه باين"), "reports from person");
   click(window.document.querySelector("[data-bottom-nav='home']"));
-  await waitFor(() => text().includes("يحتاجك اليوم"), "home from reports");
+  await waitFor(() => text().includes("المتبقي من عُهد الموظفين"), "home from reports");
   assert.strictEqual($("backBtn"), null, "no back button on breadcrumb home");
   click(window.document.querySelector("[data-person='p1']"));
   await waitFor(() => text().includes("دفتر الحركات"), "reopen person after breadcrumb home");
@@ -147,7 +147,7 @@ async function waitFor(fn, label, timeout = 5000) {
   await waitFor(() => !$("authView").classList.contains("hidden"), "auth after logout");
   await login();
   await sleep(700);
-  assert.ok(text().includes("يحتاجك اليوم"), "still home after late SIGNED_OUT");
+  assert.ok(text().includes("المتبقي من عُهد الموظفين"), "still home after late SIGNED_OUT");
   assert.strictEqual($("backBtn"), null, "fresh login home has no back button");
 
   console.log("DOM_NAVIGATION_OK");

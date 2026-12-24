@@ -70,6 +70,30 @@ window.supabase = { createClient() {
   await waitFor(() => !$("authView").classList.contains("hidden"), "auth form");
   const submit = () => $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
 
+  // 0) v43 entry design: brand block, dots, signup button, employee and forgot lines all work.
+  assert.ok(document.querySelector(".entry-dots"), "entry dots");
+  assert.ok(document.querySelector(".brand-block .brand-logo"), "brand block");
+  assert.ok(document.querySelector(".entry-card"), "entry card");
+  assert.strictEqual($("authSignupLink").textContent.trim(), "ليس لديك حساب؟ أنشئ حسابًا جديدًا", "signup button text");
+  assert.ok(!$("authSignupLine").classList.contains("hidden"), "signup line visible on login");
+  assert.ok(document.body.textContent.includes("إن كنت موظفًا، فبيانات دخولك تأتي من صاحب الحساب"), "employee line");
+  $("authEye").click();
+  assert.strictEqual($("authPassword").type, "text", "eye shows password");
+  $("authEye").click();
+  assert.strictEqual($("authPassword").type, "password", "eye hides password");
+  $("authSignupLink").click();
+  assert.strictEqual($("authTitle").textContent, "حساب جديد", "signup opens from login button");
+  assert.strictEqual($("authSubmit").textContent, "إنشاء الحساب", "signup submit label");
+  assert.ok($("authSignupLine").classList.contains("hidden"), "signup line hidden on signup");
+  assert.ok(!$("authBackLogin").classList.contains("hidden"), "back to login visible on signup");
+  $("authBackLogin").click();
+  assert.strictEqual($("authTitle").textContent, "تسجيل الدخول", "back to login works");
+  $("authForgot").click();
+  assert.strictEqual($("authTitle").textContent, "استعادة كلمة السر", "forgot opens reset");
+  assert.strictEqual($("passwordLabel").style.display, "none", "password hidden on reset");
+  $("authBackLogin").click();
+  assert.strictEqual($("authTitle").textContent, "تسجيل الدخول", "back from reset works");
+
   // 1) Invalid email: clear message, no request sent.
   $("authEmail").value = "not-an-email";
   $("authPassword").value = "12345678";

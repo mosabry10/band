@@ -64,7 +64,7 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   $("authEmail").value="test@example.com";
   $("authPassword").value="12345678";
   $("authForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));
-  await waitFor(()=>text().includes("يحتاجك اليوم"),"home");
+  await waitFor(()=>text().includes("المتبقي من عُهد الموظفين"),"home");
 
   const mvEntry=window.document.querySelector("[data-mv-nav='movements']");
   assert.ok(mvEntry,"entry point to the movements page on home");
