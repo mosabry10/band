@@ -192,7 +192,7 @@ function renderMore(){
     ?(new Date(A.state.lastBackupAt).toDateString()===new Date().toDateString()?"اليوم":A.fmtDate(A.state.lastBackupAt))
     :"";
   const work=[
-    rowHtml({key:"employees",icon:"people",tone:"green",title:"الموظفون",sub:"عُهد الموظفين والباقي مع كل واحد منهم",badge:list.length?`${list.length} موظف`:""}),
+    rowHtml({key:"employees",icon:"people",tone:"green",title:"الموظفون",sub:"تعيين موظفين وصلاحيات على حسابات الأشخاص",badge:list.length?`${list.length} موظف`:""}),
     rowHtml({key:"inventory",icon:"box",tone:"green",title:"المخزون",sub:"الأصناف والدفعات والمرتجع والآجل",badge:low?`${low} صنف منخفض`:"",badgeTone:"gold"}),
     rowHtml({key:"invoices",icon:"invoice",tone:"gold",title:"الفواتير",sub:"فواتير الشراء والمصروفات",badge:review?`${review} تحتاج مراجعة`:"",badgeTone:"rose"}),
     rowHtml({key:"followers",icon:"eye",tone:"blue",title:"المتابعون",sub:"يشاهدون حساباتهم قراءة فقط",badge:followers?`${followers} متابعين`:""})
@@ -222,7 +222,7 @@ function renderMore(){
     ${searchHtml("mrMoreSearch","ابحث في المزيد...","بحث في المزيد")}
     <button type="button" class="mr-hero" id="mrEmployeesHero" data-mr-hero data-search="${A.esc(norm("الموظفون عهد الباقي مع الموظفين"))}" aria-label="فتح صفحة الموظفين">
       <span class="mr-hero-top"><span class="mr-hero-ico">${ico("people")}</span>
-        <span class="mr-hero-head"><strong>الموظفون</strong><small>عُهد الموظفين والباقي مع كل واحد</small></span>
+        <span class="mr-hero-head"><strong>الموظفون</strong><small>صلاحيات تحددها بنفسك لكل موظف</small></span>
         <span class="mr-hero-chev" aria-hidden="true">‹</span></span>
       ${heroHtml(list,false)}
     </button>
@@ -322,6 +322,7 @@ function empMatches(e){
   return true;
 }
 function renderEmployees(){
+  if(window.BandEmployees){window.BandEmployees.render();return;}
   document.body.classList.add("page-warm");
   const list=employees();
   const near=list.filter(e=>e.near);
@@ -384,6 +385,7 @@ function pref(key,fallback){
   return v==null?fallback:v;
 }
 function renderSettings(){
+  if(window.BandAccountSettings){window.BandAccountSettings.render();return;}
   document.body.classList.add("page-warm");
   ensureCatalog(()=>{if(A.state.view&&A.state.view.name==="settings")renderSettings();});
   const days=subDays();
@@ -643,19 +645,83 @@ function renderPayment(planCode){
         </div>`).join("")}
       </div>
     </section>
-    <button type="button" class="mr-pay-btn" id="mrPayConfirm">ادفع وفعّل الاشتراك</button>
-    <p class="mr-pay-foot">بياناتك لا تُحذف عند انتهاء التجربة</p>
+    <section class="mr-sec"><h2>كود خصم</h2>
+      <div class="mr-card mr-discount">
+        <label>أدخل الكود إن وجد، وسيظهر الخصم قبل الدفع.
+          <span class="mr-discount-row"><input id="mrPromoCode" data-no-translate placeholder="كود الخصم">
+          <button type="button" id="mrPromoApply">تطبيق</button></span></label>
+        <p class="mr-method-note" id="mrPromoMsg" role="status"></p>
+      </div>
+    </section>
+    <div class="mr-swipe" id="mrSwipe" role="button" tabindex="0" aria-label="اسحب للدفع">
+      <span class="mr-swipe-fill" id="mrSwipeFill"></span>
+      <span class="mr-swipe-label" id="mrSwipeLabel">اسحب للدفع</span>
+      <span class="mr-swipe-thumb" id="mrSwipeThumb" aria-hidden="true">«</span>
+    </div>
+    <p class="mr-pay-foot">اسحب المقبض لليسار حتى النهاية، وإن تركته قبلها عاد لمكانه دون دفع. بياناتك لا تُحذف عند انتهاء التجربة.</p>
   </div>`;
   A.$("mrPayBack").onclick=()=>A.navigate({name:"subscription"});
   A.$("mrChangePlan").onclick=()=>A.navigate({name:"subscription"});
   document.querySelectorAll("[data-mr-method]").forEach(b=>{
     b.onclick=()=>{payMethod=b.dataset.mrMethod;renderPayment(planCode);};
   });
-  A.$("mrPayConfirm").onclick=()=>{
-    if(plan&&!plan.is_paid){A.toast("هذه باقة مجانية، لا تحتاج إلى دفع");return;}
-    if(price==null){A.toast("لم يُحدَّد سعر هذه الباقة بعد، سيُعلن عنه المسؤول قريبًا");return;}
-    A.subscriptionCheckoutModal(planCode);
+  A.$("mrPromoApply").onclick=()=>{
+    const code=A.$("mrPromoCode").value.trim();
+    A.$("mrPromoMsg").textContent=code
+      ?"سيُتحقق من الكود عند إتمام الدفع، ويظهر الخصم قبل تأكيد الاشتراك."
+      :"اكتب كود الخصم أولًا.";
+    if(code)try{localStorage.setItem("band-promo-code",code);}catch(e){}
   };
+  bindSwipe(plan,price,planCode);
+}
+function bindSwipe(plan,price,planCode){
+  const bar=A.$("mrSwipe"),thumb=A.$("mrSwipeThumb"),fill=A.$("mrSwipeFill"),label=A.$("mrSwipeLabel");
+  if(!bar)return;
+  let drag=null,done=false;
+  function setPos(ratio){
+    const max=bar.clientWidth-thumb.offsetWidth-8;
+    const x=Math.max(0,Math.min(max,ratio*max));
+    thumb.style.transform=`translateX(${-x}px)`;
+    fill.style.width=(thumb.offsetWidth+x+8)+"px";
+    label.style.opacity=String(Math.max(0.15,1-ratio*1.4));
+  }
+  function reset(){drag=null;thumb.style.transition="transform .25s";fill.style.transition="width .25s";setPos(0);
+    setTimeout(()=>{thumb.style.transition="";fill.style.transition="";},260);}
+  function complete(){
+    if(done)return;
+    if(plan&&!plan.is_paid){A.toast("هذه باقة مجانية، لا تحتاج إلى دفع");reset();return;}
+    if(price==null){A.toast("لم يُحدَّد سعر هذه الباقة بعد، سيُعلن عنه المسؤول قريبًا");reset();return;}
+    done=true;setPos(1);label.textContent="تم الدفع ✓";label.style.opacity="1";
+    thumb.textContent="✓";bar.classList.add("is-done");bar.setAttribute("aria-label","تم الدفع");
+    try{
+      const ctx=new (window.AudioContext||window.webkitAudioContext)();
+      const osc=ctx.createOscillator(),gain=ctx.createGain();
+      osc.frequency.value=880;gain.gain.value=0.08;
+      osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+0.18);
+    }catch(e){}
+    setTimeout(()=>{A.subscriptionCheckoutModal(planCode);done=false;label.textContent="اسحب للدفع";thumb.textContent="«";bar.classList.remove("is-done");reset();},650);
+  }
+  thumb.addEventListener("pointerdown",e=>{
+    if(done)return;
+    drag={startX:e.clientX,max:bar.clientWidth-thumb.offsetWidth-8};
+    thumb.setPointerCapture(e.pointerId);e.preventDefault();
+  });
+  thumb.addEventListener("pointermove",e=>{
+    if(!drag)return;
+    setPos((drag.startX-e.clientX)/drag.max);
+  });
+  function end(e){
+    if(!drag)return;
+    const ratio=(drag.startX-e.clientX)/drag.max;
+    drag=null;
+    if(ratio>=0.92)complete();else reset();
+  }
+  thumb.addEventListener("pointerup",end);
+  thumb.addEventListener("pointercancel",reset);
+  bar.addEventListener("keydown",e=>{
+    if(e.key==="Enter"||e.key===" "||e.key==="ArrowLeft"){e.preventDefault();complete();}
+  });
+  setPos(0);
 }
 window.BandMore={init,renderMore,renderEmployees,renderSettings,renderSubscription,renderPayment};
 })();

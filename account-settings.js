@@ -1,0 +1,239 @@
+"use strict";
+(function(){
+let A=null;
+let profile=null;
+let loading=false;
+function init(deps){A=deps;}
+function esc(s){return A.esc(s==null?"":String(s));}
+function user(){return A.state.user||{};}
+function meta(){return user().user_metadata||{};}
+function name(){return (profile&&profile.display_name)||meta().display_name||meta().full_name||meta().name||"";}
+function phone(){return (profile&&profile.phone)||user().phone||meta().phone||"";}
+function alertsOn(){return !profile||profile.login_alerts!==false;}
+function createdText(){
+  const d=user().created_at?new Date(user().created_at):null;
+  return d&&!isNaN(d)?"منذ "+d.getFullYear():"—";
+}
+function lockCount(){
+  return Object.values(A.state.locks||{}).filter(Boolean).length;
+}
+async function loadProfile(){
+  if(loading||profile)return;
+  loading=true;
+  try{
+    const {data,error}=await A.sb.rpc("band_get_my_account_profile");
+    if(error)throw error;
+    profile=Array.isArray(data)?data[0]||{}:data||{};
+  }catch(e){
+    profile={sql_missing:true,display_name:meta().display_name||"",phone:meta().phone||"",login_alerts:true,devices_count:null,last_login_at:user().last_sign_in_at||null};
+  }finally{loading=false;}
+  if(A.state.view&&A.state.view.name==="settings")render();
+}
+function row(key,icon,tone,title,sub,value){
+  return `<button type="button" class="mr-row" data-acct-row="${key}">
+    <span class="mr-row-ico is-${tone}">${A.mvIco(icon)}</span>
+    <span class="mr-row-txt"><strong>${title}</strong>${sub?`<small>${sub}</small>`:""}</span>
+    ${value?`<span class="mr-row-value" data-no-translate>${value}</span>`:""}
+    <span class="mr-chev" aria-hidden="true">‹</span></button>`;
+}
+function switchRow(key,icon,tone,title,sub,on){
+  return `<button type="button" class="mr-row" data-acct-row="${key}" aria-pressed="${on}">
+    <span class="mr-row-ico is-${tone}">${A.mvIco(icon)}</span>
+    <span class="mr-row-txt"><strong>${title}</strong><small>${sub}</small></span>
+    <span class="mr-switch ${on?"on":""}" aria-hidden="true"><i></i></span></button>`;
+}
+function render(){
+  document.body.classList.add("page-warm");
+  if(!profile)loadProfile();
+  const u=user();
+  const confirmed=!!(u.email_confirmed_at||u.confirmed_at);
+  const devices=profile&&profile.devices_count!=null?Number(profile.devices_count):null;
+  const lastLogin=profile&&profile.last_login_at?profile.last_login_at:u.last_sign_in_at;
+  A.$("content").innerHTML=`<div class="mr-page acct-page">
+    <div class="mr-head"><div class="mr-brand" aria-hidden="true"><b>بند</b><small data-no-translate>BAND</small></div></div>
+    <p class="acct-crumb">المزيد ‹ الإعدادات</p>
+    <h1 class="mr-title">الإعدادات</h1>
+    <p class="mr-sub">إعدادات حسابك نفسه فقط: الاسم والبريد ورقم الهاتف وكلمة المرور والأمان.</p>
+    <section class="acct-hero">
+      <span class="acct-hero-ico">${A.mvIco("people")}</span>
+      <span class="acct-hero-txt"><strong data-no-translate>${esc(name()||"صاحب الحساب")}</strong>
+        <small dir="ltr" data-no-translate>${esc(u.email||"")}</small>
+        <span class="acct-chips"><i>صاحب الحساب</i>${confirmed?`<i>بريد مؤكد ✓</i>`:`<i class="is-warn">بريد غير مؤكد</i>`}</span></span>
+      <button type="button" class="acct-edit" id="acctEditBtn">تعديل</button>
+    </section>
+    <div class="acct-stats">
+      <span><b>${createdText()}</b><small>تاريخ إنشاء الحساب</small></span>
+      <span><b>${devices==null?"—":devices===1?"جهاز واحد":devices===2?"جهازان":devices+" أجهزة"}</b><small>أجهزة مسجلة</small></span>
+      <span><b>${lockCount()?"مفعّل":"غير مفعّل"}</b><small>قفل حسابات الأشخاص</small></span>
+    </div>
+    ${profile&&profile.sql_missing?`<p class="acct-note is-warn">حفظ الاسم ورقم الهاتف داخل الحساب يحتاج خطوة قاعدة البيانات 34 على نسخة التجربة.</p>`:""}
+    <section class="mr-sec"><h2>بيانات الحساب</h2><div class="mr-card">
+      ${row("name","people","green","الاسم","اسم صاحب الحساب الظاهر في حسابك",esc(name()||"لم يُضبط بعد"))}
+      ${row("email","invoice","blue","البريد الإلكتروني","بريد تسجيل الدخول واستعادة الحساب",esc(u.email||"")+(confirmed?` <em class="acct-ok">مؤكد ✓</em>`:` <em class="acct-warn">غير مؤكد</em>`))}
+      ${row("phone","help","gold","رقم الهاتف","للتواصل واستعادة الحساب عند الحاجة",esc(phone()||"لم يُضبط بعد")+(phone()?` <em class="acct-warn">غير مؤكد</em>`:""))}
+    </div></section>
+    <section class="mr-sec"><h2>الأمان</h2><div class="mr-card">
+      ${row("password","lock","blue","تغيير كلمة المرور",profile&&profile.password_changed_at?"آخر تغيير: "+A.fmtDate(profile.password_changed_at):"كلمة مرور قوية تحمي حسابك","")}
+      ${switchRow("person-lock","lock","green","قفل حسابات الأشخاص","برقم سري أو بصمة قبل فتح أي حساب",lockCount()>0)}
+      ${switchRow("login-alerts","shield","violet","تنبيهات تسجيل الدخول","إشعار عند الدخول من جهاز جديد",alertsOn())}
+      ${row("devices","box","rose","الأجهزة المسجلة",lastLogin?"آخر دخول: "+A.fmtDate(lastLogin):"أجهزة دخلت إلى حسابك",devices==null?"":String(devices))}
+      ${row("signout-others","logout","gold","تسجيل الخروج من كل الأجهزة","إنهاء كل الجلسات ما عدا هذا الجهاز","")}
+    </div></section>
+    <p class="acct-note">مكانها المزيد، وليس هنا: الوضع الداكن واللغة وشكل الأرقام والباقات والاشتراك موجودة في صفحة المزيد خارج الإعدادات.</p>
+    <section class="mr-card acct-danger">
+      ${row("logout","logout","rose","تسجيل الخروج","الخروج من الحساب على هذا الجهاز فقط","")}
+      ${row("delete","trash","rose","حذف الحساب نهائيًا","يمسح بياناتك كلها ولا يمكن التراجع عنه","")}
+    </section>
+  </div>`;
+  A.$("acctEditBtn").onclick=editProfile;
+  document.querySelectorAll("[data-acct-row]").forEach(b=>{
+    b.onclick=()=>handle(b.dataset.acctRow);
+  });
+}
+async function saveProfile(next){
+  const {data,error}=await A.sb.rpc("band_update_my_account_profile",{
+    p_display_name:next.display_name||null,
+    p_phone:next.phone||null,
+    p_login_alerts:next.login_alerts!==false
+  });
+  if(error)throw error;
+  profile=Array.isArray(data)?data[0]||profile:data||profile;
+  try{await A.sb.auth.updateUser({data:{display_name:next.display_name||"",phone:next.phone||""}});}catch(e){}
+}
+function editProfile(){
+  A.modal(`<h3>تعديل بيانات الحساب</h3>
+    <form id="acctProfileForm">
+      <label>الاسم<input id="acctName" data-no-translate maxlength="120" value="${esc(name())}" autocomplete="name"></label>
+      <label>رقم الهاتف<input id="acctPhone" data-no-translate maxlength="30" dir="ltr" value="${esc(phone())}" autocomplete="tel" placeholder="0100 000 0000"></label>
+      <p class="msg" id="acctProfileMsg" role="status"></p>
+      <button type="submit" class="primary big">حفظ</button>
+    </form>
+    <button type="button" data-close-modal>إلغاء</button>`);
+  A.$("acctProfileForm").onsubmit=async e=>{
+    e.preventDefault();
+    const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
+    try{
+      await saveProfile({display_name:A.$("acctName").value.trim(),phone:A.$("acctPhone").value.trim(),login_alerts:alertsOn()});
+      A.closeModal();A.toast("حُفظت بيانات الحساب");render();
+    }catch(err){
+      A.$("acctProfileMsg").textContent="لم تُحفظ البيانات؛ خطوة قاعدة البيانات 34 لم تُشغَّل بعد على نسخة التجربة.";
+      btn.disabled=false;
+    }
+  };
+}
+function editEmail(){
+  A.modal(`<h3>تغيير البريد الإلكتروني</h3>
+    <p>سيصلك رابط تأكيد على البريد الجديد، ويظل بريدك الحالي صالحًا حتى تؤكد التغيير.</p>
+    <form id="acctEmailForm">
+      <label>البريد الجديد<input id="acctEmail" type="email" required dir="ltr" data-no-translate autocomplete="email"></label>
+      <p class="msg" id="acctEmailMsg" role="status"></p>
+      <button type="submit" class="primary big">إرسال رابط التأكيد</button>
+    </form>
+    <button type="button" data-close-modal>إلغاء</button>`);
+  A.$("acctEmailForm").onsubmit=async e=>{
+    e.preventDefault();
+    const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
+    const {error}=await A.sb.auth.updateUser({email:A.$("acctEmail").value.trim()});
+    if(error){A.$("acctEmailMsg").textContent="تعذر تغيير البريد الآن، تحقق من البريد وحاول مرة أخرى.";btn.disabled=false;return;}
+    A.closeModal();A.toast("أُرسل رابط التأكيد إلى بريدك الجديد");
+  };
+}
+function changePassword(){
+  A.modal(`<h3>تغيير كلمة المرور</h3>
+    <form id="acctPassForm">
+      <label>كلمة المرور الحالية<input id="acctPassNow" type="password" required autocomplete="current-password"></label>
+      <label>كلمة المرور الجديدة<input id="acctPassNew" type="password" required minlength="8" autocomplete="new-password"></label>
+      <label>تأكيد كلمة المرور الجديدة<input id="acctPassAgain" type="password" required minlength="8" autocomplete="new-password"></label>
+      <p class="msg" id="acctPassMsg" role="status"></p>
+      <button type="submit" class="primary big">حفظ كلمة المرور</button>
+    </form>
+    <button type="button" data-close-modal>إلغاء</button>`);
+  A.$("acctPassForm").onsubmit=async e=>{
+    e.preventDefault();
+    const msg=A.$("acctPassMsg");
+    const next=A.$("acctPassNew").value;
+    if(next!==A.$("acctPassAgain").value){msg.textContent="كلمتا المرور الجديدتان غير متطابقتين.";return;}
+    const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
+    const check=await A.sb.auth.signInWithPassword({email:user().email,password:A.$("acctPassNow").value});
+    if(check.error){msg.textContent="كلمة المرور الحالية غير صحيحة.";btn.disabled=false;return;}
+    const {error}=await A.sb.auth.updateUser({password:next});
+    if(error){msg.textContent="تعذر تغيير كلمة المرور الآن، حاول مرة أخرى.";btn.disabled=false;return;}
+    if(profile)profile.password_changed_at=new Date().toISOString();
+    A.closeModal();A.toast("غُيّرت كلمة المرور");render();
+  };
+}
+function devicesModal(){
+  const devices=profile&&profile.devices_count!=null?Number(profile.devices_count):null;
+  const last=profile&&profile.last_login_at?profile.last_login_at:user().last_sign_in_at;
+  A.modal(`<h3>الأجهزة المسجلة</h3>
+    <p>${devices==null?"عدد الأجهزة يظهر بعد تشغيل خطوة قاعدة البيانات 34 على نسخة التجربة.":devices===1?"جهاز واحد دخل إلى حسابك.":devices+" أجهزة دخلت إلى حسابك."}</p>
+    ${last?`<p>آخر دخول: ${A.fmtDate(last)}</p>`:""}
+    <p>إن رأيت جهازًا لا تعرفه، غيّر كلمة المرور ثم سجّل الخروج من كل الأجهزة.</p>
+    <div class="mr-modal-actions">
+      <button type="button" class="primary" id="acctDevicesOut">تسجيل الخروج من كل الأجهزة</button>
+      <button type="button" data-close-modal>إغلاق</button>
+    </div>`);
+  A.$("acctDevicesOut").onclick=signOutOthers;
+}
+async function signOutOthers(){
+  A.modal(`<h3>تسجيل الخروج من كل الأجهزة</h3>
+    <p>ستنتهي كل الجلسات ما عدا هذا الجهاز، وسيحتاج أي جهاز آخر إلى تسجيل الدخول من جديد.</p>
+    <div class="mr-modal-actions">
+      <button type="button" class="primary" id="acctOutConfirm">تأكيد</button>
+      <button type="button" data-close-modal>إلغاء</button>
+    </div>`);
+  A.$("acctOutConfirm").onclick=async()=>{
+    const {error}=await A.sb.auth.signOut({scope:"others"});
+    A.closeModal();
+    A.toast(error?"تعذر إنهاء الجلسات الأخرى الآن":"أُنهيت الجلسات على الأجهزة الأخرى");
+  };
+}
+function deleteModal(){
+  A.modal(`<h3>حذف الحساب نهائيًا</h3>
+    <p>سيُسجَّل طلب حذف حسابك وبياناتك كلها لتنفيذه نهائيًا، ولا يمكن التراجع بعد التنفيذ. نزّل نسخة احتياطية أولًا إن احتجت بياناتك.</p>
+    <form id="acctDeleteForm">
+      <label>اكتب «حذف» للتأكيد<input id="acctDeleteWord" data-no-translate required></label>
+      <label>كلمة المرور<input id="acctDeletePass" type="password" required autocomplete="current-password"></label>
+      <p class="msg" id="acctDeleteMsg" role="status"></p>
+      <button type="submit" class="primary big acct-delete-btn">حذف الحساب نهائيًا</button>
+    </form>
+    <button type="button" data-close-modal>إلغاء</button>`);
+  A.$("acctDeleteForm").onsubmit=async e=>{
+    e.preventDefault();
+    const msg=A.$("acctDeleteMsg");
+    if(A.$("acctDeleteWord").value.trim()!=="حذف"){msg.textContent="اكتب «حذف» كما هي للتأكيد.";return;}
+    const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
+    const check=await A.sb.auth.signInWithPassword({email:user().email,password:A.$("acctDeletePass").value});
+    if(check.error){msg.textContent="كلمة المرور غير صحيحة.";btn.disabled=false;return;}
+    const {error}=await A.sb.rpc("band_request_my_account_deletion",{p_reason:""});
+    if(error){msg.textContent="حذف الحساب يحتاج خطوة قاعدة البيانات 34 على نسخة التجربة.";btn.disabled=false;return;}
+    A.closeModal();A.toast("سُجّل طلب حذف الحساب");render();
+  };
+}
+async function handle(key){
+  if(key==="name"||key==="phone")editProfile();
+  else if(key==="email")editEmail();
+  else if(key==="password")changePassword();
+  else if(key==="person-lock"){
+    A.modal(`<h3>قفل حسابات الأشخاص</h3>
+      <p>يمكنك قفل حساب أي شخص برقم سري أو ببصمتك من داخل صفحة حسابه، فلا تظهر أرقامه إلا بعد فتح القفل.</p>
+      <div class="mr-modal-actions">
+        <button type="button" class="primary" id="acctLockGo">الذهاب إلى الأشخاص</button>
+        <button type="button" data-close-modal>إغلاق</button>
+      </div>`);
+    A.$("acctLockGo").onclick=()=>{A.closeModal();A.navigate({name:"persons"});};
+  }
+  else if(key==="login-alerts"){
+    try{
+      await saveProfile({display_name:name(),phone:phone(),login_alerts:!alertsOn()});
+      A.toast(alertsOn()?"فُعّلت تنبيهات تسجيل الدخول":"أُوقفت تنبيهات تسجيل الدخول");
+    }catch(e){A.toast("حفظ التنبيه يحتاج خطوة قاعدة البيانات 34 على نسخة التجربة");}
+    render();
+  }
+  else if(key==="devices")devicesModal();
+  else if(key==="signout-others")signOutOthers();
+  else if(key==="logout")A.logout();
+  else if(key==="delete")deleteModal();
+}
+window.BandAccountSettings={init,render};
+})();
