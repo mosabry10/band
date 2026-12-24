@@ -166,7 +166,7 @@ function renderChart(){
     <button class="primary">${t("add")}</button></form>`:`<p class="muted">${t("readOnly")}</p>`}
   <div id="chartTable"></div></section></div>`;
   const draw=()=>{const q=$("chartSearch").value.trim().toLowerCase(),type=$("chartType").value;
-    const rows=(state.data.chart||[]).filter(a=>(!type||a.account_type===type)&&(!q||`${a.code} ${a.name_ar} ${a.name_en||""}`.toLowerCase().includes(q)));
+    const rows=(state.data.chart||[]).filter(a=>(!type||a.account_type===type)&&(!q||`${esc(a.code)} ${a.name_ar} ${a.name_en||""}`.toLowerCase().includes(q)));
     $("chartTable").innerHTML=table(["الكود","الحساب","النوع","العملة","الحالة","إجراء"],rows.map(a=>`<tr><td dir="ltr">${esc(a.code)}</td><td data-no-translate>${esc(state.lang==="en"&&a.name_en?a.name_en:a.name_ar)}</td><td>${esc(a.account_type)}</td><td>${esc(a.currency_code||"")}</td><td>${a.archived_at?"مؤرشف":a.is_active?"نشط":"موقوف"}</td>
       <td>${writable?`<button data-archive-account="${a.id}">${a.archived_at?"إلغاء الأرشفة":"أرشفة"}</button>`:""}</td></tr>`));
     document.querySelectorAll("[data-archive-account]").forEach(b=>b.onclick=async()=>{const a=state.data.chart.find(x=>x.id===b.dataset.archiveAccount);
@@ -213,7 +213,7 @@ function renderJournals(){
     catch(err){toast(err.message);}};
   const draw=()=>{const q=$("journalSearch").value.toLowerCase(),status=$("journalStatus").value;
     const rows=(state.data.journals||[]).filter(j=>(!status||j.status===status)&&(!q||`${j.description} ${j.reference||""} ${j.journal_number||""}`.toLowerCase().includes(q)));
-    $("journalTable").innerHTML=table(["رقم","التاريخ","الوصف","العملة","الحالة","إجراءات"],rows.map(j=>`<tr><td>${j.journal_number||"—"}</td><td>${j.entry_date}</td><td data-no-translate>${esc(j.description)}</td><td>${j.currency_code}</td><td><span class="badge">${j.status}</span></td>
+    $("journalTable").innerHTML=table(["رقم","التاريخ","الوصف","العملة","الحالة","إجراءات"],rows.map(j=>`<tr><td>${j.journal_number||"—"}</td><td>${j.entry_date}</td><td data-no-translate>${esc(j.description)}</td><td>${esc(j.currency_code)}</td><td><span class="badge">${esc(j.status)}</span></td>
       <td><div class="row">${can("accounting.approve")&&["draft","review"].includes(j.status)?`<button data-approve-journal="${j.id}">اعتماد</button>`:""}
       ${can("accounting.post")&&["draft","review"].includes(j.status)?`<button data-post-journal="${j.id}">ترحيل</button>`:""}
       ${can("accounting.post")&&j.status==="posted"?`<button data-reverse-journal="${j.id}">عكس</button>`:""}
@@ -233,7 +233,7 @@ function renderReports(){
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("reports")}</h2>
    ${state.report&&state.report.incomplete?`<p class="alert card">${t("incomplete")}</p>`:""}
    <div class="row"><button id="reportCsv">${t("export")}</button><button id="reportExcel">Excel</button><button id="reportPrint">${t("print")}</button></div>
-   <h3>ميزان المراجعة</h3><div id="trialTable">${table(["الكود","الحساب","النوع","مدين","دائن","الرصيد"],trial.map(a=>`<tr><td dir="ltr">${a.code}</td><td data-no-translate>${esc(a.name_ar)}</td><td>${a.account_type}</td><td class="num">${money(a.debit_minor)}</td><td class="num">${money(a.credit_minor)}</td><td class="num">${money(a.balance_minor)}</td></tr>`))}</div>
+   <h3>ميزان المراجعة</h3><div id="trialTable">${table(["الكود","الحساب","النوع","مدين","دائن","الرصيد"],trial.map(a=>`<tr><td dir="ltr">${esc(a.code)}</td><td data-no-translate>${esc(a.name_ar)}</td><td>${esc(a.account_type)}</td><td class="num">${money(a.debit_minor)}</td><td class="num">${money(a.credit_minor)}</td><td class="num">${money(a.balance_minor)}</td></tr>`))}</div>
    <div class="grid"><section class="card"><h3>الميزانية</h3><p>الأصول ${money(st.assets)}</p><p>الالتزامات ${money(st.liabilities)}</p><p>حقوق الملكية ${money(st.equity)}</p><p>فرق التوازن ${money(st.balanceSheetDifference)}</p></section>
    <section class="card"><h3>قائمة الدخل</h3><p>الإيرادات ${money(st.revenue)}</p><p>المصروفات ${money(st.expenses)}</p><p>الربح / الخسارة ${money(st.profit)}</p></section>
    <section class="card"><h3>التدفق النقدي</h3><p>صافي أرصدة الخزينة والبنوك ${money((state.data.financial||[]).reduce((s,f)=>s+financialBalance(f),0))}</p><p class="muted">تصنيف تشغيلي/استثماري/تمويلي يحتاج ربط الحسابات قبل اعتباره قائمة نهائية.</p></section></div>
@@ -248,8 +248,8 @@ function renderCurrencies(){
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("currencies")}</h2>
   ${writable?`<form id="currencyForm" class="form-grid"><label>الكود<input name="code" maxlength="3" required dir="ltr"></label><label>الاسم بالعربي<input name="name_ar" required></label><label>Name<input name="name_en" required dir="ltr"></label><label>الخانات العشرية<select name="decimal_places"><option>0</option><option>2</option><option>3</option></select></label><button class="primary">${t("add")}</button></form>
   <form id="rateForm" class="form-grid"><label>من<select name="from">${options(state.data.currencies||[],"code","code")}</select></label><label>إلى<select name="to">${options(state.data.currencies||[],"code","code",baseCurrency())}</select></label><label>السعر<input name="rate" inputmode="decimal" required></label><label>المصدر<input name="source" value="manual"></label><button class="primary">حفظ سعر تاريخي</button></form>`:`<p class="muted">${t("readOnly")}</p>`}
-  ${table(["العملة","الاسم","الخانات","نشطة"],(state.data.currencies||[]).map(c=>`<tr><td dir="ltr">${c.code}</td><td data-no-translate>${esc(state.lang==="en"?c.name_en:c.name_ar)}</td><td>${c.decimal_places}</td><td>${c.is_active?"✓":"—"}</td></tr>`))}
-  <h3>سجل الأسعار</h3>${table(["من","إلى","السعر","الوقت","المصدر"],(state.data.rates||[]).map(r=>`<tr><td>${r.from_currency_code}</td><td>${r.to_currency_code}</td><td class="num">${r.rate}</td><td>${new Date(r.effective_at).toLocaleString()}</td><td data-no-translate>${esc(r.source)}</td></tr>`))}
+  ${table(["العملة","الاسم","الخانات","نشطة"],(state.data.currencies||[]).map(c=>`<tr><td dir="ltr">${esc(c.code)}</td><td data-no-translate>${esc(state.lang==="en"?c.name_en:c.name_ar)}</td><td>${c.decimal_places}</td><td>${c.is_active?"✓":"—"}</td></tr>`))}
+  <h3>سجل الأسعار</h3>${table(["من","إلى","السعر","الوقت","المصدر"],(state.data.rates||[]).map(r=>`<tr><td>${esc(r.from_currency_code)}</td><td>${esc(r.to_currency_code)}</td><td class="num">${r.rate}</td><td>${new Date(r.effective_at).toLocaleString()}</td><td data-no-translate>${esc(r.source)}</td></tr>`))}
   </section></div>`;
   const cf=$("currencyForm");if(cf)cf.onsubmit=async e=>{e.preventDefault();const f=new FormData(cf);
     try{await must(sb.from("currencies").insert({organization_id:state.orgId,code:String(f.get("code")).toUpperCase(),name_ar:f.get("name_ar"),name_en:f.get("name_en"),decimal_places:Number(f.get("decimal_places"))}));await loadAll();render();}catch(err){toast(err.message);}};
@@ -271,7 +271,7 @@ function renderTreasury(){
    <label>الحساب المقابل في الشجرة<select name="counter">${options(state.data.chart||[],"id",a=>a.code+" — "+a.name_ar)}</select></label>
    <label>المبلغ<input name="amount" inputmode="decimal" required></label><label>الوصف<input name="description" required></label>
    <button class="primary">إنشاء وترحيل</button></form>`:`<p class="muted">${t("readOnly")}</p>`}
-  ${table(["الحساب","النوع","العملة","الرصيد"],(state.data.financial||[]).map(f=>`<tr><td data-no-translate>${esc(f.name)}</td><td>${f.account_kind}</td><td>${f.currency_code}</td><td class="num">${money(financialBalance(f),f.currency_code)}</td></tr>`))}
+  ${table(["الحساب","النوع","العملة","الرصيد"],(state.data.financial||[]).map(f=>`<tr><td data-no-translate>${esc(f.name)}</td><td>${esc(f.account_kind)}</td><td>${esc(f.currency_code)}</td><td class="num">${money(financialBalance(f),f.currency_code)}</td></tr>`))}
   <p class="muted">التحويل الداخلي قيد متوازن بين حسابين ماليين، ولا يُحسب إيرادًا أو مصروفًا.</p></section></div>`;
   const ff=$("financialForm");if(ff)ff.onsubmit=async e=>{e.preventDefault();const f=new FormData(ff),cur=(state.data.currencies||[]).find(c=>c.code===f.get("currency"));
     try{await must(sb.from("financial_accounts").insert({organization_id:state.orgId,name:f.get("name"),account_kind:f.get("kind"),currency_code:f.get("currency"),chart_account_id:f.get("chart"),opening_balance_minor:core.parseMoneyToMinor(f.get("opening"),cur?cur.decimal_places:2)||0}));await loadAll();render();}catch(err){toast(err.message);}};

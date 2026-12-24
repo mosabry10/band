@@ -106,7 +106,7 @@ function bindSearch(){
     box.querySelectorAll("[data-search-invoice]").forEach(b=>b.onclick=()=>A.navigate({name:"invoices",personId:b.dataset.searchInvoice}));
   });
   input.addEventListener("keydown",e=>{if(e.key==="Escape"){close();input.blur();}});
-  document.addEventListener("click",e=>{if(!e.target.closest(".hm-search"))close();});
+  if(!window.__bandHomeSearchDocBound){window.__bandHomeSearchDocBound=true;document.addEventListener("click",e=>{if(!e.target.closest(".hm-search")){const b=document.getElementById("homeSearchResults");if(b)b.classList.add("hidden");}});}
 }
 function bindHome(items){
   A.bindSubscriptionReadOnlyBanner(A.$("content"));

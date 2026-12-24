@@ -15,7 +15,7 @@ let chartMode = "both";
 let supportFilter = "all";
 let errorsFilter = "all";
 let betaLinkValue = "";
-let adminRole = "owner";
+let adminRole = "viewer_stats";
 function applyAdminTheme(theme) {
   const next = theme === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = next;
@@ -46,7 +46,7 @@ function adminError(error, fallback) {
 }
 function applyAdminRole(suite) {
   const mine = (suite.assistants || []).find(a => currentUser && String(a.email||"").toLowerCase() === String(currentUser.email||"").toLowerCase());
-  adminRole = suite.my_role || (mine && mine.role) || "owner";
+  adminRole = suite.my_role || (mine && mine.role) || "viewer_stats";
   const labels = {owner:"صلاحيتك: مالك كامل — تقدر تشوف وتتحكم في كل أقسام اللوحة.",user_manager:"صلاحيتك: مدير مستخدمين — تقدر تدير المستخدمين والاشتراكات والدعم والإشعارات والأخطاء، لكن الصيانة والباقات والمساعدين والبيتا للمالك فقط.",viewer_stats:"صلاحيتك: مشاهد إحصاءات فقط — تقدر تشوف وتنزّل التقارير، وأزرار التغيير مقفولة."};
   if (el("adminRoleNote")) el("adminRoleNote").textContent = labels[adminRole] || labels.viewer_stats;
   const ownerOnly = ["planForm","sourceForm","maintenanceForm","assistantForm","flagForm","betaForm","betaCodeForm"];

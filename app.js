@@ -16,7 +16,7 @@ const state={user:null,persons:[],categories:[],transactions:[],invoices:[],invo
 const bandDeps={state,sb,$,esc,beginFreshLogin:u=>beginFreshLogin(u),pendingInviteSignupData:()=>pendingInviteSignupData(),normalizeInviteEmail,isValidInviteEmail,withTimeout,authRedirectUrl,computeTotals,personTxs:id=>personTxs(id),ownTxs:()=>ownTxs(),ownPersons:()=>ownPersons(),sharedPersons:()=>sharedPersons(),reviewItems:()=>reviewItems(),mvMoney,normalizeSearchText,personLocked:id=>personLocked(id),personUnlocked:id=>personUnlocked(id),subscriptionReadOnlyBannerHtml:()=>subscriptionReadOnlyBannerHtml(),bindSubscriptionReadOnlyBanner:r=>bindSubscriptionReadOnlyBanner(r),lastRefreshText:()=>lastRefreshText(),navigate:v=>navigate(v),addMovementModal:()=>addMovementModal(),personModal:()=>personModal(),mvFilterState:()=>mvFilterState(),render:()=>render(),download:(n,c,t)=>download(n,c,t),todayInput,minorToMajor,toast:m=>toast(m),bindTasksReview:()=>bindTasksReview(),loadAllKeepView:()=>loadAllKeepView(),txModal:(a,b)=>txModal(a,b),remainingPct,modal:h=>modal(h),closeModal:()=>closeModal(),inventoryItemValueMinor:i=>inventoryItemValueMinor(i),personCats:id=>personCats(id),fmtDate:d=>fmtDate(d),mvIco:(n,c)=>mvIco(n,c),homeStatusOf:(t,p)=>window.BandHome.homeStatusOf(t,p),personById:id=>personById(id),categoryById:id=>catById(id),exportExcel:(pid,txs)=>exportExcel(pid,txs),printStatement:(pid,txs)=>printStatement(pid,txs),bandIcon:n=>bandIcon(n),shareSectionHtml:p=>shareSectionHtml(p),bindShareSection:p=>bindShareSection(p),passcodeModal:pid=>passcodeModal(pid),isSharedPerson:p=>isSharedPerson(p),cloudBackupsModal:()=>cloudBackupsModal(),supportModal:()=>supportModal(),subscriptionModal:()=>subscriptionModal(),subscriptionCheckoutModal:c=>subscriptionCheckoutModal(c),loadSubscriptionCatalog:()=>loadSubscriptionCatalog(),demoSubscriptionCatalog:()=>demoSubscriptionCatalog(),moreOpenReportsBackup:()=>moreOpenReportsBackup(),bindSubscriptionActions:r=>bindSubscriptionActions(r),logout:()=>{const b=$("logoutBtn");if(b)b.click();},toggleTheme:()=>{const b=$("themeBtn");if(b)b.click();},toggleLang:()=>{const b=$("langBtn");if(b)b.click();},toggleNumerals:()=>{const b=$("numeralsBtn");if(b)b.click();},saveGovernorate:async value=>{const{data,error}=await sb.rpc("set_my_governorate",{p_governorate:value});if(error)throw error;state.governorate=data||"";},saveLowStockSettings:async(next)=>{const{error}=await sb.from("user_settings").upsert({owner_user_id:state.user.id,numerals:state.settings.numerals,theme:state.settings.theme,currency:"EGP",decimals:2,low_stock_alert:next.enabled,low_stock_threshold:next.threshold});if(error)throw error;state.settings.lowStockAlert=next.enabled;state.settings.lowStockThreshold=next.threshold;try{localStorage.setItem("band-low-stock-alert",next.enabled?"1":"0");localStorage.setItem("band-low-threshold",String(next.threshold));localStorage.setItem("band-low-stock-db","1");}catch(e){}}};
 window.BandLogin.init(bandDeps);window.BandHome.init(bandDeps);window.BandPeople.init(bandDeps);window.BandPerson.init(bandDeps);window.BandMovements.init(bandDeps);window.BandReports.init(bandDeps);window.BandMore.init(bandDeps);
 
-let bandAccessCheckedFor="";
+let bandAccessCheckedFor="",bandAccessInFlight=null,bandLoginRecordedFor="";
 let bandErrorReportCount=0;
 function currentBandLang(){return window.BandI18n&&window.BandI18n.lang==="en"?"en":"ar";}
 function localizedText(ar,en){return currentBandLang()==="en"&&String(en||"").trim()?en:ar;}
@@ -79,7 +79,12 @@ function recordToolUse(tool){
 }
 async function checkBandAccess(user,force=false){
   if(!user||(!force&&bandAccessCheckedFor===user.id))return true;
+  if(bandAccessInFlight)return bandAccessInFlight;
   bandAccessCheckedFor=user.id;
+  bandAccessInFlight=checkBandAccessOnce(user).finally(()=>{bandAccessInFlight=null;});
+  return bandAccessInFlight;
+}
+async function checkBandAccessOnce(user){
   try{
     const{data,error}=await rpcWithTimeout("get_my_band_access",null,8000);
     if(error)throw error;
@@ -101,7 +106,7 @@ async function checkBandAccess(user,force=false){
     // followed accounts stay visible; the database rejects writes and
     // the UI answers with one generic message (bandWriteErrorText).
     const betaCode=new URLSearchParams(location.search).get("beta");
-    if(betaCode)rpcWithTimeout("join_band_beta",{p_code:betaCode},8000).catch(()=>{});
+    if(betaCode){const u=new URL(location.href);u.searchParams.delete("beta");history.replaceState(null,"",u);rpcWithTimeout("join_band_beta",{p_code:betaCode},8000).catch(()=>{});}
     if(state.maintenance&&state.maintenance.enabled){
       state.authGeneration++;state.loadToken++;
       clearAccountState();show("authView");
@@ -110,8 +115,8 @@ async function checkBandAccess(user,force=false){
     }
     renderMaintenanceMessage();
     state.governorate=row&&row.governorate||"";
-    const device=coarseDeviceInfo();
-    rpcWithTimeout("record_band_login",{p_device_label:device.device,p_browser_name:device.browser,p_os_name:device.os,p_source_code:signupSourceCode()},8000).catch(()=>{});
+    if(bandLoginRecordedFor!==user.id){bandLoginRecordedFor=user.id;const device=coarseDeviceInfo();
+    rpcWithTimeout("record_band_login",{p_device_label:device.device,p_browser_name:device.browser,p_os_name:device.os,p_source_code:signupSourceCode()},8000).catch(()=>{});}
     return true;
   }catch(e){
     try{
@@ -132,7 +137,7 @@ async function checkBandAccess(user,force=false){
     }catch(_){return true;}
   }
 }
-setInterval(()=>{if(state.user&&document.visibilityState==="visible")checkBandAccess(state.user,true);},5000);
+setInterval(()=>{if(state.user&&document.visibilityState==="visible")checkBandAccess(state.user,true);},60000);
 document.addEventListener("visibilitychange",()=>{if(state.user&&document.visibilityState==="visible")checkBandAccess(state.user,true);});
 window.addEventListener("focus",()=>{if(state.user)checkBandAccess(state.user,true);});
 window.addEventListener("online",()=>{if(state.user)checkBandAccess(state.user,true);});
