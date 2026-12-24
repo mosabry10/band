@@ -341,7 +341,10 @@ function openApp(url, mode, opts) {
   t$("authPassword").value = "12345678";
   tw.__rows.shared_persons = [{id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",is_archived:false,created_at:"2026-12-20"}];
   t$("authForm").dispatchEvent(new tw.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => td.body.textContent.includes("دفتر الحركات") && td.body.textContent.includes("متابعة فقط"), "token viewer lands on shared person");
+  await waitFor(() => t$("confirmStoredInviteBtn") && td.body.textContent.includes("viewer@example.com"), "account email differing from typed email asks confirmation");
+  assert.strictEqual(tw.__tokenClaimCalls, 0, "no claim before confirmation when account email differs");
+  t$("confirmStoredInviteBtn").click();
+  await waitFor(() => td.body.textContent.includes("دفتر الحركات") && td.body.textContent.includes("متابعة فقط"), "token viewer lands on shared person after confirmation");
   assert.ok(tw.__tokenClaimCalls > 0, "claim_person_invite_link called");
   assert.strictEqual(tw.__claimCalls, 0, "token invite does not claim other email invites");
   assert.strictEqual(t$("addExpense"), null, "token viewer cannot add expense");
@@ -361,7 +364,7 @@ function openApp(url, mode, opts) {
   await waitFor(() => gw.__signUpOptions && gw.__signUpOptions.data, "token stored in signup metadata");
   assert.strictEqual(gw.__signUpOptions.data.band_pending_invite_token, "A".repeat(43), "invite token bridged via account metadata");
   assert.ok(!gw.__signUpOptions.emailRedirectTo.includes("token"), "confirmation redirect stays clean");
-  await waitFor(() => gd.body.textContent.includes("حتى لو فُتح التأكيد في متصفح آخر"), "confirmation guidance shown");
+  await waitFor(() => gd.body.textContent.includes("تأكيد تفعيل الدعوة") && gd.body.textContent.includes("حتى لو فُتح التأكيد في متصفح آخر"), "confirmation guidance shown");
   const bridgedToken = gw.__signUpOptions.data.band_pending_invite_token;
   gmailDom.window.close();
 
@@ -372,7 +375,10 @@ function openApp(url, mode, opts) {
   c$("authEmail").value = "viewer@example.com";
   c$("authPassword").value = "12345678";
   c$("authForm").dispatchEvent(new cw.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => cd.body.textContent.includes("دفتر الحركات") && cd.body.textContent.includes("متابعة فقط"), "metadata token claims and lands on shared account");
+  await waitFor(() => c$("confirmStoredInviteBtn") && cd.body.textContent.includes("viewer@example.com"), "stored metadata invite asks confirmation showing account email");
+  assert.strictEqual(cw.__tokenClaimCalls, 0, "stored metadata invite never auto-claims");
+  c$("confirmStoredInviteBtn").click();
+  await waitFor(() => cd.body.textContent.includes("دفتر الحركات") && cd.body.textContent.includes("متابعة فقط"), "metadata token claims after confirmation and lands on shared account");
   assert.ok(cw.__tokenClaimCalls > 0, "metadata token claim RPC called");
   assert.strictEqual(c$("addExpense"), null, "bridged viewer remains read-only");
   await waitFor(() => cw.__updateUserCalls.some(x=>x.data && x.data.band_pending_invite_token === null), "metadata token cleared after claim");
@@ -395,6 +401,9 @@ function openApp(url, mode, opts) {
   ec$("authEmail").value = "viewer@example.com";
   ec$("authPassword").value = "12345678";
   ec$("authForm").dispatchEvent(new ecw.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => ec$("confirmStoredInviteBtn") && ecd.body.textContent.includes("viewer@example.com"), "stored email invite asks confirmation showing account email");
+  assert.strictEqual(ecw.__scopedClaimCalls.length, 0, "stored email invite never auto-claims");
+  ec$("confirmStoredInviteBtn").click();
   await waitFor(() => ecd.body.textContent.includes("دفتر الحركات") && ecd.body.textContent.includes("شخص تجريبي"), "email invite lands on shared account after confirmation");
   emailConfirmDom.window.close();
 
@@ -468,6 +477,24 @@ function openApp(url, mode, opts) {
   await waitFor(() => rd.body.textContent.includes("حسابات أتابعها"), "both followed section");
   assert.ok(rd.body.textContent.includes("الحج علي") && rd.body.textContent.includes("الحج رمضان"), "both visible after both invites opened");
   ramadanDom.window.close();
+
+  const storedDom = openApp("https://mosabry10.github.io/band/", "viewer");
+  const sw = storedDom.window, sd = sw.document, s$ = id => sd.getElementById(id);
+  sw.__rows.shared_persons = [];
+  await waitFor(() => !s$("authView").classList.contains("hidden"), "stored invite auth");
+  sw.localStorage.setItem("band-pending-invite-token", "B".repeat(43));
+  sd.querySelector("[data-auth-tab='login']").click();
+  s$("authEmail").value = "viewer@example.com";
+  s$("authPassword").value = "12345678";
+  s$("authForm").dispatchEvent(new sw.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => s$("confirmStoredInviteBtn") && sd.body.textContent.includes("viewer@example.com"), "browser-stored invite asks confirmation showing account email");
+  assert.strictEqual(sw.__tokenClaimCalls, 0, "browser-stored invite never auto-claims under signed-in account");
+  s$("ignoreStoredInviteBtn").click();
+  await sleep(150);
+  assert.strictEqual(sw.__tokenClaimCalls, 0, "ignored stored invite is not burned");
+  assert.strictEqual(sw.localStorage.getItem("band-pending-invite-token"), null, "ignored stored invite cleared from browser");
+  assert.ok(!sd.body.textContent.includes("دفتر الحركات"), "ignored stored invite opens no shared account");
+  storedDom.window.close();
 
   console.log("DOM_SHARE_INVITE_OK");
 })().catch(e => { console.error(e); process.exit(1); });

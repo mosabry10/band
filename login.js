@@ -56,6 +56,7 @@ function bindAuthForm(){A.$("authForm").onsubmit=async e=>{e.preventDefault();
   const guard=authGuardRead(email);
   if(A.state.authTab==="login"&&guard.lockedUntil>Date.now()){msg.className="msg";msg.textContent=authLockMessage(guard);return;}
   if(A.state.authTab!=="login"&&guard.cooldownUntil>Date.now()){msg.className="msg";msg.textContent="انتظر "+Math.max(1,Math.ceil((guard.cooldownUntil-Date.now())/1000))+" ثانية قبل إعادة المحاولة.";return;}
+  if(A.state.authTab!=="reset"&&A.markInviteExplicitAuth)A.markInviteExplicitAuth(email);
   msg.className="msg";msg.textContent="جارٍ التنفيذ…";setAuthBusy(true);
   try{
     if(A.state.authTab==="signup"){
@@ -63,7 +64,7 @@ function bindAuthForm(){A.$("authForm").onsubmit=async e=>{e.preventDefault();
       if(error)throw error;
       guard.cooldownUntil=Date.now()+AUTH_EMAIL_COOLDOWN_MS;authGuardWrite(email,guard);
       if(data.session){msg.textContent="تم إنشاء الحساب. جارٍ تحميل بياناتك…";await A.beginFreshLogin(data.session.user);msg.textContent="";}
-      else{msg.className="msg ok";msg.textContent=A.state.pendingInvite?"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك؛ سيظهر لك الحساب المشترك تلقائيًا حتى لو فُتح التأكيد في متصفح آخر.":"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك من هنا.";}
+      else{msg.className="msg ok";msg.textContent=A.state.pendingInvite?"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك؛ سيطلب منك تأكيد تفعيل الدعوة على بريدك حتى لو فُتح التأكيد في متصفح آخر.":"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك من هنا.";}
     }else if(A.state.authTab==="reset"){
       const{error}=await A.withTimeout(A.sb.auth.resetPasswordForEmail(email,{redirectTo:A.authRedirectUrl(location.href)}),20000,"انتهت مهلة إرسال رابط الاستعادة؛ تحقق من الاتصال وحاول مرة أخرى.");
       if(error)throw error;

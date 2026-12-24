@@ -12,8 +12,8 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const uesc=s=>`<span data-no-translate>${esc(s)}</span>`;
 const BAND_LOGO_SRC="data:image/png;base64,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";
 const state={user:null,persons:[],categories:[],transactions:[],invoices:[],invoicesReady:true,inventoryItems:[],inventoryMovements:[],inventoryBatches:[],inventoryAllocations:[],inventoryBatchesReady:true,inventoryReady:true,invSearch:"",invMoveSearch:"",invMoveLimit:20,invShowArchived:false,invReportFrom:"",invReportTo:"",invoiceSearch:{},shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,locks:{},unlocked:{},settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light",lowStockAlert:true,lowStockThreshold:10},
-  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,lastRefreshAt:null,refreshInFlight:false,governorate:"",maintenance:null,announcements:[],beta:null,subscription:null,subscriptionCatalog:null,subscriptionReadOnly:false};
-const bandDeps={state,sb,$,esc,beginFreshLogin:u=>beginFreshLogin(u),pendingInviteSignupData:()=>pendingInviteSignupData(),normalizeInviteEmail,isValidInviteEmail,withTimeout,authRedirectUrl,computeTotals,personTxs:id=>personTxs(id),ownTxs:()=>ownTxs(),ownPersons:()=>ownPersons(),sharedPersons:()=>sharedPersons(),reviewItems:()=>reviewItems(),mvMoney,normalizeSearchText,personLocked:id=>personLocked(id),personUnlocked:id=>personUnlocked(id),subscriptionReadOnlyBannerHtml:()=>subscriptionReadOnlyBannerHtml(),bindSubscriptionReadOnlyBanner:r=>bindSubscriptionReadOnlyBanner(r),lastRefreshText:()=>lastRefreshText(),navigate:v=>navigate(v),addMovementModal:()=>addMovementModal(),personModal:()=>personModal(),mvFilterState:()=>mvFilterState(),render:()=>render(),download:(n,c,t)=>download(n,c,t),todayInput,minorToMajor,toast:m=>toast(m),bindTasksReview:()=>bindTasksReview(),loadAllKeepView:()=>loadAllKeepView(),txModal:(a,b)=>txModal(a,b),remainingPct,modal:h=>modal(h),closeModal:()=>closeModal(),inventoryItemValueMinor:i=>inventoryItemValueMinor(i),personCats:id=>personCats(id),fmtDate:d=>fmtDate(d),mvIco:(n,c)=>mvIco(n,c),homeStatusOf:(t,p)=>window.BandHome.homeStatusOf(t,p),personById:id=>personById(id),categoryById:id=>catById(id),exportExcel:(pid,txs)=>exportExcel(pid,txs),printStatement:(pid,txs)=>printStatement(pid,txs),bandIcon:n=>bandIcon(n),shareSectionHtml:p=>shareSectionHtml(p),bindShareSection:p=>bindShareSection(p),passcodeModal:pid=>passcodeModal(pid),isSharedPerson:p=>isSharedPerson(p),cloudBackupsModal:()=>cloudBackupsModal(),supportModal:()=>supportModal(),subscriptionModal:()=>subscriptionModal(),subscriptionCheckoutModal:c=>subscriptionCheckoutModal(c),loadSubscriptionCatalog:()=>loadSubscriptionCatalog(),demoSubscriptionCatalog:()=>demoSubscriptionCatalog(),moreOpenReportsBackup:()=>moreOpenReportsBackup(),bindSubscriptionActions:r=>bindSubscriptionActions(r),logout:()=>{const b=$("logoutBtn");if(b)b.click();},toggleTheme:()=>{const b=$("themeBtn");if(b)b.click();},toggleLang:()=>{const b=$("langBtn");if(b)b.click();},toggleNumerals:()=>{const b=$("numeralsBtn");if(b)b.click();},saveGovernorate:async value=>{const{data,error}=await sb.rpc("set_my_governorate",{p_governorate:value});if(error)throw error;state.governorate=data||"";},saveLowStockSettings:async(next)=>{const{error}=await sb.from("user_settings").upsert({owner_user_id:state.user.id,numerals:state.settings.numerals,theme:state.settings.theme,currency:"EGP",decimals:2,low_stock_alert:next.enabled,low_stock_threshold:next.threshold});if(error)throw error;state.settings.lowStockAlert=next.enabled;state.settings.lowStockThreshold=next.threshold;try{localStorage.setItem("band-low-stock-alert",next.enabled?"1":"0");localStorage.setItem("band-low-threshold",String(next.threshold));localStorage.setItem("band-low-stock-db","1");}catch(e){}}};
+  view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,inviteExplicitAuthEmail:"",inviteClaimConfirmedFor:"",inviteNeedsConfirmation:false,inviteConfirmShownFor:"",lastRefreshAt:null,refreshInFlight:false,governorate:"",maintenance:null,announcements:[],beta:null,subscription:null,subscriptionCatalog:null,subscriptionReadOnly:false};
+const bandDeps={state,sb,$,esc,beginFreshLogin:u=>beginFreshLogin(u),pendingInviteSignupData:()=>pendingInviteSignupData(),markInviteExplicitAuth:email=>markInviteExplicitAuth(email),confirmStoredInvite:()=>confirmStoredInviteModal(),normalizeInviteEmail,isValidInviteEmail,withTimeout,authRedirectUrl,computeTotals,personTxs:id=>personTxs(id),ownTxs:()=>ownTxs(),ownPersons:()=>ownPersons(),sharedPersons:()=>sharedPersons(),reviewItems:()=>reviewItems(),mvMoney,normalizeSearchText,personLocked:id=>personLocked(id),personUnlocked:id=>personUnlocked(id),subscriptionReadOnlyBannerHtml:()=>subscriptionReadOnlyBannerHtml(),bindSubscriptionReadOnlyBanner:r=>bindSubscriptionReadOnlyBanner(r),lastRefreshText:()=>lastRefreshText(),navigate:v=>navigate(v),addMovementModal:()=>addMovementModal(),personModal:()=>personModal(),mvFilterState:()=>mvFilterState(),render:()=>render(),download:(n,c,t)=>download(n,c,t),todayInput,minorToMajor,toast:m=>toast(m),bindTasksReview:()=>bindTasksReview(),loadAllKeepView:o=>loadAllKeepView(o),txModal:(a,b)=>txModal(a,b),remainingPct,modal:h=>modal(h),closeModal:()=>closeModal(),inventoryItemValueMinor:i=>inventoryItemValueMinor(i),personCats:id=>personCats(id),fmtDate:d=>fmtDate(d),mvIco:(n,c)=>mvIco(n,c),homeStatusOf:(t,p)=>window.BandHome.homeStatusOf(t,p),personById:id=>personById(id),categoryById:id=>catById(id),exportExcel:(pid,txs)=>exportExcel(pid,txs),printStatement:(pid,txs)=>printStatement(pid,txs),bandIcon:n=>bandIcon(n),shareSectionHtml:p=>shareSectionHtml(p),bindShareSection:p=>bindShareSection(p),passcodeModal:pid=>passcodeModal(pid),isSharedPerson:p=>isSharedPerson(p),cloudBackupsModal:()=>cloudBackupsModal(),supportModal:()=>supportModal(),subscriptionModal:()=>subscriptionModal(),subscriptionCheckoutModal:c=>subscriptionCheckoutModal(c),loadSubscriptionCatalog:()=>loadSubscriptionCatalog(),demoSubscriptionCatalog:()=>demoSubscriptionCatalog(),moreOpenReportsBackup:()=>moreOpenReportsBackup(),bindSubscriptionActions:r=>bindSubscriptionActions(r),logout:()=>{const b=$("logoutBtn");if(b)b.click();},toggleTheme:()=>{const b=$("themeBtn");if(b)b.click();},toggleLang:()=>{const b=$("langBtn");if(b)b.click();},toggleNumerals:()=>{const b=$("numeralsBtn");if(b)b.click();},saveGovernorate:async value=>{const{data,error}=await sb.rpc("set_my_governorate",{p_governorate:value});if(error)throw error;state.governorate=data||"";},saveLowStockSettings:async(next)=>{const{error}=await sb.from("user_settings").upsert({owner_user_id:state.user.id,numerals:state.settings.numerals,theme:state.settings.theme,currency:"EGP",decimals:2,low_stock_alert:next.enabled,low_stock_threshold:next.threshold});if(error)throw error;state.settings.lowStockAlert=next.enabled;state.settings.lowStockThreshold=next.threshold;try{localStorage.setItem("band-low-stock-alert",next.enabled?"1":"0");localStorage.setItem("band-low-threshold",String(next.threshold));localStorage.setItem("band-low-stock-db","1");}catch(e){}}};
 window.BandLogin.init(bandDeps);window.BandHome.init(bandDeps);window.BandPeople.init(bandDeps);window.BandPerson.init(bandDeps);window.BandMovements.init(bandDeps);window.BandReports.init(bandDeps);window.BandMore.init(bandDeps);
 
 let bandAccessCheckedFor="",bandAccessInFlight=null,bandLoginRecordedFor="";
@@ -281,18 +281,18 @@ function pendingInviteSignupData(){
 function inviteFromUserMetadata(user){
   const meta=user&&user.user_metadata||{};
   const token=String(meta.band_pending_invite_token||"");
-  if(/^[A-Za-z0-9_-]{43}$/.test(token))return{type:"link",token,fromMetadata:true};
+  if(/^[A-Za-z0-9_-]{43}$/.test(token))return{type:"link",token,fromMetadata:true,stored:true};
   const email=normalizeInviteEmail(meta.band_pending_invite_email);
-  if(isValidInviteEmail(email))return{type:"email",email,account:String(meta.band_pending_invite_account||"").slice(0,80),shareId:isUuid(meta.band_pending_invite_share_id)?meta.band_pending_invite_share_id:"",fromMetadata:true};
+  if(isValidInviteEmail(email))return{type:"email",email,account:String(meta.band_pending_invite_account||"").slice(0,80),shareId:isUuid(meta.band_pending_invite_share_id)?meta.band_pending_invite_share_id:"",fromMetadata:true,stored:true};
   return null;
 }
 function inviteFromStorage(){
   try{
     const token=localStorage.getItem("band-pending-invite-token")||"";
-    if(/^[A-Za-z0-9_-]{43}$/.test(token))return{type:"link",token};
+    if(/^[A-Za-z0-9_-]{43}$/.test(token))return{type:"link",token,stored:true};
     const raw=localStorage.getItem("band-pending-invite-email");
     if(raw){const x=JSON.parse(raw);const email=normalizeInviteEmail(x&&x.email);
-      if(isValidInviteEmail(email))return{type:"email",email,account:String(x.account||"").slice(0,80),shareId:isUuid(x.shareId)?x.shareId:""};}
+      if(isValidInviteEmail(email))return{type:"email",email,account:String(x.account||"").slice(0,80),shareId:isUuid(x.shareId)?x.shareId:"",stored:true};}
   }catch(e){}
   return null;
 }
@@ -306,6 +306,44 @@ function clearPendingInviteMetadata(user){
   Promise.resolve(sb.auth.updateUser({data:{band_pending_invite_token:null,band_pending_invite_email:null,band_pending_invite_account:null,band_pending_invite_share_id:null}}))
     .catch(()=>{}).finally(()=>{state.clearingInviteMetadata=false;});
   if(user.user_metadata){delete user.user_metadata.band_pending_invite_token;delete user.user_metadata.band_pending_invite_email;delete user.user_metadata.band_pending_invite_account;delete user.user_metadata.band_pending_invite_share_id;}
+}
+function markInviteExplicitAuth(email){
+  if(state.pendingInvite&&!state.pendingInvite.stored)
+    state.inviteExplicitAuthEmail=normalizeInviteEmail(email);
+}
+function inviteClaimAllowed(user){
+  if(!state.pendingInvite||!user)return false;
+  if(state.inviteClaimConfirmedFor===user.id)return true;
+  return !state.pendingInvite.stored&&!!state.inviteExplicitAuthEmail
+    &&state.inviteExplicitAuthEmail===normalizeInviteEmail(user.email);
+}
+function confirmStoredInviteModal(){
+  if(!state.user||!state.pendingInvite||state.inviteHandled)return;
+  const invite=state.pendingInvite;
+  const email=state.user.email||"";
+  const mismatch=invite.type==="email"&&normalizeInviteEmail(email)!==invite.email;
+  modal(`<div class="row spread"><h3>تأكيد تفعيل دعوة المتابعة</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+    <p class="muted">فيه دعوة متابعة محفوظة على الجهاز ده. لن تُفعّل إلا بعد تأكيدك، وتفعيلها مرة واحدة بيستهلك رابط الدعوة.</p>
+    <p>الحساب المسجل دخوله الآن: <b dir="ltr" data-no-translate>${esc(email)}</b></p>
+    ${invite.account?`<p>الحساب المشترك: <b data-no-translate>${esc(invite.account)}</b></p>`:""}
+    ${mismatch?`<p class="msg">الدعوة دي مخصصة لبريد <b dir="ltr" data-no-translate>${esc(invite.email)}</b>، فمش هتتفعّل على الحساب الحالي. سجّل الخروج وادخل ببريد الدعوة نفسه، أو تجاهل الدعوة المحفوظة.</p>`:`<p class="muted">اتأكد إن ده بريدك الشخصي الصحيح قبل التفعيل؛ لو ده حساب شخص تاني على نفس الجهاز، ما تفعّلهاش هنا.</p>`}
+    <div class="row">${mismatch?"":`<button class="primary" id="confirmStoredInviteBtn" type="button">تفعيل الدعوة على هذا الحساب</button>`}
+    <button type="button" id="ignoreStoredInviteBtn">تجاهل الدعوة المحفوظة</button>
+    <button type="button" data-close-modal>لاحقًا</button></div>`);
+  const confirmBtn=$("confirmStoredInviteBtn");
+  if(confirmBtn)confirmBtn.onclick=async()=>{
+    confirmBtn.disabled=true;
+    state.inviteClaimConfirmedFor=state.user.id;
+    state.inviteNeedsConfirmation=false;
+    closeModal();
+    await loadAllKeepView();
+  };
+  $("ignoreStoredInviteBtn").onclick=()=>{
+    state.pendingInvite=null;state.inviteHandled=true;
+    state.inviteNeedsConfirmation=false;state.inviteClaimError="";
+    clearPendingInviteStorage();clearPendingInviteMetadata(state.user);
+    closeModal();render();
+  };
 }
 function applyInviteLanding(){
   const invite=state.pendingInvite;if(!invite)return;
@@ -442,9 +480,24 @@ function isPermissionDenied(error){
 function isMissingSharedPersons(error){
   return String(error&&error.code||"")==="PGRST205"||/shared_persons.*(schema cache|does not exist|not found)|could not find.*shared_persons/i.test(String(error&&error.message||error||""));
 }
+function isMissingRelation(error,name){
+  const message=String(error&&error.message||error||"");
+  return String(error&&error.code||"")==="PGRST205"||message.includes(name);
+}
+async function fetchOwnPersons(userId){
+  const visible=await fetchAllPaged(()=>sb.from("band_persons_visible").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at"));
+  if(!visible.error&&visible.data&&visible.data.length)return visible;
+  if(visible.error&&!isMissingRelation(visible.error,"band_persons_visible"))return visible;
+  const legacy=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at"));
+  if(!visible.error){
+    if(legacy.error)return isPermissionDenied(legacy.error)?visible:legacy;
+    return (legacy.data||[]).length?legacy:visible;
+  }
+  return legacy;
+}
 async function fetchPersons(userId){
   const[own,shared]=await Promise.all([
-    fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at")),
+    fetchOwnPersons(userId),
     fetchAllPaged(()=>sb.from("shared_persons").select("id,owner_user_id,name,is_archived,created_at").order("created_at"))
   ]);
   if(shared.error&&!isMissingSharedPersons(shared.error))return shared;
@@ -468,15 +521,18 @@ async function rpcWithTimeout(name,args,timeout=8000){
   try{return await withTimeout(query,timeout,"انتهت مهلة ربط دعوات المتابعة");}
   finally{if(timer)clearTimeout(timer);}
 }
-async function fetchCoreDataOnce(user){
+async function fetchCoreDataOnce(user,scopes){
   const userId=user&&user.id;
   if(!userId)throw new Error("الجلسة غير متاحة لتحميل البيانات؛ سجّل دخولك وحاول مرة أخرى.");
   // Privacy: never claim every pending email invite on login. Only the
   // invite explicitly opened (token link or scoped email invite) is claimed.
+  const want=scope=>!scopes||scopes.has(scope);
+  if(want("persons")){
   if(!state.pendingInvite)state.pendingInvite=inviteFromUserMetadata(user)||inviteFromStorage();
   state.claimedInvitePersonId=null;
-  let pendingToken=state.pendingInvite&&state.pendingInvite.type==="link"?state.pendingInvite.token:"";
-  if(!pendingToken&&!state.pendingInvite){const stored=inviteFromStorage();pendingToken=stored&&stored.type==="link"?stored.token:"";}
+  state.inviteNeedsConfirmation=!!state.pendingInvite&&!inviteClaimAllowed(user);
+  }
+  let pendingToken=want("persons")&&state.pendingInvite&&state.pendingInvite.type==="link"&&!state.inviteNeedsConfirmation?state.pendingInvite.token:"";
   if(/^[A-Za-z0-9_-]{43}$/.test(pendingToken)){
     try{
       const claimed=await rpcWithTimeout("claim_person_invite_link",{p_token:pendingToken});
@@ -502,7 +558,7 @@ async function fetchCoreDataOnce(user){
         clearPendingInviteStorage();clearPendingInviteMetadata(user);
       }
     }
-  }else if(state.pendingInvite&&state.pendingInvite.type==="email"&&normalizeInviteEmail(user.email)===state.pendingInvite.email&&(isUuid(state.pendingInvite.shareId)||state.pendingInvite.account)){
+  }else if(want("persons")&&state.pendingInvite&&!state.inviteNeedsConfirmation&&state.pendingInvite.type==="email"&&normalizeInviteEmail(user.email)===state.pendingInvite.email&&(isUuid(state.pendingInvite.shareId)||state.pendingInvite.account)){
     try{
       const claimed=await rpcWithTimeout("claim_person_share",{
         p_share_id:isUuid(state.pendingInvite.shareId)?state.pendingInvite.shareId:null,
@@ -528,23 +584,27 @@ async function fetchCoreDataOnce(user){
       }
     }
   }
-  const[p,c,t,sh,links,invItems,invMoves,invBatches,invAllocs,inv]=await Promise.all([
-    fetchPersons(userId),
-    fetchAllPaged(()=>sb.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at")),
-    fetchAllPaged(()=>sb.from("transactions").select("id,owner_user_id,person_id,category_id,draft_id,tx_type,amount_minor,description,notes,occurred_at,seq,source").order("occurred_at").order("seq")),
-    fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at")),
-    fetchAllPaged(()=>sb.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at")),
-    fetchAllPaged(()=>sb.from("inventory_items").select("*").order("created_at")),
-    fetchAllPaged(()=>sb.from("inventory_movements").select("*").order("created_at",{ascending:false})),
-    fetchAllPaged(()=>sb.from("inventory_batches").select("*").order("batch_date").order("created_at")),
-    fetchAllPaged(()=>sb.from("inventory_batch_allocations").select("*").order("created_at")),
-    fetchAllPaged(()=>sb.from("invoices").select("id,owner_user_id,person_id,category_id,transaction_id,invoice_number,supplier,description,amount_minor,issued_at,due_at,status,file_path,file_name,file_mime,file_size,created_at,updated_at").order("issued_at",{ascending:false}).order("created_at",{ascending:false}))]);
-  if(links.error)state.inviteLinkReady=false;else state.inviteLinkReady=true;
-  state.invoicesReady=!inv.error;
-  return{p,c,t,sh,links,inv,invItems,invMoves,invBatches,invAllocs};
+  const jobs=[];
+  const job=(key,scope,run)=>{if(want(scope))jobs.push([key,run()]);};
+  job("p","persons",()=>fetchPersons(userId));
+  job("c","categories",()=>fetchAllPaged(()=>sb.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at")));
+  job("t","transactions",()=>fetchAllPaged(()=>sb.from("transactions").select("id,owner_user_id,person_id,category_id,draft_id,tx_type,amount_minor,description,notes,occurred_at,seq,source").order("occurred_at").order("seq")));
+  job("sh","shares",()=>fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at")));
+  job("links","inviteLinks",()=>fetchAllPaged(()=>sb.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at")));
+  job("invItems","inventory",()=>fetchAllPaged(()=>sb.from("inventory_items").select("*").order("created_at")));
+  job("invMoves","inventory",()=>fetchAllPaged(()=>sb.from("inventory_movements").select("*").order("created_at",{ascending:false})));
+  job("invBatches","inventory",()=>fetchAllPaged(()=>sb.from("inventory_batches").select("*").order("batch_date").order("created_at")));
+  job("invAllocs","inventory",()=>fetchAllPaged(()=>sb.from("inventory_batch_allocations").select("*").order("created_at")));
+  job("inv","invoices",()=>fetchAllPaged(()=>sb.from("invoices").select("id,owner_user_id,person_id,category_id,transaction_id,invoice_number,supplier,description,amount_minor,issued_at,due_at,status,file_path,file_name,file_mime,file_size,created_at,updated_at").order("issued_at",{ascending:false}).order("created_at",{ascending:false})));
+  const out={};
+  (await Promise.all(jobs.map(j=>j[1]))).forEach((r,i)=>{out[jobs[i][0]]=r;});
+  if(out.links)state.inviteLinkReady=!out.links.error;
+  if(out.inv)state.invoicesReady=!out.inv.error;
+  return out;
 }
-async function fetchCoreData(user){
-  const first=await fetchCoreDataOnce(user);
+async function fetchCoreData(user,scopes){
+  const first=await fetchCoreDataOnce(user,scopes);
+  if(scopes&&!scopes.has("persons"))return first;
   const denied=[first.p,first.c,first.t].some(r=>r&&isPermissionDenied(r.error));
   const rows=first.p&&Array.isArray(first.p.data)?first.p.data:[];
   const sharedVisible=rows.some(p=>p.owner_user_id!==user.id);
@@ -559,7 +619,7 @@ async function fetchCoreData(user){
   }
   await new Promise(r=>setTimeout(r,800));
   const claimedBefore=state.claimedInvitePersonId;
-  const second=await fetchCoreDataOnce(user);
+  const second=await fetchCoreDataOnce(user,scopes);
   if(!state.claimedInvitePersonId&&claimedBefore)state.claimedInvitePersonId=claimedBefore;
   return second;
 }
@@ -603,7 +663,7 @@ async function loadAll(user,generation=state.authGeneration){
       applyTheme();
       try{localStorage.setItem("band-theme",state.settings.theme);localStorage.setItem("band-low-stock-alert",lowAlert?"1":"0");localStorage.setItem("band-low-threshold",String(lowThreshold));if(hasDbLow)localStorage.setItem("band-low-stock-db","1");}catch(e){}
     }
-    resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;render();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();return true;
+    staleRefreshScopes.clear();resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;render();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();return true;
   }catch(e){
     if(token!==state.loadToken||generation!==state.authGeneration)return false;
     resetNavigation();crumbs();
@@ -628,6 +688,14 @@ function handleInviteAfterLoad(){
   if(!state.user||state.inviteHandled)return;
   const invite=state.pendingInvite||(state.claimedInvitePersonId?{type:"link"}:null);
   if(!invite)return;
+  if(state.inviteNeedsConfirmation&&state.pendingInvite){
+    const key=state.user.id+":"+invite.type+":"+(invite.shareId||invite.email||"link");
+    if(state.inviteConfirmShownFor!==key){
+      state.inviteConfirmShownFor=key;
+      confirmStoredInviteModal();
+    }
+    return;
+  }
   const shared=sharedPersons();
   if(invite.type==="link"){
     const target=shared.find(p=>p.id===state.claimedInvitePersonId)||(shared.length===1?shared[0]:null);
@@ -660,6 +728,111 @@ function handleInviteAfterLoad(){
     if(state.view.name==="home")render();
   }
 }
+const ALL_REFRESH_SCOPES=["persons","categories","transactions","shares","inviteLinks","inventory","invoices"];
+const staleRefreshScopes=new Set();
+let refreshRunning=null,refreshPending=null;
+function normalizeRefreshScopes(scopes){
+  if(!Array.isArray(scopes)||!scopes.length)return new Set(ALL_REFRESH_SCOPES);
+  const picked=new Set(scopes.filter(scope=>ALL_REFRESH_SCOPES.includes(scope)));
+  return picked.size?picked:new Set(ALL_REFRESH_SCOPES);
+}
+function viewRefreshScopes(view){
+  const v=view||state.view||{name:"home"};
+  if(v.name==="home")return["persons","categories","transactions","inventory","invoices"];
+  if(v.name==="persons")return["persons","categories","transactions","shares","inviteLinks"];
+  if(v.name==="person"){
+    const scopes=["persons","categories","transactions","inventory","invoices"];
+    if(canManagePerson(personById(v.personId)))scopes.push("shares","inviteLinks");
+    return scopes;
+  }
+  if(v.name==="category"||v.name==="movements"||v.name==="inventory"||v.name==="inventoryHub")return["persons","categories","transactions","inventory"];
+  if(v.name==="invoices"||v.name==="invoice"||v.name==="invoicesHub")return["persons","categories","transactions","invoices"];
+  if(v.name==="reports")return["persons","categories","transactions","inventory","invoices"];
+  if(v.name==="employees")return["persons","categories","transactions"];
+  return ALL_REFRESH_SCOPES.slice();
+}
+function refreshStaleForView(){
+  if(!state.user||!staleRefreshScopes.size||!state.loadedForUserId)return;
+  const need=viewRefreshScopes(state.view).filter(scope=>staleRefreshScopes.has(scope));
+  if(need.length)loadAllKeepView({silent:true,scopes:need});
+}
+function scopeStateSlices(scopes){
+  const slices={
+    persons:()=>[state.persons],
+    categories:()=>[state.categories],
+    transactions:()=>[state.transactions],
+    shares:()=>[state.shares],
+    inviteLinks:()=>[state.inviteLinks],
+    inventory:()=>[state.inventoryItems,state.inventoryMovements,state.inventoryBatches,state.inventoryAllocations,state.inventoryReady,state.inventoryBatchesReady],
+    invoices:()=>[state.invoices]
+  };
+  return ALL_REFRESH_SCOPES.filter(scope=>scopes.has(scope)).flatMap(scope=>slices[scope]());
+}
+async function executeRefresh(user,scopes,silent){
+  if(loadingPromise)await loadingPromise;
+  if(!state.user||state.user.id!==user.id)return;
+  const generation=state.authGeneration;
+  const token=++state.loadToken;
+  const before=silent?JSON.stringify(scopeStateSlices(scopes)):null;
+  let core;
+  try{core=unpackCoreData(await fetchCoreData(user,scopes));}
+  catch(e){if(!silent&&token===state.loadToken)toast("تعذر تحديث البيانات الآن: "+(e&&e.message||e));return;}
+  if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return;
+  const bad=[core.p,core.c,core.t].find(r=>r&&r.error);
+  if(bad){if(!silent)toast("تعذر تحديث البيانات الآن: "+bad.error.message);return;}
+  if(scopes.has("persons"))state.persons=core.p.data;
+  if(scopes.has("categories"))state.categories=core.c.data;
+  if(scopes.has("transactions"))state.transactions=core.t.data;
+  if(scopes.has("invoices"))state.invoices=core.inv&&!core.inv.error?(core.inv.data||[]):[];
+  if(scopes.has("inventory")){
+    state.inventoryReady=!!(core.invItems&&!core.invItems.error&&core.invMoves&&!core.invMoves.error);
+    state.inventoryItems=state.inventoryReady?(core.invItems.data||[]):[];
+    state.inventoryMovements=state.inventoryReady?(core.invMoves.data||[]):[];
+    state.inventoryBatchesReady=!!(core.invBatches&&!core.invBatches.error);
+    state.inventoryBatches=state.inventoryBatchesReady?(core.invBatches.data||[]):[];
+    state.inventoryAllocations=(core.invAllocs&&!core.invAllocs.error)?(core.invAllocs.data||[]):[];
+  }
+  if(scopes.has("shares")){state.shares=core.sh.error?[]:(core.sh.data||[]);if(core.sh.error)state.shareReady=false;}
+  if(scopes.has("inviteLinks"))state.inviteLinks=core.links&&!core.links.error?(core.links.data||[]):[];
+  scopes.forEach(scope=>staleRefreshScopes.delete(scope));
+  if(silent)ALL_REFRESH_SCOPES.forEach(scope=>{if(!scopes.has(scope))staleRefreshScopes.add(scope);});
+  state.lastRefreshAt=new Date();state.loadedForUserId=user.id;
+  if(state.view.personId&&!personById(state.view.personId))resetNavigation();
+  pruneNavHistory();
+  if(silent&&before===JSON.stringify(scopeStateSlices(scopes))){
+    document.querySelectorAll("[data-last-refresh]").forEach(el=>el.textContent=lastRefreshText());
+    return;
+  }
+  render();handleInviteAfterLoad();
+}
+function loadAllKeepView(options={}){
+  const user=state.user;
+  if(!user)return Promise.resolve();
+  const scopes=normalizeRefreshScopes(options.scopes);
+  const silent=!!options.silent;
+  if(refreshRunning){
+    if(silent&&!refreshPending)return refreshRunning;
+    if(!refreshPending){
+      let resolvePending;
+      const promise=new Promise(resolve=>{resolvePending=resolve;});
+      refreshPending={scopes:new Set(scopes),silent,resolve:resolvePending,promise};
+    }else{
+      scopes.forEach(scope=>refreshPending.scopes.add(scope));
+      refreshPending.silent=refreshPending.silent&&silent;
+    }
+    return refreshPending.promise;
+  }
+  refreshRunning=(async()=>{
+    try{await executeRefresh(user,scopes,silent);}
+    finally{
+      refreshRunning=null;
+      const pending=refreshPending;
+      refreshPending=null;
+      if(pending)loadAllKeepView({scopes:[...pending.scopes],silent:pending.silent}).then(pending.resolve,pending.resolve);
+    }
+  })();
+  return refreshRunning;
+}
 function sharedRefreshDue(){
   const current=state.view&&state.view.personId?personById(state.view.personId):null;
   const shareEmail=$("shareEmail");
@@ -668,7 +841,7 @@ function sharedRefreshDue(){
 async function refreshSharedSilently(){
   if(!sharedRefreshDue())return;
   state.refreshInFlight=true;
-  try{await loadAllKeepView({silent:true});}finally{state.refreshInFlight=false;}
+  try{await loadAllKeepView({silent:true,scopes:viewRefreshScopes(state.view)});}finally{state.refreshInFlight=false;}
 }
 setInterval(refreshSharedSilently,Number(window.__BAND_SHARED_REFRESH_MS__||30000));
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshSharedSilently();});
@@ -728,20 +901,20 @@ function navigate(view){
   if(!view)return;
   if(sameView(state.view,view)){render();return;}
   applyNav(navigateNavState(currentNav(),view));
-  render();window.scrollTo({top:0,behavior:"auto"});
+  render();window.scrollTo({top:0,behavior:"auto"});refreshStaleForView();
 }
 function replaceView(view){
   const stack=(state.navStack&&state.navStack.length?state.navStack.slice():[{name:"home"}]);
   let index=Math.min(Math.max(Number(state.navIndex)||0,0),stack.length-1);
   stack[index]={...view};
   state.navStack=stack;state.navIndex=index;state.view={...view};
-  pruneNavHistory();render();
+  pruneNavHistory();render();refreshStaleForView();
 }
 function goBack(){
   pruneNavHistory();
   const result=backNavState(currentNav(),isValidView);
   if(!result.target)return false;
-  applyNav(result);render();window.scrollTo({top:0,behavior:"auto"});return true;
+  applyNav(result);render();window.scrollTo({top:0,behavior:"auto"});refreshStaleForView();return true;
 }
 function crumbs(){
   const v=state.view;
@@ -1106,7 +1279,7 @@ function bindMvBody(person,readOnly){
     if(!confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا."))return;
     const{error}=await sb.from("transactions").delete().eq("id",b.dataset.mvDel);
     if(error){toast(bandWriteErrorText(error));return;}
-    toast("حُذفت");await loadAllKeepView();
+    toast("حُذفت");await loadAllKeepView({scopes:["transactions","invoices"]});
   });
 }
 function bindMovements(person,readOnly){
@@ -1375,7 +1548,7 @@ async function cloudBackupsModal(){
       if(error)throw error;
       $("cloudBackupMsg").textContent="حُفظت النسخة داخل حسابك.";
       loadLists();
-    }catch(e){$("cloudBackupMsg").textContent="تعذر حفظ النسخة داخل الحساب الآن.";}
+    }catch(e){$("cloudBackupMsg").textContent=e&&/مقفول/.test(e.message||"")?e.message:"تعذر حفظ النسخة داخل الحساب الآن.";}
   };
   loadLists();
 }
@@ -1563,6 +1736,12 @@ function bindSubscriptionReadOnlyBanner(root){
 function bandWriteErrorText(error,fallback){
   const message=String(error&&error.message||error||"");
   const code=String(error&&error.code||"");
+  if(message.includes("BAND_MAINTENANCE"))
+    return "بند في صيانة مؤقتة الآن؛ لم يُحفظ التعديل. حاول بعد انتهاء الصيانة.";
+  if(message.includes("BAND_ACCOUNT_DISABLED"))
+    return "هذا الحساب موقوف؛ لم يُحفظ التعديل. تواصل مع صاحب البرنامج.";
+  if(message.includes("BAND_PERSON_LOCKED")||message.includes("PERSON_LOCKED"))
+    return "الحساب مقفول؛ افتحه بالرقم السري الأول ثم حاول مرة أخرى.";
   if(message.includes("BAND_SUBSCRIPTION_REQUIRED")||code==="42501"||/row-level security|permission denied/i.test(message))
     return "تعذر الحفظ الآن. راجع حالة اشتراكك من «الباقات والاشتراك» وحاول مرة أخرى.";
   return fallback||"تعذر الحفظ الآن، حاول مرة أخرى.";
@@ -1897,47 +2076,16 @@ function personModal(person,options){if(person&&!canManagePerson(person)){denyRe
       const{error}=await sb.from("persons").insert(row);
       if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
     }
-    closeModal();toast("تم الحفظ");await loadAllKeepView();};
+    closeModal();toast("تم الحفظ");await loadAllKeepView({scopes:["persons"]});};
   const arc=$("pArchive");if(arc)arc.onclick=async()=>{
     const{error}=await sb.from("persons").update({is_archived:!person.is_archived}).eq("id",person.id);
     if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
-    closeModal();toast(person.is_archived?"أُعيد الشخص من الأرشيف":"أُرشف الشخص");await loadAllKeepView();};
+    closeModal();toast(person.is_archived?"أُعيد الشخص من الأرشيف":"أُرشف الشخص");await loadAllKeepView({scopes:["persons"]});};
   const del=$("pDelete");if(del)del.onclick=async()=>{
     if(!confirm("سيُحذف الشخص وجميع بنوده وحركاته نهائيًا. هل أنت متأكد؟"))return;
     const{error}=await sb.from("persons").delete().eq("id",person.id);
     if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
     closeModal();resetNavigation();await loadAllKeepView();};
-}
-async function loadAllKeepView(options={}){
-  const user=state.user;if(!user)return;
-  const before=JSON.stringify([state.persons,state.categories,state.transactions,state.invoices,state.shares,state.inviteLinks]);
-  if(loadingPromise)await loadingPromise;
-  if(!state.user||state.user.id!==user.id)return;
-  const generation=state.authGeneration;
-  const token=++state.loadToken;
-  let p,c,t,sh,links,inv,core;
-  try{core=unpackCoreData(await fetchCoreData(user));({p,c,t,sh,links,inv}=core);}
-  catch(e){if(token===state.loadToken&&generation===state.authGeneration)toast("تعذر تحديث البيانات الآن: "+(e&&e.message||e));return;}
-  if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return;
-  if(p.error||c.error||t.error){const bad=[p,c,t].find(r=>r.error);toast("تعذر تحديث البيانات الآن: "+bad.error.message);return;}
-  state.persons=p.data;state.categories=c.data;state.transactions=t.data;state.invoices=inv&&!inv.error?(inv.data||[]):[];
-    state.inventoryReady=!!(core.invItems&&!core.invItems.error&&core.invMoves&&!core.invMoves.error);
-    state.inventoryItems=state.inventoryReady?(core.invItems.data||[]):[];
-    state.inventoryMovements=state.inventoryReady?(core.invMoves.data||[]):[];
-    state.inventoryBatchesReady=!!(core.invBatches&&!core.invBatches.error);
-    state.inventoryBatches=state.inventoryBatchesReady?(core.invBatches.data||[]):[];
-    state.inventoryAllocations=(core.invAllocs&&!core.invAllocs.error)?(core.invAllocs.data||[]):[];
-  state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
-  state.inviteLinks=links&&!links.error?(links.data||[]):[];
-  state.lastRefreshAt=new Date();state.loadedForUserId=user.id;
-  if(state.view.personId&&!personById(state.view.personId))resetNavigation();
-  pruneNavHistory();
-  const after=JSON.stringify([state.persons,state.categories,state.transactions,state.invoices,state.shares,state.inviteLinks]);
-  if(options.silent&&before===after){
-    document.querySelectorAll("[data-last-refresh]").forEach(el=>el.textContent=lastRefreshText());
-    return;
-  }
-  render();handleInviteAfterLoad();
 }
 function lastRefreshText(){
   if(!state.lastRefreshAt)return "لم يُحدّث بعد";
@@ -2033,7 +2181,7 @@ function bindLedger(){
     if(isInventoryTx(t)){denyInventoryTx();return;}
     if(!confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا."))return;
     const{error}=await sb.from("transactions").delete().eq("id",b.dataset.delTx);
-    if(error){toast(bandWriteErrorText(error));return;}toast("حُذفت");await loadAllKeepView();});
+    if(error){toast(bandWriteErrorText(error));return;}toast("حُذفت");await loadAllKeepView({scopes:["transactions","invoices"]});});
 }
 function inviteReadyHtml(p,email,shareId){
   const link=inviteLinkFor(location.href,email,p.name,shareId);
@@ -2149,7 +2297,7 @@ function bindShareSection(p){
       if(!row||!row.token)throw new Error("لم يُنشأ رابط الدعوة");
       state.lastInviteLink={personId:p.id,id:row.id,token:row.token,expiresAt:row.expires_at};
       toast("تم إنشاء رابط الدعوة؛ انسخه أو أرسله عبر واتساب");
-      await loadAllKeepView();
+      await loadAllKeepView({scopes:["inviteLinks"]});
     }catch(e){
       createLink.disabled=false;
       if(msg)msg.textContent=inviteRpcErrorText(e);
@@ -2166,7 +2314,7 @@ function bindShareSection(p){
     const{error}=await rpcWithTimeout("revoke_person_invite_link",{p_link_id:b.dataset.revokeInviteLink});
     if(error){toast(bandWriteErrorText(error));return;}
     if(state.lastInviteLink&&state.lastInviteLink.id===b.dataset.revokeInviteLink)state.lastInviteLink=null;
-    toast("أُلغي رابط الدعوة");await loadAllKeepView();
+    toast("أُلغي رابط الدعوة");await loadAllKeepView({scopes:["inviteLinks"]});
   });
   const form=$("shareForm");if(!form)return;
   document.querySelectorAll("[data-copy-invite]").forEach(b=>b.onclick=()=>{
@@ -2191,13 +2339,13 @@ function bindShareSection(p){
     if(!shareId){const existing=state.shares.find(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id&&normalizeInviteEmail(sh.viewer_email)===email);shareId=existing&&existing.id||"";}
     state.lastInvite={personId:p.id,email,shareId};
     toast(error?"هذا البريد مدعو بالفعل، ورابط الدعوة جاهز في الأسفل":"أُنشئت الدعوة ولم يُرسل بريد؛ انسخ الرابط أو أرسله عبر واتساب");
-    await loadAllKeepView();};
+    await loadAllKeepView({scopes:["shares"]});};
   document.querySelectorAll("[data-revoke-share]").forEach(b=>b.onclick=async()=>{
     if(!confirm("هل تريد إلغاء المشاركة؟ لن يتمكن المتابع من رؤية هذا الحساب مرة أخرى."))return;
     const{error}=await sb.from("person_shares").delete().eq("id",b.dataset.revokeShare);
     if(error){toast(bandWriteErrorText(error));return;}
     if(state.lastInvite&&state.lastInvite.personId===p.id)state.lastInvite=null;
-    toast("أُلغيت المشاركة");await loadAllKeepView();});
+    toast("أُلغيت المشاركة");await loadAllKeepView({scopes:["shares"]});});
 }
 function personHeroHtml(tot,txs){
   const over=tot.balance<0;
@@ -2240,7 +2388,7 @@ let lockLastActivity=Date.now(),lockHeartbeatTimer=null,lockActivityBound=false;
 const unlockedPids=()=>Object.keys(state.unlocked||{}).filter(pid=>state.unlocked[pid]);
 async function relockPersons(pids){
   for(const pid of pids){try{await sb.rpc("band_relock_person",{p_person_id:pid});}catch(e){}state.unlocked[pid]=false;}
-  if(pids.length)await loadAllKeepView();
+  if(pids.length)await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
 }
 async function lockHeartbeat(){
   const pids=unlockedPids();if(!pids.length)return;
@@ -2410,7 +2558,7 @@ async function bioUnlock(pid,msgEl,btn){
     const ver=await bioInvoke({action:"auth-verify",personId:pid,challengeId:opt.data.challengeId,response:bioCredentialToServer(cred)});
     if(ver.error){msgEl.textContent=bioErrorText(ver.error,ver.stage);return;}
     state.unlocked[pid]=true;scheduleRelock(pid);
-    await loadAllKeepView();
+    await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   }catch(e){
     msgEl.textContent=bioBrowserErrorText(e,"auth-browser");
   }finally{btn.disabled=false;}
@@ -2457,7 +2605,7 @@ function renderPersonGate(pid){
     btn.disabled=false;code.value="";
     if(error||data!=="ok"){msg.textContent=data==="temp_locked"?"محاولات غلط كتير. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري غلط.":data==="session_required"?"سجّل خروج ودخول تاني عشان الفتح يتربط بالجهاز ده.":lockErrorText(error);return;}
     state.unlocked[pid]=true;scheduleRelock(pid);
-    await loadAllKeepView();
+    await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   };
   btn.onclick=tryOpen;
   (async()=>{
@@ -2508,7 +2656,7 @@ function lockRecoveryModal(pid){
     }
     state.locks[pid]=true;state.unlocked[pid]=true;scheduleRelock(pid);
     closeModal();toast("اتغيّر الرقم السري واتفتح على الجهاز ده بس");
-    await loadAllKeepView();
+    await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   };
 }
 function passcodeModal(pid,presetPin){
@@ -2531,7 +2679,7 @@ function passcodeModal(pid,presetPin){
     if(error||data!=="ok"){$("pcMsg").textContent=data==="temp_locked"?"محاولات غلط كتير. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري الحالي غلط.":lockErrorText(error);return;}
     state.locks[pid]=true;state.unlocked[pid]=false;
     if(!locked){toast("اتفعّل قفل الشخص — فعّل البصمة من هنا لو حابب");passcodeModal(pid,pin);return;}
-    closeModal();toast("اتغيّر الرقم السري");await loadAllKeepView();
+    closeModal();toast("اتغيّر الرقم السري");await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   };
   if(locked&&presetPin)$("pcCurrent").value=presetPin;
   if(locked){
@@ -2563,7 +2711,7 @@ function passcodeModal(pid,presetPin){
     const{data,error}=await sb.rpc("band_remove_person_lock",{p_person_id:pid,p_pin:$("pcCurrent").value});
     if(error||data!=="ok"){$("pcMsg").textContent=data==="temp_locked"?"محاولات غلط كتير. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري غلط.":lockErrorText(error);return;}
     delete state.locks[pid];delete state.unlocked[pid];
-    closeModal();toast("اتلغى قفل الشخص");await loadAllKeepView();
+    closeModal();toast("اتلغى قفل الشخص");await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   };
 }
 function renderPerson(pid){
@@ -2625,7 +2773,7 @@ function renderPerson(pid){
     if(storeCatBtn)storeCatBtn.onclick=async()=>{
       const{error}=await sb.from("categories").insert({person_id:pid,name:"مشتريات المخزن",sort_order:cats.length});
       if(error){toast("تعذر إضافة البند الآن");return;}
-      toast("اتضاف بند مشتريات المخزن");await loadAllKeepView();
+      toast("اتضاف بند مشتريات المخزن");await loadAllKeepView({scopes:["categories"]});
     };
     $("scanBtn").onclick=()=>scanModal(pid,null);
     bindShareSection(p);
@@ -2896,7 +3044,7 @@ function renderInventory(pid){
   document.querySelectorAll("[data-inv-unarchive]").forEach(b=>b.onclick=async()=>{
     const{error}=await sb.from("inventory_items").update({is_archived:false}).eq("id",b.dataset.invUnarchive);
     if(error){toast(bandWriteErrorText(error,"تعذر إرجاع الصنف"));return;}
-    toast("رجع الصنف من الأرشيف");await loadAllKeepView();});
+    toast("رجع الصنف من الأرشيف");await loadAllKeepView({scopes:["inventory"]});});
   document.querySelectorAll("[data-inv-reverse]").forEach(b=>b.onclick=async()=>{
     if(!confirm("عكس الحركة دي؟ الكمية والفلوس هيرجعوا زي ما كانوا قبلها."))return;
     const{error}=await sb.rpc("band_inventory_reverse",{p_movement_id:b.dataset.invReverse});
@@ -2904,7 +3052,7 @@ function renderInventory(pid){
       :/REVERSAL_NOT_POSSIBLE/.test(error.message||"")?"مش ممكن عكسها دلوقتي لأن جزء منها اتباع أو اتصرف"
       :/function|schema cache|PGRST202/.test(error.message||"")?"العكس لسه مش مفعّل في قاعدة البيانات (خطوة 29)"
       :bandWriteErrorText(error,"تعذر عكس الحركة"));return;}
-    toast("اتعكست الحركة");await loadAllKeepView();});
+    toast("اتعكست الحركة");await loadAllKeepView({scopes:["inventory","transactions"]});});
   document.querySelectorAll("[data-inv-return]").forEach(b=>b.onclick=()=>{
     const m=state.inventoryMovements.find(x=>x.id===b.dataset.invReturn);
     if(m)inventoryReturnModal(m);});
@@ -2944,7 +3092,7 @@ function inventoryReturnModal(m){
       :/PERSON_LOCKED/.test(error.message||"")?"الحساب مقفول، افتحه بالرقم السري الأول"
       :/function|schema cache|PGRST202/.test(error.message||"")?"المرتجع لسه مش مفعّل في قاعدة البيانات (خطوة 29)"
       :bandWriteErrorText(error,"تعذر تسجيل المرتجع");return;}
-    closeModal();toast("اتسجل المرتجع");await loadAllKeepView();
+    closeModal();toast("اتسجل المرتجع");await loadAllKeepView({scopes:["inventory","transactions"]});
   };
 }
 function inventoryInvoiceModal(pid,kind){
@@ -3009,7 +3157,7 @@ function inventoryInvoiceModal(pid,kind){
       :/PERSON_LOCKED/.test(error.message||"")?"الحساب مقفول، افتحه بالرقم السري الأول"
       :/function|schema cache|PGRST202/.test(error.message||"")?"الفاتورة المتعددة لسه مش مفعّلة في قاعدة البيانات (خطوة 29)"
       :bandWriteErrorText(error,"تعذر تسجيل الفاتورة");return;}
-    closeModal();toast("اتسجلت الفاتورة");await loadAllKeepView();
+    closeModal();toast("اتسجلت الفاتورة");await loadAllKeepView({scopes:["inventory","transactions","invoices"]});
   };
 }
 function inventoryBatchMarginModal(item,batch){
@@ -3052,7 +3200,7 @@ function inventoryBatchMarginModal(item,batch){
     }).eq("id",batch.id);
     $("invBatchMarginSave").disabled=false;
     if(error){$("invBatchMarginMsg").textContent="تعذر حفظ هامش الدفعة الآن، حاول مرة أخرى";return;}
-    closeModal();toast("اتعدل هامش الدفعة");await loadAllKeepView();
+    closeModal();toast("اتعدل هامش الدفعة");await loadAllKeepView({scopes:["inventory"]});
   };
 }
 function inventoryItemModal(pid,item){
@@ -3116,7 +3264,7 @@ function inventoryItemModal(pid,item){
     if(Number(item.quantity)>0&&!confirm("الصنف لسه فيه "+inventoryQtyText(item.quantity,item.unit)+". أرشفته هتخفيه من الإجماليات، وتقدر ترجّعه من قسم الأصناف المؤرشفة. متأكد؟"))return;
     const{error}=await sb.from("inventory_items").update({is_archived:true}).eq("id",item.id);
     if(error){$("invItemMsg").textContent=bandWriteErrorText(error,"تعذر أرشفة الصنف الآن");return;}
-    closeModal();toast("اتأرشف الصنف");await loadAllKeepView();};
+    closeModal();toast("اتأرشف الصنف");await loadAllKeepView({scopes:["inventory"]});};
   $("invItemForm").onsubmit=async e=>{
     e.preventDefault();
     const name=$("invName").value.trim();
@@ -3155,7 +3303,7 @@ function inventoryItemModal(pid,item){
           notes:"كمية افتتاحية",occurred_at:occurredAtForDate(todayInput()),source:"manual"});
       }
     }
-    closeModal();toast(item?"اتعدل الصنف":"اتضاف الصنف للمخزون");await loadAllKeepView();
+    closeModal();toast(item?"اتعدل الصنف":"اتضاف الصنف للمخزون");await loadAllKeepView({scopes:["inventory","transactions","categories"]});
   };
 }
 function inventoryMoveModal(item,kind){
@@ -3330,7 +3478,7 @@ function inventoryMoveModal(item,kind){
         ?"ما عندكش صلاحية على الحساب ده"
         :bandWriteErrorText(error,"تعذر تسجيل حركة المخزون الآن، حاول مرة أخرى");
       return;}
-    closeModal();toast("اتسجلت حركة المخزون");await loadAllKeepView();
+    closeModal();toast("اتسجلت حركة المخزون");await loadAllKeepView({scopes:["inventory","transactions"]});
   };
 }
 function renderCategory(pid,cid){
@@ -3565,7 +3713,7 @@ function bulkAmountsModal(pid,cid){
     toast(inserted===rows.length
       ?`حُفظت ${rows.length} حركة بمجموع ${fmt(summary.totalMinor)}`
       :`أُرسل طلب حفظ ${rows.length} حركة؛ حدّث الصفحة وراجع السجل قبل أي إعادة`);
-    await loadAllKeepView();
+    await loadAllKeepView({scopes:["transactions"]});
   };
   const first=rowsEl.querySelector(".bulk-amount");if(first)first.focus();
 }
@@ -3582,12 +3730,12 @@ function catModal(pid,cat){if(!canManagePerson(personById(pid))){denyReadOnly();
     const q=cat?sb.from("categories").update(row).eq("id",cat.id)
                :sb.from("categories").insert({person_id:pid,...row,sort_order:personCats(pid).length});
     const{error}=await q;if(error){$("cMsg").textContent=bandWriteErrorText(error);return;}
-    closeModal();toast("تم الحفظ");await loadAllKeepView();};
+    closeModal();toast("تم الحفظ");await loadAllKeepView({scopes:["categories"]});};
   const del=$("cDelete");if(del)del.onclick=async()=>{
     if(!confirm("هل تريد حذف البند؟ ستبقى مصروفاته موجودة وتصبح «دون بند»."))return;
     const{error}=await sb.from("categories").delete().eq("id",cat.id);
     if(error){$("cMsg").textContent=bandWriteErrorText(error);return;}
-    closeModal();replaceView({name:"person",personId:pid});await loadAllKeepView();};
+    closeModal();replaceView({name:"person",personId:pid});await loadAllKeepView({scopes:["categories","transactions"]});};
 }
 function txModal(pid,type,tx,pinnedCat){if(tx&&isInventoryTx(tx)){denyInventoryTx();return;}if(!canManagePerson(personById(pid))){denyReadOnly();return;}
   const p=personById(pid),cats=personCats(pid);
@@ -3657,7 +3805,7 @@ function txModal(pid,type,tx,pinnedCat){if(tx&&isInventoryTx(tx)){denyInventoryT
       occurred_at:occurredAtForDate($("tDate").value)};
     const q=tx?sb.from("transactions").update(row).eq("id",tx.id):sb.from("transactions").insert(row);
     const{error}=await q;if(error){$("tMsg").textContent=bandWriteErrorText(error);return;}
-    closeModal();toast("تم الحفظ وتحديث الرصيد");await loadAllKeepView();};
+    closeModal();toast("تم الحفظ وتحديث الرصيد");await loadAllKeepView({scopes:["transactions"]});};
 }
 
 function download(name,content,type){
@@ -3665,8 +3813,23 @@ function download(name,content,type){
   a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
+let xlsxLoadPromise=null;
+function loadXlsx(){
+  if(window.BandXlsx)return Promise.resolve(window.BandXlsx);
+  if(!xlsxLoadPromise)xlsxLoadPromise=new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    script.src="xlsx.js?v=20261222-movements1";
+    script.onload=()=>window.BandXlsx?resolve(window.BandXlsx):reject(new Error("xlsx"));
+    script.onerror=()=>{xlsxLoadPromise=null;script.remove();reject(new Error("xlsx"));};
+    document.head.appendChild(script);
+  });
+  return xlsxLoadPromise;
+}
 async function exportExcel(pid,txs){recordToolUse("excel");
   const p=personById(pid);
+  let xlsx;
+  try{xlsx=await loadXlsx();}
+  catch(e){toast("تعذر تحميل أداة Excel الآن؛ تحقق من الاتصال وحاول مرة أخرى");return;}
   let logoBytes=null;
   for(const src of ["assets/logo.png?v=20261221-organized","assets/favicon-192.png?v=20261221-organized"]){
     try{
@@ -3674,7 +3837,7 @@ async function exportExcel(pid,txs){recordToolUse("excel");
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}
     }catch(e){}
   }
-  const bytes=window.BandXlsx.buildBandXlsx({
+  const bytes=xlsx.buildBandXlsx({
     personName:p?p.name:"",
     categories:personCats(pid),
     transactions:txs,
@@ -3830,7 +3993,7 @@ function renderInvoices(pid){
   document.querySelectorAll("[data-invoice-chip]").forEach(b=>b.onclick=()=>setFilter("status",b.dataset.invoiceChip));
   $("invoiceCategory").onchange=e=>setFilter("category",e.target.value);
   const add=$("addInvoice");if(add)add.onclick=()=>invoiceModal(pid);
-  const refresh=$("refreshInvoices");if(refresh)refresh.onclick=()=>loadAllKeepView();
+  const refresh=$("refreshInvoices");if(refresh)refresh.onclick=()=>loadAllKeepView({scopes:["invoices"]});
   $("printInvoices").onclick=()=>printInvoices(pid,visible);
   $("exportInvoices").onclick=()=>exportInvoicesCsv(pid,visible);
   document.querySelectorAll("[data-invoice-view]").forEach(b=>b.onclick=()=>openInvoiceFile(b.dataset.invoiceView,false));
@@ -4069,7 +4232,7 @@ function invoiceModal(pid,invoice){
       if(invoice&&invoice.file_path&&fileFields.file_path!==invoice.file_path){
         await sb.storage.from(INVOICE_BUCKET).remove([invoice.file_path]);
       }
-      closeModal();toast("تم حفظ الفاتورة");await loadAllKeepView();
+      closeModal();toast("تم حفظ الفاتورة");await loadAllKeepView({scopes:["invoices","transactions"]});
     }catch(err){
       if(uploadedPath)await sb.storage.from(INVOICE_BUCKET).remove([uploadedPath]).catch(()=>{});
       if(createdTxId)await sb.from("transactions").delete().eq("id",createdTxId);
@@ -4084,7 +4247,7 @@ async function deleteInvoice(pid,id){
   const{error}=await sb.from("invoices").delete().eq("id",id);
   if(error){toast(bandWriteErrorText(error));return;}
   if(inv.file_path)await sb.storage.from(INVOICE_BUCKET).remove([inv.file_path]).catch(()=>{});
-  toast("حُذفت الفاتورة");await loadAllKeepView();
+  toast("حُذفت الفاتورة");await loadAllKeepView({scopes:["invoices"]});
 }
 function exportInvoicesCsv(pid,list){recordToolUse("excel");
   const p=personById(pid);
@@ -4221,6 +4384,8 @@ function renderReports(pid){
   $("rRestore").onchange=e=>{if(e.target.files[0])restoreBackup(e.target.files[0]);};
 }
 async function buildBackup(){
+  if(ownPersons().some(p=>personLocked(p.id)&&!personUnlocked(p.id)))
+    throw new Error("فيه حساب مقفول؛ افتحه بالرقم السري الأول عشان النسخة الاحتياطية تبقى كاملة.");
   const draftsRes=await fetchAllPaged(()=>sb.from("scan_drafts").select("id,owner_user_id,person_id,category_id,status,batch_count,items,content_fingerprint,confirmed_at,created_at,updated_at").eq("owner_user_id",state.user.id).order("created_at"));
   if(draftsRes.error)throw draftsRes.error;
   const drafts=draftsRes.data;
@@ -4688,7 +4853,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
     const res=Array.isArray(data)?data[0]:data;
     closeModal();
     toast(`حُفظ ${res?res.inserted_count:reviewed.filter(r=>r.confirmed).length} بند`);
-    await loadAllKeepView();
+    await loadAllKeepView({scopes:["transactions"]});
   };
 }
 

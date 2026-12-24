@@ -339,6 +339,16 @@ const EN={
 "طلبك بانتظار مراجعة الدفع، وسيتم تفعيل الباقة بعد الموافقة.":"Your request is awaiting payment review. The plan will be activated after approval.",
 "تعذر إرسال طلب الاشتراك؛ ربما عندك طلب قيد المراجعة لنفس الباقة.":"Could not send the subscription request; you may already have a pending request for this plan.",
 "انتهت فترتك التجريبية أو اشتراكك":"Your trial or subscription has ended","بياناتك والحسابات اللي بتتابعها ظاهرة للقراءة بس، ومش هتتمسح. اختار باقة علشان ترجع تضيف وتعدّل.":"Your data and the accounts you follow stay visible read-only and will not be deleted. Choose a plan to add and edit again.","تعذر الحفظ الآن. راجع حالة اشتراكك من «الباقات والاشتراك» وحاول مرة أخرى.":"Could not save right now. Check your subscription under Plans and subscription, then try again.","تعذر الحفظ الآن، حاول مرة أخرى.":"Could not save right now, please try again.",
+"تأكيد تفعيل دعوة المتابعة":"Confirm viewing invitation","فيه دعوة متابعة محفوظة على الجهاز ده. لن تُفعّل إلا بعد تأكيدك، وتفعيلها مرة واحدة بيستهلك رابط الدعوة.":"A viewing invitation is saved on this device. It will not be activated until you confirm, and activating it once consumes the invitation link.",
+"الحساب المسجل دخوله الآن:":"Currently signed-in account:","الحساب المشترك:":"Shared account:","اتأكد إن ده بريدك الشخصي الصحيح قبل التفعيل؛ لو ده حساب شخص تاني على نفس الجهاز، ما تفعّلهاش هنا.":"Make sure this is your correct personal email before activating; if this is someone else's account on the same device, do not activate it here.",
+"تفعيل الدعوة على هذا الحساب":"Activate invitation on this account","تجاهل الدعوة المحفوظة":"Ignore saved invitation","لاحقًا":"Later",
+"الدعوة دي مخصصة لبريد":"This invitation is for the email","، فمش هتتفعّل على الحساب الحالي. سجّل الخروج وادخل ببريد الدعوة نفسه، أو تجاهل الدعوة المحفوظة.":", so it cannot be activated on the current account. Log out and sign in with the invited email, or ignore the saved invitation.",
+"دعوة متابعة محفوظة":"Saved viewing invitation","لن تُفعّل الدعوة إلا بعد تأكيدك على الحساب المسجل دخوله الآن:":"The invitation will only be activated after you confirm on the currently signed-in account:","مراجعة وتأكيد الدعوة":"Review and confirm invitation",
+"بند في صيانة مؤقتة الآن؛ لم يُحفظ التعديل. حاول بعد انتهاء الصيانة.":"Band is under maintenance right now; nothing was saved. Try again after maintenance ends.",
+"هذا الحساب موقوف؛ لم يُحفظ التعديل. تواصل مع صاحب البرنامج.":"This account is suspended; nothing was saved. Contact the program owner.",
+"الحساب مقفول؛ افتحه بالرقم السري الأول ثم حاول مرة أخرى.":"The account is locked; unlock it with the PIN first, then try again.",
+"فيه حساب مقفول؛ افتحه بالرقم السري الأول عشان النسخة الاحتياطية تبقى كاملة.":"An account is locked; unlock it with the PIN first so the backup is complete.",
+"حساب مقفول":"Locked account","سيطلب منك تأكيد تفعيل الدعوة على بريدك حتى لو فُتح التأكيد في متصفح آخر.":"You will be asked to confirm activating the invitation on your email, even if confirmation opened in another browser.",
 "اختار باقة علشان تكمل استخدام بند. بياناتك محفوظة ومش هتتمسح.":"Choose a plan to continue using Band. Your data is saved and will not be deleted.",
 };
 const keys=Object.keys(EN).sort((a,b)=>b.length-a.length);

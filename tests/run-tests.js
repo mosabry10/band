@@ -96,7 +96,9 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(p.data[0].id,"p1");assert.deepStrictEqual(c.data,[]);assert.deepStrictEqual(t.data,[]);assert.deepStrictEqual(sh.data,[]);
   const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","people.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(!src.includes("const[p,c,t,sh]=await fetchCoreData()"),"core object must not be array-destructured");
-  assert.strictEqual((src.match(/unpackCoreData\(await fetchCoreData\(user\)\)/g)||[]).length,2);
+  assert.strictEqual((src.match(/unpackCoreData\(await fetchCoreData\(user\)\)/g)||[]).length,1,"initial load fetches every scope");
+  assert.ok(src.includes("unpackCoreData(await fetchCoreData(user,scopes))"),"refresh fetches only its scopes");
+  assert.ok(src.includes("loadAllKeepView({scopes:[\"transactions\"]})"),"transaction save refreshes transactions only");
   console.log("CORE_DATA_LOAD_REGRESSIONS_OK");
 }
 
@@ -786,6 +788,10 @@ console.log("ALL_FRONTEND_TESTS_OK");
   const plansFix=read("sql/band-plans-limits-fix.sql");
   assert.strictEqual(plansFix,read("sql/band-plans-limits-fix.txt"),"plans fix sql/txt must match");
   assert.strictEqual(read("sql/band-low-stock-threshold.sql"),read("sql/band-low-stock-threshold.txt"),"low stock threshold sql/txt must match");
+  const auditFixSql=read("sql/band-inventory-audit-fix.sql");
+  assert.strictEqual(auditFixSql,read("sql/band-inventory-audit-fix.txt"),"audit fix sql/txt must match");
+  assert.ok(auditFixSql.includes("alter function public.restore_backup(jsonb) security definer")&&auditFixSql.includes("ALREADY_RETURNED")&&auditFixSql.includes("band_inventory_audit_fix_ready"),"step31 restore/reverse/return fix markers");
+  assert.ok(checklist.includes("خطوة 31")&&checklist.includes("band_inventory_audit_fix_ready"),"step31 in checklist");
   assert.ok(plansFix.includes("'free','مجانية'")&&plansFix.includes(",3,20,50,0,null,false,true)"),"free plan small limits");
   assert.ok(plansFix.includes("'pro','احترافية'")&&plansFix.includes(",null,null,null,0,30,true,true)"),"pro plan unlimited");
   assert.ok(!read("sql/band-admin-suite.sql").includes("'free','مجانية',null,null"),"admin suite seed no longer reversed");
@@ -821,7 +827,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(css.includes(".band-header{height:64px")&&css.includes("border-radius:999px"),"fixed-height pill header");
   assert.ok(css.includes(".band-header-search{position:relative;display:flex;align-items:center"),"header search icon sits in the pill row, never over the text");
   assert.ok(!css.includes(".band-header-search-icon{position:absolute"),"header search icon is not overlaid on the placeholder");
-  assert.ok(html.includes("styles.css?v=20261224-homepeople1")&&html.includes("app.js?v=20261225-audit1"),"v43 home/login merge busts the cached stylesheet and script");
+  assert.ok(html.includes("styles.css?v=20261225-sidebar2")&&html.includes("app.js?v=20261225-guard1"),"v43 home/login merge busts the cached stylesheet and script");
   assert.ok(js.includes("ابحث عن مصروف في هذا البند"),"category page has its own expense search");
   assert.ok(/<img class="logo" src="data:image\/png;base64,/.test(html),"header logo embedded so preview hosts cannot break it");
   assert.ok(js.includes("BAND_LOGO_SRC")&&!js.includes('class="mv-logo" src="assets/logo.png"'),"sidebar logo embedded too");
@@ -858,4 +864,22 @@ console.log("ALL_FRONTEND_TESTS_OK");
   for(const src of [home,people,login,identity,homeCss,loginCss])
     assert.ok(!src.includes("/*")&&!src.includes("//"),"no comments in modular home/login files");
   console.log("V43_HOME_LOGIN_OK");
+}
+
+{
+  const fs=require("fs");
+  const guardSql=fs.readFileSync("sql/band-write-access-guard.sql","utf8");
+  assert.strictEqual(guardSql,fs.readFileSync("sql/band-write-access-guard.txt","utf8"),"step32 sql/txt must match");
+  for(const marker of ["band_write_access_guard_ready","BAND_ACCOUNT_DISABLED","BAND_MAINTENANCE","band_guard_write_access","band_persons_visible","band_invoice_file_person_unlocked","band_document_storage_write_allowed","inventory_batch_allocations","journal_entries","attachments"])
+    assert.ok(guardSql.includes(marker),"step32 marker "+marker);
+  assert.ok(!guardSql.includes("--"),"step32 sql has no comments");
+  const checklist=fs.readFileSync("docs/SQL-RUN-CHECKLIST-EXPERIMENT.md","utf8");
+  assert.ok(checklist.includes("خطوة 32")&&checklist.includes("band_write_access_guard_ready"),"step32 in checklist");
+  const app=fs.readFileSync("app.js","utf8"),home=fs.readFileSync("home.js","utf8"),login=fs.readFileSync("login.js","utf8");
+  assert.ok(app.includes("confirmStoredInviteModal")&&app.includes("inviteNeedsConfirmation")&&app.includes("stored:true"),"stored invite requires confirmation");
+  assert.ok(app.includes("band_persons_visible"),"persons read through masked view");
+  assert.ok(home.includes("confirmStoredInvite")&&login.includes("markInviteExplicitAuth"),"invite confirmation wired in home and login");
+  const accounting=fs.readFileSync("accounting.js","utf8");
+  assert.ok(accounting.includes("writeErrorText")&&accounting.includes("BAND_SUBSCRIPTION_REQUIRED"),"accounting maps write guard errors");
+  console.log("WRITE_ACCESS_GUARD_OK");
 }

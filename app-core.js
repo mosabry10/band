@@ -182,7 +182,7 @@ function popNavHistory(history,current,isValid){
 }
 function unpackCoreData(core){
   if(Array.isArray(core))return{p:core[0],c:core[1],t:core[2],sh:core[3],links:core[4],inv:core[5]};
-  return{p:core&&core.p,c:core&&core.c,t:core&&core.t,sh:core&&core.sh,links:core&&core.links,inv:core&&core.inv,invItems:core&&core.invItems,invMoves:core&&core.invMoves,invBatches:core&&core.invBatches};
+  return{p:core&&core.p,c:core&&core.c,t:core&&core.t,sh:core&&core.sh,links:core&&core.links,inv:core&&core.inv,invItems:core&&core.invItems,invMoves:core&&core.invMoves,invBatches:core&&core.invBatches,invAllocs:core&&core.invAllocs};
 }
 function minorToMajor(m){return (Number(m||0)/100);}
 function formatMoney(minor,numerals,lang){
