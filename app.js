@@ -801,7 +801,8 @@ function mvIco(name,cls){
     moon:'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
     menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
     box:'<path d="M3.5 8 12 4l8.5 4v8L12 20l-8.5-4z"/><path d="M3.5 8 12 12l8.5-4M12 12v8"/>',
-    lock:'<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'
+    lock:'<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+    gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>'
   };
   return `<svg class="mv-ico ${cls||""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[name]||""}</svg>`;
 }
@@ -1188,7 +1189,7 @@ function renderAppSidebar(){
   if(!state.user){box.innerHTML="";return;}
   const v=state.view||{name:"home"};
   const person=sidebarContextPerson();
-  const activeMap={home:"home",movements:"movements",person:"persons",persons:"persons",invoices:"invoices",invoicesHub:"invoices",invoice:"invoices",reports:"reports",category:"persons",more:"more",inventory:"inventoryHub",inventoryHub:"inventoryHub"};
+  const activeMap={home:"home",movements:"movements",person:"persons",persons:"persons",invoices:"invoices",invoicesHub:"invoices",invoice:"invoices",reports:"reports",category:"persons",more:"more",employees:"more",subscription:"more",payment:"more",settings:"settings",inventory:"inventoryHub",inventoryHub:"inventoryHub"};
   const active=activeMap[v.name]||"";
   const nav=[
     ["home","home","الرئيسية"],
@@ -1197,7 +1198,8 @@ function renderAppSidebar(){
     ["reports","chart","التقارير"],
     ["invoices","invoice","الفواتير"],
     ["inventoryHub","box","المخزون"],
-    ["more","menu","المزيد"]
+    ["more","menu","المزيد"],
+    ["settings","gear","الإعدادات"]
   ];
   const cats=person?personCats(person.id):[];
   const email=(state.user&&state.user.email)||"";
@@ -1219,6 +1221,7 @@ function renderAppSidebar(){
     else if(key==="reports")navigate({name:"reports",personId:pid});
     else if(key==="inventoryHub")navigate({name:"inventoryHub"});
     else if(key==="more")navigate({name:"more"});
+    else if(key==="settings")navigate({name:"settings"});
   });
   box.querySelectorAll("[data-mv-cat]").forEach(b=>b.onclick=()=>navigate({name:"category",personId:b.dataset.mvCatPerson,categoryId:b.dataset.mvCat}));
 }

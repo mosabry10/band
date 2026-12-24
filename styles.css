@@ -584,8 +584,9 @@ html[data-theme=dark] .mv-totals{border:1px solid color-mix(in srgb,var(--accent
 @media(min-width:1100px){
   .wrap{max-width:1380px;padding:16px 22px 40px}
   .bottom-nav{display:none}
-  .page-shell{display:grid;grid-template-columns:minmax(0,1fr) 232px;gap:20px;align-items:start}
-  .page-main{min-width:0}
+  .page-shell{display:grid;grid-template-columns:232px minmax(0,1fr);gap:20px;align-items:start}
+  .page-main{min-width:0;grid-column:2}
+  .page-shell>.mv-side{grid-column:1;grid-row:1}
   .mv-side{display:flex;flex-direction:column;position:sticky;top:80px;background:var(--mv-card);border:1px solid var(--mv-line);border-radius:18px;padding:14px 11px;height:calc(100vh - 200px);max-height:calc(100vh - 200px);overflow:auto;box-shadow:0 10px 26px rgba(20,35,31,.06)}
   .mv-summary{grid-template-columns:repeat(7,minmax(0,1fr));gap:9px}
   .mv-stat{grid-column:span 1}

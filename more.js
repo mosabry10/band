@@ -204,6 +204,7 @@ function renderMore(){
     rowHtml({key:"trash",icon:"trash",tone:"rose",title:"المحذوفات",sub:"تُستعاد خلال 30 يومًا"})
   ].join("");
   const account=[
+    rowHtml({key:"settings",icon:"gear",tone:"soft",title:"الإعدادات",sub:"المظهر والتنبيهات والحساب والأمان"}),
     rowHtml({key:"plans",icon:"card",tone:"violet",title:"الباقات والاشتراك",sub:"الخطة الحالية والاشتراك",
       value:days!=null?`باقي ${days} يومًا`:"",
       extra:progress!=null?`<span class="mr-mini-bar" aria-hidden="true"><i style="width:${progress}%"></i></span>`:""}),
@@ -242,6 +243,7 @@ function renderMore(){
     export:()=>A.moreOpenReportsBackup(),
     import:()=>A.moreOpenReportsBackup(),
     trash:()=>A.cloudBackupsModal(),
+    settings:()=>A.navigate({name:"settings"}),
     plans:()=>A.navigate({name:"subscription"}),
     lang:()=>{A.toggleLang();setTimeout(renderMore,60);},
     numerals:()=>{A.toggleNumerals();setTimeout(renderMore,60);},
