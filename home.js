@@ -52,7 +52,9 @@ function renderHome(){
   const tot=A.computeTotals(A.ownTxs());
   const invItems=(A.state.inventoryReady?A.state.inventoryItems:[])
     .filter(i=>!i.is_archived&&A.state.user&&i.owner_user_id===A.state.user.id&&!(A.personLocked(i.person_id)&&!A.personUnlocked(i.person_id)));
-  const lowCount=invItems.filter(i=>Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity)).length;
+  const lowThreshold=Number(A.state.settings&&A.state.settings.lowStockThreshold!=null?A.state.settings.lowStockThreshold:10);
+  const lowCount=(!A.state.settings||A.state.settings.lowStockAlert!==false)
+    ?invItems.filter(i=>Number(i.quantity)<=(Number(i.min_quantity)>0?Number(i.min_quantity):lowThreshold)).length:0;
   const invCount=(A.state.invoices||[]).filter(i=>A.state.user&&i.owner_user_id===A.state.user.id&&(i.amount_minor==null||!i.transaction_id)).length;
   const ownIds=new Set(mine.map(p=>p.id));
   const catCount=A.ownTxs().filter(t=>t.tx_type==="expense"&&!t.category_id&&ownIds.has(t.person_id)&&!(A.personLocked(t.person_id)&&!A.personUnlocked(t.person_id))).length;

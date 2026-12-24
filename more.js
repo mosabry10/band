@@ -73,11 +73,12 @@ function heroHtml(list,withCount){
     </div>`;
 }
 function lowStockCount(){
-  if(localStorage.getItem("band-low-stock-alert")==="0")return 0;
-  const threshold=Number(localStorage.getItem("band-low-threshold")||10);
+  if(A.state.settings&&A.state.settings.lowStockAlert===false)return 0;
+  const threshold=Number(A.state.settings&&A.state.settings.lowStockThreshold!=null?A.state.settings.lowStockThreshold:10);
   return (A.state.inventoryItems||[]).filter(i=>{
     if(i.is_archived)return false;
     if(A.state.user&&i.owner_user_id&&i.owner_user_id!==A.state.user.id)return false;
+    if(A.personLocked(i.person_id)&&!A.personUnlocked(i.person_id))return false;
     const limit=Number(i.min_quantity)>0?Number(i.min_quantity):threshold;
     return Number(i.quantity)<=limit;
   }).length;
@@ -384,8 +385,8 @@ function renderSettings(){
   document.body.classList.add("page-warm");
   ensureCatalog(()=>{if(A.state.view&&A.state.view.name==="settings")renderSettings();});
   const days=subDays();
-  const lowOn=pref("band-low-stock-alert","1")!=="0";
-  const threshold=pref("band-low-threshold","10");
+  const lowOn=!A.state.settings||A.state.settings.lowStockAlert!==false;
+  const threshold=String(A.state.settings&&A.state.settings.lowStockThreshold!=null?A.state.settings.lowStockThreshold:10);
   const reviewOn=pref("band-invoice-review-alert","1")!=="0";
   const appearance=[
     rowHtml({key:"theme",icon:"moon",tone:"soft",title:"الوضع الداكن",sub:"مريح في الليل",switchOn:isDark()}),
@@ -396,7 +397,7 @@ function renderSettings(){
     rowHtml({key:"low-stock",icon:"alert",tone:"gold",title:"إنذار نقص المخزون",sub:"عند نزول صنف عن الحد",switchOn:lowOn}),
     rowHtml({key:"threshold",icon:"chart",tone:"green",title:"حد الإنذار",sub:"يُضبط لكل صنف من صفحته",value:`${threshold} وحدات`}),
     `<div class="mr-inline mr-hidden" id="mrThresholdBox" data-search="${A.esc(norm("حد الإنذار وحدات"))}">
-      <label>الحد الافتراضي للإنذار<input id="mrThresholdInput" type="number" min="0" step="1" inputmode="numeric" value="${A.esc(threshold)}"></label>
+      <label>الحد الافتراضي للإنذار<input id="mrThresholdInput" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${A.esc(threshold)}"></label>
       <button type="button" class="mr-save-btn" id="mrThresholdSave">حفظ الحد</button>
     </div>`,
     rowHtml({key:"invoice-review",icon:"invoice",tone:"rose",title:"فواتير تحتاج مراجعة",sub:"تنبيه عند وجود فاتورة غير معتمدة",switchOn:reviewOn})
@@ -433,9 +434,11 @@ function renderSettings(){
     theme:()=>{A.toggleTheme();setTimeout(renderSettings,60);},
     lang:()=>{A.toggleLang();setTimeout(renderSettings,60);},
     numerals:()=>{A.toggleNumerals();setTimeout(renderSettings,60);},
-    "low-stock":()=>{
-      localStorage.setItem("band-low-stock-alert",lowOn?"0":"1");
-      A.toast(lowOn?"أُوقف إنذار نقص المخزون":"فُعّل إنذار نقص المخزون");
+    "low-stock":async()=>{
+      try{
+        await A.saveLowStockSettings({enabled:!lowOn,threshold:Number(threshold)});
+        A.toast(lowOn?"أُوقف إنذار نقص المخزون":"فُعّل إنذار نقص المخزون");
+      }catch(e){A.toast("لم يُحفظ الإعداد في الحساب: "+(e&&e.message||e));}
       renderSettings();
     },
     threshold:()=>{
@@ -473,10 +476,12 @@ function renderSettings(){
     trash:()=>A.cloudBackupsModal(),
     support:()=>A.supportModal()
   });
-  A.$("mrThresholdSave").onclick=()=>{
-    const v=Math.max(0,Math.floor(Number(A.$("mrThresholdInput").value)||0));
-    localStorage.setItem("band-low-threshold",String(v));
-    A.toast("حُفظ حد الإنذار");
+  A.$("mrThresholdSave").onclick=async()=>{
+    const v=Math.min(1000000,Math.max(0,Math.floor(Number(A.$("mrThresholdInput").value)||0)));
+    try{
+      await A.saveLowStockSettings({enabled:lowOn,threshold:v});
+      A.toast("حُفظ حد الإنذار في حسابك");
+    }catch(e){A.toast("لم يُحفظ حد الإنذار في الحساب: "+(e&&e.message||e));}
     renderSettings();
   };
   A.$("mrGovernorateSave").onclick=()=>{

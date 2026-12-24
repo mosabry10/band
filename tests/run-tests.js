@@ -785,6 +785,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   // Mohamed: free plan was unlimited while pro had limits (reversed).
   const plansFix=read("sql/band-plans-limits-fix.sql");
   assert.strictEqual(plansFix,read("sql/band-plans-limits-fix.txt"),"plans fix sql/txt must match");
+  assert.strictEqual(read("sql/band-low-stock-threshold.sql"),read("sql/band-low-stock-threshold.txt"),"low stock threshold sql/txt must match");
   assert.ok(plansFix.includes("'free','مجانية'")&&plansFix.includes(",3,20,50,0,null,false,true)"),"free plan small limits");
   assert.ok(plansFix.includes("'pro','احترافية'")&&plansFix.includes(",null,null,null,0,30,true,true)"),"pro plan unlimited");
   assert.ok(!read("sql/band-admin-suite.sql").includes("'free','مجانية',null,null"),"admin suite seed no longer reversed");

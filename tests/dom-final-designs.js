@@ -41,13 +41,14 @@ window.supabase = { createClient() {
       {id:"i1",owner_user_id:"u1",person_id:"p1",category_id:"c1",transaction_id:null,invoice_number:"",supplier:"فاتورة نقل",amount_minor:null,issued_at:"2026-12-23",due_at:null,status:null,file_path:null,created_at:"2026-12-23"},
       {id:"i2",owner_user_id:"u1",person_id:"p2",category_id:"c4",transaction_id:null,invoice_number:"9",supplier:"فاتورة مواد",amount_minor:500000,issued_at:"2026-12-22",due_at:null,status:null,file_path:null,created_at:"2026-12-22"}
     ],
-    inventory_items: [{id:"inv1",owner_user_id:"u1",person_id:"p1",name:"أسمنت",unit:"كيس",quantity:2,min_quantity:5,is_archived:false,created_at:"2026-12-01"}],
+    inventory_items: [{id:"inv1",owner_user_id:"u1",person_id:"p1",name:"أسمنت",unit:"كيس",quantity:2,min_quantity:0,is_archived:false,created_at:"2026-12-01"}],
     inventory_movements: [], inventory_batches: [], inventory_allocations: [],
     person_shares: [], person_invite_links: [],
-    user_settings: [{numerals:"latn",theme:"light"}], scan_drafts: [] };
+    user_settings: [{numerals:"latn",theme:"light",low_stock_alert:true,low_stock_threshold:7}], scan_drafts: [] };
+  window.__mutations=[];
   function builder(table) {
     const b = { select(){return b;}, eq(){return b;}, neq(){return b;}, order(){return b;},
-      range(){return b;}, abortSignal(){return b;}, upsert(){return b;},
+      range(){return b;}, abortSignal(){return b;}, upsert(row){window.__mutations.push({table,op:"upsert",row});return Promise.resolve({data:null,error:null});},
       insert(){return b;}, update(){return b;}, delete(){return b;},
       maybeSingle(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null});},
       single(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null});},
@@ -157,7 +158,16 @@ async function waitFor(fn, label, timeout = 5000) {
   await clickNav("more");
   const gear=[...window.document.querySelectorAll("button")].find(b=>(b.getAttribute("aria-label")||"").includes("إعدادات"));
   assert.ok(gear,"settings gear");gear.click();await sleep(250);
-  for(const t of ["الإعدادات","الوضع الداكن","اللغة"])assert.ok(text().includes(t),"settings "+t);
+  for(const t of ["الإعدادات","الوضع الداكن","اللغة","حد الإنذار","7 وحدات"])assert.ok(text().includes(t),"settings "+t);
+  await clickText("حد الإنذار");
+  $("mrThresholdInput").value="1";
+  $("mrThresholdSave").click();await sleep(250);
+  const lowSave=window.__mutations.filter(m=>m.table==="user_settings"&&m.row&&m.row.low_stock_threshold===1);
+  assert.strictEqual(lowSave.length,1,"threshold saved to user_settings");
+  assert.strictEqual(lowSave[0].row.low_stock_alert,true,"alert switch saved with threshold");
+  assert.ok(text().includes("1 وحدات"),"settings shows saved threshold");
+  await clickNav("home");
+  assert.ok(!text().includes("صنف مخزون ناقص"),"home low alert clears above new threshold");
   await clickNav("persons");
   window.document.querySelector("[data-work-row][data-person='p1']").click();await sleep(300);
   for(const t of ["فواتيره","قفل الحساب","مشاركة للمتابعة","دفتر الحركات"])assert.ok(text().includes(t),"person "+t);
