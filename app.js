@@ -325,12 +325,17 @@ function resetNavigation(){
   state.view={name:"home"};state.navStack=nav.stack;state.navIndex=nav.index;
 }
 function clearAccountState(){
+  state.loadedForUserId=null;state.lastLoadAttemptAt=0;
   state.persons=[];state.categories=[];state.transactions=[];state.invoices=[];state.shares=[];state.inviteLinks=[];state.lastInvite=null;state.lastInviteLink=null;
   resetNavigation();
   state.filter={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};state.ledgerLimit=20;
   $("content").innerHTML="";$("crumbs").innerHTML="";$("printArea").innerHTML="";closeModal();
 }
 function beginFreshLogin(user){
+  if(user&&state.sessionUserId===user.id&&(loadingPromise||state.loadedForUserId===user.id)){
+    state.user=user;
+    return loadingPromise||Promise.resolve(true);
+  }
   state.authGeneration++;state.loadToken++;
   state.user=user;state.sessionUserId=user&&user.id;
   loadingForUser=null;loadingPromise=null;loadingGeneration=null;
@@ -366,11 +371,21 @@ function startLoad(user){
   if(!user)return Promise.resolve(false);
   const generation=state.authGeneration;
   if(loadingPromise&&loadingForUser===user.id&&loadingGeneration===generation)return loadingPromise;
+  if(state.loadedForUserId===user.id)return Promise.resolve(true);
   state.user=user;state.sessionUserId=user.id;loadingForUser=user.id;loadingGeneration=generation;
+  state.lastLoadAttemptAt=Date.now();
+  show("mainView");crumbs();
+  if(!$("content").children.length||$("content").querySelector(".skeleton-wrap"))$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
   const promise=(async()=>{if(!(await checkBandAccess(user)))return false;return loadAll(user,generation);})().finally(()=>{
     if(loadingPromise===promise){loadingForUser=null;loadingPromise=null;loadingGeneration=null;}
   });
   loadingPromise=promise;
+  setTimeout(()=>{
+    if(loadingPromise!==promise||state.loadedForUserId===user.id)return;
+    if(!$("content").querySelector(".skeleton-wrap"))return;
+    $("content").innerHTML="<div class='card center'><p class='msg'>طال تحميل بياناتك أكثر من المعتاد؛ تحقق من الاتصال ثم حاول مرة أخرى.</p><button class='primary' id='retryLoadBtn' type='button'>حاول مرة أخرى</button></div>";
+    const b=$("retryLoadBtn");if(b)b.onclick=()=>{loadingForUser=null;loadingPromise=null;loadingGeneration=null;state.authGeneration++;startLoad(user);};
+  },30000);
   return loadingPromise;
 }
 sb.auth.onAuthStateChange((event,session)=>{
@@ -392,7 +407,7 @@ sb.auth.onAuthStateChange((event,session)=>{
     if(session&&session.user&&(event==="TOKEN_REFRESHED"||event==="USER_UPDATED")){
       if(state.clearingInviteMetadata){state.user=session.user;return;}
       state.user=session.user;
-      if(!loadingPromise&&!state.persons.length&&!state.transactions.length)startLoad(session.user);
+      if(!loadingPromise&&state.loadedForUserId!==session.user.id&&Date.now()-(state.lastLoadAttemptAt||0)>15000)startLoad(session.user);
     }
   },0);
 });
@@ -583,7 +598,7 @@ async function loadAll(user,generation=state.authGeneration){
       applyTheme();
       try{localStorage.setItem("band-theme",state.settings.theme);localStorage.setItem("band-low-stock-alert",lowAlert?"1":"0");localStorage.setItem("band-low-threshold",String(lowThreshold));if(hasDbLow)localStorage.setItem("band-low-stock-db","1");}catch(e){}
     }
-    resetNavigation();state.lastRefreshAt=new Date();render();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();return true;
+    resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;render();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();return true;
   }catch(e){
     if(token!==state.loadToken||generation!==state.authGeneration)return false;
     resetNavigation();crumbs();
@@ -1906,7 +1921,7 @@ async function loadAllKeepView(options={}){
     state.inventoryAllocations=(core.invAllocs&&!core.invAllocs.error)?(core.invAllocs.data||[]):[];
   state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
   state.inviteLinks=links&&!links.error?(links.data||[]):[];
-  state.lastRefreshAt=new Date();
+  state.lastRefreshAt=new Date();state.loadedForUserId=user.id;
   if(state.view.personId&&!personById(state.view.personId))resetNavigation();
   pruneNavHistory();
   const after=JSON.stringify([state.persons,state.categories,state.transactions,state.invoices,state.shares,state.inviteLinks]);
@@ -4692,5 +4707,11 @@ async function boot(){
   show("authView");
   $("authMsg").textContent="تعذر التحقق من الجلسة الآن: "+(lastError&&lastError.message||lastError||"تحقق من الاتصال")+" — تحقق من الاتصال وسجل دخولك أو حدّث الصفحة.";
 }
+setTimeout(()=>{
+  if(!$("loading").classList.contains("hidden")&&$("authView").classList.contains("hidden")&&$("mainView").classList.contains("hidden")){
+    show("authView");
+    $("authMsg").textContent="طال فتح البرنامج أكثر من المعتاد؛ تحقق من الاتصال، ثم سجّل دخولك أو حدّث الصفحة.";
+  }
+},12000);
 boot();
 }

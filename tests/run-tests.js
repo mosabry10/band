@@ -821,7 +821,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(css.includes(".band-header{height:64px")&&css.includes("border-radius:999px"),"fixed-height pill header");
   assert.ok(css.includes(".band-header-search{position:relative;display:flex;align-items:center"),"header search icon sits in the pill row, never over the text");
   assert.ok(!css.includes(".band-header-search-icon{position:absolute"),"header search icon is not overlaid on the placeholder");
-  assert.ok(html.includes("styles.css?v=20261224-homepeople1")&&html.includes("app.js?v=20261225-final1"),"v43 home/login merge busts the cached stylesheet and script");
+  assert.ok(html.includes("styles.css?v=20261224-homepeople1")&&html.includes("app.js?v=20261225-loadfix1"),"v43 home/login merge busts the cached stylesheet and script");
   assert.ok(js.includes("ابحث عن مصروف في هذا البند"),"category page has its own expense search");
   assert.ok(/<img class="logo" src="data:image\/png;base64,/.test(html),"header logo embedded so preview hosts cannot break it");
   assert.ok(js.includes("BAND_LOGO_SRC")&&!js.includes('class="mv-logo" src="assets/logo.png"'),"sidebar logo embedded too");
