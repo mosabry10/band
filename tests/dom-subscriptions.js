@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
 const i18nJs = fs.readFileSync(path.join(root, "i18n.js"), "utf8");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(fn, label, timeout = 5000) {
   const start = Date.now();
@@ -124,7 +124,7 @@ window.supabase = { createClient() {
   $("authPassword").value = "123456";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => document.body.textContent.includes("Home"), "English home");
-  assert.ok(document.body.textContent.includes("Remaining from employee custodies"));
+  assert.ok(document.body.textContent.includes("Remaining from your custody"));
   assert.ok(document.body.textContent.includes("English notice") && document.body.textContent.includes("English announcement body"), "English announcement shown");
   document.getElementById("moreBtn").click();
   await waitFor(() => document.body.textContent.includes("Support and help"), "English more page");

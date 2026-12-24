@@ -1,0 +1,111 @@
+"use strict";
+(function(){
+let A=null;
+function init(deps){A=deps;}
+function lastTx(pid){
+  return [...A.personTxs(pid)].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null;
+}
+function catChips(p){
+  const sums=new Map();
+  A.personTxs(p.id).filter(t=>t.tx_type==="expense"&&t.category_id).forEach(t=>{
+    sums.set(t.category_id,(sums.get(t.category_id)||0)+Number(t.amount_minor||0));
+  });
+  const cats=A.personCats(p.id).filter(c=>sums.has(c.id)).sort((a,b)=>sums.get(b.id)-sums.get(a.id)).slice(0,4);
+  if(!cats.length)return "";
+  const tones=["is-green","is-gold","is-blue","is-rose"];
+  return `<div class="pl-cats">${cats.map((c,i)=>`<span class="pl-cat ${tones[i%tones.length]}"><span data-no-translate>${A.esc(c.name)}</span> <b class="num" dir="ltr">${A.mvMoney(sums.get(c.id))}</b></span>`).join("")}</div>`;
+}
+function cardHtml(p,shared){
+  const locked=A.personLocked(p.id)&&!A.personUnlocked(p.id);
+  const t=A.computeTotals(A.personTxs(p.id));
+  const st=A.homeStatusOf(t,p.id);
+  const used=t.received>0?Math.min(100,Math.round(t.expenses/t.received*100)):0;
+  const rawPct=t.received>0?Math.round(t.expenses/t.received*100):0;
+  const last=lastTx(p.id);
+  const barCls=t.balance<0?"is-red":used>=90?"is-gold":"is-green";
+  const searchKey=A.normalizeSearchText([p.name,last?last.description:""].join(" "));
+  const money=locked?`<div class="pl-money"><b>مغلق</b></div><div class="pl-use">افتح الحساب بكلمة السر لعرض الأرقام</div>`
+    :`<div class="pl-money"><b class="num ${t.balance<0?"is-over":""}" dir="ltr">${A.mvMoney(t.balance)}</b><small>ج.م · الباقي</small>
+        <span class="pl-pct"><span class="num" dir="ltr">${rawPct}%</span> مستخدم</span></div>
+      <span class="pl-bar" aria-hidden="true"><i class="${barCls}" style="width:${used}%"></i></span>
+      ${catChips(p)}
+      <div class="pl-foot"><span>استلمت منه <b class="num" dir="ltr">${A.mvMoney(t.received)}</b> · صرفت <b class="num" dir="ltr">${A.mvMoney(t.expenses)}</b></span></div>`;
+  return `<article class="pl-card" data-work-row data-person="${p.id}" data-search="${A.esc(searchKey)}" tabindex="0" role="button" aria-label="فتح حساب ${A.esc(p.name)}">
+    <div class="pl-top">
+      <span class="pl-avatar" aria-hidden="true">${A.mvIco("people")}</span>
+      <div class="pl-id"><strong data-no-translate>${A.esc(p.name)}${A.personLocked(p.id)?' <span class="pl-lock" title="مغلق بكلمة سر">🔒</span>':""}</strong>
+        <small>${last?`آخر حركة ${A.fmtDate(last.occurred_at)}`:"لا حركات بعد"}${shared?" · متابعة للقراءة فقط":""}</small></div>
+      <span class="pl-chip ${st.cls}">${st.label}</span>
+    </div>
+    ${money}
+    <div class="pl-open">${locked?"مغلق":"افتح"} <i aria-hidden="true">‹</i></div>
+  </article>`;
+}
+function renderPersons(){
+  document.body.classList.add("page-warm");
+  const mine=A.ownPersons().filter(p=>!p.is_archived),archived=A.ownPersons().filter(p=>p.is_archived),following=A.sharedPersons();
+  document.body.dataset.role="owner";
+  if(!A.state.ppFilter||!["all","custody","closed"].includes(A.state.ppFilter))A.state.ppFilter="all";
+  if(typeof A.state.ppQ!=="string")A.state.ppQ="";
+  const f={filter:A.state.ppFilter,q:A.state.ppQ};
+  const totalBalance=A.computeTotals(A.ownTxs()).balance;
+  const matches=p=>{
+    const t=A.computeTotals(A.personTxs(p.id));
+    if(f.filter==="custody"&&!(t.balance>0))return false;
+    if(f.filter==="closed"&&t.balance>0)return false;
+    if(f.q){
+      const last=lastTx(p.id);
+      const key=A.normalizeSearchText([p.name,last?last.description:""].join(" "));
+      if(!key.includes(f.q))return false;
+    }
+    return true;
+  };
+  const visible=mine.filter(matches);
+  const chips=[["all","الكل"],["custody","لهم رصيد"],["closed","مقفولة"]];
+  A.$("content").innerHTML=`
+    <div class="pl-head">
+      <div class="pl-brand" aria-hidden="true"><b>بند</b><small data-no-translate>BAND</small></div>
+      <button type="button" class="pl-add" id="addPersonBtn">+ إضافة شخص</button>
+    </div>
+    <h1 class="pl-title">الأشخاص</h1>
+    <p class="pl-sub">${mine.length} ${mine.length===1?"شخص":"أشخاص"} — إجمالي الباقي <b class="num" dir="ltr">${A.mvMoney(totalBalance)}</b> ج.م</p>
+    <label class="pl-search"><span aria-hidden="true">⌕</span><input id="workSearch" type="search" data-no-translate value="${A.esc(f.q)}" placeholder="ابحث عن شخص أو حركة أو فاتورة..." aria-label="بحث في الأشخاص"></label>
+    <div class="pl-chips" role="group" aria-label="تصفية الأشخاص">
+      ${chips.map(([k,l])=>`<button type="button" data-pp-filter="${k}" aria-pressed="${f.filter===k}" class="${f.filter===k?"active":""}">${l}</button>`).join("")}
+    </div>
+    <div class="pl-list" id="ppList">
+      ${visible.length?visible.map(p=>cardHtml(p,false)).join(""):`<p class="pl-none">${mine.length?"لا شخص مطابق للبحث أو التصفية.":"لا توجد حسابات بعد"}</p>`}
+    </div>
+    ${following.length?`<section class="pl-sec" data-following-section><div class="pl-sec-head"><h2>حسابات أتابعها</h2><span data-last-refresh>${A.lastRefreshText()}</span><button type="button" id="refreshShared">تحديث</button></div>
+      <div class="pl-list">${following.map(p=>cardHtml(p,true)).join("")}</div></section>`:""}
+    ${archived.length?`<section class="pl-sec"><h2>المؤرشفون</h2><div class="pl-list">${archived.map(p=>cardHtml(p,false)).join("")}</div></section>`:""}`;
+  bindPersons();
+}
+function bindPersons(){
+  const add=A.$("addPersonBtn");
+  if(add)add.onclick=()=>A.personModal();
+  const rs=A.$("refreshShared");
+  if(rs)rs.onclick=()=>A.loadAllKeepView();
+  document.querySelectorAll("[data-pp-filter]").forEach(b=>b.onclick=()=>{A.state.ppFilter=b.dataset.ppFilter;renderPersons();});
+  const search=A.$("workSearch");
+  if(search)search.oninput=()=>{
+    A.state.ppQ=A.normalizeSearchText(search.value);
+    const q=A.state.ppQ;
+    let shown=0;
+    document.querySelectorAll("#ppList [data-work-row]").forEach(row=>{
+      const ok=!q||row.dataset.search.includes(q);
+      row.classList.toggle("hidden",!ok);
+      if(ok)shown++;
+    });
+    const list=A.$("ppList");
+    let none=list.querySelector(".pl-none-live");
+    if(!none){none=document.createElement("p");none.className="pl-none pl-none-live";list.appendChild(none);}
+    none.textContent=shown?"":"لا شخص بهذا الاسم.";
+  };
+  document.querySelectorAll("[data-work-row][data-person]").forEach(el=>{
+    el.onclick=()=>A.navigate({name:"person",personId:el.dataset.person});
+    el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();A.navigate({name:"person",personId:el.dataset.person});}};
+  });
+}
+window.BandPeople={init,renderPersons};
+})();

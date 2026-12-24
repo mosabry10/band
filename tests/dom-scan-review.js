@@ -11,7 +11,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8")
   .replace(/<script[^>]*><\/script>/g, "");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 
 const stub = `
 window.__bulkInsertCalls = [];
@@ -140,10 +140,11 @@ async function waitFor(fn, label, timeout = 5000) {
   $("authEmail").value = "test@example.com";
   $("authPassword").value = "12345678";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => text().includes("المتبقي من عُهد الموظفين"), "home after login");
+  await waitFor(() => text().includes("الباقي من عهدتك"), "home after login");
   assert.strictEqual($("backBtn"), null, "no back button on home");
 
-  click(window.document.querySelector("[data-person='p1']"));
+  window.document.querySelector("[data-bottom-nav='persons']").click(); await sleep(100);
+  click(window.document.querySelector("[data-work-row][data-person='p1']"));
   await waitFor(() => text().includes("دفتر الحركات"), "person page");
   click($("scanBtn"));
   await waitFor(() => text().includes("مسح كشف ضوئيًا"), "scan modal");

@@ -11,7 +11,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8")
   .replace(/<script[^>]*><\/script>/g, "");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 
 const stub = `
 window.supabase = { createClient() {
@@ -92,7 +92,7 @@ async function waitFor(fn, label, timeout = 5000) {
     $("authEmail").value = "test@example.com";
     $("authPassword").value = "12345678";
     $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-    await waitFor(() => text().includes("المتبقي من عُهد الموظفين"), "home after login");
+    await waitFor(() => text().includes("الباقي من عهدتك"), "home after login");
   }
 
   // Simulated login opens home; back disabled; person card clearly openable.
@@ -106,9 +106,7 @@ async function waitFor(fn, label, timeout = 5000) {
   await sleep(100);
   assert.ok(!$("announcements").textContent.includes("وصل للمستخدم"), "closed announcement stays closed on refresh");
   assert.strictEqual($("backBtn"), null, "no back button on home");
-  const card = window.document.querySelector("[data-person='p1']");
-  assert.ok(card, "person card exists");
-  assert.strictEqual(card.getAttribute("data-person"), "p1", "person row opens that account");
+  assert.ok(!window.document.querySelector("[data-person='p1']"), "no people list on home");
 
   // Home buttons: add person modal opens/closes; backup/reports opens; back returns.
   click($("headerAddPersonBtn"));
@@ -118,28 +116,31 @@ async function waitFor(fn, label, timeout = 5000) {
   click(window.document.querySelector("[data-bottom-nav='reports']"));
   await waitFor(() => text().includes("كل قسم ملخصه باين"), "reports from home");
   click(window.document.querySelector("[data-bottom-nav='home']"));
-  await waitFor(() => text().includes("المتبقي من عُهد الموظفين"), "back home from reports");
+  await waitFor(() => text().includes("الباقي من عهدتك"), "back home from reports");
 
   // Person card click opens person; category; back step by step; home back to work.
-  click(window.document.querySelector("[data-person='p1']"));
+  click(window.document.querySelector("[data-bottom-nav='persons']"));
+  await waitFor(() => window.document.querySelector("[data-work-row][data-person='p1']"), "people page");
+  click(window.document.querySelector("[data-work-row][data-person='p1']"));
   await waitFor(() => text().includes("دفتر الحركات"), "person page");
   click(window.document.querySelector("[data-cat='c1']"));
   await waitFor(() => text().includes("مواد بناء — شخص تجريبي"), "category page");
   click($("backBtn"));
   await waitFor(() => text().includes("دفتر الحركات"), "back to person");
   click($("backBtn"));
-  await waitFor(() => text().includes("المتبقي من عُهد الموظفين"), "back to home");
-  assert.strictEqual($("backBtn"), null, "back button hidden on home");
-  click(window.document.querySelector("[data-person='p1']"));
-  await waitFor(() => text().includes("دفتر الحركات"), "reopen person from home");
+  await waitFor(() => window.document.querySelector("[data-work-row][data-person='p1']"), "back to people");
+  click(window.document.querySelector("[data-work-row][data-person='p1']"));
+  await waitFor(() => text().includes("دفتر الحركات"), "reopen person from people");
 
   // Person -> reports -> back -> person; breadcrumb home -> back -> person.
   click($("reportsBtn"));
   await waitFor(() => text().includes("كل قسم ملخصه باين"), "reports from person");
   click(window.document.querySelector("[data-bottom-nav='home']"));
-  await waitFor(() => text().includes("المتبقي من عُهد الموظفين"), "home from reports");
+  await waitFor(() => text().includes("الباقي من عهدتك"), "home from reports");
   assert.strictEqual($("backBtn"), null, "no back button on breadcrumb home");
-  click(window.document.querySelector("[data-person='p1']"));
+  click(window.document.querySelector("[data-bottom-nav='persons']"));
+  await waitFor(() => window.document.querySelector("[data-work-row][data-person='p1']"), "people after breadcrumb home");
+  click(window.document.querySelector("[data-work-row][data-person='p1']"));
   await waitFor(() => text().includes("دفتر الحركات"), "reopen person after breadcrumb home");
 
   // Logout then immediate login (before late SIGNED_OUT): lands on home.
@@ -147,7 +148,7 @@ async function waitFor(fn, label, timeout = 5000) {
   await waitFor(() => !$("authView").classList.contains("hidden"), "auth after logout");
   await login();
   await sleep(700);
-  assert.ok(text().includes("المتبقي من عُهد الموظفين"), "still home after late SIGNED_OUT");
+  assert.ok(text().includes("الباقي من عهدتك"), "still home after late SIGNED_OUT");
   assert.strictEqual($("backBtn"), null, "fresh login home has no back button");
 
   console.log("DOM_NAVIGATION_OK");

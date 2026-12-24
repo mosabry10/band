@@ -8,7 +8,7 @@ const { JSDOM } = require("jsdom");
 
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const now = new Date();
 const iso = d => d.toISOString();
 const thisMonth = day => iso(new Date(now.getFullYear(), now.getMonth(), Math.min(day, 28), 12));
@@ -88,24 +88,21 @@ async function waitFor(fn, label, timeout = 5000) {
   $("authEmail").value = "test@example.com";
   $("authPassword").value = "12345678";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => window.document.querySelector(".lh-hero.is-dark"), "v43 home");
+  await waitFor(() => window.document.querySelector(".hm-hero"), "v43 home");
 
   // v43 dark hero + KPI cards + last movements + top custody, real data only
-  assert.ok(text().includes("المتبقي من عُهد الموظفين"), "hero label");
-  assert.ok(text().includes("موظفان"), "hero employee pill from real count");
-  assert.strictEqual(window.document.querySelectorAll(".lh-kpi").length, 4, "four KPI cards");
-  assert.ok(text().includes("آخر الحركات") && text().includes("أعلى عُهدة"), "last movements and top custody");
-  assert.ok(window.document.querySelectorAll("[data-home-tx]").length === 3, "last movements from real transactions");
-  assert.ok(text().includes("اقترب من النفاد"), "low balance status");
-  assert.ok(text().includes("عجز"), "deficit status");
-  click(window.document.querySelector("[data-home-kpi='review']"));
+  assert.ok(text().includes("الباقي من عهدتك"), "hero label");
+  assert.ok(text().includes("استلمت من الأشخاص"), "hero received from people");
+  assert.ok(window.document.querySelector("#homeSearch"), "quick search on home");
+  assert.ok(text().includes("التنبيهات") && !text().includes("أعلى عُهدة"), "alerts only, no people list on home");
+  assert.ok(window.document.querySelector("[data-home-alert]"), "alerts from real data");
+  
+  click(window.document.querySelector("[data-home-alert='review']"));
   await waitFor(() => window.document.querySelectorAll("[data-review-item]").length > 0, "review inbox has items");
-  assert.ok(text().includes("فاتورة من غير مبلغ"), "missing invoice review item");
+  assert.ok(text().includes("حساب به عجز") || text().includes("حساب قرب يخلص"), "review items from real data");
   assert.ok(window.document.querySelector("[data-review-open]"), "review item opens its source");
   click(window.document.querySelector("[data-close-modal]"));
 
-  assert.ok(window.document.querySelector(".hmtop[data-person='p1']"), "top custody row");
-  assert.ok(window.document.querySelector(".hmbar i"), "top custody bar");
   assert.ok(!window.document.querySelector("[data-design='8']"), "no work table on home");
   assert.ok(!window.document.querySelector("[data-design='6']"), "no timeline on home");
   assert.ok(!window.document.querySelector("[data-design='11']"), "no calendar on home");
@@ -114,14 +111,14 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.strictEqual(window.document.querySelectorAll("#bottomNav .bottom-nav-item").length, 5, "five bottom tabs");
   for (const cls of ["c1","c2","c3","c4","c5"])
     assert.ok(window.document.querySelector("#bottomNav .bottom-nav-item."+cls), "colored nav tab "+cls);
-  assert.ok(window.document.querySelector("#homeAddMove"), "add movement reachable from home");
+  
   click(window.document.querySelector("[data-bottom-nav='persons']"));
   await waitFor(() => window.document.querySelector("[data-work-row][data-person='p1']"), "persons page lists the person");
   click(window.document.querySelector("[data-work-row][data-person='p1']"));
   await waitFor(() => text().includes("دفتر الحركات"), "person opens from people list");
   click(window.document.querySelector("[data-bottom-nav='home']"));
   click(window.document.querySelector("[data-bottom-nav='home']"));
-  await waitFor(() => window.document.querySelector(".hmtop[data-person='p1']"), "home after persons");
+  await waitFor(() => window.document.querySelector(".hm-hero"), "home after persons");
 
   // bottom nav: persons opens existing work center (8)
   click(window.document.querySelector("[data-bottom-nav='persons']"));
@@ -148,12 +145,15 @@ async function waitFor(fn, label, timeout = 5000) {
   click(window.document.querySelector("[data-bottom-nav='movements']"));
   await waitFor(() => text().includes("الحركات"), "movements view from bottom tab");
   click(window.document.querySelector("[data-bottom-nav='home']"));
-  await waitFor(() => window.document.querySelector("#homeAddMove"), "home again");
-  click(window.document.querySelector("#homeAddMove"));
-  await waitFor(() => text().includes("إضافة حركة"), "add movement modal");
-  click(window.document.querySelector("[data-close-modal]"));
+  await waitFor(() => window.document.querySelector(".hm-hero"), "home again");
+  click(window.document.querySelector("[data-bottom-nav='persons']"));
+  await waitFor(() => $("workSearch"), "persons again");
+  $("workSearch").value = "";
+  $("workSearch").dispatchEvent(new window.Event("input", { bubbles: true }));
+  click(window.document.querySelector("[data-pp-filter='all']"));
+  await waitFor(() => window.document.querySelector("[data-work-row][data-person='p1']"), "person row after clearing search");
   // Person page keeps timeline; invoices gallery chips (10)
-  click(window.document.querySelector(".hmtop[data-person='p1']"));
+  click(window.document.querySelector("[data-work-row][data-person='p1']"));
   await waitFor(() => text().includes("دفتر الحركات"), "person page");
   assert.ok(!window.document.querySelector("[data-design='11']"), "person calendar removed");
   click($("invoicesBtn"));

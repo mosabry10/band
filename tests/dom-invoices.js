@@ -6,7 +6,7 @@ const {JSDOM}=require("jsdom");
 const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8").replace(/<script[^>]*><\/script>/g,"");
 const i18nJs=fs.readFileSync(path.join(root,"i18n.js"),"utf8");
-const appJs=(fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs=(fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5000){if(fn())return;await sleep(20);}throw new Error("timeout waiting for "+label);}
 
@@ -94,7 +94,7 @@ async function login(window,email){
   await waitFor(()=>!$("authView").classList.contains("hidden"),"auth form");
   $("authEmail").value=email;$("authPassword").value="12345678";
   $("authForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));
-  await waitFor(()=>window.document.querySelector("[data-person='p1']"),"person card");
+  await waitFor(()=>window.document.querySelector(".hm-hero"),"home"); window.document.querySelector("[data-bottom-nav='persons']").click(); await waitFor(()=>window.document.querySelector("[data-work-row][data-person='p1']"),"person card");
   await sleep(200);
 }
 function setFile(window,input,file){
@@ -106,7 +106,7 @@ function setFile(window,input,file){
   const ownerDom=openApp("owner");
   const ow=ownerDom.window,od=ow.document,o$=id=>od.getElementById(id);
   await login(ow,"owner@example.com");
-  od.querySelector("[data-person='p1']").click();
+  od.querySelector("[data-work-row][data-person='p1']").click();
   await waitFor(()=>o$("invoicesBtn"),"invoices button");
   o$("invoicesBtn").click();
   await waitFor(()=>o$("addInvoice"),"add invoice");
@@ -157,7 +157,7 @@ function setFile(window,input,file){
   const viewerDom=openApp("viewer");
   const vw=viewerDom.window,vd=vw.document,v$=id=>vd.getElementById(id);
   await login(vw,"viewer@example.com");
-  vd.querySelector("[data-person='p1']").click();
+  vd.querySelector("[data-work-row][data-person='p1']").click();
   await waitFor(()=>v$("invoicesBtn"),"viewer invoices button");
   v$("invoicesBtn").click();
   await waitFor(()=>vd.querySelector("[data-invoice-card]"),"viewer invoice cards");

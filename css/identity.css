@@ -23,15 +23,15 @@ html[data-theme=dark] .bottom-nav{background:#151D1A;border-top-color:#232B28}
 .bottom-nav-item .band-icon{width:17px;height:17px}
 .bottom-nav-item span{color:var(--muted)}
 .bottom-nav-item.c1 .band-icon{color:#113B2F}
-.bottom-nav-item.c2 .band-icon{color:#1F7A5F}
-.bottom-nav-item.c3 .band-icon{color:#4E8C77}
-.bottom-nav-item.c4 .band-icon{color:#8A7443}
-.bottom-nav-item.c5 .band-icon{color:#5F6B66}
+.bottom-nav-item.c2 .band-icon{color:#2F5D8A}
+.bottom-nav-item.c3 .band-icon{color:#96631B}
+.bottom-nav-item.c4 .band-icon{color:#7A4E8C}
+.bottom-nav-item.c5 .band-icon{color:#B4472F}
 .bottom-nav-item.active.c1 .band-icon{color:#113B2F}
-.bottom-nav-item.active.c2 .band-icon{color:#1F7A5F}
-.bottom-nav-item.active.c3 .band-icon{color:#2E7D63}
-.bottom-nav-item.active.c4 .band-icon{color:#7A5C1F}
-.bottom-nav-item.active.c5 .band-icon{color:#3E4A45}
+.bottom-nav-item.active.c2 .band-icon{color:#2F5D8A}
+.bottom-nav-item.active.c3 .band-icon{color:#96631B}
+.bottom-nav-item.active.c4 .band-icon{color:#7A4E8C}
+.bottom-nav-item.active.c5 .band-icon{color:#B4472F}
 .bottom-nav-item.active span{color:var(--text);font-weight:700}
 .bottom-nav-item.active .band-icon{stroke-width:2.2}
 html[data-theme=dark] .bottom-nav-item.c1 .band-icon{color:#9DC3B4}

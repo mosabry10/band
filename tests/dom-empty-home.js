@@ -6,7 +6,7 @@ const path = require("path");
 const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const stub = `
 window.supabase = { createClient() {
   const user = { id: "u1", email: "test@example.com" };
@@ -61,16 +61,16 @@ async function waitFor(fn, label, timeout = 5000) {
   $("authEmail").value = "test@example.com";
   $("authPassword").value = "12345678";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => window.document.querySelector(".lh-hero.is-dark"), "empty v43 home");
-  assert.ok(text().includes("المتبقي من عُهد الموظفين"), "hero visible on empty account");
-  assert.strictEqual(window.document.querySelectorAll(".lh-kpi").length, 4, "four KPI cards on empty account");
-  assert.ok(text().includes("لا توجد حركات بعد."), "last movements empty state");
-  assert.ok(text().includes("لا يوجد موظفون بعد."), "top custody empty state");
-  assert.ok(window.document.querySelector("#addPersonBtn"), "add first employee reachable");
+  await waitFor(() => window.document.querySelector(".hm-hero"), "empty v43 home");
+  assert.ok(text().includes("الباقي من عهدتك"), "hero visible on empty account");
+  assert.strictEqual(window.document.querySelectorAll("[data-home-alert]").length, 0, "no alerts on empty account");
+  assert.ok(text().includes("لا تنبيهات تحتاج مراجعة الآن."), "last movements empty state");
+  assert.ok(text().includes("لا يوجد أشخاص بعد."), "top custody empty state");
+  assert.ok(window.document.querySelector("#addPersonBtn"), "add first person reachable");
   for (const design of ["8", "6", "7", "11"]) {
     assert.ok(!window.document.querySelector(`[data-design='${design}']`), "section " + design + " not crowded on home");
   }
-  assert.ok(!window.document.querySelector(".hmnote"), "no review note when nothing needs review");
+  assert.ok(!window.document.querySelector(".pl-card"), "no review note when nothing needs review");
   assert.ok(window.document.querySelector("[data-bottom-nav='persons']"), "bottom nav visible");
   window.document.querySelector("[data-bottom-nav='persons']").click();
   await waitFor(() => window.document.querySelector("[data-pp-filter]"), "persons view");

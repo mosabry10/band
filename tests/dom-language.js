@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
 const i18nJs = fs.readFileSync(path.join(root, "i18n.js"), "utf8");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(fn, label, timeout = 5000) {
   const start = Date.now();
@@ -121,13 +121,13 @@ window.supabase = { createClient() {
   assert.strictEqual(window.__lastPassword, "wrong6", "legacy-length login request must be sent");
   $("authPassword").value = "123456";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => document.body.textContent.includes("Employees") && document.body.textContent.includes("Remaining from employee custodies"), "English home");
-  assert.ok(document.body.textContent.includes("Latest transactions"));
+  await waitFor(() => document.body.textContent.includes("People") && document.body.textContent.includes("Remaining from your custody"), "English home");
+  assert.ok(document.body.textContent.includes("Alerts"));
   assert.ok(document.body.textContent.includes("English notice") && document.body.textContent.includes("English announcement body"), "English announcement shown");
   assert.ok(document.body.textContent.includes("Support and rating"), "support button translated");
   assert.ok(document.body.textContent.includes("EGP"));
 
-  document.querySelector("[data-person='p1']").click();
+  document.querySelector("[data-bottom-nav='persons']").click(); await sleep(100); document.querySelector("[data-work-row][data-person='p1']").click();
   await waitFor(() => document.body.textContent.includes("Share for viewing"), "English person");
   assert.ok(document.body.textContent.includes("Today"));
   assert.ok(document.body.textContent.includes("Yesterday"));

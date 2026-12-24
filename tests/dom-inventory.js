@@ -6,7 +6,7 @@ const path=require("path");
 const {JSDOM}=require("jsdom");
 const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8").replace(/<script[^>]*><\/script>/g,"");
-const appJs=(fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs=(fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const stub=`
 window.__rpcCalls=[];window.__pharmacyUnlocked=false;
 window.supabase={createClient(){
@@ -67,12 +67,10 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   $("authEmail").value="test@example.com";
   $("authPassword").value="12345678";
   $("authForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));
-  await waitFor(()=>text().includes("المتبقي من عُهد الموظفين"),"home");
-  assert.ok(window.document.querySelector("[data-home-kpi='low']"),"low stock KPI on home");
-  window.document.querySelector("[data-home-kpi='review']").click();
-  await waitFor(()=>text().includes("صنف قرب يخلص من المخزون"),"low stock alert in review inbox");
-  assert.ok(text().includes("شاي"),"low item named in review inbox");
-  window.document.querySelector("[data-close-modal]").click();
+  await waitFor(()=>text().includes("الباقي من عهدتك"),"home");
+  assert.ok(window.document.querySelector("[data-home-alert='low']"),"low stock alert on home");
+  window.document.querySelector("[data-home-alert='low']").click();
+  await waitFor(()=>window.document.querySelector(".inv-group"),"low stock alert opens inventory hub");
 
   const moreBtn=window.document.querySelector("[data-bottom-nav='more']");
   assert.ok(moreBtn,"more in bottom nav");moreBtn.click();

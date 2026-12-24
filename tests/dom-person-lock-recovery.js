@@ -8,7 +8,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8")
   .replace(/<script[^>]*><\/script>/g, "");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app.js"),"utf8"));
 const stub = `
 window.__rpcCalls=[]; window.__signIns=[]; window.__unlocked=false;
 window.supabase={createClient(){
@@ -75,8 +75,10 @@ async function waitFor(fn, label) {
   $("authEmail").value = "test@example.com";
   $("authPassword").value = "account-pass";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => window.document.querySelector("[data-person='p1']"), "person card");
-  window.document.querySelector("[data-person='p1']").click();
+  await waitFor(() => window.document.querySelector(".hm-hero"), "home");
+  window.document.querySelector("[data-bottom-nav='persons']").click();
+  await waitFor(() => window.document.querySelector("[data-work-row][data-person='p1']"), "person card");
+  window.document.querySelector("[data-work-row][data-person='p1']").click();
   await waitFor(() => $("lockCode"), "lock gate");
   assert.ok($("lockForgotBtn"), "forgot-PIN entry on the gate");
   $("lockForgotBtn").click();

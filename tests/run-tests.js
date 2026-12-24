@@ -82,7 +82,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
 (async()=>{
   await assert.rejects(m.withTimeout(new Promise(()=>{}),5,"timeout"),/timeout/);
   assert.strictEqual(await m.withTimeout(Promise.resolve(7),1000),7);
-  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","people.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(src.includes("await A.beginFreshLogin(data&&data.user)"),"sign-in must explicitly start a fresh home load");
   assert.ok(src.includes("retryLoadBtn"),"load failure must offer retry without logging out");
   assert.ok(!src.includes('loadingForUser!==session.user.id&&(!state.user'),"same-user SIGNED_IN must not be ignored");
@@ -94,7 +94,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   const core={p:{data:[{id:"p1"}],error:null},c:{data:[],error:null},t:{data:[],error:null},sh:{data:[],error:null}};
   const{p,c,t,sh}=m.unpackCoreData(core);
   assert.strictEqual(p.data[0].id,"p1");assert.deepStrictEqual(c.data,[]);assert.deepStrictEqual(t.data,[]);assert.deepStrictEqual(sh.data,[]);
-  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","people.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(!src.includes("const[p,c,t,sh]=await fetchCoreData()"),"core object must not be array-destructured");
   assert.strictEqual((src.match(/unpackCoreData\(await fetchCoreData\(user\)\)/g)||[]).length,2);
   console.log("CORE_DATA_LOAD_REGRESSIONS_OK");
@@ -108,7 +108,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(m.bootFailureAction({loadingUserId:"u1",generation:0,bootGeneration:0}),"keep-session");
   assert.strictEqual(m.bootFailureAction({generation:2,bootGeneration:1}),"keep-session");
   assert.strictEqual(m.bootFailureAction({generation:0,bootGeneration:0}),"show-auth");
-  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","people.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(src.includes('event==="INITIAL_SESSION"'),"INITIAL_SESSION must start load");
   assert.ok(src.includes('event==="TOKEN_REFRESHED"'),"token refresh must not clear session");
   assert.ok(!src.includes('catch(e){state.user=null;show("authView");$("authMsg")'),"boot failure must not unconditionally clear user");
@@ -138,7 +138,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   history=[home,person,reports];
   back=m.popNavHistory(history,cat,v=>v.name!=="reports");
   assert.deepStrictEqual(back.target,person);
-  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","people.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(src.includes('id="backBtn"')&&src.includes('رجوع للصفحة السابقة'),"visible back button required");
   assert.ok(src.includes('navigate({name:"person",personId:el.dataset.person})'),"person navigation must record history");
   assert.ok(src.includes('navigate({name:"category",personId:pid,categoryId:el.dataset.cat})'),"category navigation must record history");
@@ -173,7 +173,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   nav=m.backNavState(nav,()=>true);assert.deepStrictEqual(nav.target,person);
   // Fresh home has no back target.
   assert.strictEqual(m.canGoBack(m.createNavState(home),()=>true),false);
-  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","people.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(src.includes("function beginFreshLogin(user)"),"fresh login helper required");
   assert.ok(src.includes("clearAccountState();"),"login/logout must clear navigation state");
   assert.ok(src.includes('if(event==="SIGNED_OUT"&&state.sessionUserId)return;'),"stale sign-out must not hide a newer login");
@@ -183,7 +183,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
 }
 
 {
-  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","people.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(src.includes('const showBack=v.name!=="home"'),"back button must be hidden on home");
   console.log("HOME_NO_BACK_OK");
 }
@@ -225,7 +225,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.deepStrictEqual(rows.map(r=>m.localDateInput(new Date(r.occurred_at))),
     ["2026-12-01","2026-12-02","2026-12-03"]);
   assert.ok(rows.every(r=>new Date(r.occurred_at).getHours()===12));
-  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","people.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(src.includes('id="bulkAmountsBtn"')&&src.includes("جمع مبالغ قديمة"),"category bulk button required");
   assert.ok(src.includes("إجمالي البند بعد الحفظ")&&src.includes("بعد الحفظ"),"bulk preview required");
   assert.ok(src.includes('sb.from("transactions").insert(rows).select("id")'),"bulk save must be one batch insert");
@@ -255,7 +255,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(data.filteredCount,1);
   assert.ok(data.items[0].confidence>data.items[1].confidence);
   assert.ok(m.scoreOcrResult(data)>m.scoreOcrResult({items:garbage,confidence:35,filteredCount:4}));
-  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","people.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   const css=require("fs").readFileSync(require("path").join(__dirname,"..","styles.css"),"utf8");
   for(const needle of ["imageOrientation:\"from-image\"","rotation:90","rotation:270","rotation:180",
     "mode:\"threshold\"","tessedit_pageseg_mode","preserve_interword_spaces","user_defined_dpi",
@@ -277,7 +277,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(m.parseDisplayDate("20/12/2026"),"2026-12-20");
   assert.strictEqual(m.parseDisplayDate("٢٠/١٢/٢٠٢٦"),"2026-12-20");
   assert.strictEqual(m.parseDisplayDate("31/02/2026"),null);
-  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","people.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   const css=require("fs").readFileSync(require("path").join(__dirname,"..","styles.css"),"utf8");
   assert.ok(src.includes('class="rDate" dir="ltr"'),"review date must render day/month/year LTR");
   assert.ok(css.includes(".review-card .rDel{white-space:nowrap;writing-mode:horizontal-tb"),"delete button must stay horizontal");
@@ -325,7 +325,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(grouped.items.length,5);
   assert.strictEqual(grouped.items.reduce((sum,x)=>sum+x.amountMinor,0),16750000);
   assert.strictEqual(grouped.statedTotalMinor,16750000);
-  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","people.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   assert.ok(src.includes('📷 صوّر الورقة الآن<input type="file" id="scanCamera" accept="image/*" capture="environment"'));
   assert.ok(src.includes('id="scanFiles" accept="image/*" multiple'));
   assert.ok(!src.includes('id="scanFiles" accept="image/*" multiple capture'));
@@ -428,7 +428,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual(safeSheetName("history","بند",used),"History 2 2");
   assert.strictEqual(safeSheetName("مواد:بناء/حديد","بند",used),"مواد بناء حديد");
   assert.ok(safeSheetName("x".repeat(40),"بند",used).length<=31);
-  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
+  const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","people.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","app.js"),"utf8"));
   const html=require("fs").readFileSync(require("path").join(__dirname,"..","index.html"),"utf8");
   const css=require("fs").readFileSync(require("path").join(__dirname,"..","styles.css"),"utf8");
   assert.ok(!html.includes('id="authPassword" type="password" autocomplete="current-password" minlength'));
@@ -820,7 +820,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(css.includes(".band-header{height:64px")&&css.includes("border-radius:999px"),"fixed-height pill header");
   assert.ok(css.includes(".band-header-search{position:relative;display:flex;align-items:center"),"header search icon sits in the pill row, never over the text");
   assert.ok(!css.includes(".band-header-search-icon{position:absolute"),"header search icon is not overlaid on the placeholder");
-  assert.ok(html.includes("styles.css?v=20261224-v43home2")&&html.includes("app.js?v=20261224-v43home2"),"v43 home/login merge busts the cached stylesheet and script");
+  assert.ok(html.includes("styles.css?v=20261224-homepeople1")&&html.includes("app.js?v=20261224-homepeople1"),"v43 home/login merge busts the cached stylesheet and script");
   assert.ok(js.includes("ابحث عن مصروف في هذا البند"),"category page has its own expense search");
   assert.ok(/<img class="logo" src="data:image\/png;base64,/.test(html),"header logo embedded so preview hosts cannot break it");
   assert.ok(js.includes("BAND_LOGO_SRC")&&!js.includes('class="mv-logo" src="assets/logo.png"'),"sidebar logo embedded too");
@@ -830,26 +830,26 @@ console.log("ALL_FRONTEND_TESTS_OK");
 { // v43 design merged as-is: colored 5-tab bottom bar fixed at screen bottom, dark hero, entry login.
   const fs=require("fs");
   const html=fs.readFileSync("index.html","utf8"),js=fs.readFileSync("app.js","utf8"),
-    home=fs.readFileSync("home.js","utf8"),login=fs.readFileSync("login.js","utf8"),
+    home=fs.readFileSync("home.js","utf8"),people=fs.readFileSync("people.js","utf8"),login=fs.readFileSync("login.js","utf8"),
     identity=fs.readFileSync("css/identity.css","utf8"),homeCss=fs.readFileSync("css/home.css","utf8"),loginCss=fs.readFileSync("css/login.css","utf8");
-  for(const label of ["الرئيسية","الموظفين","الحركات","التقارير","المزيد"])
+  for(const label of ["الرئيسية","الأشخاص","الحركات","التقارير","المزيد"])
     assert.ok(js.includes('"'+label+'"'),"v43 bottom tab "+label);
   assert.ok(!js.includes('data-bottom-nav="add"')&&!js.includes("bottom-nav-add"),"no center plus in v43 bottom bar");
   for(const cls of ["c1","c2","c3","c4","c5"])
     assert.ok(identity.includes(".bottom-nav-item."+cls+" .band-icon{color:"),"nav icon own color "+cls);
   assert.ok(identity.includes(".bottom-nav{position:fixed;left:0;right:0;bottom:0"),"bottom bar fixed at screen bottom");
   assert.ok(identity.includes("body.has-bottom-nav .wrap{padding-bottom:calc(58px"),"content padded above bottom bar");
-  assert.ok(home.includes("المتبقي من عُهد الموظفين")&&home.includes("lh-pill")&&home.includes("lh-formula"),"v43 dark hero with pill and formula");
-  assert.ok(homeCss.includes(".lh-hero.is-dark{background:#113B2F"),"hero dark emerald exact");
-  for(const kpi of ["قيمة المخزون","فواتير تحتاج مراجعة","بنود تحتاج مراجعة","أصناف عند حد الطلب"])
-    assert.ok(home.includes(kpi),"home KPI "+kpi);
-  assert.ok(home.includes("آخر الحركات")&&home.includes("أعلى عُهدة")&&home.includes("hmbar"),"last movements and top custody with bars");
+  assert.ok(home.includes("الباقي من عهدتك")&&home.includes("استلمت من الأشخاص")&&home.includes("hm-alert"),"approved home custody hero and alerts");
+  assert.ok(homeCss.includes(".hm-hero{")&&homeCss.includes("background:#113B2F"),"hero dark emerald exact");
+  for(const kpi of ["فواتير تحتاج مراجعة","بنود تحتاج مراجعة","صنف مخزون ناقص","ابحث عن شخص أو حركة أو فاتورة"])
+    assert.ok(home.includes(kpi),"home alert "+kpi);
+  assert.ok(!home.includes("أعلى عُهدة")&&people.includes("استلمت منه")&&people.includes("pl-cat"),"no people list on home, people page wording and category chips");
   assert.ok(!/3392|21450|18500|هدى كامل|أحمد فتحي/.test(home),"no v43 demo numbers or names on home");
   assert.ok(html.includes("ليس لديك حساب؟ أنشئ حسابًا جديدًا")&&html.includes('data-auth-tab="signup"'),"signup button on login");
   assert.ok(html.includes("entry-dots")&&html.includes("brand-block")&&html.includes("entry-card"),"v43 entry login design");
   assert.ok(html.includes("إن كنت موظفًا، فبيانات دخولك تأتي من صاحب الحساب"),"employee line on login");
   assert.ok(loginCss.includes("linear-gradient(180deg,#D7E6D5"),"entry gradient exact");
-  for(const src of [home,login,identity,homeCss,loginCss])
+  for(const src of [home,people,login,identity,homeCss,loginCss])
     assert.ok(!src.includes("/*")&&!src.includes("//"),"no comments in modular home/login files");
   console.log("V43_HOME_LOGIN_OK");
 }
