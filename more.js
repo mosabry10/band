@@ -39,7 +39,7 @@ function versionHtml(){
 function employees(){
   return A.ownPersons().filter(p=>!p.is_archived).map(p=>{
     const locked=A.personLocked(p.id)&&!A.personUnlocked(p.id);
-    const t=A.computeTotals(A.personTxs(p.id));
+    const t=A.personTotals?A.personTotals(p.id):A.computeTotals(A.personTxs(p.id));
     const near=!locked&&t.received>0&&t.balance<=t.received*0.1;
     const ratio=t.received>0?t.balance/t.received:Infinity;
     return {p,locked,t,near,ratio};

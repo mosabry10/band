@@ -168,6 +168,7 @@ function renderReports(personId){
   if(!view.to)view.to=inputValue(now);
   const range=periodRange();
   const prev=prevRange(range);
+  if(A.ensureRangeTxs&&!A.state.txComplete){const key=prev.from.toISOString()+"|"+range.to.toISOString();if(!A.state.txLoadedRanges[key])A.ensureRangeTxs(prev.from,range.to).then(ok=>{if(ok)renderReports();});}
   const all=scopedTxs();
   const txs=all.filter(t=>inRange(t,range));
   const prevTxs=all.filter(t=>inRange(t,prev));

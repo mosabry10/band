@@ -499,7 +499,7 @@ function isMissingRelation(error,name){
 }
 async function fetchOwnPersons(userId){
   const visible=await fetchAllPaged(()=>sb.from("band_persons_visible").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at"));
-  if(!visible.error)return visible;
+  if(!visible.error&&(visible.data||[]).length)return visible;
   if(visible.error&&!isMissingRelation(visible.error,"band_persons_visible"))return visible;
   const legacy=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at"));
   if(!visible.error){
@@ -533,6 +533,108 @@ async function rpcWithTimeout(name,args,timeout=8000){
   const timer=controller?setTimeout(()=>controller.abort(),Math.max(1000,timeout-2000)):null;
   try{return await withTimeout(query,timeout,"انتهت مهلة ربط دعوات المتابعة");}
   finally{if(timer)clearTimeout(timer);}
+}
+
+const TX_COLS="id,owner_user_id,person_id,category_id,draft_id,tx_type,amount_minor,description,notes,occurred_at,seq,source";
+const TX_RECENT_LIMIT=300;
+function aggregatesFromTxs(txs){
+  const map=new Map();
+  for(const t of txs||[]){
+    let a=map.get(t.person_id);
+    if(!a){a={person_id:t.person_id,owner_user_id:t.owner_user_id,received_minor:0,expenses_minor:0,balance_minor:0,tx_count:0,uncategorized_expense_count:0,last_occurred_at:null,category_totals:{}};map.set(t.person_id,a);}
+    const amt=Number(t.amount_minor||0);a.tx_count++;
+    if(t.tx_type==="cash_in")a.received_minor+=amt;else{a.expenses_minor+=amt;if(t.category_id)a.category_totals[t.category_id]=(a.category_totals[t.category_id]||0)+amt;else a.uncategorized_expense_count++;}
+    if(!a.last_occurred_at||new Date(t.occurred_at)>new Date(a.last_occurred_at))a.last_occurred_at=t.occurred_at;
+  }
+  for(const a of map.values())a.balance_minor=a.received_minor-a.expenses_minor;
+  return[...map.values()];
+}
+async function fetchTransactionsLazy(){
+  const agg=await rpcWithTimeout("band_person_aggregates",null,12000).catch(e=>({data:null,error:e}));
+  if(agg.error||!Array.isArray(agg.data)){
+    const full=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).order("occurred_at").order("seq"));
+    if(full.error)return full;
+    return{data:full.data,error:null,aggregates:aggregatesFromTxs(full.data),complete:true};
+  }
+  let recent;
+  try{recent=await sb.from("transactions").select(TX_COLS).order("occurred_at",{ascending:false}).order("seq",{ascending:false}).limit(TX_RECENT_LIMIT);}
+  catch(e){recent={data:null,error:e};}
+  if(recent.error){
+    const full=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).order("occurred_at").order("seq"));
+    if(full.error)return full;
+    return{data:full.data,error:null,aggregates:agg.data,complete:true};
+  }
+  const rows=(recent.data||[]).slice().reverse();
+  return{data:rows,error:null,aggregates:agg.data||[],complete:false};
+}
+function applyTxResult(t){
+  state.transactions=t.data||[];state.aggregates=t.aggregates||aggregatesFromTxs(state.transactions);
+  state.txComplete=!!t.complete;state.txLoadedPersons={};state.txLoadedRanges={};
+  if(state.txComplete)for(const p of state.persons)state.txLoadedPersons[p.id]=true;
+}
+function mergeTxs(rows){
+  const byId=new Map(state.transactions.map(t=>[t.id,t]));
+  for(const t of rows||[])byId.set(t.id,t);
+  state.transactions=[...byId.values()].sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0));
+}
+const txLoadInFlight={};
+async function ensurePersonTxs(pid){
+  if(!pid||state.txComplete||state.txLoadedPersons[pid])return true;
+  if(txLoadInFlight[pid])return txLoadInFlight[pid];
+  txLoadInFlight[pid]=(async()=>{
+    const r=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).eq("person_id",pid).order("occurred_at").order("seq"));
+    if(r.error){toast("تعذر تحميل حركات الحساب: "+r.error.message);return false;}
+    state.transactions=state.transactions.filter(t=>t.person_id!==pid);mergeTxs(r.data);
+    state.txLoadedPersons[pid]=true;return true;
+  })().finally(()=>delete txLoadInFlight[pid]);
+  return txLoadInFlight[pid];
+}
+async function ensureRangeTxs(from,to){
+  const key=from.toISOString()+"|"+to.toISOString();
+  if(state.txComplete||state.txLoadedRanges[key])return true;
+  if(txLoadInFlight[key])return txLoadInFlight[key];
+  txLoadInFlight[key]=(async()=>{
+    const r=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).gte("occurred_at",from.toISOString()).lt("occurred_at",to.toISOString()).order("occurred_at").order("seq"));
+    if(r.error){toast("تعذر تحميل حركات الفترة: "+r.error.message);return false;}
+    mergeTxs(r.data);state.txLoadedRanges[key]=true;return true;
+  })().finally(()=>delete txLoadInFlight[key]);
+  return txLoadInFlight[key];
+}
+function aggregateOf(pid){return (state.aggregates||[]).find(a=>a.person_id===pid)||null;}
+function personTotals(pid){
+  if(state.txComplete||state.txLoadedPersons[pid])return computeTotals(personTxs(pid));
+  const a=aggregateOf(pid);
+  if(a)return{received:Number(a.received_minor||0),expenses:Number(a.expenses_minor||0),balance:Number(a.balance_minor||0)};
+  return computeTotals(personTxs(pid));
+}
+function ownTotals(){
+  const uid=state.user&&state.user.id;
+  if(state.txComplete)return computeTotals(ownTxs());
+  let received=0,expenses=0;
+  for(const a of state.aggregates||[])if(a.owner_user_id===uid){received+=Number(a.received_minor||0);expenses+=Number(a.expenses_minor||0);}
+  return{received,expenses,balance:received-expenses};
+}
+function categoryTotalsOf(pid){
+  const a=aggregateOf(pid);const out=new Map();
+  if(a&&a.category_totals){
+    const rows=Array.isArray(a.category_totals)?a.category_totals:Object.entries(a.category_totals).map(([category_id,amount_minor])=>({category_id,amount_minor}));
+    for(const r of rows)out.set(r.category_id,Number(r.amount_minor||0));
+    if(out.size||state.txLoadedPersons[pid])return out;
+  }
+  for(const t of personTxs(pid))if(t.tx_type==="expense"&&t.category_id)out.set(t.category_id,(out.get(t.category_id)||0)+Number(t.amount_minor||0));
+  return out;
+}
+function lastTxOf(pid){
+  const rows=personTxs(pid);
+  const last=rows.length?[...rows].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]:null;
+  const a=aggregateOf(pid);
+  if(a&&a.last_occurred_at&&(!last||new Date(a.last_occurred_at)>new Date(last.occurred_at)))return{occurred_at:a.last_occurred_at,description:""};
+  return last;
+}
+function uncategorizedCount(){
+  const uid=state.user&&state.user.id;let n=0;
+  for(const a of state.aggregates||[])if(a.owner_user_id===uid&&!(personLocked(a.person_id)&&!personUnlocked(a.person_id)))n+=Number(a.uncategorized_expense_count||0);
+  return n;
 }
 async function fetchCoreDataOnce(user,scopes){
   const userId=user&&user.id;
@@ -601,7 +703,7 @@ async function fetchCoreDataOnce(user,scopes){
   const job=(key,scope,run)=>{if(want(scope))jobs.push([key,run()]);};
   job("p","persons",()=>fetchPersons(userId));
   job("c","categories",()=>fetchAllPaged(()=>sb.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at")));
-  job("t","transactions",()=>fetchAllPaged(()=>sb.from("transactions").select("id,owner_user_id,person_id,category_id,draft_id,tx_type,amount_minor,description,notes,occurred_at,seq,source").order("occurred_at").order("seq")));
+  job("t","transactions",()=>fetchTransactionsLazy());
   job("sh","shares",()=>fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at")));
   job("links","inviteLinks",()=>fetchAllPaged(()=>sb.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at")));
   job("invItems","inventory",()=>fetchAllPaged(()=>sb.from("inventory_items").select("id,owner_user_id,person_id,name,unit,quantity,min_quantity,purchase_price_minor,avg_cost_minor,last_purchase_price_minor,margin_type,margin_percent,margin_amount_minor,is_archived,opening_batch_date,created_at,updated_at").order("created_at")));
@@ -650,7 +752,7 @@ async function loadAll(user,generation=state.authGeneration){
     const s=await settingsPromise;
     if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return false;
     for(const r of[p,c,t]) if(r.error)throw new Error(r.error.message);
-    state.persons=p.data;state.categories=c.data;state.transactions=t.data;state.invoices=inv&&!inv.error?(inv.data||[]):[];
+    state.persons=p.data;state.categories=c.data;applyTxResult(t);state.invoices=inv&&!inv.error?(inv.data||[]):[];
     state.inventoryReady=!!(core.invItems&&!core.invItems.error&&core.invMoves&&!core.invMoves.error);
     state.inventoryItems=state.inventoryReady?(core.invItems.data||[]):[];
     state.inventoryMovements=state.inventoryReady?(core.invMoves.data||[]):[];
@@ -809,7 +911,7 @@ async function executeRefresh(user,scopes,silent){
   if(bad){if(!silent)toast("تعذر تحديث البيانات الآن: "+bad.error.message);return;}
   if(scopes.has("persons"))state.persons=core.p.data;
   if(scopes.has("categories"))state.categories=core.c.data;
-  if(scopes.has("transactions"))state.transactions=core.t.data;
+  if(scopes.has("transactions"))applyTxResult(core.t);
   if(scopes.has("invoices"))state.invoices=core.inv&&!core.inv.error?(core.inv.data||[]):[];
   if(scopes.has("inventory")){
     state.inventoryReady=!!(core.invItems&&!core.invItems.error&&core.invMoves&&!core.invMoves.error);
@@ -1391,8 +1493,8 @@ function render(){recordPageUse();updateBandHeader();crumbs();document.body.data
   const v=state.view;
   if(v.name==="home")renderHome();
   else if(v.name==="movements")window.BandMovements.renderMovements(v.personId);
-  else if(v.name==="person")renderPerson(v.personId);
-  else if(v.name==="category")renderCategory(v.personId,v.categoryId);
+  else if(v.name==="person"){renderPerson(v.personId);if(!state.txComplete&&!state.txLoadedPersons[v.personId]&&!(personLocked(v.personId)&&!personUnlocked(v.personId)))ensurePersonTxs(v.personId).then(ok=>{if(ok&&state.view.name==="person"&&state.view.personId===v.personId)render();});}
+  else if(v.name==="category"){renderCategory(v.personId,v.categoryId);if(!state.txComplete&&!state.txLoadedPersons[v.personId])ensurePersonTxs(v.personId).then(ok=>{if(ok&&state.view.name==="category")render();});}
   else if(v.name==="reports")window.BandReports.renderReports(v.personId);
   else if(v.name==="invoices")renderInvoices(v.personId);
   else if(v.name==="persons")renderPersons();

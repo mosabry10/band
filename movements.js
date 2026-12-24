@@ -113,6 +113,7 @@ function renderMovements(personId){
     view.month={y:now.getFullYear(),m:now.getMonth()};
   }
   const y=view.month.y,m=view.month.m;
+  if(A.ensureRangeTxs&&!A.state.txComplete){const from=new Date(y,m-1,1),to=new Date(y,m+1,1);const key=from.toISOString()+"|"+to.toISOString();if(!A.state.txLoadedRanges[key])A.ensureRangeTxs(from,to).then(ok=>{if(ok)renderMovements();});}
   const prevDate=new Date(y,m-1,1);
   const persons=visiblePersons();
   const all=scopedTxs();

@@ -49,7 +49,7 @@ function renderHome(){
   document.body.classList.add("page-warm");
   const mine=A.ownPersons().filter(p=>!p.is_archived),following=A.sharedPersons();
   document.body.dataset.role="owner";
-  const tot=A.computeTotals(A.ownTxs());
+  const tot=A.ownTotals?A.ownTotals():A.computeTotals(A.ownTxs());
   const invItems=(A.state.inventoryReady?A.state.inventoryItems:[])
     .filter(i=>!i.is_archived&&A.state.user&&i.owner_user_id===A.state.user.id&&!(A.personLocked(i.person_id)&&!A.personUnlocked(i.person_id)));
   const lowThreshold=Number(A.state.settings&&A.state.settings.lowStockThreshold!=null?A.state.settings.lowStockThreshold:10);
@@ -57,11 +57,11 @@ function renderHome(){
     ?invItems.filter(i=>Number(i.quantity)<=(Number(i.min_quantity)>0?Number(i.min_quantity):lowThreshold)).length:0;
   const invCount=(A.state.invoices||[]).filter(i=>A.state.user&&i.owner_user_id===A.state.user.id&&(i.amount_minor==null||!i.transaction_id)).length;
   const ownIds=new Set(mine.map(p=>p.id));
-  const catCount=A.ownTxs().filter(t=>t.tx_type==="expense"&&!t.category_id&&ownIds.has(t.person_id)&&!(A.personLocked(t.person_id)&&!A.personUnlocked(t.person_id))).length;
+  const catCount=A.uncategorizedCount?A.uncategorizedCount():A.ownTxs().filter(t=>t.tx_type==="expense"&&!t.category_id&&ownIds.has(t.person_id)&&!(A.personLocked(t.person_id)&&!A.personUnlocked(t.person_id))).length;
   const items=A.reviewItems().filter(i=>!i.key.startsWith("inv-"));
   const inviteNoticeHtml=(!following.length&&A.state.pendingInvite&&!A.state.inviteHandled)?(A.state.inviteNeedsConfirmation?`<div class="card shared-note" data-invite-notice><b>دعوة متابعة محفوظة</b><p>لن تُفعّل الدعوة إلا بعد تأكيدك على الحساب المسجل دخوله الآن: <b dir="ltr" data-no-translate>${A.esc(A.state.user&&A.state.user.email||"")}</b></p><button id="confirmStoredInvite" type="button">مراجعة وتأكيد الدعوة</button></div>`:`<div class="card shared-note" data-invite-notice><b>دعوة متابعة</b><p>${A.esc(A.state.inviteClaimError||"جارٍ ربط الدعوة بحسابك. إذا أكّدت بريدك للتو، اضغط تحديث.")}</p><button id="refreshInvite" type="button">تحديث</button></div>`):"";
   const followingHtml=following.length?`<section class="hm-following" data-following-section><div class="hm-following-head"><h2>حسابات أتابعها</h2><span data-last-refresh>${A.lastRefreshText()}</span><button type="button" id="refreshShared">تحديث</button></div>
-      <div class="hm-following-list">${following.map(p=>`<button type="button" class="hm-following-item" data-person="${p.id}"><strong data-no-translate>${A.esc(p.name)}</strong><span class="num" dir="ltr">${A.mvMoney(A.computeTotals(A.personTxs(p.id)).balance)}</span></button>`).join("")}</div></section>`:"";
+      <div class="hm-following-list">${following.map(p=>`<button type="button" class="hm-following-item" data-person="${p.id}"><strong data-no-translate>${A.esc(p.name)}</strong><span class="num" dir="ltr">${A.mvMoney((A.personTotals?A.personTotals(p.id):A.computeTotals(A.personTxs(p.id))).balance)}</span></button>`).join("")}</div></section>`:"";
   const emptyHtml=mine.length?"":`<div class="hm-empty"><p>لا يوجد أشخاص بعد. أضف أول شخص لتبدأ تسجيل عهدتك.</p><button type="button" id="addPersonBtn">+ إضافة شخص</button></div>`;
   A.$("content").innerHTML=`${A.subscriptionReadOnlyBannerHtml()}
     <div class="hm-brand" aria-hidden="true"><b>بند</b><small data-no-translate>BAND</small></div>

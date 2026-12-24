@@ -3,13 +3,10 @@
 let A=null;
 function init(deps){A=deps;}
 function lastTx(pid){
-  return [...A.personTxs(pid)].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null;
+  return A.lastTxOf?A.lastTxOf(pid):([...A.personTxs(pid)].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null);
 }
 function catChips(p){
-  const sums=new Map();
-  A.personTxs(p.id).filter(t=>t.tx_type==="expense"&&t.category_id).forEach(t=>{
-    sums.set(t.category_id,(sums.get(t.category_id)||0)+Number(t.amount_minor||0));
-  });
+  const sums=A.categoryTotalsOf?A.categoryTotalsOf(p.id):new Map();
   const cats=A.personCats(p.id).filter(c=>sums.has(c.id)).sort((a,b)=>sums.get(b.id)-sums.get(a.id)).slice(0,4);
   if(!cats.length)return "";
   const tones=["is-green","is-gold","is-blue","is-rose"];
@@ -17,7 +14,7 @@ function catChips(p){
 }
 function cardHtml(p,shared){
   const locked=A.personLocked(p.id)&&!A.personUnlocked(p.id);
-  const t=A.computeTotals(A.personTxs(p.id));
+  const t=A.personTotals?A.personTotals(p.id):A.computeTotals(A.personTxs(p.id));
   const st=A.homeStatusOf(t,p.id);
   const used=t.received>0?Math.min(100,Math.round(t.expenses/t.received*100)):0;
   const rawPct=t.received>0?Math.round(t.expenses/t.received*100):0;
@@ -48,9 +45,9 @@ function renderPersons(){
   if(!A.state.ppFilter||!["all","custody","closed"].includes(A.state.ppFilter))A.state.ppFilter="all";
   if(typeof A.state.ppQ!=="string")A.state.ppQ="";
   const f={filter:A.state.ppFilter,q:A.state.ppQ};
-  const totalBalance=A.computeTotals(A.ownTxs()).balance;
+  const totalBalance=(A.ownTotals?A.ownTotals():A.computeTotals(A.ownTxs())).balance;
   const matches=p=>{
-    const t=A.computeTotals(A.personTxs(p.id));
+    const t=A.personTotals?A.personTotals(p.id):A.computeTotals(A.personTxs(p.id));
     if(f.filter==="custody"&&!(t.balance>0))return false;
     if(f.filter==="closed"&&t.balance>0)return false;
     if(f.q){
