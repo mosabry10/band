@@ -15,7 +15,7 @@ const T={
 };
 const t=k=>(T[state.lang]&&T[state.lang][k])||k;
 const tabs=["dashboard","members","chart","journals","reports","currencies","treasury","budgets","reconciliations","documents","audit","advances"];
-function toast(msg){$("toast").textContent=msg;$("toast").classList.remove("hidden");setTimeout(()=>$("toast").classList.add("hidden"),3800);}
+function toast(msg){const text=String(msg==null?"":msg);$("toast").textContent=/AbortError|TypeError|Load failed|Failed to fetch|PGRST\d+|schema cache|permission denied/i.test(text)?"حدث خطأ الآن؛ تحقق من الاتصال وحاول مرة أخرى.":text;$("toast").classList.remove("hidden");setTimeout(()=>$("toast").classList.add("hidden"),3800);}
 function can(p){return state.permissions.has(p);}
 function money(minor,code){const c=(state.data.currencies||[]).find(x=>x.code===code);return core.formatMinor(minor,c?c.decimal_places:2,code||baseCurrency());}
 function baseCurrency(){const o=state.orgs.find(x=>x.id===state.orgId);return (state.data&&state.data.settings&&state.data.settings.base_currency_code)||"EGP";}
@@ -82,7 +82,7 @@ async function boot(){
     session=result.data&&result.data.session;
   }catch(err){
     $("loading").classList.add("hidden");$("setupView").classList.remove("hidden");
-    $("setupView").innerHTML=`<h2>تعذر التحقق من تسجيل الدخول</h2><p>تحقق من الاتصال ثم حاول مرة أخرى.</p><p class="msg" data-no-translate>${esc(err.message||err)}</p><div class="row"><button id="retryBootBtn" type="button">حاول مرة أخرى</button><a class="button-link" href="index.html">فتح بند</a></div>`;
+    $("setupView").innerHTML=`<h2>تعذر التحقق من تسجيل الدخول</h2><p>تحقق من الاتصال ثم حاول مرة أخرى.</p><div class="row"><button id="retryBootBtn" type="button">حاول مرة أخرى</button><a class="button-link" href="index.html">فتح بند</a></div>`;
     $("retryBootBtn").onclick=boot;return;
   }
   if(!session){$("loading").classList.add("hidden");$("setupView").classList.remove("hidden");
@@ -110,7 +110,7 @@ async function boot(){
     const blocked=/BAND_MAINTENANCE|BAND_ACCOUNT_DISABLED|BAND_SUBSCRIPTION_REQUIRED/.test(String(err&&err.message||err));
     $("setupView").innerHTML=blocked?`<h2>تعذر فتح المحاسبة الآن</h2><p class="msg">${esc(writeErrorText(err))}</p><div class="row"><button id="retryBootBtn" type="button">حاول مرة أخرى</button><a class="button-link" href="index.html">فتح بند</a></div>`:`<h2>المحاسبة غير مفعّلة في قاعدة البيانات بعد</h2>
       <p>دي نسخة تجربة وتعديلات. شغّل ملف <code dir="ltr">sql/band-phase1-workspace-foundation.sql ثم sql/band-phases2-10.sql</code> في بيئة تجربة فقط، ولا تشغّله على الإنتاج دون موافقة صريحة ونسخة احتياطية.</p>
-      <p class="msg" data-no-translate>${esc(err.message||err)}</p>`;
+      `;
     const retry=$("retryBootBtn");if(retry)retry.onclick=boot;
   }
 }
@@ -340,7 +340,7 @@ function renderDocuments(){
     $("docTable").innerHTML=table(["الملف","النوع","الحجم","التاريخ","إجراء"],rows.map(a=>`<tr><td data-no-translate>${esc(a.original_filename)}</td><td>${esc(a.mime_type)}</td><td>${Math.ceil((a.size_bytes||0)/1024)} KB</td><td>${new Date(a.created_at).toLocaleDateString()}</td>
       <td><button data-doc-open="${a.id}">فتح / تنزيل</button></td></tr>`));
     document.querySelectorAll("[data-doc-open]").forEach(b=>b.onclick=async()=>{const a=state.data.attachments.find(x=>x.id===b.dataset.docOpen);
-      const{data,error}=await sb.storage.from("band-documents").createSignedUrl(a.storage_path,300);if(error)return toast(error.message);window.open(data.signedUrl,"_blank","noopener");});};
+      const{data,error}=await sb.storage.from("band-documents").createSignedUrl(a.storage_path,300);if(error)return toast("تعذر فتح الملف الآن؛ حاول مرة أخرى.");window.open(data.signedUrl,"_blank","noopener");});};
   $("docSearch").oninput=draw;draw();
   const form=$("docForm");if(form)form.onsubmit=async e=>{e.preventDefault();const f=new FormData(form),file=f.get("file");
     if(!file||file.size>10485760)return toast("الملف أكبر من 10 MB");

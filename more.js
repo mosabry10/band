@@ -1,8 +1,6 @@
 "use strict";
 (function(){
 let A=null;
-let empFilter="all";
-let empQ="";
 let payMethod="card";
 let payFields={reference:"",sender:"",mobile:"",receiptName:""};
 let catalogLoading=false;
@@ -37,18 +35,6 @@ function searchHtml(id,placeholder,label){
 function versionHtml(){
   return `<p class="mr-version">بند — الإصدار <span class="num" dir="ltr">${A.esc(A.state.appVersion||"1.0")}</span></p>`;
 }
-function employees(){
-  return A.ownPersons().filter(p=>!p.is_archived).map(p=>{
-    const locked=A.personLocked(p.id)&&!A.personUnlocked(p.id);
-    const t=A.personTotals?A.personTotals(p.id):A.computeTotals(A.personTxs(p.id));
-    const near=!locked&&t.received>0&&t.balance<=t.received*0.1;
-    const ratio=t.received>0?t.balance/t.received:Infinity;
-    return {p,locked,t,near,ratio};
-  }).sort((a,b)=>{
-    if(a.locked!==b.locked)return a.locked?1:-1;
-    return a.ratio-b.ratio;
-  });
-}
 let empSummaryLoading=false;
 function realEmployeeSummary(){
   if(!window.BandEmployees||!window.BandEmployees.summary)return null;
@@ -74,29 +60,9 @@ function employeeHeroHtml(sum){
       <span><small>طلبات صرف</small><b class="num" dir="ltr">${sum.requests}</b></span>
     </div>`;
 }
-function employeeTotals(list){
-  return list.filter(e=>!e.locked).reduce((s,e)=>({
-    received:s.received+e.t.received,
-    expenses:s.expenses+e.t.expenses,
-    balance:s.balance+e.t.balance
-  }),{received:0,expenses:0,balance:0});
-}
 function pctOf(part,whole){
   if(!whole)return 0;
   return Math.max(0,Math.min(100,Math.round(part/whole*100)));
-}
-function heroHtml(list,withCount){
-  const tot=employeeTotals(list);
-  const pct=pctOf(tot.balance,tot.received);
-  return `<div class="mr-hero-big"><b class="num" dir="ltr">${A.mvMoney(tot.balance)}</b><i>جنيه</i></div>
-    <div class="mr-hero-lbl">الباقي مع الموظفين</div>
-    <span class="mr-hero-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
-    <div class="mr-hero-stats ${withCount?"is-four":""}">
-      <span><small>استلموا</small><b class="num" dir="ltr">${A.mvMoney(tot.received)}</b></span>
-      <span><small>صرفوا</small><b class="num" dir="ltr">${A.mvMoney(tot.expenses)}</b></span>
-      <span><small>المتبقي</small><b class="num" dir="ltr">${pct}%</b></span>
-      ${withCount?`<span><small>الموظفون</small><b class="num" dir="ltr">${list.length}</b></span>`:""}
-    </div>`;
 }
 function lowStockCount(){
   if(A.state.settings&&A.state.settings.lowStockAlert===false)return 0;
@@ -361,7 +327,7 @@ function renderMore(){
     <div class="mr-head">${brandHtml()}</div>
     <h1 class="mr-title">المزيد</h1>
     ${searchHtml("mrMoreSearch","ابحث في المزيد...","بحث في المزيد")}
-    <button type="button" class="mr-hero" id="mrEmployeesHero" data-mr-hero data-search="${A.esc(norm("الموظفون عهد الباقي مع الموظفين"))}" aria-label="فتح صفحة الموظفين">
+    <button type="button" class="mr-hero" id="mrEmployeesHero" data-mr-hero data-search="${A.esc(norm("الموظفون والصلاحيات"))}" aria-label="فتح صفحة الموظفين">
       <span class="mr-hero-top"><span class="mr-hero-ico">${ico("people")}</span>
         <span class="mr-hero-head"><strong>الموظفون</strong><small>صلاحيات تحددها بنفسك لكل موظف</small></span>
         <span class="mr-hero-chev" aria-hidden="true">‹</span></span>
@@ -393,297 +359,15 @@ function renderMore(){
   });
   bindRowSearch("mrMoreSearch");
 }
-function lastTx(pid){
-  return [...A.personTxs(pid)].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null;
-}
-function relativeDay(date){
-  const d=new Date(date);
-  const today=new Date();
-  const start=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate());
-  const diff=Math.round((start(today)-start(d))/864e5);
-  if(diff===0)return "اليوم";
-  if(diff===1)return "أمس";
-  if(diff===2)return "منذ يومين";
-  if(diff>2&&diff<=10)return `منذ ${diff} أيام`;
-  if(diff>10)return `منذ ${diff} يومًا`;
-  return "";
-}
-function catChips(e){
-  const sums=new Map();
-  A.personTxs(e.p.id).filter(t=>t.tx_type==="expense"&&t.category_id).forEach(t=>{
-    sums.set(t.category_id,(sums.get(t.category_id)||0)+Number(t.amount_minor||0));
-  });
-  const cats=(A.personCats?A.personCats(e.p.id):(A.state.categories||[]).filter(c=>c.person_id===e.p.id))
-    .filter(c=>sums.has(c.id)).sort((a,b)=>sums.get(b.id)-sums.get(a.id)).slice(0,2);
-  if(!cats.length)return "";
-  const tones=["is-green","is-blue"];
-  return `<div class="mr-emp-cats">${cats.map((c,i)=>`<span class="mr-emp-cat ${tones[i%tones.length]}"><span data-no-translate>${A.esc(c.name)}</span> <b class="num" dir="ltr">${A.mvMoney(sums.get(c.id))}</b></span>`).join("")}</div>`;
-}
-function empStatus(e){
-  if(e.locked)return ["مقفل","is-locked"];
-  if(e.t.balance<0)return ["به عجز","is-over"];
-  if(e.near&&e.t.balance>0)return ["أوشك على الانتهاء","is-low"];
-  if(e.t.received>0&&e.t.balance===0)return ["انتهى","is-locked"];
-  return ["نشط","is-active"];
-}
-function empCard(e){
-  const p=e.p;
-  const last=e.locked?null:lastTx(p.id);
-  const status=empStatus(e);
-  const review=e.locked?0:invoiceReviewList(p.id).length;
-  const pct=e.t.received>0?Math.round(e.t.balance/e.t.received*100):0;
-  const barPct=pctOf(e.t.balance,e.t.received);
-  const lastText=e.locked?"الحساب مقفل برقم سري أو بصمة"
-    :last?`آخر حركة: ${last.tx_type==="cash_in"?"استلم":"صرف"} <b class="num" dir="ltr">${A.mvMoney(last.amount_minor)}</b> جنيه · ${relativeDay(last.occurred_at)} ${A.fmtDate(last.occurred_at)}`
-    :"لا حركات بعد";
-  const body=e.locked
-    ?`<div class="mr-emp-locked">${ico("lock")}<span>افتح الحساب لعرض الأرقام بعد إدخال الرقم السري أو البصمة.</span></div>`
-    :`<div class="mr-emp-money"><span><small>الباقي</small>
-        <span class="mr-emp-balance"><b class="num ${e.t.balance<0?"is-over":""}" dir="ltr">${A.mvMoney(e.t.balance)}</b><i>جنيه</i></span></span>
-        <span class="mr-emp-pct ${e.near?"is-low":""}"><b class="num" dir="ltr">${pct}%</b></span></div>
-      <span class="mr-emp-bar" aria-hidden="true"><i class="${e.t.balance<0?"is-red":e.near?"is-gold":""}" style="width:${barPct}%"></i></span>
-      <div class="mr-emp-foot"><span>استلم <b class="num" dir="ltr">${A.mvMoney(e.t.received)}</b></span>
-        <span>صرف <b class="num" dir="ltr">${A.mvMoney(e.t.expenses)}</b></span></div>
-      ${catChips(e)}
-      ${review?`<p class="mr-emp-review">${review===1?"فاتورة واحدة تحتاج مراجعة":review===2?"فاتورتان تحتاجان مراجعة":`${review} فواتير تحتاج مراجعة`}</p>`:""}`;
-  return `<article class="mr-emp-card ${e.near&&!e.locked?"is-near":""}" data-emp-card data-search="${A.esc(norm(p.name))}">
-    <div class="mr-emp-top">
-      <div class="mr-emp-id"><strong data-no-translate>${A.esc(p.name)}</strong><small>${lastText}</small></div>
-      <span class="mr-emp-chip ${status[1]}">${status[0]}</span>
-    </div>
-    ${body}
-    <button type="button" class="mr-emp-open" data-emp-open="${A.esc(p.id)}">فتح الحساب</button>
-  </article>`;
-}
-function empMatches(e){
-  if(empFilter==="has")return !e.locked&&e.t.balance>0;
-  if(empFilter==="near")return e.near;
-  if(empFilter==="locked")return e.locked;
-  return true;
-}
 function renderEmployees(){
   if(window.BandEmployees){window.BandEmployees.render();return;}
   document.body.classList.add("page-warm");
-  const list=employees();
-  const near=list.filter(e=>e.near);
-  const counts={
-    all:list.length,
-    has:list.filter(e=>!e.locked&&e.t.balance>0).length,
-    near:near.length,
-    locked:list.filter(e=>e.locked).length
-  };
-  const chips=[["all","الكل"],["has","لهم باقي"],["near","أوشك على الانتهاء"],["locked","مقفولة"]];
-  const visible=list.filter(empMatches);
-  const alertText=near.length===1
-    ?`<strong>موظف واحد أوشك على الانتهاء</strong><small><span data-no-translate>${A.esc(near[0].p.name)}</span> باقي له <b class="num" dir="ltr">${A.mvMoney(near[0].t.balance)}</b> جنيه، راجع حسابه قبل أن ينتهي.</small>`
-    :`<strong>${near.length} موظفين أوشكوا على الانتهاء</strong><small>راجع حساباتهم قبل أن تنتهي عُهدهم.</small>`;
-  A.$("content").innerHTML=`<div class="mr-page">
-    <div class="mr-head">${brandHtml()}
-      <button type="button" class="mr-add-btn" id="mrAddEmployee">+ إضافة موظف</button>
-    </div>
-    <h1 class="mr-title">الموظفون</h1>
-    <p class="mr-sub">عُهد الموظفين والباقي مع كل واحد منهم</p>
-    <div class="mr-hero is-static">${heroHtml(list,true)}</div>
-    ${near.length?`<button type="button" class="mr-alert" id="mrNearAlert"><span class="mr-alert-ico">${ico("alert")}</span><span>${alertText}</span></button>`:""}
-    ${searchHtml("mrEmpSearch","ابحث عن موظف...","بحث عن موظف")}
-    <div class="mr-chips" role="group" aria-label="تصفية الموظفين">
-      ${chips.map(([k,l])=>`<button type="button" data-emp-filter="${k}" aria-pressed="${empFilter===k}" class="${empFilter===k?"active":""} ${k==="near"&&counts.near?"is-warn":""}">${l} <b class="num" dir="ltr">${counts[k]}</b></button>`).join("")}
-    </div>
-    <div class="mr-list-head"><h2>حسابات الموظفين</h2><span>الترتيب: الأقرب للانتهاء</span></div>
-    <div class="mr-emp-list" id="mrEmpList">
-      ${visible.length?visible.map(empCard).join(""):`<p class="mr-none">${list.length?"لا موظف مطابق لهذه التصفية.":"لا يوجد موظفون بعد، أضف أول موظف لتبدأ."}</p>`}
-      <p class="mr-none mr-hidden" data-mr-none>لا موظف بهذا الاسم.</p>
-    </div>
-  </div>`;
-  A.$("mrAddEmployee").onclick=()=>A.personModal();
-  const alert=A.$("mrNearAlert");
-  if(alert)alert.onclick=()=>{empFilter="near";renderEmployees();};
-  document.querySelectorAll("[data-emp-filter]").forEach(b=>{
-    b.onclick=()=>{empFilter=b.dataset.empFilter;renderEmployees();};
-  });
-  document.querySelectorAll("[data-emp-open]").forEach(b=>{
-    b.onclick=()=>A.navigate({name:"person",personId:b.dataset.empOpen});
-  });
-  const search=A.$("mrEmpSearch");
-  search.value=empQ;
-  search.oninput=()=>{
-    empQ=search.value;
-    const q=norm(empQ);
-    let shown=0;
-    document.querySelectorAll("[data-emp-card]").forEach(card=>{
-      const ok=!q||card.dataset.search.includes(q);
-      card.classList.toggle("mr-hidden",!ok);
-      if(ok)shown++;
-    });
-    const none=document.querySelector("[data-mr-none]");
-    if(none)none.classList.toggle("mr-hidden",shown>0||!visible.length);
-  };
-  if(empQ)search.dispatchEvent(new Event("input"));
-}
-function pref(key,fallback){
-  const v=localStorage.getItem(key);
-  return v==null?fallback:v;
+  A.$("content").innerHTML=`<div class="mr-page"><h1 class="mr-title">الموظفون والصلاحيات</h1><p class="mr-none">تعذر تحميل صفحة الموظفين الآن؛ حدّث الصفحة وحاول مرة أخرى.</p></div>`;
 }
 function renderSettings(){
   if(window.BandAccountSettings){window.BandAccountSettings.render();return;}
   document.body.classList.add("page-warm");
-  ensureCatalog(()=>{if(A.state.view&&A.state.view.name==="settings")renderSettings();});
-  const days=subDays();
-  const lowOn=!A.state.settings||A.state.settings.lowStockAlert!==false;
-  const threshold=String(A.state.settings&&A.state.settings.lowStockThreshold!=null?A.state.settings.lowStockThreshold:10);
-  const reviewOn=pref("band-invoice-review-alert","1")!=="0";
-  const appearance=[
-    rowHtml({key:"theme",icon:"moon",tone:"soft",title:"الوضع الداكن",sub:"مريح في الليل",switchOn:isDark()}),
-    rowHtml({key:"lang",icon:"globe",tone:"blue",title:"اللغة",sub:"العربية · English",value:langLabel()}),
-    rowHtml({key:"numerals",icon:"hash",tone:"gold",title:"شكل الأرقام",sub:"123 أو ١٢٣",value:numeralsLabel()})
-  ].join("");
-  const alerts=[
-    rowHtml({key:"low-stock",icon:"alert",tone:"gold",title:"إنذار نقص المخزون",sub:"عند نزول صنف عن الحد",switchOn:lowOn}),
-    rowHtml({key:"threshold",icon:"chart",tone:"green",title:"حد الإنذار",sub:"يُضبط لكل صنف من صفحته",value:`${threshold} وحدات`}),
-    `<div class="mr-inline mr-hidden" id="mrThresholdBox" data-search="${A.esc(norm("حد الإنذار وحدات"))}">
-      <label>الحد الافتراضي للإنذار<input id="mrThresholdInput" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${A.esc(threshold)}"></label>
-      <button type="button" class="mr-save-btn" id="mrThresholdSave">حفظ الحد</button>
-    </div>`,
-    rowHtml({key:"invoice-review",icon:"invoice",tone:"rose",title:"فواتير تحتاج مراجعة",sub:"تنبيه عند وجود فاتورة غير معتمدة",switchOn:reviewOn})
-  ].join("");
-  const account=[
-    rowHtml({key:"plans",icon:"card",tone:"violet",title:"الباقات والاشتراك",sub:"الباقة الحالية والاشتراك",value:days!=null?`باقي ${days} يومًا`:""}),
-    rowHtml({key:"person-lock",icon:"lock",tone:"green",title:"قفل حسابات الأشخاص",sub:"برقم سري أو بصمة"}),
-    rowHtml({key:"password",icon:"key",tone:"blue",title:"تغيير كلمة المرور"}),
-    rowHtml({key:"governorate",icon:"globe",tone:"soft",title:"المحافظة",sub:"اختيارية، تظهر لصاحب البرنامج فقط",value:A.esc(A.state.governorate||"")}),
-    `<div class="mr-inline mr-hidden" id="mrGovernorateBox" data-search="${A.esc(norm("المحافظة"))}">
-      <label>محافظتك<input id="mrGovernorateInput" data-no-translate maxlength="80" value="${A.esc(A.state.governorate||"")}" placeholder="اكتب محافظتك إن أردت"></label>
-      <button type="button" class="mr-save-btn" id="mrGovernorateSave">حفظ المحافظة</button>
-    </div>`
-  ].join("");
-  const data=[
-    rowHtml({key:"backup",icon:"shield",tone:"green",title:"النسخ الاحتياطي",sub:"نسخة من حسابك واستعادتها",
-      value:A.state.lastBackupAt?(new Date(A.state.lastBackupAt).toDateString()===new Date().toDateString()?"اليوم":A.fmtDate(A.state.lastBackupAt)):""}),
-    rowHtml({key:"trash",icon:"trash",tone:"rose",title:"المحذوفات",sub:"تُستعاد خلال 30 يومًا"}),
-    rowHtml({key:"support",icon:"help",tone:"green",title:"الدعم والمساعدة",sub:"أسئلة شائعة وطلب مساعدة"})
-  ].join("");
-  A.$("content").innerHTML=`<div class="mr-page">
-    <div class="mr-head">${brandHtml()}</div>
-    <h1 class="mr-title">الإعدادات</h1>
-    ${searchHtml("mrSettingsSearch","ابحث في الإعدادات...","بحث في الإعدادات")}
-    ${sectionHtml("المظهر",appearance)}
-    ${sectionHtml("التنبيهات",alerts)}
-    ${sectionHtml("الحساب والأمان",account)}
-    ${sectionHtml("البيانات",data)}
-    <p class="mr-none mr-hidden" data-mr-none>لا يوجد إعداد يطابق بحثك.</p>
-    <button type="button" class="mr-logout-btn" id="mrSettingsLogout">تسجيل الخروج</button>
-    ${versionHtml()}
-  </div>`;
-  bindRows({
-    theme:()=>{A.toggleTheme();setTimeout(renderSettings,60);},
-    lang:()=>{A.toggleLang();setTimeout(renderSettings,60);},
-    numerals:()=>{A.toggleNumerals();setTimeout(renderSettings,60);},
-    "low-stock":async()=>{
-      try{
-        const saved=await A.saveLowStockSettings({enabled:!lowOn,threshold:Number(threshold)});
-        A.toast(saved?(lowOn?"أُوقف إنذار نقص المخزون":"فُعّل إنذار نقص المخزون"):"حُفظ الإعداد على جهازك، وسيُحفظ في حسابك عند عودة الاتصال.");
-      }catch(e){A.toast("حُفظ الإعداد على جهازك، وسيُحفظ في حسابك عند عودة الاتصال.");}
-      renderSettings();
-    },
-    threshold:()=>{
-      const box=A.$("mrThresholdBox");
-      box.classList.toggle("mr-hidden");
-      if(!box.classList.contains("mr-hidden"))A.$("mrThresholdInput").focus();
-    },
-    "invoice-review":()=>{
-      localStorage.setItem("band-invoice-review-alert",reviewOn?"0":"1");
-      A.toast(reviewOn?"أُوقف تنبيه مراجعة الفواتير":"فُعّل تنبيه مراجعة الفواتير");
-      renderSettings();
-    },
-    plans:()=>A.navigate({name:"subscription"}),
-    "person-lock":()=>{
-      A.modal(`<h3>قفل حسابات الأشخاص</h3>
-        <p>يمكنك قفل حساب أي شخص برقم سري أو ببصمتك من داخل صفحة حسابه، فلا تظهر أرقامه إلا بعد فتح القفل.</p>
-        <div class="mr-modal-actions">
-          <button type="button" class="primary" id="mrLockGo">الذهاب إلى الأشخاص</button>
-          <button type="button" data-close-modal>إغلاق</button>
-        </div>`);
-      A.$("mrLockGo").onclick=()=>{A.closeModal();A.navigate({name:"persons"});};
-    },
-    password:()=>{
-      if(A.changePassword){A.changePassword();return;}
-      A.modal(`<h3>تغيير كلمة المرور</h3>
-        <p>لتغيير كلمة المرور، سجّل الخروج ثم اختر «نسيت كلمة المرور» من صفحة الدخول، وستصلك رسالة لتعيين كلمة مرور جديدة.</p>
-        <div class="mr-modal-actions"><button type="button" class="primary" data-close-modal>حسنًا</button></div>`);
-    },
-    governorate:()=>{
-      const box=A.$("mrGovernorateBox");
-      box.classList.toggle("mr-hidden");
-      if(!box.classList.contains("mr-hidden"))A.$("mrGovernorateInput").focus();
-    },
-    backup:()=>A.cloudBackupsModal(),
-    trash:()=>A.cloudBackupsModal(),
-    support:()=>A.supportModal()
-  });
-  A.$("mrThresholdSave").onclick=async()=>{
-    const v=Math.min(1000000,Math.max(0,Math.floor(Number(A.$("mrThresholdInput").value)||0)));
-    try{
-      const saved=await A.saveLowStockSettings({enabled:lowOn,threshold:v});
-      A.toast(saved?"حُفظ حد الإنذار في حسابك":"حُفظ حد الإنذار على جهازك، وسيُحفظ في حسابك عند عودة الاتصال.");
-    }catch(e){A.toast("حُفظ حد الإنذار على جهازك، وسيُحفظ في حسابك عند عودة الاتصال.");}
-    renderSettings();
-  };
-  A.$("mrGovernorateSave").onclick=()=>{
-    A.saveGovernorate(A.$("mrGovernorateInput").value.trim());
-  };
-  A.$("mrSettingsLogout").onclick=()=>A.logout();
-  bindRowSearch("mrSettingsSearch");
-}
-function planPrice(plan){
-  if(!plan)return null;
-  if(Number(plan.price_minor)>0)return Number(plan.price_minor);
-  return null;
-}
-function priceText(plan){
-  const price=planPrice(plan);
-  if(price!=null)return `${A.mvMoney(price)} ${plan.currency&&plan.currency!=="EGP"?A.esc(plan.currency):"جنيه"}`;
-  if(plan&&!plan.is_paid)return "0 جنيه";
-  return "السعر يحدده المسؤول";
-}
-function currentPlan(){
-  const st=subState();
-  const code=st.status==="trial"?(st.trial_plan_code||st.plan_code):st.plan_code;
-  return (catalog().plans||[]).find(p=>p.code===code)||null;
-}
-function limitText(v){
-  return v==null?"بلا حد":String(v);
-}
-function usageRow(label,used,limit,unit){
-  const pct=limit==null?null:pctOf(used,limit);
-  const warn=pct!=null&&pct>=80;
-  return `<div class="mr-usage-row">
-    <div class="mr-usage-top"><span>${label}</span>
-      <b class="${warn?"is-warn":""}">${limit==null?`${used} · بلا حد`:`${used} من ${limit}${unit?" "+unit:""} · <span class="num" dir="ltr">${pct}%</span>${warn?" · أوشكت على الامتلاء":""}`}</b></div>
-    ${pct!=null?`<span class="mr-usage-bar" aria-hidden="true"><i class="${warn?"is-gold":""}" style="width:${pct}%"></i></span>`:""}
-  </div>`;
-}
-function planCard(plan,featured){
-  const st=subState();
-  const isCurrent=st.plan_code===plan.code&&st.status!=="trial";
-  const afterTrial=!plan.is_paid&&st.status==="trial";
-  const features=[
-    plan.accounts_limit==null?"حسابات بلا حد":`${plan.accounts_limit} حسابات`,
-    plan.invoices_limit==null?"فواتير بلا حد":`${plan.invoices_limit} فاتورة`,
-    plan.storage_mb_limit==null?"مساحة ملفات أكبر":`${plan.storage_mb_limit} ميجا ملفات`
-  ];
-  if(plan.description)features.push(plan.description);
-  const btn=isCurrent
-    ?`<button type="button" class="mr-plan-btn is-current" disabled>باقتك الحالية</button>`
-    :afterTrial
-      ?`<button type="button" class="mr-plan-btn is-current" disabled>باقتك بعد التجربة</button>`
-      :`<button type="button" class="mr-plan-btn" data-mr-subscribe="${A.esc(plan.code)}" data-subscribe-plan="${A.esc(plan.code)}">اشترك الآن</button>`;
-  return `<article class="mr-plan ${featured?"is-featured":""}">
-    ${featured?`<span class="mr-plan-tag">الأكمل</span>`:""}
-    <h3>${A.esc(plan.name||plan.code)}</h3>
-    <p class="mr-plan-price">${priceText(plan)}${plan.billing_period_days?`<small> / ${plan.billing_period_days} يومًا</small>`:""}</p>
-    <ul>${features.map(f=>`<li>${ico("check")}<span data-no-translate>${A.esc(f)}</span></li>`).join("")}</ul>
-    ${btn}
-  </article>`;
+  A.$("content").innerHTML=`<div class="mr-page"><h1 class="mr-title">الإعدادات</h1><p class="mr-none">تعذر تحميل الإعدادات الآن؛ حدّث الصفحة وحاول مرة أخرى.</p></div>`;
 }
 function renderSubscription(){
   document.body.classList.add("page-warm");

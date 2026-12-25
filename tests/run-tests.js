@@ -857,7 +857,10 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(css.includes(".band-header{height:64px")&&css.includes("border-radius:999px"),"fixed-height pill header");
   assert.ok(css.includes(".band-header-search{position:relative;display:flex;align-items:center"),"header search icon sits in the pill row, never over the text");
   assert.ok(!css.includes(".band-header-search-icon{position:absolute"),"header search icon is not overlaid on the placeholder");
-  assert.ok(html.includes("styles.css?v=20261225-acct1")&&html.includes("app.js?v=20261225-empcount1")&&html.includes("home.js?v=20261225-lowitem1")&&html.includes("css/home.css?v=20261225-deskhome6"),"v43 home/login merge busts the cached stylesheet and script");
+  assert.ok(html.includes("styles.css?v=20261225-acct1")&&html.includes("app.js?v=20261225-codefilter1")&&html.includes("home.js?v=20261225-lowitem1")&&html.includes("css/home.css?v=20261225-deskhome6"),"v43 home/login merge busts the cached stylesheet and script");
+  const moreJs=fs.readFileSync("more.js","utf8");
+  assert.ok(!moreJs.includes("الباقي مع الموظفين")&&!moreJs.includes("عُهد الموظفين")&&moreJs.includes("window.BandEmployees.render()"),"employees page never falls back to persons as employees");
+  assert.ok(js.includes("function cleanUserMessage")&&js.includes("AbortError")&&!js.includes('toast("تعذر تحميل حركات الفترة: "+r.error.message)'),"raw technical errors never reach the user");
   assert.ok(js.includes("band-settings-pending")&&js.includes("flushPendingSettings")&&js.includes("isSettingsNetworkError")&&!js.includes('toast("لم تُحفظ الإعدادات في الحساب: "+error.message)'),"settings save retries network failures and keeps a pending local copy");
   assert.ok(!js.includes('["settings","gear","الإعدادات",0]')&&js.includes('settings:"more"'),"settings stays inside More, never in the desktop sidebar");
   assert.ok(js.includes("ابحث عن مصروف في هذا البند"),"category page has its own expense search");
@@ -867,7 +870,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(js.includes("starts.map(fetchPage)")&&js.includes("function txIndex()")&&js.includes("function scopeFingerprint"),"perf: parallel paging, tx index, fingerprint refresh");
   assert.ok(!js.includes('from("inventory_items").select("*")'),"perf: inventory explicit columns");
   assert.ok(html.includes("account-settings.js?v=20261225-acct1")&&html.includes("employees-access.js?v=20261225-empcount1")&&html.includes("login.js?v=20261225-eye1"),"account and employees modules loaded");
-  assert.ok(js.includes('<details class="ledger-row-menu"><summary aria-label="إجراءات الحركة"')&&js.includes('data-mv-del="')&&js.includes('confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا.")'),"movement delete inside menu with confirmation");
+  assert.ok(js.includes('<details class="ledger-row-menu"><summary aria-label="إجراءات الحركة"')&&js.includes('data-del-tx="')&&js.includes('confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا.")'),"movement delete inside menu with confirmation");
   console.log("HEADER_SINGLE_BAR_OK");
 }
 

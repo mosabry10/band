@@ -13,7 +13,7 @@ const uesc=s=>`<span data-no-translate>${esc(s)}</span>`;
 const BAND_LOGO_SRC="data:image/png;base64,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";
 const state={user:null,persons:[],categories:[],transactions:[],invoices:[],invoicesReady:true,inventoryItems:[],inventoryMovements:[],inventoryBatches:[],inventoryAllocations:[],inventoryBatchesReady:true,inventoryReady:true,invSearch:"",invMoveSearch:"",invMoveLimit:20,invShowArchived:false,invReportFrom:"",invReportTo:"",invPageTab:"items",invoiceSearch:{},shares:[],inviteLinks:[],shareReady:true,inviteLinkReady:true,ownPersonsUnavailable:false,locks:{},unlocked:{},settings:{numerals:"latn",theme:document.documentElement.dataset.theme||"light",lowStockAlert:true,lowStockThreshold:10},
   view:{name:"home"},navStack:[{name:"home"}],navIndex:0,sessionUserId:null,filter:{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"},ledgerLimit:20,categorySearch:{},loadToken:0,authGeneration:0,scanBatchCount:1,authTab:"login",pendingInvite:parseInviteParams(location.search),inviteHandled:false,lastInvite:null,lastInviteLink:null,claimedInvitePersonId:null,inviteClaimError:"",inviteNoticeShown:"",clearingInviteMetadata:false,inviteExplicitAuthEmail:"",inviteClaimConfirmedFor:"",inviteNeedsConfirmation:false,inviteConfirmShownFor:"",lastRefreshAt:null,refreshInFlight:false,governorate:"",maintenance:null,announcements:[],beta:null,subscription:null,subscriptionCatalog:null,subscriptionReadOnly:false};
-const bandDeps={state,sb,$,esc,beginFreshLogin:u=>beginFreshLogin(u),pendingInviteSignupData:()=>pendingInviteSignupData(),markInviteExplicitAuth:email=>markInviteExplicitAuth(email),confirmStoredInvite:()=>confirmStoredInviteModal(),normalizeInviteEmail,isValidInviteEmail,withTimeout,authRedirectUrl,computeTotals,personTxs:id=>personTxs(id),ownTxs:()=>ownTxs(),ownTotals:()=>ownTotals(),personTotals:pid=>personTotals(pid),uncategorizedCount:()=>uncategorizedCount(),ensureRangeTxs:(f,t)=>ensureRangeTxs(f,t),categoryTotalsOf:pid=>categoryTotalsOf(pid),lastTxOf:pid=>lastTxOf(pid),ownPersons:()=>ownPersons(),sharedPersons:()=>sharedPersons(),reviewItems:()=>reviewItems(),mvMoney,normalizeSearchText,personLocked:id=>personLocked(id),personUnlocked:id=>personUnlocked(id),subscriptionReadOnlyBannerHtml:()=>subscriptionReadOnlyBannerHtml(),bindSubscriptionReadOnlyBanner:r=>bindSubscriptionReadOnlyBanner(r),lastRefreshText:()=>lastRefreshText(),navigate:v=>navigate(v),addMovementModal:()=>addMovementModal(),personModal:()=>personModal(),mvFilterState:()=>mvFilterState(),render:()=>render(),download:(n,c,t)=>download(n,c,t),todayInput,minorToMajor,toast:m=>toast(m),bindTasksReview:()=>bindTasksReview(),loadAllKeepView:o=>loadAllKeepView(o),txModal:(a,b)=>txModal(a,b),remainingPct,modal:h=>modal(h),closeModal:()=>closeModal(),inventoryItemValueMinor:i=>inventoryItemValueMinor(i),personCats:id=>personCats(id),fmtDate:d=>fmtDate(d),mvIco:(n,c)=>mvIco(n,c),homeStatusOf:(t,p)=>window.BandHome.homeStatusOf(t,p),personById:id=>personById(id),categoryById:id=>catById(id),exportExcel:(pid,txs)=>exportExcel(pid,txs),printStatement:(pid,txs)=>printStatement(pid,txs),bandIcon:n=>bandIcon(n),shareSectionHtml:p=>shareSectionHtml(p),bindShareSection:p=>bindShareSection(p),passcodeModal:pid=>passcodeModal(pid),isSharedPerson:p=>isSharedPerson(p),cloudBackupsModal:()=>cloudBackupsModal(),supportModal:()=>supportModal(),subscriptionModal:()=>subscriptionModal(),subscriptionCheckoutModal:(c,prefill)=>subscriptionCheckoutModal(c,prefill),loadSubscriptionCatalog:()=>loadSubscriptionCatalog(),demoSubscriptionCatalog:()=>demoSubscriptionCatalog(),moreOpenReportsBackup:()=>moreOpenReportsBackup(),bindSubscriptionActions:r=>bindSubscriptionActions(r),logout:()=>{const b=$("logoutBtn");if(b)b.click();},toggleTheme:()=>{const b=$("themeBtn");if(b)b.click();},toggleLang:()=>{const b=$("langBtn");if(b)b.click();},toggleNumerals:()=>{const b=$("numeralsBtn");if(b)b.click();},saveGovernorate:async value=>{const{data,error}=await sb.rpc("set_my_governorate",{p_governorate:value});if(error)throw error;state.governorate=data||"";},saveLowStockSettings:async(next)=>{state.settings.lowStockAlert=next.enabled;state.settings.lowStockThreshold=next.threshold;const saved=await saveSettings({quiet:true});try{localStorage.setItem("band-low-stock-db",saved?"1":"0");}catch(e){}return saved;}};
+const bandDeps={state,sb,$,esc,beginFreshLogin:u=>beginFreshLogin(u),pendingInviteSignupData:()=>pendingInviteSignupData(),markInviteExplicitAuth:email=>markInviteExplicitAuth(email),confirmStoredInvite:()=>confirmStoredInviteModal(),normalizeInviteEmail,isValidInviteEmail,withTimeout,authRedirectUrl,computeTotals,personTxs:id=>personTxs(id),ownTxs:()=>ownTxs(),ownTotals:()=>ownTotals(),personTotals:pid=>personTotals(pid),uncategorizedCount:()=>uncategorizedCount(),ensureRangeTxs:(f,t)=>ensureRangeTxs(f,t),categoryTotalsOf:pid=>categoryTotalsOf(pid),lastTxOf:pid=>lastTxOf(pid),ownPersons:()=>ownPersons(),sharedPersons:()=>sharedPersons(),reviewItems:()=>reviewItems(),mvMoney,normalizeSearchText,personLocked:id=>personLocked(id),personUnlocked:id=>personUnlocked(id),subscriptionReadOnlyBannerHtml:()=>subscriptionReadOnlyBannerHtml(),bindSubscriptionReadOnlyBanner:r=>bindSubscriptionReadOnlyBanner(r),lastRefreshText:()=>lastRefreshText(),navigate:v=>navigate(v),addMovementModal:()=>addMovementModal(),personModal:()=>personModal(),render:()=>render(),download:(n,c,t)=>download(n,c,t),todayInput,minorToMajor,toast:m=>toast(m),bindTasksReview:()=>bindTasksReview(),loadAllKeepView:o=>loadAllKeepView(o),txModal:(a,b)=>txModal(a,b),remainingPct,modal:h=>modal(h),closeModal:()=>closeModal(),inventoryItemValueMinor:i=>inventoryItemValueMinor(i),personCats:id=>personCats(id),fmtDate:d=>fmtDate(d),mvIco:(n,c)=>mvIco(n,c),homeStatusOf:(t,p)=>window.BandHome.homeStatusOf(t,p),personById:id=>personById(id),categoryById:id=>catById(id),exportExcel:(pid,txs)=>exportExcel(pid,txs),printStatement:(pid,txs)=>printStatement(pid,txs),bandIcon:n=>bandIcon(n),shareSectionHtml:p=>shareSectionHtml(p),bindShareSection:p=>bindShareSection(p),passcodeModal:pid=>passcodeModal(pid),isSharedPerson:p=>isSharedPerson(p),cloudBackupsModal:()=>cloudBackupsModal(),supportModal:()=>supportModal(),subscriptionModal:()=>subscriptionModal(),subscriptionCheckoutModal:(c,prefill)=>subscriptionCheckoutModal(c,prefill),loadSubscriptionCatalog:()=>loadSubscriptionCatalog(),demoSubscriptionCatalog:()=>demoSubscriptionCatalog(),moreOpenReportsBackup:()=>moreOpenReportsBackup(),bindSubscriptionActions:r=>bindSubscriptionActions(r),logout:()=>{const b=$("logoutBtn");if(b)b.click();},toggleTheme:()=>{const b=$("themeBtn");if(b)b.click();},toggleLang:()=>{const b=$("langBtn");if(b)b.click();},toggleNumerals:()=>{const b=$("numeralsBtn");if(b)b.click();},saveGovernorate:async value=>{const{data,error}=await sb.rpc("set_my_governorate",{p_governorate:value});if(error)throw error;state.governorate=data||"";},saveLowStockSettings:async(next)=>{state.settings.lowStockAlert=next.enabled;state.settings.lowStockThreshold=next.threshold;const saved=await saveSettings({quiet:true});try{localStorage.setItem("band-low-stock-db",saved?"1":"0");}catch(e){}return saved;}};
 window.BandLogin.init(bandDeps);window.BandHome.init(bandDeps);window.BandPeople.init(bandDeps);window.BandPerson.init(bandDeps);window.BandMovements.init(bandDeps);window.BandReports.init(bandDeps);window.BandMore.init(bandDeps);if(window.BandAccountSettings)window.BandAccountSettings.init(bandDeps);if(window.BandEmployees)window.BandEmployees.init(bandDeps);
 
 let bandAccessCheckedFor="",bandAccessInFlight=null,bandLoginRecordedFor="";
@@ -162,9 +162,19 @@ window.addEventListener("unhandledrejection",event=>{
   reportClientError(reason.message||String(reason),"unhandledrejection",reason.stack||"");
 });
 let toastTimer=null;
+function cleanUserMessage(msg){
+  const text=String(msg==null?"":msg).trim();
+  if(!text)return text;
+  const technical=/AbortError|TypeError|ReferenceError|SyntaxError|Load failed|Failed to fetch|NetworkError|Fetch is aborted|operation was aborted|PGRST\d+|schema cache|JWT|permission denied|violates|duplicate key|foreign key|relation .* does not exist|column .* does not exist|function .* does not exist|invalid input syntax|supabase/i;
+  if(!technical.test(text))return text;
+  const arabic=text.replace(/[:：]\s*[^:：]*$/,"").trim();
+  if(/[\u0600-\u06FF]/.test(arabic)&&!technical.test(arabic))return arabic+"؛ تحقق من الاتصال وحاول مرة أخرى.";
+  return "حدث خطأ الآن؛ تحقق من الاتصال وحاول مرة أخرى.";
+}
 function toast(msg,actionLabel,action){
   const t=$("toast");
-  t.textContent=window.BandI18n?window.BandI18n.translateString(msg):msg;
+  const clean=cleanUserMessage(msg);
+  t.textContent=window.BandI18n?window.BandI18n.translateString(clean):clean;
   if(actionLabel&&action){
     const b=document.createElement("button");
     b.type="button";b.className="toast-action";b.textContent=actionLabel;
@@ -651,7 +661,7 @@ async function ensurePersonTxs(pid){
   if(txLoadInFlight[pid])return txLoadInFlight[pid];
   txLoadInFlight[pid]=(async()=>{
     const r=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).eq("person_id",pid).order("occurred_at").order("seq"));
-    if(r.error){toast("تعذر تحميل حركات الحساب: "+r.error.message);return false;}
+    if(r.error){toast("تعذر تحميل حركات الحساب الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return false;}
     state.transactions=state.transactions.filter(t=>t.person_id!==pid);mergeTxs(r.data);
     state.txLoadedPersons[pid]=true;return true;
   })().finally(()=>delete txLoadInFlight[pid]);
@@ -663,7 +673,7 @@ async function ensureRangeTxs(from,to){
   if(txLoadInFlight[key])return txLoadInFlight[key];
   txLoadInFlight[key]=(async()=>{
     const r=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).gte("occurred_at",from.toISOString()).lt("occurred_at",to.toISOString()).order("occurred_at").order("seq"));
-    if(r.error){toast("تعذر تحميل حركات الفترة: "+r.error.message);return false;}
+    if(r.error){toast("تعذر تحميل حركات الفترة الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return false;}
     mergeTxs(r.data);state.txLoadedRanges[key]=true;return true;
   })().finally(()=>delete txLoadInFlight[key]);
   return txLoadInFlight[key];
@@ -854,7 +864,7 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
   }catch(e){
     if(token!==state.loadToken||generation!==state.authGeneration)return false;
     resetNavigation();crumbs();
-    $("content").innerHTML="<div class='card center'><p class='msg'>تعذر تحميل بياناتك الآن: "+esc(e&&e.message||e)+"</p><button class='primary' id='retryLoadBtn' type='button'>حاول مرة أخرى</button></div>";
+    $("content").innerHTML="<div class='card center'><p class='msg'>تعذر تحميل بياناتك الآن؛ تحقق من الاتصال وحاول مرة أخرى.</p><button class='primary' id='retryLoadBtn' type='button'>حاول مرة أخرى</button></div>";
     const b=$("retryLoadBtn");if(b)b.onclick=()=>startLoad(user);
     return false;
   }
@@ -977,10 +987,10 @@ async function executeRefresh(user,scopes,silent){
   const before=silent?scopeFingerprint(scopes):null;
   let core;
   try{core=unpackCoreData(await fetchCoreData(user,scopes));}
-  catch(e){if(!silent&&token===state.loadToken)toast("تعذر تحديث البيانات الآن: "+(e&&e.message||e));return;}
+  catch(e){if(!silent&&token===state.loadToken)toast("تعذر تحديث البيانات الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return;}
   if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return;
   const bad=[core.p,core.c,core.t].find(r=>r&&r.error);
-  if(bad){if(!silent)toast("تعذر تحديث البيانات الآن: "+bad.error.message);return;}
+  if(bad){if(!silent)toast("تعذر تحديث البيانات الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return;}
   if(scopes.has("persons"))state.persons=core.p.data;
   if(scopes.has("categories"))state.categories=core.c.data;
   if(scopes.has("transactions"))applyTxResult(core.t);
@@ -1175,10 +1185,6 @@ function kpis(tot,extra=""){
     <div class="kpi gold-top"><div class="muted">${balLabel}</div><div class="v num ${balCls}">${fmt(Math.abs(tot.balance))}</div></div>
     ${extra}</div>`;
 }
-/* صفحة الحركات (شيت إكسل) — عرض الكمبيوتر فقط */
-const MV_PAGE_SIZE=20;
-const MV_AR_MONTHS=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
-const MV_PALETTE=["#0f3d34","#c88a2b","#8fae9b","#d8c9ae","#6f8f83"];
 function mvIco(name,cls){
   const P={
     search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
@@ -1211,16 +1217,6 @@ function mvIco(name,cls){
   };
   return `<svg class="mv-ico ${cls||""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[name]||""}</svg>`;
 }
-function mvFilterState(){
-  if(!state.mvFilter)state.mvFilter={personId:null,from:null,to:null,type:"all",categoryId:"all",q:"",sort:"desc",page:1};
-  const f=state.mvFilter;
-  if(f.from===null&&f.to===null){
-    const now=new Date();
-    f.from=localDateInput(new Date(now.getFullYear(),now.getMonth(),1));
-    f.to=localDateInput(now);
-  }
-  return f;
-}
 function mvMoney(minor){
   const n=BigInt(Math.trunc(Number(minor||0))),neg=n<0n,a=neg?-n:n,pi=a%100n;
   let s=(neg?"-":"")+(a/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,",");
@@ -1233,329 +1229,6 @@ function mvCountLabel(n){
   if(n===2)return "حركتان";
   if(n>=3&&n<=10)return n+" حركات";
   return n+" حركة";
-}
-function mvPerson(){
-  const f=mvFilterState();
-  const mine=ownPersons().filter(p=>!p.is_archived);
-  let p=f.personId?personById(f.personId):null;
-  if(!p||p.is_archived||!mine.some(x=>x.id===p.id)){p=mine[0]||null;f.personId=p?p.id:null;}
-  return p;
-}
-function mvRangeLabel(f){
-  const day=d=>d.getDate(),mon=d=>MV_AR_MONTHS[d.getMonth()],yr=d=>d.getFullYear();
-  const from=f.from?new Date(f.from+"T12:00:00"):null,to=f.to?new Date(f.to+"T12:00:00"):null;
-  if(!from&&!to)return "كل الفترات";
-  if(from&&to){
-    if(from.getMonth()===to.getMonth()&&from.getFullYear()===to.getFullYear())
-      return `من ${day(from)} إلى ${day(to)} ${mon(to)} ${yr(to)}`;
-    return `من ${day(from)} ${mon(from)} ${yr(from)} إلى ${day(to)} ${mon(to)} ${yr(to)}`;
-  }
-  if(from)return `من ${day(from)} ${mon(from)} ${yr(from)}`;
-  return `حتى ${day(to)} ${mon(to)} ${yr(to)}`;
-}
-function mvMatches(t,q){
-  if(txMatchesSearch(t,q))return true;
-  return normalizeSearchText(txCategoryName(t,"")+" "+txDescriptionText(t)).includes(normalizeSearchText(q));
-}
-function mvRows(person){
-  const f=mvFilterState();
-  const all=personTxs(person.id);
-  const balMap=new Map(withRunningBalance(all).map(t=>[t.id,t._balance]));
-  const from=f.from?new Date(f.from+"T00:00:00"):null;
-  const to=f.to?new Date(new Date(f.to+"T00:00:00").getTime()+864e5):null;
-  const rows=all.filter(t=>{
-    const d=new Date(t.occurred_at);
-    if(from&&d<from)return false;
-    if(to&&d>=to)return false;
-    if(f.type!=="all"&&t.tx_type!==f.type)return false;
-    if(f.categoryId==="none"){if(t.category_id)return false;}
-    else if(f.categoryId!=="all"&&String(t.category_id||"")!==String(f.categoryId))return false;
-    if(f.q&&!mvMatches(t,f.q))return false;
-    return true;
-  });
-  rows.sort((a,b)=>f.sort==="asc"
-    ?new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0)
-    :f.sort==="amount"?Number(b.amount_minor)-Number(a.amount_minor)
-    :new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
-  return{rows,balMap,all};
-}
-function mvBreakdown(rows){
-  const byCat=new Map();
-  for(const t of rows){
-    if(t.tx_type!=="expense")continue;
-    const key=t.category_id||"";
-    const cur=byCat.get(key)||{id:key,name:t.category_id&&catById(t.category_id)?catById(t.category_id).name:"بدون بند",amount:0,count:0};
-    cur.amount+=Number(t.amount_minor);cur.count++;
-    byCat.set(key,cur);
-  }
-  const list=[...byCat.values()].sort((a,b)=>b.amount-a.amount);
-  const total=list.reduce((s,x)=>s+x.amount,0);
-  return{list,total};
-}
-function mvStatCard(label,valueHtml,subHtml,cls){
-  return `<div class="mv-stat ${cls||""}"><span class="mv-stat-label">${esc(label)}</span><div class="mv-stat-value">${valueHtml}</div><span class="mv-stat-sub">${subHtml}</span></div>`;
-}
-function mvChartHtml(rows){
-  const{list,total}=mvBreakdown(rows);
-  if(!list.length||!total){
-    return `<div class="mv-chart"><div class="mv-chart-head"><strong>الصرف حسب البند</strong></div><p class="mv-chart-empty">لا يوجد صرف في هذه الفترة.</p></div>`;
-  }
-  const top=list.slice(0,4);
-  const rest=list.slice(4);
-  const segs=[...top];
-  if(rest.length)segs.push({id:"__other",name:"بنود أخرى",amount:rest.reduce((s,x)=>s+x.amount,0),count:rest.reduce((s,x)=>s+x.count,0)});
-  const pct=x=>Math.round(x/total*100);
-  const color=(item,i)=>{
-    if(item.id&&item.id!=="__other"){const c=catById(item.id);if(c&&/^#[0-9a-f]{6}$/i.test(String(c.color||"")))return c.color;}
-    return MV_PALETTE[i%MV_PALETTE.length];
-  };
-  const bar=segs.map((s,i)=>`<i style="width:${Math.max(1,s.amount/total*100)}%;background:${color(s,i)}"></i>`).join("");
-  const legend=segs.map((s,i)=>`<span class="mv-legend-item"><i class="mv-dot" style="background:${color(s,i)}"></i><span data-no-translate>${esc(s.name)}</span><b class="num">${pct(s.amount)}%</b><span class="num mv-legend-amount">${mvMoney(s.amount)}</span></span>`).join("");
-  const topOne=top[0];
-  return `<div class="mv-chart">
-    <div class="mv-chart-head"><strong>الصرف حسب البند</strong><span class="mv-chart-note">الأعلى صرفًا: <b data-no-translate>${esc(topOne.name)}</b> ${pct(topOne.amount)}%</span></div>
-    <div class="mv-stack" role="img" aria-label="الصرف حسب البند">${bar}</div>
-    <div class="mv-legend">${legend}</div>
-  </div>`;
-}
-function mvSummaryHtml(rows,person){
-  const received=rows.filter(t=>t.tx_type==="cash_in").reduce((s,t)=>s+Number(t.amount_minor),0);
-  const expenses=rows.filter(t=>t.tx_type==="expense").reduce((s,t)=>s+Number(t.amount_minor),0);
-  const expCount=rows.filter(t=>t.tx_type==="expense").length;
-  const inCount=rows.filter(t=>t.tx_type==="cash_in").length;
-  const live=computeTotals(personTxs(person.id));
-  const{list,total}=mvBreakdown(rows);
-  const top=list[0];
-  const topPct=top&&total?Math.round(top.amount/total*100):0;
-  return `<div class="mv-summary">
-    ${mvStatCard("إجمالي المصروف",`<b class="num mv-expense" dir="ltr">${mvMoney(expenses)}</b><small>ج.م</small>`,expCount?mvCountLabel(expCount):"لا يوجد صرف")}
-    ${mvStatCard("إجمالي الاستلام",`<b class="num mv-income" dir="ltr">${mvMoney(received)}</b><small>ج.م</small>`,inCount?mvCountLabel(inCount):"لا يوجد استلام")}
-    ${mvStatCard("الرصيد الحالي",`<b class="num ${live.balance<0?"mv-expense":"mv-ink"}" dir="ltr">${mvMoney(Math.abs(live.balance))}</b><small>ج.م</small>`,live.balance<0?"عجز — آخر رصيد بعد الحركة":"آخر رصيد بعد الحركة")}
-    ${mvStatCard("أعلى بند صرفًا",top?`<b class="mv-top-cat" data-no-translate>${esc(top.name)}</b>`:`<b class="mv-top-cat">—</b>`,top?`<span class="num" dir="ltr">${mvMoney(top.amount)}</span> ج.م · ${topPct}% من الصرف`:"لا يوجد صرف في هذه الفترة")}
-    ${mvChartHtml(rows)}
-  </div>`;
-}
-function mvRowHtml(t,bal){
-  const isIn=t.tx_type==="cash_in";
-  const cat=txCategoryName(t,"بدون بند");
-  return `<tr data-mv-row="${t.id}">
-    <td class="mv-col-date num" dir="ltr">${fmtDate(t.occurred_at)}</td>
-    <td class="mv-col-type"><span class="mv-badge ${isIn?"is-in":"is-out"}">${mvIco(isIn?"up":"down")}<span>${isIn?"استلام":"مصروف"}</span></span></td>
-    <td class="mv-col-cat"><span class="mv-cat" data-no-translate>${esc(cat)}</span></td>
-    <td class="mv-col-desc"><span class="mv-desc" data-no-translate>${esc(txDescriptionText(t))}</span></td>
-    <td class="mv-col-notes"><span class="mv-note" data-no-translate>${t.notes?esc(t.notes):"—"}</span></td>
-    <td class="mv-col-amount num"><span class="mv-amount ${isIn?"is-in":"is-out"}" dir="ltr">${isIn?"+":"−"}${mvMoney(t.amount_minor)}</span></td>
-    <td class="mv-col-bal num" dir="ltr">${mvMoney(bal)}</td>
-    <td class="mv-col-act no-print"><details class="ledger-row-menu"><summary aria-label="إجراءات الحركة" title="إجراءات الحركة">⋯</summary><div class="ledger-row-menu-items"><button type="button" data-mv-edit="${t.id}">تعديل</button><button type="button" class="danger" data-mv-del="${t.id}">حذف</button></div></details></td></tr>`;
-}
-function mvTableHtml(rows,balMap,person,readOnly){
-  const f=mvFilterState();
-  const total=rows.length;
-  const pages=Math.max(1,Math.ceil(total/MV_PAGE_SIZE));
-  const page=Math.min(Math.max(1,f.page||1),pages);
-  f.page=page;
-  const shown=rows.slice((page-1)*MV_PAGE_SIZE,page*MV_PAGE_SIZE);
-  const received=rows.filter(t=>t.tx_type==="cash_in").reduce((s,t)=>s+Number(t.amount_minor),0);
-  const expenses=rows.filter(t=>t.tx_type==="expense").reduce((s,t)=>s+Number(t.amount_minor),0);
-  const live=computeTotals(personTxs(person.id));
-  const body=shown.length
-    ? shown.map(t=>mvRowHtml(t,balMap.get(t.id))).join("")
-    : `<tr class="mv-empty-row"><td colspan="8"><div class="mv-empty"><strong>لا توجد حركات في هذه الفترة.</strong><span>غيّر التاريخ أو امسح الفلتر لعرض كل الحركات.</span><button type="button" id="mvClearEmpty">مسح الفلتر</button></div></td></tr>`;
-  let pageBtns="";
-  if(pages>1){
-    const nums=[];
-    for(let i=1;i<=pages;i++){if(i===1||i===pages||Math.abs(i-page)<=1)nums.push(i);else if(nums[nums.length-1]!=="…")nums.push("…");}
-    pageBtns=nums.map(n=>n==="…"?`<span class="mv-page-gap">…</span>`:`<button type="button" class="mv-page-btn ${n===page?"active":""}" data-mv-page="${n}" ${n===page?'aria-current="page"':""}>${n}</button>`).join("");
-  }
-  return `<div class="mv-card">
-    <div class="mv-tablewrap">
-      <table class="ledger-sheet mv-sheet">
-        <thead><tr>
-          <th class="mv-col-date" scope="col">التاريخ</th>
-          <th class="mv-col-type" scope="col">النوع</th>
-          <th class="mv-col-cat" scope="col">البند</th>
-          <th class="mv-col-desc" scope="col">الوصف</th>
-          <th class="mv-col-notes" scope="col">ملاحظات</th>
-          <th class="mv-col-amount" scope="col">المبلغ <span class="mv-cur" dir="ltr">(ج.م)</span></th>
-          <th class="mv-col-bal" scope="col">الرصيد بعد الحركة</th>
-          <th class="mv-col-act no-print" scope="col"><span class="sr-only">إجراءات</span></th>
-        </tr></thead>
-        <tbody>${body}</tbody>
-      </table>
-    </div>
-    ${readOnly?"":`<div class="mv-addrow no-print">
-      <span class="mv-hint">أي حركة جديدة تتسجل من هنا وتظهر في أول الجدول</span>
-      <button type="button" class="mv-addrow-btn" id="mvAddRow">أضف سطر<span class="mv-plus">${mvIco("plus")}</span></button>
-    </div>`}
-    <div class="mv-pager">
-      <span class="mv-pager-info">عرض <b>${shown.length}</b> من <b>${total}</b> حركة · صفحة <b>${page}</b> من <b>${pages}</b></span>
-      <div class="mv-pager-btns">
-        <button type="button" class="mv-page-btn" data-mv-page="${page-1}" ${page<=1?"disabled":""} aria-label="الصفحة السابقة">${mvIco("prev")}</button>
-        ${pageBtns||`<button type="button" class="mv-page-btn active" aria-current="page">1</button>`}
-        <button type="button" class="mv-page-btn" data-mv-page="${page+1}" ${page>=pages?"disabled":""} aria-label="الصفحة التالية">${mvIco("next")}</button>
-      </div>
-    </div>
-  </div>
-  <div class="mv-totals" role="status" aria-live="polite">
-    <div class="mv-totals-group mv-totals-count"><span class="mv-totals-label">إجمالي الحركات المعروضة</span><b>${total}</b></div>
-    <div class="mv-totals-group">
-      <span><span class="mv-totals-label">مصروف</span><b class="num" dir="ltr">${mvMoney(expenses)}</b></span>
-      <i class="mv-totals-sep" aria-hidden="true"></i>
-      <span><span class="mv-totals-label">استلام</span><b class="num" dir="ltr">${mvMoney(received)}</b></span>
-      <i class="mv-totals-sep" aria-hidden="true"></i>
-      <span><span class="mv-totals-label">الرصيد</span><b class="num" dir="ltr">${mvMoney(live.balance)}</b></span>
-    </div>
-  </div>`;
-}
-function mvFiltersHtml(person){
-  const f=mvFilterState();
-  const mine=ownPersons().filter(p=>!p.is_archived);
-  const cats=personCats(person.id);
-  const accountField=mine.length>1?`<label class="mv-field"><span class="mv-field-label">الحساب:</span>
-      <select id="mvAccount" aria-label="اختيار الحساب">${mine.map(p=>`<option value="${p.id}" ${p.id===person.id?"selected":""} data-no-translate>${esc(p.name)}</option>`).join("")}</select></label>`:"";
-  return `<div class="mv-filters no-print">
-    <label class="mv-field mv-field-grow">${mvIco("search","mv-field-ico")}<input id="mvQ" type="search" data-no-translate value="${esc(f.q)}" placeholder="ابحث في الوصف أو البند..." aria-label="بحث في الحركات"></label>
-    ${accountField}
-    <label class="mv-field"><span class="mv-field-label">النوع:</span>
-      <select id="mvType" aria-label="نوع الحركة">
-        <option value="all" ${f.type==="all"?"selected":""}>الكل</option>
-        <option value="expense" ${f.type==="expense"?"selected":""}>مصروف</option>
-        <option value="cash_in" ${f.type==="cash_in"?"selected":""}>استلام</option>
-      </select></label>
-    <label class="mv-field"><span class="mv-field-label">البند:</span>
-      <select id="mvCat" aria-label="بند الحركة">
-        <option value="all" ${f.categoryId==="all"?"selected":""}>كل البنود</option>
-        ${cats.map(c=>`<option value="${c.id}" ${String(f.categoryId)===String(c.id)?"selected":""} data-no-translate>${esc(c.name)}</option>`).join("")}
-        <option value="none" ${f.categoryId==="none"?"selected":""}>بدون بند</option>
-      </select></label>
-    <div class="mv-field mv-field-dates">
-      <span class="mv-field-label">من</span><input id="mvFrom" type="text" inputmode="numeric" dir="ltr" maxlength="10" placeholder="يوم/شهر/سنة" value="${esc(displayDateInput(f.from))}" aria-label="من تاريخ">
-      <span class="mv-field-label">إلى</span><input id="mvTo" type="text" inputmode="numeric" dir="ltr" maxlength="10" placeholder="يوم/شهر/سنة" value="${esc(displayDateInput(f.to))}" aria-label="إلى تاريخ">
-      ${mvIco("calendar","mv-field-ico")}
-    </div>
-    <button type="button" class="mv-clear" id="mvClear">مسح الفلتر ${mvIco("close")}</button>
-  </div>`;
-}
-function mvBodyHtml(person,readOnly){
-  const{rows,balMap}=mvRows(person);
-  return mvSummaryHtml(rows,person)+mvTableHtml(rows,balMap,person,readOnly);
-}
-function renderMovements(){
-  document.body.classList.add("page-warm");
-  const person=mvPerson();
-  const f=mvFilterState();
-  if(!person){
-    $("content").innerHTML=`<div class="mv-shell"><div class="mv-main"><div class="card center">
-      <h2>صفحة الحركات</h2><p class="muted">أضف حسابًا أولًا، وبعدها كل حركاته تظهر هنا كجدول واحد.</p>
-      <button class="primary" id="mvNoPerson">+ إضافة أول شخص</button></div></div></div>`;
-    $("mvNoPerson").onclick=()=>personModal();
-    return;
-  }
-  const readOnly=!canManagePerson(person);
-  const mine=ownPersons().filter(p=>!p.is_archived);
-  const titleSub=`${mine.length>1?"حركات الحساب":"كل الحركات"} — ${mvRangeLabel(f)}`;
-  $("content").innerHTML=`<div class="mv-shell">
-    <div class="mv-main">
-      <div class="mv-toolbar">
-        <div class="mv-title"><h1>الحركات</h1><p class="mv-sub">${esc(titleSub)}</p></div>
-        <div class="mv-search">${mvIco("search")}<input id="mvSearch" type="search" data-no-translate placeholder="ابحث في كل الحركات..." aria-label="بحث سريع في كل الحركات"></div>
-        <div class="mv-actions">
-          <button type="button" class="mv-btn mv-btn-primary" id="mvNew">حركة جديدة <span class="mv-plus">+</span></button>
-          <button type="button" class="mv-btn" id="mvExport">${mvIco("download")}تصدير</button>
-          <button type="button" class="mv-btn mv-btn-gold" id="mvPrint">${mvIco("printer")}طباعة</button>
-        </div>
-      </div>
-      ${mvFiltersHtml(person)}
-      <div id="mvBody">${mvBodyHtml(person,readOnly)}</div>
-    </div>
-  </div>`;
-  bindMovements(person,readOnly);
-}
-function mvRefresh(person,readOnly){
-  const body=$("mvBody");
-  if(body)body.innerHTML=mvBodyHtml(person,readOnly);
-  bindMvBody(person,readOnly);
-}
-function bindMvBody(person,readOnly){
-  const f=mvFilterState();
-  document.querySelectorAll("[data-mv-page]").forEach(b=>b.onclick=()=>{
-    const n=Number(b.dataset.mvPage);
-    if(!n||n<1)return;
-    f.page=n;mvRefresh(person,readOnly);
-    const card=document.querySelector(".mv-card");
-    if(card)card.scrollIntoView({block:"nearest",behavior:"smooth"});
-  });
-  const addRow=$("mvAddRow");
-  if(addRow)addRow.onclick=()=>{
-    if(readOnly){denyReadOnly();return;}
-    txModal(person.id,"expense");
-  };
-  const clearEmpty=$("mvClearEmpty");
-  if(clearEmpty)clearEmpty.onclick=()=>{
-    f.from="";f.to="";f.type="all";f.categoryId="all";f.q="";f.page=1;
-    render();
-  };
-  document.querySelectorAll("[data-mv-edit]").forEach(b=>b.onclick=()=>{
-    const t=state.transactions.find(x=>x.id===b.dataset.mvEdit);
-    if(!t||readOnly){denyReadOnly();return;}
-    if(isInventoryTx(t)){denyInventoryTx();return;}
-    txModal(t.person_id,t.tx_type,t);
-  });
-  document.querySelectorAll("[data-mv-del]").forEach(b=>b.onclick=async()=>{
-    const t=state.transactions.find(x=>x.id===b.dataset.mvDel);
-    if(!t||readOnly){denyReadOnly();return;}
-    if(isInventoryTx(t)){denyInventoryTx();return;}
-    if(!confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا."))return;
-    const{error}=await sb.from("transactions").delete().eq("id",b.dataset.mvDel);
-    if(error){toast(bandWriteErrorText(error));return;}
-    toastUndo("حُذفت");await loadAllKeepView({scopes:["transactions","invoices"]});
-  });
-}
-function bindMovements(person,readOnly){
-  const f=mvFilterState();
-  const search=$("mvSearch");
-  if(search)search.oninput=e=>{
-    const value=e.target.value;
-    if(value.trim())recordToolUse("search");
-    clearTimeout(window._mvSearch);
-    window._mvSearch=setTimeout(()=>{f.q=value;f.page=1;mvRefresh(person,readOnly);},300);
-  };
-  const q=$("mvQ");
-  if(q)q.oninput=e=>{
-    const value=e.target.value;
-    clearTimeout(window._mvQ);
-    window._mvQ=setTimeout(()=>{f.q=value;f.page=1;mvRefresh(person,readOnly);},300);
-  };
-  const account=$("mvAccount");
-  if(account)account.onchange=e=>{f.personId=e.target.value;f.categoryId="all";f.page=1;render();};
-  const type=$("mvType");
-  if(type)type.onchange=e=>{f.type=e.target.value;f.page=1;mvRefresh(person,readOnly);};
-  const cat=$("mvCat");
-  if(cat)cat.onchange=e=>{f.categoryId=e.target.value;f.page=1;mvRefresh(person,readOnly);};
-  const from=$("mvFrom");
-  if(from)from.onchange=e=>{
-    const iso=parseDisplayDate(e.target.value);
-    if(e.target.value.trim()&&!iso){toast("اكتب التاريخ بصيغة يوم/شهر/سنة");e.target.value=displayDateInput(f.from);return;}
-    f.from=iso||"";f.page=1;render();
-  };
-  const to=$("mvTo");
-  if(to)to.onchange=e=>{
-    const iso=parseDisplayDate(e.target.value);
-    if(e.target.value.trim()&&!iso){toast("اكتب التاريخ بصيغة يوم/شهر/سنة");e.target.value=displayDateInput(f.to);return;}
-    f.to=iso||"";f.page=1;render();
-  };
-  const clear=$("mvClear");
-  if(clear)clear.onclick=()=>{f.from="";f.to="";f.type="all";f.categoryId="all";f.q="";f.page=1;render();};
-  const newBtn=$("mvNew");
-  if(newBtn)newBtn.onclick=()=>{
-    if(readOnly){denyReadOnly();return;}
-    addMovementModal();
-  };
-  const exportBtn=$("mvExport");
-  if(exportBtn)exportBtn.onclick=()=>exportExcel(person.id,mvRows(person).rows);
-  const printBtn=$("mvPrint");
-  if(printBtn)printBtn.onclick=()=>printStatement(person.id,mvRows(person).rows);
-  bindMvBody(person,readOnly);
 }
 function render(){if(!state.view||state.view.name!=="inventory")invFocusDoneFor="";recordPageUse();updateBandHeader();crumbs();document.body.dataset.page=(state.view&&state.view.name)||"home";
   document.body.classList.remove("page-warm");
@@ -1681,7 +1354,7 @@ async function supportModal(){
     <details><summary>الأسئلة الشائعة</summary>
       <p><strong>هل الفاتورة شرط للصرف؟</strong> لا، يمكن إرفاقها لاحقًا.</p>
       <p><strong>كيف أسترجع محذوفًا؟</strong> من المزيد ثم المحذوفات خلال ثلاثين يومًا.</p>
-      <p><strong>هل يرى المتابع غير حسابه؟</strong> لا، يرى الحساب المشترك معه فقط قراءة فقط.</p>
+      <p><strong>هل يرى المتابع غير حسابه؟</strong> لا، يرى الحساب المشترك له فقط قراءة فقط.</p>
     </details>
     <form id="supportForm">
       <label>موضوع المشكلة<input id="supportSubject" maxlength="160" required></label>
@@ -2151,74 +1824,6 @@ function moreOpenReportsBackup(){
     const card=document.querySelector('[data-rep-card="backup"]');
     if(card){card.open=true;card.scrollIntoView({block:"center"});}
   },80);
-}
-function renderMore(){
-  const box=$("content");
-  const p=ownPersons().filter(p=>!p.is_archived)[0]||null;
-  const dark=document.documentElement.dataset.theme==="dark";
-  const lang=window.BandI18n&&window.BandI18n.lang==="en"?"English":"العربية";
-  const rows=[
-    ["backup","shield","النسخ الاحتياطي",state.lastBackupAt?`آخر نسخة: ${fmtDate(state.lastBackupAt)}`:"نسخة دلوقتي من حسابك"],
-    ["export","download","تصدير","إكسل أو PDF لكل الحساب"],
-    ["import","upload","استيراد من ملف","من إكسل أو نسخة قديمة"],
-    ["trash","trash","المحذوفات","بيرجع في ٣٠ يوم"]
-  ];
-  const acct=[
-    ["follow","people","المتابعون","بيشوفوا قراءة فقط"],
-    ["plans","invoice","الباقات والاشتراك","الخطة الحالية والاشتراك"],
-    ["lang","globe","اللغة",lang],
-    ["numerals","chart","الأرقام",state.settings.numerals==="arab"?"عربية ١٢٣":"إنجليزية 123"],
-    ["support","help","الدعم والمساعدة","أسئلة شائعة وطلب مساعدة"],
-    ["logout","prev","تسجيل الخروج","الخروج من الحساب على هذا الجهاز"]
-  ];
-  const rowHtml=([key,icon,title,sub])=>`<button type="button" class="more-row" data-more-row="${key}">
-      <span class="more-ico">${mvIco(icon)}</span>
-      <span class="more-txt"><strong>${title}</strong><small>${esc(sub)}</small></span>
-      <span class="more-chev">‹</span>
-    </button>`;
-  box.innerHTML=`<div class="more-page">
-    <header class="more-head"><h1>المزيد</h1><p>النسخ الاحتياطي والإعدادات بعيد عن الشغل اليومي.</p></header>
-    <h2 class="more-sec">المخزون</h2>
-    <div class="more-card">${rowHtml(["inventory","box","المخزون","إجمالي مخزون كل الناس وأصنافهم"])}</div>
-    <h2 class="more-sec">البيانات</h2>
-    <div class="more-card">${rows.map(rowHtml).join("")}</div>
-    <h2 class="more-sec">الحساب</h2>
-    <div class="more-card">${acct.map(rowHtml).join("")}
-      <button type="button" class="more-row" data-more-row="theme-toggle">
-        <span class="more-ico">${mvIco(dark?"moon":"sun")}</span>
-        <span class="more-txt"><strong>الوضع الداكن</strong><small>بيتغير مع النظام أو يدوي</small></span>
-        <span class="more-switch ${dark?"on":""}" aria-hidden="true"><i></i></span>
-      </button>
-    </div>
-    <details class="more-gov"><summary>المحافظة (اختيارية)</summary>
-      <label>محافظتك<input id="governorateInput" data-no-translate maxlength="80" value="${esc(state.governorate||"")}" placeholder="اكتب محافظتك إن أردت"></label>
-      <p class="muted small">اختيارية وتظهر لصاحب البرنامج فقط، دون تتبع موقع. عند تسجيل الدخول يُحفظ نوع الجهاز والمتصفح ونظام التشغيل فقط لمعرفة آخر جهاز.</p>
-      <button id="saveGovernorateBtn" type="button">حفظ المحافظة</button>
-    </details>
-    <p class="more-foot">بند ${esc(state.appVersion||"2.0")} — نسخة تجريبية</p>
-  </div>`;
-  const handlers={
-    inventory:()=>navigate({name:"inventoryHub"}),
-    backup:()=>cloudBackupsModal(),
-    trash:()=>cloudBackupsModal(),
-    export:()=>moreOpenReportsBackup(),
-    import:()=>moreOpenReportsBackup(),
-    follow:()=>navigate({name:"followers"}),
-    "theme-toggle":()=>{const b=$("themeBtn");if(b)b.click();setTimeout(renderMore,60);},
-    lang:()=>{const b=$("langBtn");if(b)b.click();},
-    numerals:()=>{const b=$("numeralsBtn");if(b)b.click();setTimeout(renderMore,60);},
-    plans:()=>subscriptionModal(),
-    support:()=>supportModal(),
-    logout:()=>{const b=$("logoutBtn");if(b)b.click();}
-  };
-  document.querySelectorAll("[data-more-row]").forEach(b=>{b.onclick=()=>{const h=handlers[b.dataset.moreRow];if(h)h();};});
-  const gs=$("saveGovernorateBtn");
-  if(gs)gs.onclick=async()=>{
-    const value=$("governorateInput").value.trim();
-    const{data,error}=await sb.rpc("set_my_governorate",{p_governorate:value});
-    if(error){toast("تعذر حفظ المحافظة الآن");return;}
-    state.governorate=data||"";toast("حُفظت المحافظة");
-  };
 }
 function renderPersons(){return window.BandPeople.renderPersons();}
 function invListState(){
@@ -4449,7 +4054,7 @@ async function openInvoiceFile(id,downloadFile){
   try{
     const url=await signedInvoiceUrl(inv,downloadFile);
     window.open(url,"_blank","noopener");
-  }catch(e){toast("تعذر فتح ملف الفاتورة: "+(e&&e.message||e));}
+  }catch(e){toast("تعذر فتح ملف الفاتورة الآن؛ حاول مرة أخرى.");}
 }
 function safeInvoiceFileName(name){
   const clean=String(name||"invoice").normalize("NFKD").replace(/[^\w.-]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"");
@@ -4611,105 +4216,6 @@ function printInvoices(pid,list){recordToolUse("print");
   window.print();
 }
 
-function repRangeValue(){
-  if(!["month","last","all"].includes(state.repRange))state.repRange="month";
-  return state.repRange;
-}
-function repPeriod(){
-  const r=repRangeValue();
-  if(r==="all")return null;
-  const now=new Date();
-  if(r==="last")return{from:new Date(now.getFullYear(),now.getMonth()-1,1),to:new Date(now.getFullYear(),now.getMonth(),1)};
-  return{from:new Date(now.getFullYear(),now.getMonth(),1),to:new Date(now.getFullYear(),now.getMonth()+1,1)};
-}
-function repTopCategory(txs){
-  const groups=new Map();let total=0;
-  txs.filter(t=>t.tx_type==="expense").forEach(t=>{
-    const c=t.category_id?catById(t.category_id):null,name=c?c.name:"بدون بند";
-    groups.set(name,(groups.get(name)||0)+Number(t.amount_minor));total+=Number(t.amount_minor);});
-  const top=[...groups.entries()].sort((a,b)=>b[1]-a[1])[0];
-  if(!top||!total)return null;
-  return{name:top[0],value:top[1],pct:Math.round(top[1]/total*100)};
-}
-function renderReports(pid){
-  document.body.classList.add("page-warm");
-  const accessible=state.persons;
-  const selected=accessible.find(p=>p.id===pid)||accessible[0]||null;
-  const readOnly=!!selected&&isSharedPerson(selected);
-  document.body.dataset.role=readOnly?"viewer":"owner";
-  const allTxs=selected?personTxs(selected.id):[];
-  const per=repPeriod();
-  const rangeTxs=per?allTxs.filter(t=>{const d=new Date(t.occurred_at);return d>=per.from&&d<per.to;}):allTxs;
-  const tot=computeTotals(allTxs),rt=computeTotals(rangeTxs);
-  const last=[...allTxs].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null;
-  const top=repTopCategory(rangeTxs);
-  const invAll=(state.invoices||[]).filter(i=>!selected||i.person_id===selected.id);
-  const invMissing=invAll.filter(i=>i.amount_minor==null);
-  const invReview=invAll.filter(i=>invNeedsReview(i));
-  const rangeLabel=repRangeValue()==="all"?"كل الفترات":repRangeValue()==="last"?"الشهر اللي فات":"الشهر ده";
-  const seg=[["month","الشهر ده"],["last","الشهر اللي فات"],["all","الكل"]];
-  const card=(key,icon,title,sum,body,extra="")=>`<details class="rep-card" data-rep-card="${key}"${extra}>
-      <summary><span class="rep-ico" aria-hidden="true">${mvIco(icon)}</span>
-        <span class="rep-text"><strong>${title}</strong><small>${sum}</small></span>
-        <i class="rep-chev" aria-hidden="true">‹</i></summary>
-      <div class="rep-body">${body}</div>
-    </details>`;
-  $("content").innerHTML=`
-    <div class="rep-head">
-      <h1>التقارير</h1>
-      <p class="mv-sub">كل قسم ملخصه باين وهو مقفول، والتفاصيل بتتفتح بالضغط.</p>
-    </div>
-    <div class="rep-seg" role="group" aria-label="فترة التقرير">
-      ${seg.map(([k,l])=>`<button type="button" data-rep-range="${k}" aria-pressed="${repRangeValue()===k}">${l}</button>`).join("")}
-    </div>
-    ${readOnly?`<div class="card shared-note">👁 هذا الحساب للمتابعة فقط · تقارير وبحث وتصفية دون تعديله أو مشاركته. النسخة الاحتياطية والاستعادة أدناه لمساحتك الخاصة فقط ولا تشمل حسابات المتابعة.</div>`:""}
-    ${card("timeline","chart","خط الحركات",
-      last?`آخر حركة: <span data-no-translate>${esc(last.description)}</span> — <span class="num" dir="ltr">${mvMoney(last.amount_minor)}</span> ج.م — <span data-no-translate>${esc((personById(last.person_id)||{}).name||"")}</span>`:"مفيش حركات لسه",
-      timelineHtml(rangeTxs,8))}
-    ${card("cats","invoice","بنود الشهر",
-      top?`<span data-no-translate>${esc(top.name)}</span> الأعلى — ${top.pct}% من مصروف الشهر`:"مفيش مصروف في الفترة دي",
-      monthCategoriesHtml())}
-    ${card("stats","chart","إحصائيات الشهر",
-      `صرفت <span class="num" dir="ltr">${mvMoney(rt.expenses)}</span> ج.م — استلمت <span class="num" dir="ltr">${mvMoney(rt.received)}</span> ج.م`,
-      kpis(per?rt:tot)+dashboardActivityHtml(rangeTxs))}
-    ${card("invoices","invoice","معرض الفواتير",
-      `${invAll.length} فاتورة${invReview.length?` — ${invReview.length} محتاجين مراجعة`:" — كلهم تمام"}`,
-      `<p class="muted small">كل الفواتير في مكان واحد مع حالة كل واحدة.</p><button type="button" class="rep-open-inv" id="repOpenInv">افتح الفواتير</button>`)}
-    <details class="rep-card rep-print" data-rep-card="print">
-      <summary><span class="rep-text"><strong>التقارير والطباعة والإكسل</strong><small>كشف حساب PDF، تصدير Excel، ونسخة احتياطية</small></span><i class="rep-chev" aria-hidden="true">‹</i></summary>
-      <div class="rep-body">
-        <div class="grid">
-          <div class="card"><h3>كشف حساب للطباعة / PDF</h3>
-            <label>الشخص<select id="rPerson">${accessible.map(p=>`<option data-no-translate value="${p.id}" ${selected&&p.id===selected.id?"selected":""}>${esc(p.name)}${isSharedPerson(p)?" — 👁":""}</option>`).join("")}</select></label>
-            <label>من تاريخ<input type="date" id="rFrom"></label>
-            <label>إلى تاريخ<input type="date" id="rTo"></label>
-            <div class="row"><button class="primary" id="rPrint">طباعة / حفظ PDF</button>
-            <button id="rCsv">تصدير Excel</button></div></div>
-          <div class="card"><h3>نسخة احتياطية JSON لمساحتك الخاصة</h3>
-            <p class="muted small">لا تشمل الحسابات التي تتابعها، ولا تؤثر الاستعادة فيها.</p>
-            <div class="row"><button class="primary" id="rBackup">تنزيل نسخة احتياطية</button></div>
-            <label>استعادة نسخة<input type="file" id="rRestore" accept=".json,application/json"></label>
-            <p class="msg" id="rMsg"></p></div>
-        </div>
-      </div>
-    </details>
-    <p class="rep-hint">اضغط على أي قسم يفتح في مكانه</p>`;
-  document.querySelectorAll("[data-rep-range]").forEach(b=>b.onclick=()=>{state.repRange=b.dataset.repRange;renderReports(pid);});
-  const openInv=$("repOpenInv");
-  if(openInv)openInv.onclick=()=>navigate({name:"invoicesHub"});
-  const sel=$("rPerson");
-  if(sel&&!sel.options.length){$("rPrint").disabled=true;$("rCsv").disabled=true;}
-  const reportTxs=()=>{let rows=personTxs(sel.value);const from=$("rFrom").value,to=$("rTo").value;
-    if(from)rows=rows.filter(t=>localDateInput(new Date(t.occurred_at))>=from);
-    if(to)rows=rows.filter(t=>localDateInput(new Date(t.occurred_at))<=to);return rows;};
-  if(sel){
-    sel.onchange=()=>renderReports(sel.value);
-    $("rPrint").onclick=()=>printStatement(sel.value,reportTxs());
-    $("rCsv").onclick=()=>exportExcel(sel.value,reportTxs());
-  }
-  $("rBackup").onclick=()=>exportBackup().catch(e=>toast("لم تُنزّل النسخة الاحتياطية: "+(e.message||e),true));
-  $("rRestore").onchange=e=>{if(e.target.files[0])restoreBackup(e.target.files[0]);};
-}
 async function buildBackup(){
   if(ownPersons().some(p=>personLocked(p.id)&&!personUnlocked(p.id)))
     throw new Error("فيه حساب مقفول؛ افتحه بالرقم السري الأول عشان النسخة الاحتياطية تبقى كاملة.");
@@ -5164,7 +4670,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
     const{data:draft,error:dErr}=await sb.from("scan_drafts").insert({
       person_id:pid,category_id:pinnedCat||null,status:"draft",
       batch_count:state.scanBatchCount||1,items:reviewed}).select("id").single();
-    if(dErr){msg.textContent="لم تُحفظ المسودة: "+dErr.message;$("rSave").disabled=false;return;}
+    if(dErr){msg.textContent="لم تُحفظ المسودة الآن؛ حاول مرة أخرى.";$("rSave").disabled=false;return;}
     const fingerprint=await sha256Hex(canonicalStringify(reviewed.filter(r=>r.confirmed)));
     const{data,error}=await sb.rpc("confirm_scan_draft",{
       p_draft_id:draft.id,p_items:reviewed,
@@ -5205,7 +4711,7 @@ async function boot(){
   }
   if(bootFailureAction({knownUserId:state.user&&state.user.id,loadingUserId:loadingForUser,generation:state.authGeneration,bootGeneration})==="keep-session")return;
   show("authView");
-  $("authMsg").textContent="تعذر التحقق من الجلسة الآن: "+(lastError&&lastError.message||lastError||"تحقق من الاتصال")+" — تحقق من الاتصال وسجل دخولك أو حدّث الصفحة.";
+  $("authMsg").textContent="تعذر التحقق من الجلسة الآن — تحقق من الاتصال وسجل دخولك أو حدّث الصفحة.";
 }
 setTimeout(()=>{
   if(!$("loading").classList.contains("hidden")&&$("authView").classList.contains("hidden")&&$("mainView").classList.contains("hidden")){
