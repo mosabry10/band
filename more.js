@@ -329,7 +329,7 @@ function renderFollowers(){
 }
 function renderMore(){
   document.body.classList.add("page-warm");
-  if(window.BandNotifications&&!renderMore._ntLoading){renderMore._ntLoading=true;window.BandNotifications.refreshBadge({sb:A.sb}).finally(()=>{renderMore._ntLoading=false;if(A.state.view&&A.state.view.name==="more"&&window.BandNotifications.unread())renderMore();});}
+  if(window.loadBandNotifications&&!renderMore._ntLoading){renderMore._ntLoading=true;window.loadBandNotifications().then(n=>n.refreshBadge({sb:A.sb})).finally(()=>{renderMore._ntLoading=false;if(A.state.view&&A.state.view.name==="more"&&window.BandNotifications.unread())renderMore();});}
   ensureCatalog(()=>{if(A.state.view&&A.state.view.name==="more")renderMore();});
   const empSum=realEmployeeSummary();
   const low=lowStockCount();

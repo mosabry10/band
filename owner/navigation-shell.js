@@ -118,7 +118,7 @@ function render(){if(state.role==="employee"||typeof document==="undefined"||!do
   else if(v.name==="movements")window.BandMovements.renderMovements(v.personId);
   else if(v.name==="person"){renderPerson(v.personId);if(!state.txComplete&&!state.txLoadedPersons[v.personId]&&!(personLocked(v.personId)&&!personUnlocked(v.personId)))ensurePersonTxs(v.personId).then(ok=>{if(ok&&state.view.name==="person"&&state.view.personId===v.personId)render();});}
   else if(v.name==="category"){renderCategory(v.personId,v.categoryId);if(!state.txComplete&&!state.txLoadedPersons[v.personId])ensurePersonTxs(v.personId).then(ok=>{if(ok&&state.view.name==="category")render();});}
-  else if(v.name==="reports")window.BandReports.renderReports(v.personId);
+  else if(v.name==="reports")window.loadBandReports().then(r=>{if(state.view.name==="reports")r.renderReports(v.personId);}).catch(()=>toast("تعذر تحميل التقارير الآن، حاول مرة أخرى"));
   else if(v.name==="invoices")renderInvoices(v.personId);
   else if(v.name==="persons")renderPersons();
   else if(v.name==="invoicesHub")renderInvoicesHub();
@@ -127,7 +127,7 @@ function render(){if(state.role==="employee"||typeof document==="undefined"||!do
   else if(v.name==="employees")window.BandMore.renderEmployees();
   else if(v.name==="followers")window.BandMore.renderFollowers();
   else if(v.name==="settings")window.BandMore.renderSettings();
-  else if(v.name==="notifications"&&window.BandNotifications)window.BandNotifications.render();
+  else if(v.name==="notifications")window.loadBandNotifications().then(n=>{if(state.view.name==="notifications")n.render();}).catch(()=>toast("تعذر تحميل الإشعارات الآن، حاول مرة أخرى"));
   else if(v.name==="subscription")window.BandMore.renderSubscription();
   else if(v.name==="payment")window.BandMore.renderPayment(v.planCode);
   else if(v.name==="inventory")renderInventory(v.personId,v.itemId);

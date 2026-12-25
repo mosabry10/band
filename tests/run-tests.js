@@ -869,9 +869,9 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(js.includes("band-settings-pending")&&js.includes("flushPendingSettings")&&js.includes("isSettingsNetworkError")&&!js.includes('toast("لم تُحفظ الإعدادات في الحساب: "+error.message)'),"settings save retries network failures and keeps a pending local copy");
   assert.ok(!js.includes('["settings","gear","الإعدادات",0]')&&js.includes('settings:"more"'),"settings stays inside More, never in the desktop sidebar");
   assert.ok(js.includes("ابحث عن مصروف في هذا البند"),"category page has its own expense search");
-  assert.ok(/<img class="logo" src="data:image\/png;base64,/.test(html),"header logo embedded so preview hosts cannot break it");
+  assert.ok(fs.readFileSync("css/identity.css","utf8").includes(".logo,.brand-logo{content:url(\"data:image/webp;base64,"),"header logo embedded once so preview hosts cannot break it");
   assert.ok(js.includes("BAND_LOGO_SRC")&&!js.includes('class="mv-logo" src="assets/logo.png"'),"sidebar logo embedded too");
-  assert.ok((html.match(/class="brand-logo" src="data:image\/png;base64,/g)||[]).length>=2,"login and recovery embed actual logo so raw.githack cannot break it");
+  assert.ok((html.match(/class="brand-logo"/g)||[]).length>=2,"login and recovery use embedded actual logo so raw.githack cannot break it");
   for(const f of ["home.js","people.js","movements.js","reports.js","more.js","account-settings.js","employees-access.js","employee/emp-core.js"])assert.ok(fs.readFileSync(f,"utf8").includes("BAND_LOGO_SRC"),f+" shows embedded actual Band logo inside");
   assert.ok(fs.readFileSync("sw.js","utf8").includes("band-shell-v8")&&fs.readFileSync("sw.js","utf8").includes("assets/logo.png?v=20261226-logo1"),"service worker precaches versioned logo");
   assert.ok(html.includes("rel=\"preconnect\"")&&html.includes("<script defer src=\"app.js"),"perf: preconnect and deferred scripts");
@@ -915,7 +915,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(html.includes("إن كنت موظفًا، فبيانات دخولك تأتي من صاحب الحساب"),"employee line on login");
   assert.ok(loginCss.includes("linear-gradient(180deg,#D7E6D5"),"entry gradient exact");
   for(const src of [home,people,login,identity,homeCss,loginCss])
-    assert.ok(!src.includes("/*")&&!src.includes("//"),"no comments in modular home/login files");
+    assert.ok(!src.replace(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g,"").includes("/*")&&!src.replace(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g,"").includes("//"),"no comments in modular home/login files");
   console.log("V43_HOME_LOGIN_OK");
 }
 

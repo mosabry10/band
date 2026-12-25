@@ -33,7 +33,7 @@ localStorage.setItem(core.fingerprintKey(),JSON.stringify({enabled:true,credenti
 fpToggle.classList.add("is-on");fpToggle.setAttribute("aria-checked","true");core.toast("فُعّل قفل البصمة على هذا الجهاز.");
 }catch(err){core.toast("تعذر تفعيل البصمة على هذا الجهاز. تأكد أن الجهاز يدعم البصمة أو قفل الشاشة ثم حاول مرة أخرى.","error");}
 finally{fpToggle.disabled=false;}});
-const ntBox=ctx.content.querySelector("[data-emp-notifications]");if(ntBox&&window.BandNotifications)window.BandNotifications.renderInto(ntBox,{sb:ctx.sb,toast:core.toast,employee:true,onAction:view=>ctx.navigate(view==="invoices"?"invoices":view==="movements"?"movements":"home")});
+const ntBox=ctx.content.querySelector("[data-emp-notifications]");if(ntBox&&window.loadBandNotifications)window.loadBandNotifications().then(n=>n.renderInto(ntBox,{sb:ctx.sb,toast:core.toast,employee:true,onAction:view=>ctx.navigate(view==="invoices"?"invoices":view==="movements"?"movements":"home")}));
 core.hydratePhotos(ctx.content);bindPhoto(ctx,data,()=>renderMyAccount(ctx));const passwordBtn=ctx.content.querySelector("[data-emp-password]");if(passwordBtn)passwordBtn.addEventListener("click",()=>openPassword(ctx));
 ctx.content.querySelector("[data-emp-devices]").addEventListener("click",()=>openDevices(ctx,devices,()=>renderMyAccount(ctx)));
 ctx.content.querySelector("[data-emp-help]").addEventListener("click",()=>openHelp(ctx));

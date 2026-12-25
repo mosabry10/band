@@ -713,4 +713,26 @@ function inviteMessage(accountName,email,link){
     return `Hello,\nI invite you to view the “${accountName}” account on Band through this link:\n${link}\nRegister with your personal email: ${email}\nOr log in if you already have an account, then confirm your email. You will be able to view cash received, expenses, the balance and new activity, for viewing only.\nIf you face any problem, please contact me.`;
   return `السلام عليكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإلكتروني الشخصي: ${email}\nأو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
 }
+
+function loadBandNotifications(){
+  if(typeof window==="undefined")return Promise.reject(new Error("notifications unavailable"));
+  if(window.BandNotifications)return Promise.resolve(window.BandNotifications);
+  if(window.__bandNotificationsLoading)return window.__bandNotificationsLoading;
+  window.__bandNotificationsLoading=new Promise((resolve,reject)=>{
+    if(!document.querySelector('link[href^="css/notifications.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/notifications.css?v=20261226-notifications1";document.head.appendChild(css);}
+    const script=document.createElement("script");script.src="notifications.js?v=20261226-notifications1";script.onload=()=>{if(window.BandNotifications&&window.__bandDeps)window.BandNotifications.init(window.__bandDeps);resolve(window.BandNotifications);};script.onerror=()=>{window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));};document.head.appendChild(script);
+  });
+  return window.__bandNotificationsLoading;
+}
+function loadBandReports(){
+  if(typeof window==="undefined")return Promise.reject(new Error("reports unavailable"));
+  if(window.BandReports)return Promise.resolve(window.BandReports);
+  if(window.__bandReportsLoading)return window.__bandReportsLoading;
+  window.__bandReportsLoading=new Promise((resolve,reject)=>{
+    if(!document.querySelector('link[href^="css/reports.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/reports.css?v=20261226-logo1";document.head.appendChild(css);}
+    const script=document.createElement("script");script.src="reports.js?v=20261226-logo1";script.onload=()=>{if(window.BandReports&&window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};document.head.appendChild(script);
+  });
+  return window.__bandReportsLoading;
+}
+if(typeof window!=="undefined"){window.loadBandNotifications=loadBandNotifications;window.loadBandReports=loadBandReports;}
 if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText,LARGE_AMOUNT_MINOR,cleanAppUrl,authRedirectUrl,restoreShareDecision,cleanOcrDescription,INVENTORY_UNITS,inventoryConvertQty,inventoryAvgCostMinor,inventoryLastPriceMinor,inventorySalePriceMinor,inventoryMovePreview,parsePercentValue,inventoryQtyText,inventoryTxCategoryName,inventoryTxDetailsText,inventoryTxDescription,inventoryBatchSalePriceMinor,inventorySortBatches,inventoryBatchAllocations,parseQuantityValue,INVENTORY_MAX_QTY,INVENTORY_MAX_MARGIN_PERCENT,inventoryProfitReport};}

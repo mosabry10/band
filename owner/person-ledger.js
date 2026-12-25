@@ -275,8 +275,8 @@ function bindShareSection(p){
   document.querySelectorAll("[data-email-invite]").forEach(b=>b.onclick=async()=>{
     if(b.disabled)return;b.disabled=true;const old=b.textContent;b.textContent="جارٍ إرسال الدعوة…";
     try{
-      if(!window.BandNotifications)throw new Error("notifications unavailable");
-      const result=await window.BandNotifications.queueInviteEmail({sb,toast},b.dataset.shareId,inviteLinkFor(location.href,b.dataset.emailInvite,p.name,b.dataset.shareId));
+      const notifications=await window.loadBandNotifications();
+      const result=await notifications.queueInviteEmail({sb,toast},b.dataset.shareId,inviteLinkFor(location.href,b.dataset.emailInvite,p.name,b.dataset.shareId));
       toast(result.sent?"أُرسلت الدعوة إلى بريد المتابع":result.configured?"حُفظت الدعوة في قائمة إرسال البريد وستُرسل قريبًا":"حُفظت الدعوة في قائمة الانتظار؛ إرسال البريد غير مضبوط على الخادم بعد، فانسخ الرابط الآن إن احتجت إرسالها فورًا");
     }catch(e){toast("تعذر إرسال الدعوة بالبريد الآن؛ انسخ الرابط وأرسله بنفسك");}
     finally{b.disabled=false;b.textContent=old;}
