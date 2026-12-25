@@ -22,9 +22,9 @@ const FEATURE_SEED = [
   ["inventory","المخزون","المخزون والفواتير"],["invoices","الفواتير","المخزون والفواتير"],["scan_ocr","المسح وقراءة الصور","المخزون والفواتير"],["excel_export","تصدير Excel","المخزون والفواتير"],["print","الطباعة","المخزون والفواتير"],
   ["sharing_invites","دعوات المشاركة","المشاركة والموظفون"],["viewer_access","المتابعة للقراءة فقط","المشاركة والموظفون"],["employees","الموظفون والصلاحيات","المشاركة والموظفون"],["beta_access","النسخة التجريبية","المشاركة والموظفون"],
   ["subscriptions","الاشتراكات","الاشتراكات والعروض"],["free_trial","الفترة التجريبية","الاشتراكات والعروض"],["manual_payment","الدفع اليدوي","الاشتراكات والعروض"],["promo_codes","أكواد العروض","الاشتراكات والعروض"],
-  ["announcements","الإعلانات","التواصل"],["support","الدعم","التواصل"],["feedback","التقييم والاقتراحات","التواصل"],["maintenance_mode","وضع الصيانة","التشغيل"]
+  ["announcements","الإعلانات","التواصل"],["support","الدعم","التواصل"],["feedback","التقييم والاقتراحات","التواصل"]
 ].map(([key, name, group]) => ({ key, name, group, enabled: key !== "maintenance_mode", audience: "all", settings: {} }));
-const PROMO_KINDS = { discount: "خصم", trial: "تجربة مجانية", free_plan: "باقة مجانية لأيام", features: "فتح فيتشرات" };
+const PROMO_KINDS = { discount: "خصم", trial: "تجربة مجانية", free_plan: "باقة مجانية لأيام", features: "فتح مزايا" };
 const AUDIENCES = { all: "كل المستخدمين", free: "المجانيون", paid: "المشتركون", subscribers: "المشتركون", trial: "في التجربة", beta: "المجموعة التجريبية", owners: "المالك والمساعدون", specific: "بريد محدد", new_users: "المستخدمون الجدد", new: "المستخدمون الجدد" };
 const FEATURE_AUDIENCES = { all: "كل المستخدمين", subscribers: "المشتركون", trial: "في التجربة", free: "المجانيون", beta: "المجموعة التجريبية" };
 const GROUP_LABELS = { core: "الأساسيات", money: "الفواتير والمال", inventory: "المخزون", people: "الأشخاص والمشاركة", reports: "التقارير", security: "الأمان", account: "الحساب", subscription: "الاشتراكات", communication: "التواصل", data: "البيانات", beta: "النسخة التجريبية" };
@@ -71,8 +71,7 @@ function showTab(tab, scroll) {
     b.setAttribute("aria-selected", b.dataset.adminTabBtn === tab ? "true" : "false");
   });
   if (scroll !== false) {
-    const nav = acEl("adminTabs");
-    if (nav) nav.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.scrollTo({top:0,behavior:"smooth"});
   }
 }
 function jumpTo(id) {

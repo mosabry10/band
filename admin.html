@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="css/admin/control-shared.css?v=20261226-adminrefactor1">
 <link rel="stylesheet" href="css/admin/features.css?v=20261226-adminrefactor1">
 <link rel="stylesheet" href="css/admin/dark-responsive.css?v=20261226-adminrefactor1">
+<link rel="stylesheet" href="css/admin/design.css?v=20261226-admindesign1">
 <script src="vendor/supabase.min.js"></script>
 <script src="xlsx.js?v=20261221-experiment-subscriptions"></script>
 </head>
@@ -28,7 +29,7 @@
 <header class="topbar">
   <div class="brand"><img class="logo" src="assets/logo.png?v=20261226-logo1" alt="بند Band"><div><strong class="brand-ar">بند</strong><small class="brand-en">Band</small></div></div>
   <div class="top-actions">
-    <button id="adminThemeBtn" class="ghost" type="button" data-no-translate title="الوضع الليلي" aria-label="تبديل الوضع الليلي والنهاري">🌙</button>
+    <button id="adminThemeBtn" class="ghost" type="button" data-no-translate title="الوضع الليلي" aria-label="تبديل الوضع الليلي والنهاري"></button>
     <button id="adminLangBtn" class="ghost" type="button" data-no-translate>English</button>
     <a href="./"><button class="ghost" type="button">برنامج بند</button></a>
     <button id="logoutBtn" class="ghost hidden" type="button">تسجيل الخروج</button>
@@ -36,7 +37,7 @@
 </header>
 
 <main class="wrap admin-wrap">
-  <div class="experiment-banner" role="status">🧪 نسخة تجربة وتعديلات — ليست النسخة الأصلية ولا تصل للمستخدمين</div>
+  <div class="experiment-banner" role="status">نسخة تجريبية: لوحة الإدارة على التجربة فقط</div>
   <section id="loginView" class="auth-card hidden">
     <h1>لوحة إدارة <span class="gold">بند</span></h1>
     <p class="muted">سجّل دخولك بحساب صاحب البرنامج فقط.</p>
@@ -130,5 +131,6 @@
 <script src="admin/control-more-features.js?v=20261226-adminrefactor1"></script>
 <script src="admin/control-announcements.js?v=20261226-adminrefactor1"></script>
 <script src="admin/control-load-events.js?v=20261226-adminrefactor1"></script>
+<script src="admin/design.js?v=20261226-admindesign1"></script>
 </body>
 </html>

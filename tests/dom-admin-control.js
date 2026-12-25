@@ -32,7 +32,7 @@ for(const tab of["overview","users","packages","promos","announcements","feature
 d.querySelector('[data-admin-tab-btn="'+tab+'"]').click();
 assert.ok(d.querySelector('[data-admin-tab="'+tab+'"]:not(.hidden)'),tab+" visible");
 }
-assert.strictEqual(d.querySelectorAll("#featuresList [data-ac-feature]").length,28,"28 features");
+assert.strictEqual(d.querySelectorAll("#featuresList [data-ac-feature]").length,27,"27 features");
 $("pf_p_title")&&($("pf_p_title").value="عرض جديد");
 const pct=$("pf_p_discount_percent")||d.querySelector('#promoForm_p [name="discount_percent"]');
 if(pct)pct.value="25";

@@ -3,7 +3,7 @@ function renderSubscriptionRequests(requests){
   const box=el("subscriptionRequestsList");if(!box)return;
   box.innerHTML=(requests||[]).length?requests.map(r=>`<div class="admin-item"><div class="row spread"><span dir="ltr" data-no-translate>${esc(r.user_email||"")}</span><b>${esc(r.plan_code)} · ${esc(r.status)}</b></div>
   <p class="muted"><span data-no-translate>${esc(r.payment_method||"")}</span> · <span data-no-translate>${esc(r.payment_reference||"")}</span> · <span class="num">${statDate(r.created_at)}</span></p>
-  ${r.note?`<p data-no-translate>${esc(r.note)}</p>`:""}
+  ${r.note?`<p data-no-translate>${esc(r.note)}</p>`:""}${r.receipt_path?`<div class="admin-item-actions"><button type="button" data-receipt-path="${esc(r.receipt_path)}">عرض صورة الإيصال</button></div>`:""}
   ${r.status==="pending"?`<div class="admin-item-actions"><button class="primary" type="button" data-subscription-approve="${esc(r.id)}">موافقة وتفعيل الاشتراك</button><button class="danger" type="button" data-subscription-reject="${esc(r.id)}">رفض الطلب</button></div>`:cardHelp("الطلب ده اتراجع قبل كده.")}
   </div>`).join(""):'<p class="muted">لا توجد طلبات اشتراك بعد.</p>';
 }

@@ -409,6 +409,7 @@ function subscriptionCheckoutModal(planCode,prefill){
     <p id="subscriptionDestination" class="muted" role="status"></p>
     <label>${en?"Transaction reference":"رقم العملية"}<input id="subscriptionPaymentReference" data-no-translate required autocomplete="off" placeholder="${en?"Example: 123456789":"مثال: 123456789"}">
     <small class="muted">${en?"This is the reference shown on your transfer receipt after you send the money. Writing any number does not activate the subscription; the owner matches it with the money actually received, then approves.":"ده الرقم اللي بيظهر في إيصال التحويل بعد ما تبعت الفلوس. كتابة أي رقم لوحدها لا تفعّل الاشتراك؛ المسؤول بيطابق الرقم مع الفلوس اللي وصلت عنده فعلًا، وبعدها يوافق ويفعّل."}</small></label>
+    <label>${en?"Receipt image (optional)":"صورة الإيصال اختيارية"}<input id="subscriptionReceipt" type="file" accept="image/jpeg,image/png,image/webp"></label>
     <label>${en?"Note (optional)":"ملاحظة اختيارية"}<textarea id="subscriptionNote" data-no-translate rows="3"></textarea></label>
     <button class="primary big" type="submit">${en?"Send subscription request":"إرسال طلب الاشتراك"}</button>
     <p id="subscriptionCheckoutMsg" class="msg" role="status"></p>
@@ -454,6 +455,8 @@ function subscriptionCheckoutModal(planCode,prefill){
         let promoCode="";
         try{promoCode=(localStorage.getItem("band-promo-code")||"").trim();}catch(e){}
         const requestArgs={p_plan_code:planCode,p_payment_method:method,p_payment_reference:reference,p_note:$("subscriptionNote").value};
+        const receiptFile=$("subscriptionReceipt")&&$("subscriptionReceipt").files[0];
+        if(receiptFile){if(receiptFile.size>5242880)throw new Error("receipt-large");const ext=(receiptFile.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");const path=state.user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;const up=await sb.storage.from("band-payment-receipts").upload(path,receiptFile,{contentType:receiptFile.type,upsert:false});if(up.error)throw up.error;requestArgs.p_receipt_path=path;}
         let result=promoCode
           ?await sb.rpc("request_my_band_subscription",{...requestArgs,p_promo_code:promoCode})
           :await sb.rpc("request_my_band_subscription",requestArgs);
