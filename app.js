@@ -1273,10 +1273,7 @@ function mvRowHtml(t,bal){
     <td class="mv-col-notes"><span class="mv-note" data-no-translate>${t.notes?esc(t.notes):"—"}</span></td>
     <td class="mv-col-amount num"><span class="mv-amount ${isIn?"is-in":"is-out"}" dir="ltr">${isIn?"+":"−"}${mvMoney(t.amount_minor)}</span></td>
     <td class="mv-col-bal num" dir="ltr">${mvMoney(bal)}</td>
-    <td class="mv-col-act no-print">
-      <button type="button" class="mv-icon-btn" data-mv-edit="${t.id}" title="تعديل الحركة" aria-label="تعديل الحركة">${mvIco("edit")}</button>
-      <button type="button" class="mv-icon-btn mv-danger" data-mv-del="${t.id}" title="حذف الحركة" aria-label="حذف الحركة">${mvIco("trash")}</button>
-    </td></tr>`;
+    <td class="mv-col-act no-print"><details class="ledger-row-menu"><summary aria-label="إجراءات الحركة" title="إجراءات الحركة">⋯</summary><div class="ledger-row-menu-items"><button type="button" data-mv-edit="${t.id}">تعديل</button><button type="button" class="danger" data-mv-del="${t.id}">حذف</button></div></details></td></tr>`;
 }
 function mvTableHtml(rows,balMap,person,readOnly){
   const f=mvFilterState();
