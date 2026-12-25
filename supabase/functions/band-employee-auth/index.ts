@@ -23,6 +23,7 @@ const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ||
   firstKeyFromJsonEnv("SUPABASE_SECRET_KEYS");
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ||
   firstKeyFromJsonEnv("SUPABASE_PUBLISHABLE_KEYS");
+const FUNCTION_VERSION = "2026-12-25-employee-owner-2";
 const admin = createClient(url, serviceKey, {
   auth: { persistSession: false },
 });
@@ -35,6 +36,8 @@ function cors(origin: string | null, echo = false) {
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Expose-Headers": "x-band-employee-auth-version",
+    "x-band-employee-auth-version": FUNCTION_VERSION,
     "Vary": "Origin",
   };
 }
@@ -75,9 +78,25 @@ async function ownerFromRequest(req: Request) {
   return error || !data.user ? null : data.user;
 }
 async function employeeForOwner(ownerId: string, employeeId: string) {
+  if (!serviceKey) {
+    console.error("band-employee-auth missing server key");
+    return { data: null, error: new Error("server_not_configured") };
+  }
   const { data, error } = await admin.from("band_employees").select("*")
     .eq("id", employeeId).eq("owner_user_id", ownerId).maybeSingle();
   if (error) console.error("band-employee-auth employee lookup", error.message);
+  if (!error && !data) {
+    const probe = await admin.from("band_employees").select("id,owner_user_id")
+      .eq("id", employeeId).maybeSingle();
+    if (probe.error) {
+      console.error("band-employee-auth employee probe", probe.error.message);
+      return { data: null, error: probe.error };
+    }
+    console.error(
+      "band-employee-auth employee mismatch",
+      probe.data ? "owner_mismatch" : "employee_missing",
+    );
+  }
   return { data, error };
 }
 async function log(
@@ -283,7 +302,7 @@ Deno.serve(async (req) => {
       owner.id,
       employeeId,
     );
-    if (employeeError) return fail(origin, "employee_lookup_failed", 500);
+    if (employeeError) return fail(origin, employeeError.message === "server_not_configured" ? "server_not_configured" : "employee_lookup_failed", 500);
     if (!employee) return fail(origin, "not_owner", 403);
 
     if (

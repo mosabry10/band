@@ -382,6 +382,7 @@ function resetNavigation(){
   state.view={name:"home"};state.navStack=nav.stack;state.navIndex=nav.index;
 }
 function clearAccountState(){
+  if(window.BandEmployees&&window.BandEmployees.reset)window.BandEmployees.reset();
   state.loadedForUserId=null;state.lastLoadAttemptAt=0;
   state.persons=[];state.categories=[];state.transactions=[];state.invoices=[];state.shares=[];state.inviteLinks=[];state.lastInvite=null;state.lastInviteLink=null;
   resetNavigation();

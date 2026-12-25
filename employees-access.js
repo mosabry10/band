@@ -2,7 +2,9 @@
 (function(){
 let A=null;
 let data=null;
+let dataOwnerId=null;
 let loading=false;
+let loadingPromise=null;
 let sqlMissing=false;
 let filter="all";
 let query="";
@@ -13,6 +15,8 @@ let detailTab="permissions";
 let permDraft=null;
 let personFilterId=null;
 function init(deps){A=deps;}
+function currentUserId(){return A&&A.state&&A.state.user?A.state.user.id:null;}
+function reset(){data=null;dataOwnerId=null;sqlMissing=false;wizard=null;detailId=null;credentials=null;permDraft=null;personFilterId=null;filter="all";query="";}
 function esc(s){return A.esc(s==null?"":String(s));}
 function defaults(){
   return {show_names:false,name_mode:"hidden",alias:"",show_phone:false,
@@ -36,8 +40,12 @@ function defaultControls(){
     notify_edit:false,notify_new_device:false};
 }
 async function load(force){
-  if(loading||(data&&!force))return;
+  const ownerId=currentUserId();
+  if(dataOwnerId&&ownerId&&dataOwnerId!==ownerId)reset();
+  if(loadingPromise)return loadingPromise;
+  if(data&&!force&&dataOwnerId===ownerId)return;
   loading=true;
+  loadingPromise=(async()=>{
   try{
     const [empRes,reqRes,wsRes]=await Promise.all([
       A.sb.rpc("band_owner_list_employees"),
@@ -56,11 +64,15 @@ async function load(force){
       workspace:wsRes.error?null:normalizeWorkspace(wsRes.data)
     };
     sqlMissing=false;
+    dataOwnerId=ownerId;
   }catch(e){
     data={employees:[],grants:[],requests:[],activity:[],workspace:null};
+    dataOwnerId=ownerId;
     sqlMissing=true;
-  }finally{loading=false;}
+  }finally{loading=false;loadingPromise=null;}
   if(A.state.view&&A.state.view.name==="employees"&&!wizard&&!detailId&&document.getElementById("modal")&&document.getElementById("modal").classList.contains("hidden"))render();
+  })();
+  return loadingPromise;
 }
 function normalizeWorkspace(ws){
   if(!ws||!ws.persons)return null;
@@ -299,6 +311,11 @@ async function freshAccessToken(forceRefresh){
     if(!A.sb.auth||!A.sb.auth.getSession)return "";
     const {data}=await A.sb.auth.getSession();
     let session=data&&data.session;
+    if(session&&session.user&&currentUserId()&&session.user.id!==currentUserId()){
+      const refreshed=A.sb.auth.refreshSession?await A.sb.auth.refreshSession():null;
+      session=refreshed&&refreshed.data?refreshed.data.session:null;
+      if(!session||!session.user||session.user.id!==currentUserId())return "";
+    }
     const expiresAt=session&&session.expires_at?session.expires_at*1000:0;
     if((forceRefresh||!session||(expiresAt&&expiresAt-Date.now()<120000))&&A.sb.auth.refreshSession){
       const refreshed=await A.sb.auth.refreshSession();
@@ -317,7 +334,7 @@ async function invokeEmployeeAuth(body,retried){
   if(error){
     let code="";
     try{const j=await error.context.clone().json();code=j&&j.error||"";}catch(err){}
-    if(code==="session_required"&&!retried){
+    if((code==="session_required"||code==="not_owner")&&!retried){
       const renewed=await freshAccessToken(true);
       if(renewed&&renewed!==token)return invokeEmployeeAuth(body,true);
     }
@@ -587,11 +604,20 @@ function bindDetail(){
     if(!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)){msg.textContent="اسم المستخدم حروف إنجليزية وأرقام ونقطة أو شرطة، من 3 إلى 40.";return;}
     if(!e.username&&password.length<8){msg.textContent="كلمة المرور ٨ رموز على الأقل، أو اضغط توليد كلمة مرور.";return;}
     if(e.username&&password&&password.length<8){msg.textContent="كلمة المرور الجديدة ٨ رموز على الأقل.";return;}
-    const action=!e.username?"create-account":password?"reset-password":"change-username";
     const btn=acctForm.querySelector("button[type=submit]");if(btn)btn.disabled=true;
+    msg.textContent="جارٍ التأكد أن الموظف في حسابك الحالي…";
+    await load(true);
+    const fresh=employees().find(x=>x.id===e.id);
+    if(sqlMissing||!fresh){
+      if(btn)btn.disabled=false;
+      msg.textContent=sqlMissing?"تعذر التأكد من الموظفين في حسابك الآن؛ جرّب تاني بعد شوية.":"الموظف ده مش موجود في حسابك الحالي؛ ارجع لقائمة الموظفين وافتحه من هناك، ولو مش موجود أضفه من جديد.";
+      return;
+    }
+    e.username=fresh.username;e.status=fresh.status;
+    const actionNow=!fresh.username?"create-account":password?"reset-password":"change-username";
     msg.textContent="جارٍ إنشاء الحساب…";
     try{
-      await invokeEmployeeAuth({action,employeeId:e.id,username,password});
+      await invokeEmployeeAuth({action:actionNow,employeeId:e.id,username,password});
     }catch(err){
       if(btn)btn.disabled=false;
       const m=String(err&&err.message||err);
@@ -599,8 +625,8 @@ function bindDetail(){
         /username_invalid/.test(m)?"اسم المستخدم حروف إنجليزية وأرقام ونقطة أو شرطة، من 3 إلى 40.":
         /password_invalid/.test(m)?"كلمة المرور ٨ رموز على الأقل.":
         /session_required/.test(m)?"جلستك انتهت وحاولت أجددها تلقائيًا وما نفعش؛ سجّل الخروج وادخل تاني، ثم ارجع للموظف وأنشئ حسابه.":
-        /not_owner/.test(m)?"الموظف ده مش ظاهر في حسابك الحالي؛ ارجع لقائمة الموظفين وافتحه من هناك، ولو مش موجود أضفه من جديد.":
-        /employee_lookup_failed|account_create_failed|account_save_failed|server_error/.test(m)?"الخادم ما قدرش يكمل إنشاء الحساب دلوقتي؛ جرّب تاني بعد شوية، ولو استمرت ابعت صورة الرسالة دي.":
+        /not_owner/.test(m)?"الموظف موجود في حسابك، لكن دالة الخادم رفضته؛ دي نسخة دالة قديمة على التجربة ولازم تتحدث من ملف الريبو، وبعدها جرّب تاني.":
+        /employee_lookup_failed|server_not_configured|account_create_failed|account_save_failed|server_error/.test(m)?"الخادم ما قدرش يكمل إنشاء الحساب دلوقتي؛ جرّب تاني بعد شوية، ولو استمرت ابعت صورة الرسالة دي.":
         /origin_not_allowed/.test(m)?"رابط النسخة دي غير مسموح له بإنشاء حسابات الموظفين.":
         "تعذر إنشاء الحساب الآن؛ جرّب تاني، ولو استمرت المشكلة ابعت صورة الرسالة دي.";
       return;
@@ -610,7 +636,7 @@ function bindDetail(){
       const text=`بيانات دخولك إلى بند\nاسم المستخدم: ${username}\nكلمة المرور: ${password}\nادخل باسم المستخدم وكلمة المرور من صفحة الدخول.`;
       credentials={employeeId:e.id,username,password,text};
     }
-    A.toast(action==="create-account"?"أُنشئ حساب الموظف":"حُدث حساب الموظف");
+    A.toast(actionNow==="create-account"?"أُنشئ حساب الموظف":"حُدث حساب الموظف");
     await load(true);detailId=e.id;renderDetail();
   };
   const copy=A.$("empCopyCred");
@@ -1004,5 +1030,5 @@ function openForPerson(personId){
   detailId=null;wizard=null;permDraft=null;filter="all";query="";
   A.navigate({name:"employees",personId});
 }
-window.BandEmployees={init,render,claimAndMerge,load,openForPerson,isBusy:()=>!!wizard||!!detailId};
+window.BandEmployees={init,render,claimAndMerge,load,reset,openForPerson,isBusy:()=>!!wizard||!!detailId};
 })();
