@@ -2380,7 +2380,7 @@ function ledgerHtml(txs,personId,readOnly,emptyText){
     ?new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0)
     :state.filter.sort==="amount"?Number(b.amount_minor)-Number(a.amount_minor)
     :new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
-  const shown=sorted.slice(0,state.ledgerLimit);
+  const shown=sorted;
   if(!shown.length)return `<div class="card center muted">${esc(emptyText||"لا توجد حركات في هذه الفترة.")}</div>`;
   const received=sorted.filter(t=>t.tx_type==="cash_in").reduce((sum,t)=>sum+Number(t.amount_minor),0);
   const expenses=sorted.filter(t=>t.tx_type==="expense").reduce((sum,t)=>sum+Number(t.amount_minor),0);
@@ -2398,7 +2398,7 @@ function ledgerHtml(txs,personId,readOnly,emptyText){
     ${readOnly?"":`<td class="no-print ledger-actions"><details class="ledger-row-menu"><summary aria-label="إجراءات الحركة" title="إجراءات الحركة">⋯</summary><div class="ledger-row-menu-items"><button type="button" data-edit-tx="${t.id}">تعديل</button><button type="button" class="danger" data-del-tx="${t.id}">حذف</button></div></details></td>`}
   </tr>`).join("")}</tbody></table></div>
   <p class="muted small center">عرض ${shown.length} من ${sorted.length} حركة</p>
-  ${sorted.length>shown.length?`<div class="center"><button id="moreLedger">عرض المزيد</button></div>`:""}`;
+  `;
 }
 function bindLedger(){
   document.querySelectorAll(".ledger-row-menu").forEach(menu=>menu.addEventListener("toggle",()=>{
@@ -3199,7 +3199,7 @@ function renderInventory(pid){
   const mq=normalizeSearchText(state.invMoveSearch||"");
   const itemName=id=>{const i=state.inventoryItems.find(x=>x.id===id);return i?i.name:"صنف";};
   const filteredMoves=mq?allMoves.filter(m=>normalizeSearchText(itemName(m.item_id)+" "+(INV_KIND_LABEL[m.kind]||"")+" "+(m.supplier||"")+" "+(m.customer||"")+" "+(m.invoice_ref||"")).includes(mq)):allMoves;
-  const moves=filteredMoves.slice(0,state.invMoveLimit||20);
+  const moves=filteredMoves;
   const report=inventoryProfitReport(allMoves,state.inventoryItems,state.invReportFrom||null,state.invReportTo||null);
   const cashBalance=computeTotals(personTxs(pid)).balance;
   $("content").innerHTML=`<div class="inv-page">
@@ -3254,7 +3254,7 @@ function renderInventory(pid){
           <button type="button" data-inv-reverse="${m.id}">عكس الحركة</button></span>`}
         </div>
       </article>`;}).join(""):`<p class="muted">لسه مفيش حركات مخزون.</p>`}
-      ${filteredMoves.length>moves.length?`<div class="center"><button type="button" id="invMovesMore">عرض المزيد (${filteredMoves.length-moves.length} باقية)</button></div>`:""}
+      
     </section>
   </div>`;
   const search=$("invSearch");

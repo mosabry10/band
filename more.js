@@ -296,7 +296,7 @@ function empCard(e){
     :"لا حركات بعد";
   const body=e.locked
     ?`<div class="mr-emp-locked">${ico("lock")}<span>افتح الحساب لعرض الأرقام بعد إدخال الرقم السري أو البصمة.</span></div>`
-    :`<div class="mr-emp-money"><span><small>الباقي معه</small>
+    :`<div class="mr-emp-money"><span><small>الباقي</small>
         <span class="mr-emp-balance"><b class="num ${e.t.balance<0?"is-over":""}" dir="ltr">${A.mvMoney(e.t.balance)}</b><i>جنيه</i></span></span>
         <span class="mr-emp-pct ${e.near?"is-low":""}"><b class="num" dir="ltr">${pct}%</b></span></div>
       <span class="mr-emp-bar" aria-hidden="true"><i class="${e.t.balance<0?"is-red":e.near?"is-gold":""}" style="width:${barPct}%"></i></span>
@@ -333,7 +333,7 @@ function renderEmployees(){
   const chips=[["all","الكل"],["has","لهم باقي"],["near","أوشك على الانتهاء"],["locked","مقفولة"]];
   const visible=list.filter(empMatches);
   const alertText=near.length===1
-    ?`<strong>موظف واحد أوشك على الانتهاء</strong><small><span data-no-translate>${A.esc(near[0].p.name)}</span> باقي معه <b class="num" dir="ltr">${A.mvMoney(near[0].t.balance)}</b> جنيه، راجع حسابه قبل أن ينتهي.</small>`
+    ?`<strong>موظف واحد أوشك على الانتهاء</strong><small><span data-no-translate>${A.esc(near[0].p.name)}</span> باقي له <b class="num" dir="ltr">${A.mvMoney(near[0].t.balance)}</b> جنيه، راجع حسابه قبل أن ينتهي.</small>`
     :`<strong>${near.length} موظفين أوشكوا على الانتهاء</strong><small>راجع حساباتهم قبل أن تنتهي عُهدهم.</small>`;
   A.$("content").innerHTML=`<div class="mr-page">
     <div class="mr-head">${brandHtml()}

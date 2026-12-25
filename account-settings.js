@@ -79,7 +79,6 @@ function render(){
       ${row("devices","box","rose","الأجهزة المسجلة",lastLogin?"آخر دخول: "+A.fmtDate(lastLogin):"أجهزة دخلت إلى حسابك",devices==null?"":String(devices))}
       ${row("signout-others","logout","gold","تسجيل الخروج من كل الأجهزة","إنهاء كل الجلسات بما فيها هذا الجهاز","")}
     </div></section>
-    <p class="acct-note">مكانها المزيد، وليس هنا: الوضع الداكن واللغة وشكل الأرقام والباقات والاشتراك موجودة في صفحة المزيد خارج الإعدادات.</p>
     <section class="mr-card acct-danger">
       ${row("logout","logout","rose","تسجيل الخروج","الخروج من الحساب على هذا الجهاز فقط","")}
       ${row("delete","trash","rose","حذف الحساب نهائيًا","يمسح بياناتك كلها ولا يمكن التراجع عنه","")}

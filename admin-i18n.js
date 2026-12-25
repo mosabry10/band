@@ -22,7 +22,7 @@
     "الباقات": "Plans",
     "العروض": "Offers",
     "الإعلانات": "Announcements",
-    "الفيتشرات": "Features",
+    "المزايا": "Features",
     "الأكواد": "Codes",
     "المزيد": "More",
     "↻ تحديث": "↻ Refresh",

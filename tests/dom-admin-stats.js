@@ -150,7 +150,7 @@ async function login(dom, email) {
   assert.ok(a.d.querySelector('[data-feedback-delete="f1"]'), "feedback delete control");
   a.d.querySelector('[data-support-send="t1"]').click();
   assert.ok(a.$("supportMsg").textContent.includes("اكتب الرد"), "empty support reply blocked with explanation");
-  assert.ok(a.d.body.textContent.includes("نظرة عامة") && a.d.body.textContent.includes("الفيتشرات") && a.d.body.textContent.includes("الأكواد") && a.d.body.textContent.includes("النسخ الاحتياطي وسلة المهملات"), "quick controls and backups section");
+  assert.ok(a.d.body.textContent.includes("نظرة عامة") && a.d.body.textContent.includes("المزايا") && a.d.body.textContent.includes("الأكواد") && a.d.body.textContent.includes("النسخ الاحتياطي وسلة المهملات"), "quick controls and backups section");
   assert.ok(a.d.querySelector('[data-admin-jump="usersSection"]') && a.$("exportStatsCsvBtn") && a.$("downloadBackupBtn2"), "actual admin control buttons");
   a.$("exportStatsCsvBtn").click();
   a.d.querySelector('[data-chart-mode="registrations"]').click();

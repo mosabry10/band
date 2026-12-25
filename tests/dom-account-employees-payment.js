@@ -96,7 +96,7 @@ async function waitFor(fn,label){
 
   await click("[data-bottom-nav='more']","more");
   await click("[data-mr-row='settings']","settings row");
-  for(const t of ["الإعدادات","بيانات الحساب","البريد الإلكتروني","رقم الهاتف","تغيير كلمة المرور","تنبيهات تسجيل الدخول","الأجهزة المسجلة","حذف الحساب نهائيًا","مكانها المزيد"])
+  for(const t of ["الإعدادات","بيانات الحساب","البريد الإلكتروني","رقم الهاتف","تغيير كلمة المرور","تنبيهات تسجيل الدخول","الأجهزة المسجلة","حذف الحساب نهائيًا"])
     assert.ok(text().includes(t),"settings "+t);
   assert.ok(!window.document.querySelector("[data-acct-row='numerals']"),"no numerals row in settings");
   await click("#acctEditBtn","edit profile");
