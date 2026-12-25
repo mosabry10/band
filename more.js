@@ -216,9 +216,7 @@ function renderMore(){
     rowHtml({key:"logout",icon:"logout",tone:"rose",title:"تسجيل الخروج",sub:"الخروج من الحساب على هذا الجهاز",danger:true})
   ].join("");
   A.$("content").innerHTML=`<div class="mr-page">
-    <div class="mr-head">${brandHtml()}
-      <button type="button" class="mr-icon-btn" id="mrSettingsBtn" aria-label="الإعدادات" title="الإعدادات">${ico("gear")}</button>
-    </div>
+    <div class="mr-head">${brandHtml()}</div>
     <h1 class="mr-title">المزيد</h1>
     ${searchHtml("mrMoreSearch","ابحث في المزيد...","بحث في المزيد")}
     <button type="button" class="mr-hero" id="mrEmployeesHero" data-mr-hero data-search="${A.esc(norm("الموظفون عهد الباقي مع الموظفين"))}" aria-label="فتح صفحة الموظفين">
@@ -233,7 +231,6 @@ function renderMore(){
     <p class="mr-none mr-hidden" data-mr-none>لا يوجد ما يطابق بحثك هنا.</p>
     ${versionHtml()}
   </div>`;
-  A.$("mrSettingsBtn").onclick=()=>A.navigate({name:"settings"});
   A.$("mrEmployeesHero").onclick=()=>A.navigate({name:"employees"});
   bindRows({
     employees:()=>A.navigate({name:"employees"}),
