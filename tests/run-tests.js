@@ -873,7 +873,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(js.includes("BAND_LOGO_SRC")&&!js.includes('class="mv-logo" src="assets/logo.png"'),"sidebar logo embedded too");
   assert.ok((html.match(/assets\/logo\.png\?v=20261226-logo1/g)||[]).length>=2,"login and recovery use versioned actual logo");
   for(const f of ["home.js","people.js","movements.js","reports.js","more.js","account-settings.js","employees-access.js","employee/emp-core.js"])assert.ok(fs.readFileSync(f,"utf8").includes("assets/logo.png?v=20261226-logo1"),f+" shows actual Band logo inside");
-  assert.ok(fs.readFileSync("sw.js","utf8").includes("band-shell-v5")&&fs.readFileSync("sw.js","utf8").includes("assets/logo.png?v=20261226-logo1"),"service worker precaches versioned logo");
+  assert.ok(fs.readFileSync("sw.js","utf8").includes("band-shell-v6")&&fs.readFileSync("sw.js","utf8").includes("assets/logo.png?v=20261226-logo1"),"service worker precaches versioned logo");
   assert.ok(html.includes("rel=\"preconnect\"")&&html.includes("<script defer src=\"app.js"),"perf: preconnect and deferred scripts");
   assert.ok(js.includes('EMPLOYEE_INITIAL_MODULES=["employee/emp-core.js","employee/emp-home.js","employee/emp-waiting.js"]')&&js.includes("Promise.all([loadEmployeeStyles(),...EMPLOYEE_INITIAL_MODULES.map(loadEmployeeModule)])")&&js.includes('rpcWithTimeout("band_emp_home"'),"perf: employee login loads only initial modules in parallel and starts home RPC with scripts");
   assert.ok(fs.readFileSync("login.js","utf8").includes("A.preloadEmployee()"),"perf: employee modules preload during username authentication");
@@ -964,4 +964,12 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(!ownerEmployees.includes("data-emp-perms")&&!ownerEmployees.includes("تنبيهات توصلك أنت")&&!ownerEmployees.includes("empShareCred")&&ownerEmployees.includes("can_fingerprint"),"owner employee controls keep only designed useful controls, no duplicates or dead notifications");
   assert.ok(!empSrc.includes("تنبيهات طلباتي")&&!empSrc.includes("data-emp-pref=\"language\"")&&!empSrc.includes("numerals"),"employee my-account has no dead language, numerals, or notification controls");
   console.log("EMPLOYEE_INTERFACE_OK");
+}
+{
+  const fs=require("fs"),badges=fs.readFileSync("css/badges.css","utf8"),index=fs.readFileSync("index.html","utf8"),admin=fs.readFileSync("admin.html","utf8");
+  assert.ok(index.includes("css/badges.css")&&admin.includes("css/badges.css"),"unified badge contrast stylesheet loads in program and admin");
+  assert.ok(badges.includes(".badge-view.invoice-unpaid")&&badges.includes("background:#FBEAE7;color:#8F1D16"),"unpaid invoice badge is pale red with dark readable text");
+  assert.ok(badges.includes(".badge-view,.inv-chip.is-unlinked")&&badges.includes("background:#FCF0D9;color:#6B4A12"),"warning badges are pale gold with dark readable text");
+  assert.ok(!badges.includes("background:var(--accent)"),"no status badge uses solid accent background");
+  console.log("BADGE_CONTRAST_OK");
 }
