@@ -460,3 +460,20 @@ https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-write
   والتفعيل لا يتم إلا بعد تأكد المالك من وصول الفلوس وموافقته.
 - النتيجة المتوقعة: `band_payment_destinations_ready = true`
 - إعادة التشغيل آمنة، وعلى «التجربه» فقط، وممنوع على الأساسي.
+
+## خطوة 39 — حسابات الموظفين باسم مستخدم (تجربة فقط)
+
+- الملف: `sql/band-employee-username-accounts.txt`
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-employee-username-accounts.txt
+- شرطها: خطوة 34 تكون اتشغلت قبلها على «التجربه».
+- بيعمل إيه: إضافة الموظف بالاسم والملحوظة فقط من غير بريد،
+  فتح الموظف من الداخل لإنشاء اسم مستخدم وكلمة مرور وصلاحياته،
+  البيانات الظاهرة يختارها المالك بنفسه ولا شيء محدد مسبقًا،
+  الرصيد مبلغ يحدده أو بند معيّن أو الكل، حدود الصرف أرقام
+  يكتبها بنفسه، ومدة الصلاحية بتحكمه الكامل. كلمات المرور
+  لا تُحفظ كنص ولا في الكود؛ Supabase Auth يحفظها مشفرة.
+- لازم كمان نشر دالة `band-employee-auth` على مشروع التجربة
+  من Supabase Edge Functions، مع إيقاف Verify JWT لها لأنها
+  تتحقق بنفسها من الجلسة والمالك واسم المستخدم.
+- النتيجة المتوقعة: `band_employee_username_accounts_ready = true`
+- إعادة التشغيل آمنة، وعلى «التجربه» فقط، وممنوع على الأساسي.

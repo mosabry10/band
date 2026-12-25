@@ -32,7 +32,7 @@ function authLockMessage(g){return "محاولات تسجيل دخول فاشل�
 function validateAuthInput(tab,email,password){
   if(!email)return{field:"authEmail",message:tab==="login"?"اكتب البريد الإلكتروني أو اسم المستخدم أو رقم الموبايل.":"اكتب البريد الإلكتروني."};
   if(email.length>254||!A.isValidInviteEmail(email)){
-    if(tab==="login"&&!email.includes("@"))return{field:"authEmail",message:"الدخول باسم المستخدم أو رقم الموبايل غير مفعّل بعد، سجّل الدخول بالبريد الإلكتروني الآن."};
+    if(tab==="login"&&/^[a-z0-9][a-z0-9._-]{2,39}$/i.test(email))return null;
     return{field:"authEmail",message:"اكتب البريد الإلكتروني بصورة صحيحة، مثل name@example.com."};
   }
   if(tab==="reset")return null;
@@ -70,6 +70,23 @@ function bindAuthForm(){A.$("authForm").onsubmit=async e=>{e.preventDefault();
       if(error)throw error;
       guard.cooldownUntil=Date.now()+AUTH_EMAIL_COOLDOWN_MS;authGuardWrite(email,guard);
       msg.className="msg ok";msg.textContent="إذا كان البريد مسجلًا، فسيصلك رابط لاستعادة كلمة المرور. افتحه واكتب كلمة مرور جديدة.";
+    }else if(!email.includes("@")){
+      let deviceId="";
+      try{
+        deviceId=localStorage.getItem("band-device-id")||"";
+        if(!deviceId){deviceId=crypto.randomUUID();localStorage.setItem("band-device-id",deviceId);}
+      }catch(e){}
+      const invoked=await A.withTimeout(A.sb.functions.invoke("band-employee-auth",{
+        body:{action:"login",username:email,password,deviceId}
+      }),20000,"انتهت مهلة تسجيل الدخول؛ تحقق من الاتصال وحاول مرة أخرى.");
+      if(invoked.error||!invoked.data||invoked.data.error||!invoked.data.session)
+        throw new Error(invoked.data&&invoked.data.error==="login_locked"?"login_locked":"invalid login credentials");
+      const {data,error}=await A.sb.auth.setSession(invoked.data.session);
+      if(error)throw error;
+      authGuardClear(email);
+      msg.textContent="تم تسجيل الدخول. جارٍ تحميل بياناتك…";
+      await A.beginFreshLogin(data&&data.user);
+      msg.textContent="";
     }else{
       const{data,error}=await A.withTimeout(A.sb.auth.signInWithPassword({email,password}),20000,"انتهت مهلة تسجيل الدخول؛ تحقق من الاتصال وحاول مرة أخرى.");
       if(error)throw error;
@@ -91,7 +108,8 @@ function bindAuthForm(){A.$("authForm").onsubmit=async e=>{e.preventDefault();
 };}
 function authErrorAr(err){
   const m=String(err&&err.message||err);
-  if(/invalid login credentials/i.test(m))return "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد من رابط التأكيد.";
+  if(/login_locked/i.test(m))return "قُفل الدخول مؤقتًا بعد محاولات فاشلة. انتظر أو اطلب من صاحب الحساب فتح القفل.";
+  if(/invalid login credentials/i.test(m))return "اسم المستخدم أو البريد الإلكتروني أو كلمة المرور غير صحيحة.";
   if(/email not confirmed/i.test(m))return "لم تؤكد بريدك الإلكتروني بعد. افتح رابط التأكيد الذي وصلك في البريد أولًا.";
   if(/already registered/i.test(m))return "تعذر إنشاء الحساب بهذا البريد. جرّب تسجيل الدخول أو استعادة كلمة المرور.";
   if(/password/i.test(m)&&/least|short|weak/i.test(m)){const n=(m.match(/\d+/)||[])[0];return "كلمة المرور قصيرة؛ اجعلها "+(n||"٨")+" رموز على الأقل. يمكنك كتابة ما تريد: أرقامًا أو حروفًا عربية أو إنجليزية أو رموزًا أو مزيجًا منها، دون أي شروط أخرى.";}

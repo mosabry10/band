@@ -8,7 +8,7 @@ const html=fs.readFileSync(path.join(root,"index.html"),"utf8").replace(/<script
 const files=["app-core.js","login.js","home.js","people.js","person.js","movements.js","reports.js","more.js","account-settings.js","employees-access.js","app.js"];
 const appJs=files.map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n");
 const stub=`
-window.__rpc=[];
+window.__rpc=[];window.__employees=[{employee_id:"e1",email:null,username:"emp.one",display_name:"موظف أول",status:"active",controls:{},activity:[],grants:[]}];
 window.supabase={createClient(){
  const user={id:"u1",email:"owner@example.com",email_confirmed_at:"2026-01-01",created_at:"2026-01-01",last_sign_in_at:"2026-12-25",user_metadata:{display_name:"صاحب الحساب"}};
  let session=null,cb=null;
@@ -37,9 +37,14 @@ window.supabase={createClient(){
    async signInWithPassword(){session={user};setTimeout(()=>cb&&cb("SIGNED_IN",session),0);
     return{data:{user,session},error:null};},
    async updateUser(){return{data:{user},error:null};},
-   async signOut(){session=null;return{error:null};}
+   async signOut(){session=null;return{error:null};},
+   async setSession(tokens){session={user,...tokens};return{data:{user,session},error:null};}
   },
   from(table){return builder(table);},
+  functions:{async invoke(name,opts){window.__rpc.push({name:"function:"+name,args:opts&&opts.body});
+    const emp=window.__employees.find(e=>e.employee_id===(opts&&opts.body&&opts.body.employeeId));
+    if(emp&&opts.body.username){emp.username=opts.body.username;emp.status="active";}
+    return{data:{ok:true,username:opts&&opts.body&&opts.body.username,status:"active"},error:null};}},
   rpc(name,args){
    window.__rpc.push({name,args});
    const q={abortSignal(){return q;},then(res,rej){
@@ -47,9 +52,10 @@ window.supabase={createClient(){
     if(name==="get_my_band_access")data=[{is_disabled:false,announcements:[],governorate:"",maintenance:{enabled:false},beta:{},subscription:{}}];
     else if(name==="band_get_my_account_profile")data={display_name:"صاحب الحساب",phone:"01000000000",login_alerts:true,devices_count:2,last_login_at:"2026-12-25"};
     else if(name==="band_update_my_account_profile")data={display_name:args.p_display_name,phone:args.p_phone,login_alerts:args.p_login_alerts,devices_count:2};
-    else if(name==="band_owner_list_employees")data=[{employee_id:"e1",email:"emp@example.com",display_name:"موظف أول",status:"active",grants:[]}];
+    else if(name==="band_owner_list_employees")data=window.__employees;
     else if(name==="band_owner_list_spend_requests")data=[{request_id:"r1",employee_display_name:"موظف أول",person_name:"شخص أول",category_name:"خامات",amount_minor:1500000,description:"شراء خامات",status:"pending"}];
-    else if(name==="band_owner_create_employee")data={employee_id:"e2",invite_token:"tok123"};
+    else if(name==="band_owner_create_employee_profile"){data={employee_id:"e2",display_name:args.p_display_name,note:args.p_note,status:"pending_account",username:null,controls:{},grants:[],activity:[]};window.__employees.push(data);}
+    else if(name==="band_owner_update_employee_controls")data={employee_id:args.p_employee_id,controls:args.p_controls};
     else if(name==="band_employee_workspace")data={employee_id:"e9",owner_user_id:"u9",persons:[]};
     else if(name==="get_my_subscription_catalog")data={state:{status:"trial",trial_days:14,trial_ends_at:"2027-01-08",trial_plan_code:"pro",plan_code:"free",payment_instapay_destination:"01001234567",payment_vodafone_cash_destination:"01007654321"},
       plans:[{code:"free",name:"مجانية",price_minor:0,is_paid:false,is_active:true,accounts_limit:3,invoices_limit:20,storage_mb_limit:50},
@@ -116,29 +122,53 @@ async function waitFor(fn,label){
   await click("[data-req-approve='r1']","approve spend");
   assert.ok(window.__rpc.some(r=>r.name==="band_owner_decide_spend_request"&&r.args.p_approve===true),"approve rpc");
   await click("#empAddBtn","add employee");
-  $("empInviteName").value="موظف ثان";
-  $("empInviteEmail").value="emp2@example.com";
-  $("empInviteForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));
-  await sleep(300);
-  assert.ok($("empInviteLink")&&$("empInviteLink").value.includes("employee=tok123"),"invite link");
-  await click("#empInvitePerms","invite perms");
+  assert.ok(!$("empInviteEmail"),"no employee email field");
+  $("empAddName").value="موظف ثان";
+  $("empAddForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));
+  await sleep(350);
+  for(const t of ["موظف ثان","حساب الدخول","اسم المستخدم","كلمة المرور","تحكمك في حسابه","صلاحياته على العناصر","سجل نشاطه عندك"])
+    assert.ok(text().includes(t),"employee detail "+t);
+  assert.ok(!text().includes("ابحث في المزيد"),"stays in employees after add, not More");
+  $("empUsername").value="emp.two";
+  await click("#empGenPass","generate password");
+  assert.ok($("empPassword").value.length>=8,"generated password");
+  $("empAccountForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));
+  await sleep(350);
+  assert.ok(window.__rpc.some(r=>r.name==="function:band-employee-auth"&&r.args.action==="create-account"&&r.args.username==="emp.two"),"create username account function");
+  assert.ok(text().includes("بيانات الدخول جاهزة للإرسال"),"credentials card");
+  assert.ok(!text().includes("ابحث في المزيد"),"stays in employee after account creation");
+  await click("#empSaveControls","save controls");
+  assert.ok(window.__rpc.some(r=>r.name==="band_owner_update_employee_controls"),"controls rpc");
+  await click("#empDetailPerms","employee perms");
   await click("[data-wiz-item='p1']","choose person item");
-  await click("#empWizNext","wizard see");
-  for(const t of ["ماذا يرى بالضبط؟","الاسم الحقيقي","الباقي فقط","حركاته هو فقط","صور فقط دون مبلغ","البنود التي يراها"])
-    assert.ok(text().includes(t),"see "+t);
-  assert.ok(window.document.querySelector("[data-perm-cat='c1']").classList.contains("active"),"category default visible");
-  await click("#empWizNext","wizard work");
-  for(const t of ["ماذا يعمل بالضبط؟","إضافة استلام","حركاته خلال ساعة","ممنوع دائمًا","التصدير والنسخ الاحتياطي"])
-    assert.ok(text().includes(t),"work "+t);
+  await click("#empWizNext","wizard see do");
+  for(const t of ["يشوف ويعمل إيه بالضبط","لا شيء محدد مسبقًا","الرصيد الذي يشوفه","مبلغ أحدده أنا","البيانات التي تظهر له — أنت الذي تختار","الحذف ممنوع دائمًا"])
+    assert.ok(text().includes(t),"see do "+t);
+  assert.ok(!window.document.querySelector("[data-perm-cat='c1']"),"categories hidden until owner chooses");
+  await click("[data-perm-check='show_categories']","choose categories data");
+  assert.ok(window.document.querySelector("[data-perm-cat='c1']")&&!window.document.querySelector("[data-perm-cat='c1']").classList.contains("active"),"category not preselected");
+  await click("[data-perm-cat='c1']","choose category");
+  await click("[data-perm-choice='balance_mode'][data-perm-value='specified']","specified balance");
+  $("permBalanceAmount").value="5000";
+  await click("[data-perm-check='can_cash_in']","cash in");
   await click("#empWizNext","wizard spend");
-  for(const t of ["الصرف بإذنك، بحدودك","بإذنك دائمًا","حد الطلب الواحد","الحد اليومي","ماذا سيرى ويفعل؟","حفظ الصلاحيات"])
+  for(const t of ["الصرف والمتابعة","حدود الصرف — اكتب الرقم بنفسك","مدة الصلاحية — تحكم كامل لك","بدون انتهاء","إيقاف يدوي فقط مني","حفظ الصلاحيات وتفعيل الحساب"])
     assert.ok(text().includes(t),"spend "+t);
-  assert.ok(window.document.querySelector("[data-perm-spend-cat='c1']").classList.contains("active"),"spend category default");
+  assert.strictEqual($("permPerLimit").value,"","spend limit not preset");
+  await click("[data-perm-choice='spend_mode'][data-perm-value='approval']","approval spend");
+  $("permPerLimit").value="2000";
+  await click("[data-perm-spend-cat='c1']","spend category");
   await click("#empWizSave","save grant");
   const grant=window.__rpc.find(r=>r.name==="band_owner_save_employee_grant"&&r.args.p_resource_type==="person");
   assert.ok(grant,"grant rpc");
   assert.strictEqual(grant.args.p_permissions.can_request_spend,true);
+  assert.strictEqual(grant.args.p_permissions.balance_mode,"specified");
+  assert.strictEqual(grant.args.p_permissions.balance_amount_minor,500000);
+  assert.strictEqual(grant.args.p_permissions.max_spend_minor,200000);
+  assert.strictEqual(grant.args.p_permissions.validity_mode,"none");
   assert.ok(window.__rpc.some(r=>r.name==="band_owner_save_employee_grant"&&r.args.p_resource_type==="category"&&r.args.p_resource_id==="c1"),"category grant");
+  assert.ok(text().includes("صلاحياته على العناصر"),"returns to employee detail after permissions");
+  assert.ok(!text().includes("ابحث في المزيد"),"stays in employees after permissions, not More");
 
   await click("[data-bottom-nav='more']","more payment");
   await click("[data-mr-row='plans']","plans");

@@ -13,3 +13,6 @@
 # runs, surfacing as a generic biometric failure in the UI.
 [functions.band-webauthn]
 verify_jwt = false
+
+[functions.band-employee-auth]
+verify_jwt = false

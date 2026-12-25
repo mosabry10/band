@@ -928,6 +928,7 @@ async function executeRefresh(user,scopes,silent){
   state.lastRefreshAt=new Date();state.loadedForUserId=user.id;
   if(state.view.personId&&!personById(state.view.personId))resetNavigation();
   pruneNavHistory();
+  if(state.view.name==="employees"&&window.BandEmployees&&window.BandEmployees.isBusy&&window.BandEmployees.isBusy())return;
   if(silent&&before===scopeFingerprint(scopes)){
     document.querySelectorAll("[data-last-refresh]").forEach(el=>el.textContent=lastRefreshText());
     return;
@@ -4027,7 +4028,10 @@ function loadXlsx(){
   });
   return xlsxLoadPromise;
 }
-async function exportExcel(pid,txs){recordToolUse("excel");
+async function exportExcel(pid,txs){
+  const ep=state.employeePersonPermissions&&state.employeePersonPermissions[pid];
+  if(ep&&!ep.can_export){toast("التصدير غير مسموح لك من صاحب الحساب");return;}
+  recordToolUse("excel");
   const p=personById(pid);
   let xlsx;
   try{xlsx=await loadXlsx();}
@@ -4089,7 +4093,10 @@ function printCategoryStatement(pid,cid,txs){recordToolUse("print");
   if(window.BandI18n)window.BandI18n.apply($("printArea"));
   window.print();
 }
-function printStatement(pid,txs){recordToolUse("print");
+function printStatement(pid,txs){
+  const ep=state.employeePersonPermissions&&state.employeePersonPermissions[pid];
+  if(ep&&!ep.can_print){toast("الطباعة غير مسموحة لك من صاحب الحساب");return;}
+  recordToolUse("print");
   const p=personById(pid),tot=computeTotals(personTxs(pid)),period=computeTotals(txs),cats=personCats(pid);
   const rows=withRunningBalance(personTxs(pid));const bal=new Map(rows.map(t=>[t.id,t._balance]));
   const catRows=cats.map(c=>{

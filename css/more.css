@@ -313,7 +313,7 @@ html[data-theme=dark] .emp-actions button,html[data-theme=dark] .emp-wiz-nav but
 .emp-actions button.primary,.emp-wiz-nav button.primary{background:#0E6B4F;border-color:#0E6B4F;color:#fff}
 .emp-actions button.is-danger{color:#B3261E;border-color:#F0D5CF}
 .emp-request small{display:block;color:#55605B;line-height:1.8;margin-top:4px}
-.emp-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:17px 0}
+.emp-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:17px 0}
 .emp-steps button{font:inherit;font-size:13px;font-weight:700;border:0;border-bottom:3px solid #E4E9E5;background:none;color:#66736C;padding:10px 3px;cursor:pointer}
 .emp-steps button.active{color:#0B4A38;border-bottom-color:#0E6B4F}
 .emp-choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
@@ -365,3 +365,10 @@ html[data-theme=dark] .mr-swipe-label{color:#BFE8D8}
   .emp-limits{grid-template-columns:1fr}
   .emp-steps{grid-template-columns:1fr 1fr}
 }
+
+.emp-group h4{margin:18px 0 4px;font-size:15px}
+.emp-group select{width:100%;box-sizing:border-box;margin-top:7px;padding:12px;border:1px solid #D8E0DA;border-radius:12px;font:inherit;background:inherit;color:inherit}
+.emp-credentials{margin-top:16px;border:1px solid #BFE3D2;background:#F2FAF6;border-radius:16px;padding:16px;line-height:1.8}
+html[data-theme=dark] .emp-credentials{background:#12241D;border-color:#245243}
+.emp-link-btn{font-weight:700;border:1px solid #D8E0DA;background:#fff;color:#17211C;border-radius:13px;padding:11px 17px;text-decoration:none}
+.emp-page{padding-bottom:110px}
