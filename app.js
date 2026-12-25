@@ -498,7 +498,7 @@ function loadEmployeeScripts(){
   const files=["employee/emp-core.js","employee/emp-home.js","employee/emp-accounts.js","employee/emp-account.js","employee/emp-movements.js","employee/emp-invoices.js","employee/emp-expense.js","employee/emp-inventory.js","employee/emp-myaccount.js","employee/emp-waiting.js"];
   employeeScriptsPromise=files.reduce((chain,file)=>chain.then(()=>new Promise((resolve,reject)=>{
     const script=document.createElement("script");
-    script.src=file+"?v=20261225-empui1";
+    script.src=file+"?v=20261225-empctlclean1";
     script.onload=resolve;
     script.onerror=()=>reject(new Error("employee module failed"));
     document.head.appendChild(script);

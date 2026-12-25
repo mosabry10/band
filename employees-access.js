@@ -8,7 +8,6 @@ let loadingPromise=null;
 let sqlMissing=false;
 let filter="all";
 let query="";
-let wizard=null;
 let detailId=null;
 let credentials=null;
 let detailTab="permissions";
@@ -17,28 +16,18 @@ let personFilterId=null;
 function init(deps){A=deps;}
 function scrollEmployeeTop(){window.scrollTo({top:0,left:0,behavior:"auto"});requestAnimationFrame(()=>window.scrollTo({top:0,left:0,behavior:"auto"}));}
 function currentUserId(){return A&&A.state&&A.state.user?A.state.user.id:null;}
-function reset(){data=null;dataOwnerId=null;sqlMissing=false;wizard=null;detailId=null;credentials=null;permDraft=null;personFilterId=null;filter="all";query="";}
+function reset(){data=null;dataOwnerId=null;sqlMissing=false;detailId=null;credentials=null;permDraft=null;personFilterId=null;filter="all";query="";}
 function esc(s){return A.esc(s==null?"":String(s));}
 function defaults(){
-  return {show_names:false,name_mode:"hidden",alias:"",show_phone:false,
-    balance_mode:"hidden",balance_amount_minor:null,balance_category_id:"",
-    show_categories:false,category_ids:[],tx_scope:"none",tx_days:null,
-    show_invoices:false,invoice_mode:"none",hide_amounts:true,show_prices:false,
-    price_mode:"none",show_inventory:false,inventory_mode:"none",
-    can_cash_in:false,spend_mode:"none",require_invoice:false,
-    invoice_required_above_minor:null,can_note:false,edit_own:"none",
-    edit_window_hours:1,can_sell_inventory:false,can_export:false,can_print:false,
-    per_request_limit_minor:null,daily_limit_minor:null,monthly_limit_minor:null,
-    spend_category_ids:[],sections:[],validity_mode:"none",validity_days:null,
-    valid_until_date:"",notify_spend_request:false,notify_large_spend:false,
-    notify_above_minor:null,notify_edit:false,notify_new_device:false};
+  return {balance_mode:"hidden",balance_amount_minor:null,balance_category_id:"",
+    tx_scope:"none",show_invoices:false,invoice_mode:"none",
+    spend_mode:"none",edit_choice:"none",invoice_choice:"none",
+    daily_limit_minor:null,validity_mode:"none",validity_days:null,valid_until_date:""};
 }
 function defaultControls(){
   return {can_change_password:false,login_days:[],login_from_hour:null,login_to_hour:null,
-    one_device:false,login_alert:false,idle_minutes:null,max_failed_attempts:5,
-    validity_mode:"none",validity_days:null,valid_until:null,
-    notify_spend_request:false,notify_large_spend:false,notify_above_minor:null,
-    notify_edit:false,notify_new_device:false};
+    one_device:false,can_fingerprint:false,idle_minutes:null,max_failed_attempts:5,
+    validity_mode:"none",validity_days:null,valid_until:null};
 }
 async function load(force){
   const ownerId=currentUserId();
@@ -70,7 +59,7 @@ async function load(force){
     dataOwnerId=ownerId;
     sqlMissing=true;
   }finally{loading=false;loadingPromise=null;}
-  if(A.state.view&&A.state.view.name==="employees"&&!wizard&&!detailId&&document.getElementById("modal")&&document.getElementById("modal").classList.contains("hidden"))render();
+  if(A.state.view&&A.state.view.name==="employees"&&!detailId&&document.getElementById("modal")&&document.getElementById("modal").classList.contains("hidden"))render();
   })();
   return loadingPromise;
 }
@@ -97,7 +86,6 @@ function itemLabel(g){
 function money(minor){return A.mvMoney(Number(minor||0));}
 function render(){
   document.body.classList.add("page-warm");
-  if(wizard){renderWizard();return;}
   if(detailId){renderDetail();return;}
   if(!data)load();
   personFilterId=(A.state.view&&A.state.view.name==="employees"&&A.state.view.personId)||null;
@@ -141,7 +129,6 @@ function render(){
         <small>لا يُخصم أي مبلغ إلا بعد اعتمادك، والرفض لا يغيّر شيئًا.</small></div>
         <div class="own-emp-actions">
           <button type="button" class="primary" data-req-approve="${esc(r.id)}">اعتماد الصرف</button>
-          ${r.invoice_id?`<button type="button" data-req-invoice="${esc(r.invoice_id)}">عرض الفاتورة</button>`:""}
           <button type="button" class="is-danger" data-req-reject="${esc(r.id)}">رفض</button>
         </div></article>`).join("")}
     </section>`:""}
@@ -160,12 +147,9 @@ function render(){
   A.$("empSearch").oninput=e=>{query=e.target.value;render();const s=A.$("empSearch");s.focus();s.setSelectionRange(s.value.length,s.value.length);};
   document.querySelectorAll("[data-emp-filter]").forEach(b=>b.onclick=()=>{filter=b.dataset.empFilter;render();});
   document.querySelectorAll("[data-emp-open]").forEach(b=>b.onclick=()=>openEmployee(b.dataset.empOpen));
-  document.querySelectorAll("[data-emp-perms]").forEach(b=>b.onclick=()=>startWizard(b.dataset.empPerms));
-  document.querySelectorAll("[data-emp-status]").forEach(b=>b.onclick=()=>setStatus(b.dataset.empId,b.dataset.empStatus));
   document.querySelectorAll("[data-emp-delete]").forEach(b=>b.onclick=()=>deleteEmployee(b.dataset.empDelete));
   document.querySelectorAll("[data-req-approve]").forEach(b=>b.onclick=()=>decide(b.dataset.reqApprove,true));
   document.querySelectorAll("[data-req-reject]").forEach(b=>b.onclick=()=>decide(b.dataset.reqReject,false));
-  document.querySelectorAll("[data-req-invoice]").forEach(b=>b.onclick=()=>A.navigate({name:"invoicesHub"}));
 }
 function empCard(e){
   const gs=grantsOf(e.id);
@@ -180,10 +164,6 @@ function empCard(e){
     <div class="emp-grants">${gs.length?gs.map(g=>`<span data-no-translate>${esc(itemLabel(g))}</span>`).join(""):`<span>لا صلاحيات مضافة بعد</span>`}</div>
     <div class="own-emp-actions">
       <button type="button" class="primary" data-emp-open="${esc(e.id)}">إدارة الموظف</button>
-      <button type="button" data-emp-perms="${esc(e.id)}">الصلاحيات</button>
-      ${e.status==="active"?`<button type="button" data-emp-id="${esc(e.id)}" data-emp-status="suspended">إيقاف مؤقت</button>`:""}
-      ${e.status==="suspended"?`<button type="button" data-emp-id="${esc(e.id)}" data-emp-status="active">إعادة تفعيل</button>`:""}
-      ${e.status!=="revoked"?`<button type="button" class="is-danger" data-emp-id="${esc(e.id)}" data-emp-status="revoked">إلغاء الوصول</button>`:""}
       ${e.status==="suspended"||e.status==="revoked"?`<button type="button" class="is-danger" data-emp-delete="${esc(e.id)}">حذف نهائي</button>`:""}
     </div>
   </article>`;
@@ -270,14 +250,14 @@ function inviteModal(){
     A.toast("أُضيف الموظف، أنشئ حسابه وصلاحياته من هنا");
   };
 }
-function openEmployee(id,fallback){
-  detailId=id;wizard=null;permDraft=null;
+function openEmployee(id,fallback,tab){
+  detailId=id;permDraft=null;
   if(fallback&&!employees().some(e=>e.id===id)&&data){
     data.employees.push({...fallback,id:fallback.employee_id||id,status:fallback.status||"pending_account",
       controls:{...defaultControls(),...(fallback.controls||{})},activity:fallback.activity||[]});
   }
   const e=currentEmployee();
-  detailTab=e&&e.username?"permissions":"account";
+  detailTab=e&&!e.username?"account":(tab||"permissions");
   if(e&&personFilterId){permDraft=draftFromGrant(e,personFilterId);permDraft.employee_id=e.id;}
   renderDetail();scrollEmployeeTop();
 }
@@ -388,7 +368,7 @@ function permissionsHtml(e){
     ${ctlChoice("invoice_choice","none","لا تظهر",d.invoice_choice)}${ctlChoice("invoice_choice","upload","رفع فقط",d.invoice_choice)}${ctlChoice("invoice_choice","view_upload","مشاهدة ورفع",d.invoice_choice)}</div></section>
   <div class="emp-ctl-pair">
     <label class="emp-ctl-box">حد الصرف الذي تكتبه<input id="empCtlDaily" type="number" min="0" step="1" value="${d.daily_limit_minor==null?"":Math.round(d.daily_limit_minor/100)}" placeholder="جنيه في اليوم"></label>
-    <label class="emp-ctl-box">مدة الصلاحية<select id="empCtlValidity">
+    <label class="emp-ctl-box">مدة صلاحية هذا الاختيار<select id="empCtlValidity">
       ${[["none","حتى توقفها أنت بنفسك"],["manual","إيقاف يدوي فقط مني"],["days","تنتهي بعد أيام أكتبها"],["date","تنتهي في تاريخ أختاره"]].map(([k,l])=>`<option value="${k}" ${d.validity_mode===k?"selected":""}>${l}</option>`).join("")}
     </select></label>
   </div>
@@ -396,11 +376,69 @@ function permissionsHtml(e){
   ${d.validity_mode==="date"?`<label class="emp-ctl-input">تاريخ الانتهاء<input id="empCtlUntil" type="date" value="${esc(d.valid_until_date||"")}"></label>`:""}
   <button type="button" class="emp-save-sticky" id="empCtlSave">حفظ الصلاحيات</button>`;
 }
-function grantsHtml(e,types,title){
-  const gs=grantsOf(e.id).filter(g=>types.includes(g.item_type));
-  return `<section class="emp-group"><h3>${title}</h3>
-    ${gs.length?gs.map(g=>`<p class="emp-grant-line"><span data-no-translate>${esc(itemLabel(g))}</span><button type="button" data-detail-grant-remove="${esc(g.id)}">إزالة</button></p>`).join(""):`<p class="emp-hint">لا صلاحيات مضافة هنا بعد. ما لا تضيفه بنفسك لا يظهر له أصلًا.</p>`}
-    <div class="own-emp-actions"><button type="button" class="primary" id="empDetailPerms">إضافة عنصر وصلاحياته</button></div></section>`;
+function personGrant(e,personId){return grantsOf(e.id).find(g=>g.item_type==="person"&&g.item_id===personId);}
+function grantSummary(g){
+  if(!g)return "لا صلاحيات مضافة";
+  const q=g.permissions||{};
+  const spend=q.can_direct_spend?"صرف مباشرة":q.can_request_spend?"صرف بموافقتك":"لا صرف";
+  const tx=q.tx_scope&&q.tx_scope!=="none"?"يرى الحركات":"لا يرى الحركات";
+  const inv=q.show_invoices?(q.can_attach_invoice?"يرى الفواتير ويرفعها":"يرفع الفواتير فقط"):"لا يرى الفواتير";
+  return `${spend} · ${tx} · ${inv}`;
+}
+function peopleHtml(e){
+  const persons=A.ownPersons().filter(x=>!x.is_archived);
+  return `<section class="emp-group"><h3>الأشخاص والحسابات المسموحة</h3>
+    <p class="emp-hint">اختر الشخص من القائمة، وستفتح صلاحياته في تبويب الصلاحيات. ما لم تختره لا يظهر للموظف.</p>
+    ${persons.length?persons.map(x=>{const g=personGrant(e,x.id);return `<div class="emp-section-row">
+      <span><strong data-no-translate>${esc(x.name)}</strong><small>${esc(grantSummary(g))}</small></span>
+      <button type="button" data-emp-edit-person="${esc(x.id)}">${g?"تعديل صلاحياته":"إضافة صلاحيات"}</button>
+    </div>`;}).join(""):`<p class="emp-hint">لا أشخاص بعد.</p>`}
+  </section>`;
+}
+function movementsHtml(e){
+  const persons=A.ownPersons().filter(x=>!x.is_archived);
+  return `<section class="emp-group"><h3>الحركات المسموحة</h3>
+    <p class="emp-hint">هذه صلاحية الحركات لكل حساب. التعديل من تبويب الصلاحيات، والحذف ممنوع دائمًا.</p>
+    ${persons.length?persons.map(x=>{const g=personGrant(e,x.id);const q=(g&&g.permissions)||{};
+      return `<div class="emp-section-row"><span><strong data-no-translate>${esc(x.name)}</strong>
+      <small>${q.tx_scope&&q.tx_scope!=="none"?"مشاهدة فقط":"لا تظهر"} · ${q.can_direct_spend?"إضافة مصروف مباشرة":q.can_request_spend?"طلب صرف بموافقتك":"إضافة المصروف ممنوعة"} · ${q.can_edit_own_tx?"التعديل بموافقتك":"التعديل ممنوع"}</small></span>
+      <button type="button" data-emp-edit-person="${esc(x.id)}">تعديل</button></div>`;}).join(""):`<p class="emp-hint">لا أشخاص بعد.</p>`}
+  </section>`;
+}
+function inventoryChoice(itemId,value,label,active){
+  return `<button type="button" class="emp-choice ${active?"active":""}" data-emp-inventory-choice="${value}" data-emp-inventory-item="${esc(itemId)}" aria-pressed="${active}">${label}</button>`;
+}
+function inventoryHtml(e){
+  const items=(A.state.inventoryItems||[]).filter(i=>A.state.user&&i.owner_user_id===A.state.user.id&&!i.is_archived);
+  return `<section class="emp-group"><h3>أصناف المخزون المسموحة</h3>
+    <p class="emp-hint">اختر لكل صنف ما يقدر الموظف يعمله. السعر مخفي ما لم تسمح به أنت.</p>
+    ${items.length?items.map(i=>{
+      const g=grantsOf(e.id).find(x=>x.item_type==="inventory_item"&&x.item_id===i.id);
+      const q=(g&&g.permissions)||{};
+      const mode=!g?"hidden":q.can_stocktake_inventory?"stocktake":q.can_sell_inventory?"sell":q.can_issue_inventory?"issue":"view";
+      return `<div class="emp-section-row is-stack"><span><strong data-no-translate>${esc(i.name)}</strong>
+        <small>${g?"مسموح له بهذا الصنف":"لا يظهر له"} · ${q.show_prices?"السعر ظاهر له":"السعر مخفي عنه"}</small></span>
+        <div class="emp-choices">
+          ${inventoryChoice(i.id,"hidden","لا يظهر",mode==="hidden")}
+          ${inventoryChoice(i.id,"view","مشاهدة الكمية",mode==="view")}
+          ${inventoryChoice(i.id,"issue","صرف",mode==="issue")}
+          ${inventoryChoice(i.id,"sell","بيع",mode==="sell")}
+          ${inventoryChoice(i.id,"stocktake","جرد",mode==="stocktake")}
+          ${inventoryChoice(i.id,"price",q.show_prices?"إخفاء السعر":"إظهار السعر",!!q.show_prices)}
+        </div></div>`;}).join(""):`<p class="emp-hint">لا أصناف مخزون بعد.</p>`}
+  </section>`;
+}
+function invoicesHtml(e){
+  const persons=A.ownPersons().filter(x=>!x.is_archived);
+  const direct=grantsOf(e.id).filter(g=>g.item_type==="invoice");
+  return `<section class="emp-group"><h3>الفواتير المسموحة</h3>
+    <p class="emp-hint">صلاحية الفواتير مرتبطة بحساب الشخص. اختر الحساب وعدّلها من تبويب الصلاحيات.</p>
+    ${persons.length?persons.map(x=>{const g=personGrant(e,x.id);const q=(g&&g.permissions)||{};
+      return `<div class="emp-section-row"><span><strong data-no-translate>${esc(x.name)}</strong>
+      <small>${q.show_invoices?(q.can_attach_invoice?"مشاهدة ورفع":"رفع فقط"):"لا تظهر"}</small></span>
+      <button type="button" data-emp-edit-person="${esc(x.id)}">تعديل</button></div>`;}).join(""):`<p class="emp-hint">لا أشخاص بعد.</p>`}
+    ${direct.length?`<h4>فواتير مضافة بعينها</h4>${direct.map(g=>`<p class="emp-grant-line"><span data-no-translate>${esc(itemLabel(g))}</span><button type="button" data-detail-grant-remove="${esc(g.id)}">إزالة</button></p>`).join("")}`:""}
+  </section>`;
 }
 function renderDetail(){
   if(!data){load();A.$("content").innerHTML=`<div class="mr-page emp-page"><p class="mr-none">جارٍ تحميل الموظف…</p></div>`;return;}
@@ -426,8 +464,6 @@ function renderDetail(){
         <p class="emp-hint">تظهر الآن فقط ولا تُحفظ عندنا كنص. انسخها أو ابعتها للموظف.</p>
         <div class="own-emp-actions">
           <button type="button" class="primary" id="empCopyCred">نسخ البيانات</button>
-          <a class="emp-link-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(cred.text)}">إرسال واتساب</a>
-          <button type="button" id="empShareCred">مشاركة</button>
           <button type="button" id="empGoPerms">اختيار صلاحياته</button>
         </div></div>`:""}
       <div class="own-emp-actions">
@@ -441,11 +477,10 @@ function renderDetail(){
   const controlsHtml=`<section class="emp-group"><h3>تحكمك في حسابه</h3>
       ${controlCheck("can_change_password","يقدر يغيّر كلمة مروره بنفسه","لو مقفولة، التغيير من عندك فقط")}
       ${controlCheck("one_device","جهاز واحد فقط","أي جهاز آخر يُرفض حتى تعيد ضبط الجهاز من هنا")}
-      ${controlCheck("login_alert","تنبيه عند كل دخول وخروج","يظهر في سجل نشاطه عندك")}
+      ${controlCheck("can_fingerprint","يقدر يستخدم قفل البصمة على جهازه","لو مقفولة، لا يظهر له في حسابي")}
       <div class="emp-limits">
         <label>الخروج بعد خمول (دقيقة)<input id="ctlIdle" type="number" min="0" step="1" value="${c.idle_minutes==null?"":esc(c.idle_minutes)}" placeholder="اتركه فارغًا لتعطيله"></label>
         <label>قفل بعد محاولات غلط<input id="ctlMaxFail" type="number" min="1" step="1" value="${esc(c.max_failed_attempts==null?5:c.max_failed_attempts)}"></label>
-        <label>تنبيه صرف فوق (جنيه)<input id="ctlNotifyAbove" type="number" min="0" step="1" value="${c.notify_above_minor==null?"":Math.round(c.notify_above_minor/100)}" placeholder="اكتب الرقم بنفسك"></label>
       </div>
       <h4>أوقات الدخول</h4>
       <div class="emp-choices">${[["السبت",6],["الأحد",0],["الاثنين",1],["الثلاثاء",2],["الأربعاء",3],["الخميس",4],["الجمعة",5]]
@@ -455,11 +490,6 @@ function renderDetail(){
         <label>من ساعة<input id="ctlFromHour" type="number" min="0" max="23" step="1" value="${c.login_from_hour==null?"":esc(c.login_from_hour)}" placeholder="مثال 9"></label>
         <label>إلى ساعة<input id="ctlToHour" type="number" min="0" max="23" step="1" value="${c.login_to_hour==null?"":esc(c.login_to_hour)}" placeholder="مثال 18"></label>
       </div>
-      <h4>تنبيهات توصلك أنت</h4>
-      ${controlCheck("notify_spend_request","طلب صرف جديد","")}
-      ${controlCheck("notify_large_spend","صرف فوق المبلغ الذي كتبته","")}
-      ${controlCheck("notify_edit","تعديل حركة أو محاولة حذف","")}
-      ${controlCheck("notify_new_device","دخول من جهاز جديد","")}
       <h4>مدة صلاحية الحساب — بتحكمك الكامل</h4>
       <div class="emp-choices">${[["none","بدون انتهاء"],["manual","إيقاف يدوي فقط مني"],["days","تنتهي بعد أيام أكتبها"],["date","تنتهي في تاريخ أختاره"]]
         .map(([k,l])=>`<button type="button" class="emp-choice ${c.validity_mode===k?"active":""}" data-control-validity="${k}" aria-pressed="${c.validity_mode===k}">${l}</button>`).join("")}</div>
@@ -488,10 +518,10 @@ function renderDetail(){
     </section>`:"";
   const tabHtml=detailTab==="account"?accountHtml+controlsHtml
     :detailTab==="permissions"?permissionsHtml(e)
-    :detailTab==="people"?grantsHtml(e,["person","category"],"الأشخاص والبنود المسموحة")
-    :detailTab==="movements"?grantsHtml(e,["section"],"الحركات المسموحة")+activityHtml
-    :detailTab==="inventory"?grantsHtml(e,["inventory_item"],"أصناف المخزون المسموحة")
-    :grantsHtml(e,["invoice"],"الفواتير المسموحة");
+    :detailTab==="people"?peopleHtml(e)
+    :detailTab==="movements"?movementsHtml(e)+activityHtml
+    :detailTab==="inventory"?inventoryHtml(e)
+    :invoicesHtml(e);
   A.$("content").innerHTML=`<div class="mr-page emp-page emp-control-page">
     <button type="button" class="mr-back-link" id="empDetailBack">رجوع للموظفين <span aria-hidden="true">←</span></button>
     <h1 class="mr-title" data-no-translate>${esc(e.display_name||"موظف")}</h1>
@@ -517,7 +547,6 @@ function collectControls(extra){
   const e=currentEmployee();const c={...e.controls,...(extra||{})};
   const num=(id,scale)=>{const v=A.$(id)&&A.$(id).value;return v===""||v==null?null:Math.round(Number(v)*(scale||1));};
   c.idle_minutes=num("ctlIdle");c.max_failed_attempts=num("ctlMaxFail")||5;
-  c.notify_above_minor=num("ctlNotifyAbove",100);
   c.login_from_hour=num("ctlFromHour");c.login_to_hour=num("ctlToHour");
   c.validity_days=c.validity_mode==="days"?num("ctlValidityDays"):null;
   const until=A.$("ctlValidUntil")&&A.$("ctlValidUntil").value;
@@ -534,9 +563,8 @@ async function saveControls(extra){
     A.toast("اكتب عدد الأيام، أو اختر «بدون انتهاء»");return false;}
   if(controls.validity_mode==="date"&&!controls.valid_until){
     A.toast("اختر تاريخ الانتهاء، أو اختر «بدون انتهاء»");return false;}
-  const allowed=["can_change_password","one_device","login_alert","notify_spend_request",
-    "notify_large_spend","notify_edit","notify_new_device","unlock_login","reset_device",
-    "idle_minutes","max_failed_attempts","notify_above_minor","login_from_hour",
+  const allowed=["can_change_password","one_device","can_fingerprint","unlock_login","reset_device",
+    "idle_minutes","max_failed_attempts","login_from_hour",
     "login_to_hour","login_days","validity_mode","validity_days","valid_until"];
   const payload={};
   for(const k of allowed)if(controls[k]!=null)payload[k]=controls[k];
@@ -571,14 +599,8 @@ function bindDetail(){
   const ctlSave=A.$("empCtlSave");if(ctlSave)ctlSave.onclick=async()=>{
     const d=collectDraft();
     if(!d.person_id){A.toast("اختر الشخص أولًا");return;}
-    d.show_names=true;d.name_mode="real";d.show_categories=!!d.category_id;
-    d.category_ids=d.category_id?[d.category_id]:[];d.spend_category_ids=d.category_id?[d.category_id]:[];
-    d.balance_category_id=d.balance_mode==="category"?d.category_id:"";
-    d.edit_own=d.edit_choice==="approval"?"window":"none";
-    d.show_invoices=d.invoice_choice!=="none";d.invoice_mode=d.invoice_choice==="view_upload"?"full":"images";
     d.sections=["ledger",...(d.invoice_choice!=="none"?["invoices"]:[])];
-    wizard={employee:e,step:2,itemType:"person",itemId:d.person_id,sectionKey:"ledger",perms:d};
-    await saveWizard(false);permDraft=null;
+    await savePermissionDraft(e,d);
   };
   const gen=A.$("empGenPass");if(gen)gen.onclick=()=>{A.$("empPassword").value=generatePassword();const m=A.$("empAccountMsg");if(m)m.textContent="";};
   ["empUsername","empPassword"].forEach(id=>{const el=A.$(id);if(el)el.oninput=()=>{const m=A.$("empAccountMsg");if(m)m.textContent="";};});
@@ -633,8 +655,6 @@ function bindDetail(){
   };
   const copy=A.$("empCopyCred");
   if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(credentials.text);A.toast("نُسخت بيانات الدخول");}catch(err){A.toast("انسخ البيانات الظاهرة بنفسك");}};
-  const share=A.$("empShareCred");
-  if(share)share.onclick=async()=>{if(navigator.share)await navigator.share({text:credentials.text});else if(copy)copy.click();};
   document.querySelectorAll("[data-detail-status]").forEach(b=>b.onclick=()=>setStatus(e.id,b.dataset.detailStatus,true));
   document.querySelectorAll("[data-control-check]").forEach(b=>b.onclick=()=>{
     e.controls=collectControls();e.controls[b.dataset.controlCheck]=!e.controls[b.dataset.controlCheck];renderDetail();
@@ -649,7 +669,11 @@ function bindDetail(){
   const sc=A.$("empSaveControls");if(sc)sc.onclick=()=>saveControls();
   const ul=A.$("empUnlockLogin");if(ul)ul.onclick=()=>saveControls({unlock_login:true});
   const rd=A.$("empResetDevice");if(rd)rd.onclick=()=>saveControls({reset_device:true});
-  const dp=A.$("empDetailPerms");if(dp)dp.onclick=()=>startWizard(e.id);
+  document.querySelectorAll("[data-emp-edit-person]").forEach(b=>b.onclick=()=>{
+    permDraft=draftFromGrant(e,b.dataset.empEditPerson);permDraft.employee_id=e.id;
+    detailTab=e.username?"permissions":"account";renderDetail();scrollEmployeeTop();
+  });
+  document.querySelectorAll("[data-emp-inventory-choice]").forEach(b=>b.onclick=()=>saveInventoryChoice(e,b.dataset.empInventoryItem,b.dataset.empInventoryChoice));
   document.querySelectorAll("[data-detail-grant-remove]").forEach(b=>b.onclick=async()=>{
     const g=grants().find(x=>x.id===b.dataset.detailGrantRemove);
     const {error}=await A.sb.rpc("band_owner_save_employee_grant",{
@@ -664,323 +688,97 @@ function bindDetail(){
     if(A.download)A.download("employee-activity.csv","\ufeff"+csv,"text/csv;charset=utf-8");
   };
 }
-function startWizard(employeeId,fallback){
-  const emp=employees().find(e=>e.id===employeeId)||fallback;
-  if(!emp){A.toast("الموظف غير موجود");return;}
-  detailId=emp.id;
-  wizard={employee:emp,step:0,itemType:"person",itemId:"",sectionKey:"ledger",perms:defaults()};
-  renderWizard();scrollEmployeeTop();
-}
-function itemsOf(type){
-  if(type==="person")return A.ownPersons().filter(p=>!p.is_archived).map(p=>({id:p.id,label:p.name,sub:"سجل شخص"}));
-  if(type==="category")return A.state.categories.filter(c=>A.state.user&&c.owner_user_id===A.state.user.id)
-    .map(c=>({id:c.id,label:c.name,sub:"بند"}));
-  if(type==="invoice")return A.state.invoices.filter(i=>A.state.user&&i.owner_user_id===A.state.user.id)
-    .map(i=>({id:i.id,label:i.supplier||i.invoice_number||"فاتورة",sub:"فاتورة"}));
-  if(type==="inventory_item")return A.state.inventoryItems.filter(i=>A.state.user&&i.owner_user_id===A.state.user.id&&!i.is_archived)
-    .map(i=>({id:i.id,label:i.name,sub:"صنف مخزون"}));
-  return [];
-}
-function choice(name,value,label,current){
-  return `<button type="button" class="emp-choice ${current===value?"active":""}" data-perm-choice="${name}" data-perm-value="${value}" aria-pressed="${current===value}">${label}</button>`;
-}
-function check(name,label,sub){
-  const on=!!wizard.perms[name];
-  return `<button type="button" class="emp-check ${on?"active":""}" data-perm-check="${name}" aria-pressed="${on}">
-    <span class="emp-box">${on?"✓":""}</span><span><strong>${label}</strong>${sub?`<small>${sub}</small>`:""}</span></button>`;
-}
-function group(title,body){
-  return `<section class="emp-group"><h3>${title}</h3>${body}</section>`;
-}
-function stepsHtml(){
-  const labels=["العنصر","يشوف ويعمل إيه بالضبط","الصرف والمتابعة"];
-  return `<div class="own-emp-steps">${labels.map((l,i)=>`<button type="button" data-wiz-step="${i}" class="${wizard.step===i?"active":""}">${i+1} — ${l}</button>`).join("")}</div>`;
-}
-function renderWizard(){
-  const w=wizard;
-  const emp=w.employee;
-  let body="";
-  if(w.step===0){
-    const types=[["person","سجل شخص"],["category","بند صرف"],["invoice","فاتورة"],["inventory_item","صنف مخزون"],["section","قسم في البرنامج"]];
-    const items=itemsOf(w.itemType);
-    body=`<p class="mr-sub">اختر العنصر بعينه. التحكم ينطبق على كل شيء، لا على السجل فقط.</p>
-      <div class="emp-choices">${types.map(([k,l])=>choice("itemType",k,l,w.itemType)).join("")}</div>
-      ${w.itemType==="section"
-        ?`<div class="emp-item-list">${[["home","الرئيسية"],["ledger","السجلات والحركات"],["categories","البنود"],["reports","التقارير"],["invoices","الفواتير"],["inventory","المخزون"],["spend_requests","طلبات الصرف"],["activity","سجل النشاط"]]
-          .map(([k,l])=>`<button type="button" class="emp-item ${w.sectionKey===k?"active":""}" data-wiz-section="${k}"><strong>${l}</strong><small>قسم يراه الموظف</small></button>`).join("")}</div>`
-        :`<div class="emp-item-list">${items.length?items.map(i=>`<button type="button" class="emp-item ${w.itemId===i.id?"active":""}" data-wiz-item="${esc(i.id)}"><strong data-no-translate>${esc(i.label)}</strong><small>${i.sub}</small></button>`).join(""):`<p class="mr-none">لا عناصر من هذا النوع بعد.</p>`}</div>`}
-      ${grantsOf(emp.id).length?`<section class="emp-group"><h3>عناصر أضفتها له من قبل</h3>
-        ${grantsOf(emp.id).map(g=>`<p class="emp-grant-line"><span data-no-translate>${esc(itemLabel(g))}</span>
-          <button type="button" data-grant-remove="${esc(g.id)}">إزالة</button></p>`).join("")}</section>`:""}`;
-  }else if(w.step===1){
-    const p=w.perms;
-    const cats=A.state.categories.filter(c=>A.state.user&&c.owner_user_id===A.state.user.id);
-    body=`
-      <p class="mr-sub">لا شيء محدد مسبقًا. علّم بنفسك على كل بيان واختر شكله، وما لا تختاره لا يظهر له أصلًا.</p>
-      ${group("الرصيد الذي يشوفه",`<div class="emp-choices">
-        ${choice("balance_mode","hidden","لا يرى أي رصيد",p.balance_mode)}
-        ${choice("balance_mode","specified","مبلغ أحدده أنا",p.balance_mode)}
-        ${choice("balance_mode","category","رصيد بند معيّن",p.balance_mode)}
-        ${choice("balance_mode","remaining","الباقي فقط",p.balance_mode)}
-        ${choice("balance_mode","full","الرصيد كله",p.balance_mode)}</div>
-        ${p.balance_mode==="specified"?`<label>اكتب المبلغ الذي يشوفه بالجنيه<input id="permBalanceAmount" type="number" min="0" step="1" value="${p.balance_amount_minor==null?"":Math.round(p.balance_amount_minor/100)}" placeholder="مهما كان الرصيد الحقيقي"></label>`:""}
-        ${p.balance_mode==="category"?`<label>اختر البند<select id="permBalanceCategory"><option value="">اختر بندًا</option>${cats.map(c=>`<option value="${esc(c.id)}" ${p.balance_category_id===c.id?"selected":""} data-no-translate>${esc(c.name)}</option>`).join("")}</select></label>`:""}`)}
-      ${group("البيانات التي تظهر له — أنت الذي تختار",`
-        ${check("show_names","أسماء الأشخاص","")}
-        ${p.show_names?`<div class="emp-choices">
-          ${choice("name_mode","real","حقيقي",p.name_mode)}
-          ${choice("name_mode","alias","مستعار",p.name_mode)}
-          ${choice("name_mode","hidden","مخفي",p.name_mode)}</div>
-          ${p.name_mode==="alias"?`<label>الاسم المستعار<input id="permAlias" data-no-translate value="${esc(p.alias)}"></label>`:""}`:""}
-        ${check("show_phone","رقم الهاتف","")}
-        ${check("show_categories","البنود","اختر بندًا بندًا بنفسك")}
-        ${p.show_categories?(cats.length?cats.map(c=>`<button type="button" class="emp-check ${p.category_ids.includes(c.id)?"active":""}" data-perm-cat="${esc(c.id)}" aria-pressed="${p.category_ids.includes(c.id)}">
-          <span class="emp-box">${p.category_ids.includes(c.id)?"✓":""}</span><span><strong data-no-translate>${esc(c.name)}</strong><small>${p.category_ids.includes(c.id)?"يظهر له":"لا يظهر له"}</small></span></button>`).join(""):`<p class="mr-none">لا بنود بعد.</p>`):""}
-        <h4>الحركات</h4><div class="emp-choices">
-          ${choice("tx_scope","none","لا تظهر",p.tx_scope)}
-          ${choice("tx_scope","own","حركاته هو",p.tx_scope)}
-          ${choice("tx_scope","all","الكل",p.tx_scope)}
-          ${choice("tx_scope","days","آخر مدة أكتبها",p.tx_scope)}</div>
-        ${p.tx_scope==="days"?`<label>آخر كم يوم؟<input id="permTxDays" type="number" min="1" step="1" value="${p.tx_days==null?"":esc(p.tx_days)}" placeholder="اكتب عدد الأيام"></label>`:""}
-        ${check("show_invoices","الفواتير","")}
-        ${p.show_invoices?`<div class="emp-choices">
-          ${choice("invoice_mode","images","صور فقط",p.invoice_mode)}
-          ${choice("invoice_mode","full","بالمبلغ",p.invoice_mode)}</div>`:""}
-        ${check("show_prices","الأسعار والربح","")}
-        ${p.show_prices?`<div class="emp-choices">
-          ${choice("price_mode","purchase","سعر الشراء",p.price_mode)}
-          ${choice("price_mode","sale","سعر البيع",p.price_mode)}
-          ${choice("price_mode","profit","الربح",p.price_mode)}
-          ${choice("price_mode","all","الكل",p.price_mode)}</div>`:""}
-        ${check("show_inventory","المخزون","")}
-        ${p.show_inventory?`<div class="emp-choices">
-          ${choice("inventory_mode","qty","كمية فقط",p.inventory_mode)}
-          ${choice("inventory_mode","full","بالأسعار",p.inventory_mode)}
-          ${choice("inventory_mode","edit","تعديل",p.inventory_mode)}</div>`:""}`)}
-      ${group("الذي يقدر يعمله",`
-        ${check("can_cash_in","تسجيل استلام","")}
-        ${check("can_note","كتابة ملحوظة","")}
-        <h4>تعديل حركاته</h4><div class="emp-choices">
-          ${choice("edit_own","none","لا تعديل",p.edit_own)}
-          ${choice("edit_own","window","خلال مدة أكتبها",p.edit_own)}
-          ${choice("edit_own","always","دائمًا",p.edit_own)}</div>
-        ${p.edit_own==="window"?`<label>مدة التعديل بالساعات<input id="permEditHours" type="number" min="1" step="1" value="${esc(p.edit_window_hours||1)}"></label>`:""}
-        ${check("can_sell_inventory","تسجيل بيع من المخزون","")}
-        ${check("can_export","تصدير","")}
-        ${check("can_print","طباعة","")}
-        <p class="emp-hint"><b>الحذف ممنوع دائمًا</b> مهما كانت صلاحياته.</p>`)}
-      <section class="emp-summary"><h3>هذا الذي سيظهر عنده بالضبط</h3><p>${previewText()}</p></section>`;
-  }else{
-    const p=w.perms;
-    const cats=A.state.categories.filter(c=>A.state.user&&c.owner_user_id===A.state.user.id);
-    body=`
-      ${group("طريقة الصرف",`<div class="emp-choices">
-        ${choice("spend_mode","none","لا صرف",p.spend_mode)}
-        ${choice("spend_mode","approval","بإذنك دائمًا",p.spend_mode)}
-        ${choice("spend_mode","direct_limit","مباشر حتى حد",p.spend_mode)}
-        ${choice("spend_mode","direct_unlimited","مباشر بلا حد",p.spend_mode)}</div>
-        <p class="emp-hint">بإذنك: لا يُخصم أي مبلغ إلا بعد اعتمادك، والرفض لا يغيّر شيئًا ويصله إشعار.</p>`)}
-      ${group("حدود الصرف — اكتب الرقم بنفسك",`<div class="emp-limits">
-        <label>حد الطلب الواحد بالجنيه<input id="permPerLimit" type="number" min="0" step="1" value="${p.per_request_limit_minor==null?"":Math.round(p.per_request_limit_minor/100)}" placeholder="اتركه فارغًا إن لم ترد حدًا"></label>
-        <label>الحد اليومي بالجنيه<input id="permDailyLimit" type="number" min="0" step="1" value="${p.daily_limit_minor==null?"":Math.round(p.daily_limit_minor/100)}" placeholder="اكتب الرقم بنفسك"></label>
-        <label>الحد الشهري بالجنيه<input id="permMonthlyLimit" type="number" min="0" step="1" value="${p.monthly_limit_minor==null?"":Math.round(p.monthly_limit_minor/100)}" placeholder="اختياري"></label>
-        <label>فاتورة إلزامية فوق مبلغ بالجنيه<input id="permInvoiceAbove" type="number" min="0" step="1" value="${p.invoice_required_above_minor==null?"":Math.round(p.invoice_required_above_minor/100)}" placeholder="اكتب المبلغ بنفسك"></label>
-      </div>
-      ${check("require_invoice","فاتورة إلزامية دائمًا","")}`)}
-      ${group("بنود يصرف منها",cats.length?cats.map(c=>`<button type="button" class="emp-check ${p.spend_category_ids.includes(c.id)?"active":""}" data-perm-spend-cat="${esc(c.id)}" aria-pressed="${p.spend_category_ids.includes(c.id)}">
-        <span class="emp-box">${p.spend_category_ids.includes(c.id)?"✓":""}</span><span><strong data-no-translate>${esc(c.name)}</strong><small>${p.spend_category_ids.includes(c.id)?"يصرف منه":"لا يطلب منه"}</small></span></button>`).join(""):`<p class="mr-none">لا بنود بعد.</p>`)}
-      ${group("الأقسام التي يراها",[["home","الرئيسية"],["ledger","السجلات المسموح فقط"],["categories","البنود"],["reports","التقارير"],["invoices","الفواتير"],["inventory","المخزون"],["spend_requests","طلبات الصرف"],["activity","سجل النشاط"]]
-        .map(([k,l])=>`<button type="button" class="emp-check ${p.sections.includes(k)?"active":""}" data-perm-section="${k}" aria-pressed="${p.sections.includes(k)}">
-          <span class="emp-box">${p.sections.includes(k)?"✓":""}</span><span><strong>${l}</strong><small>${p.sections.includes(k)?"يظهر له":"لا يظهر له"}</small></span></button>`).join(""))}
-      ${group("تنبيهات توصلك أنت",`
-        ${check("notify_spend_request","طلب صرف جديد","")}
-        ${check("notify_large_spend","صرف فوق مبلغ أكتبه","")}
-        ${p.notify_large_spend?`<label>المبلغ بالجنيه<input id="permNotifyAbove" type="number" min="0" step="1" value="${p.notify_above_minor==null?"":Math.round(p.notify_above_minor/100)}"></label>`:""}
-        ${check("notify_edit","تعديل حركة أو محاولة حذف","")}
-        ${check("notify_new_device","دخول من جهاز جديد","")}`)}
-      ${group("مدة الصلاحية — تحكم كامل لك",`
-        <p class="emp-hint">أنت صاحب القرار، اختر بنفسك، ولا شيء مفروض عليك.</p>
-        <div class="emp-choices">
-          ${choice("validity_mode","none","بدون انتهاء",p.validity_mode)}
-          ${choice("validity_mode","manual","إيقاف يدوي فقط مني",p.validity_mode)}
-          ${choice("validity_mode","days","تنتهي بعد أيام أكتبها",p.validity_mode)}
-          ${choice("validity_mode","date","تنتهي في تاريخ أختاره",p.validity_mode)}
-        </div>
-        ${p.validity_mode==="days"?`<label>اكتب عدد الأيام<input id="permValidityDays" type="number" min="1" step="1" value="${p.validity_days==null?"":esc(p.validity_days)}"></label>`:""}
-        ${p.validity_mode==="date"?`<label>اختر تاريخ الانتهاء<input id="permValidUntil" type="date" value="${esc(p.valid_until_date||"")}"></label>`:""}
-        <p class="emp-hint">تقدر تغيّرها أو تلغيها في أي وقت.</p>`)}
-      <section class="emp-summary"><h3>ملخص قبل الحفظ</h3><p>${summaryText()}</p></section>`;
-  }
-  A.$("content").innerHTML=`<div class="mr-page emp-page">
-    <button type="button" class="mr-back-link" id="empWizBack">رجوع للموظفين <span aria-hidden="true">→</span></button>
-    <p class="acct-crumb"><span data-no-translate>${esc(emp.display_name||emp.username||"موظف")}</span></p>
-    <h1 class="mr-title">${["اختر العنصر بعينه","يشوف ويعمل إيه بالضبط","الصرف والمتابعة"][w.step]}</h1>
-    ${stepsHtml()}
-    ${body}
-    <div class="emp-wiz-nav">
-      ${w.step>0?`<button type="button" id="empWizPrev">السابق</button>`:""}
-      ${w.step<2?`<button type="button" class="primary" id="empWizNext">التالي</button>`
-        :`<button type="button" class="primary" id="empWizSave">حفظ الصلاحيات وتفعيل الحساب</button>
-          <button type="button" id="empWizAnother">إضافة عنصر آخر له</button>`}
-    </div>
-  </div>`;
-  bindWizard();
-}
-function previewText(){
-  const p=wizard.perms;const shown=[];
-  if(p.show_names)shown.push("أسماء الأشخاص");
-  if(p.show_phone)shown.push("رقم الهاتف");
-  if(p.show_categories)shown.push("البنود التي علّمت عليها");
-  if(p.tx_scope!=="none")shown.push("الحركات بالشكل الذي اخترته");
-  if(p.show_invoices)shown.push("الفواتير");
-  if(p.show_prices)shown.push("الأسعار والربح");
-  if(p.show_inventory)shown.push("المخزون");
-  return esc(shown.length?shown.join("، ")+". وكل ما لم تختره مخفي عنه تمامًا.":
-    "لا بيانات ظاهرة له حتى تعلّم بنفسك على ما تريد إظهاره.");
-}
-function summaryText(){
-  const p=wizard.perms;
-  const spend={none:"لا يصرف",approval:"يطلب الصرف بإذنك",direct_limit:"يصرف مباشرة حتى حدك",direct_unlimited:"يصرف مباشرة بلا حد"}[p.spend_mode];
-  const bal={hidden:"لا يرى أي رصيد",specified:"يرى المبلغ الذي حددته أنت فقط",category:"يرى رصيد البند الذي اخترته فقط",remaining:"يرى الباقي فقط",full:"يرى الرصيد كله"}[p.balance_mode];
-  const validity={none:"بدون انتهاء",manual:"إيقاف يدوي فقط منك",days:"تنتهي بعد الأيام التي كتبتها",date:"تنتهي في التاريخ الذي اخترته"}[p.validity_mode];
-  return esc(`${bal}، ${spend}، ومدة الصلاحية: ${validity}. أي طلب فوق حدك يوصلك للموافقة، ولا خصم قبل موافقتك.`);
-}
-function collectInputs(){
-  const p=wizard.perms;
-  const alias=A.$("permAlias");if(alias)p.alias=alias.value.trim();
-  const money=(id,key)=>{const el=A.$(id);if(el)p[key]=el.value===""?null:Math.round(Number(el.value)*100);};
-  const num=(id,key)=>{const el=A.$(id);if(el)p[key]=el.value===""?null:Math.floor(Number(el.value));};
-  money("permBalanceAmount","balance_amount_minor");
-  const bc=A.$("permBalanceCategory");if(bc)p.balance_category_id=bc.value;
-  num("permTxDays","tx_days");num("permEditHours","edit_window_hours");
-  money("permPerLimit","per_request_limit_minor");
-  money("permDailyLimit","daily_limit_minor");
-  money("permMonthlyLimit","monthly_limit_minor");
-  money("permInvoiceAbove","invoice_required_above_minor");
-  money("permNotifyAbove","notify_above_minor");
-  num("permValidityDays","validity_days");
-  const until=A.$("permValidUntil");if(until)p.valid_until_date=until.value;
-}
-function bindWizard(){
-  const w=wizard;
-  A.$("empWizBack").onclick=()=>{const id=wizard.employee.id;wizard=null;openEmployee(id);};
-  document.querySelectorAll("[data-wiz-step]").forEach(b=>b.onclick=()=>{collectInputs();w.step=Number(b.dataset.wizStep);renderWizard();});
-  document.querySelectorAll("[data-perm-choice]").forEach(b=>b.onclick=()=>{
-    collectInputs();
-    if(b.dataset.permChoice==="itemType"){w.itemType=b.dataset.permValue;w.itemId="";}
-    else w.perms[b.dataset.permChoice]=b.dataset.permValue;
-    renderWizard();
-  });
-  document.querySelectorAll("[data-wiz-item]").forEach(b=>b.onclick=()=>{w.itemId=b.dataset.wizItem;renderWizard();});
-  document.querySelectorAll("[data-wiz-section]").forEach(b=>b.onclick=()=>{w.sectionKey=b.dataset.wizSection;renderWizard();});
-  document.querySelectorAll("[data-perm-check]").forEach(b=>b.onclick=()=>{
-    collectInputs();w.perms[b.dataset.permCheck]=!w.perms[b.dataset.permCheck];renderWizard();
-  });
-  const toggle=(list,id)=>{const i=list.indexOf(id);if(i>=0)list.splice(i,1);else list.push(id);};
-  document.querySelectorAll("[data-perm-cat]").forEach(b=>b.onclick=()=>{collectInputs();toggle(w.perms.category_ids,b.dataset.permCat);renderWizard();});
-  document.querySelectorAll("[data-perm-spend-cat]").forEach(b=>b.onclick=()=>{collectInputs();toggle(w.perms.spend_category_ids,b.dataset.permSpendCat);renderWizard();});
-  document.querySelectorAll("[data-perm-section]").forEach(b=>b.onclick=()=>{collectInputs();toggle(w.perms.sections,b.dataset.permSection);renderWizard();});
-  document.querySelectorAll("[data-grant-remove]").forEach(b=>b.onclick=async()=>{
-    const g=grants().find(x=>x.id===b.dataset.grantRemove);
-    const {error}=await A.sb.rpc("band_owner_save_employee_grant",{
-      p_employee_id:wizard.employee.id,p_resource_type:g?g.item_type:"person",
-      p_resource_id:g?g.item_id:null,p_section_key:g?g.section_key:null,p_permissions:null});
-    if(error){A.toast("تعذر إزالة الصلاحية الآن");return;}
-    A.toast("أُزيلت الصلاحية فورًا");
-    await load(true);renderWizard();
-  });
-  const prev=A.$("empWizPrev");if(prev)prev.onclick=()=>{collectInputs();w.step--;renderWizard();};
-  const next=A.$("empWizNext");if(next)next.onclick=()=>{
-    collectInputs();
-    if(w.step===0&&w.itemType!=="section"&&!w.itemId){A.toast("اختر العنصر بعينه أولًا");return;}
-    w.step++;renderWizard();
-  };
-  const save=A.$("empWizSave");if(save)save.onclick=()=>saveWizard(false);
-  const another=A.$("empWizAnother");if(another)another.onclick=()=>saveWizard(true);
-}
-function sqlPerms(){
-  const p=wizard.perms;
-  const out={view:true,
-    show_names:!!p.show_names,name_mode:p.show_names?p.name_mode:"hidden",
-    show_phone:!!p.show_phone,balance_mode:p.balance_mode,
-    show_categories:!!p.show_categories,tx_scope:p.tx_scope,
-    show_invoices:!!p.show_invoices,
-    invoice_mode:p.show_invoices?p.invoice_mode:"none",
-    hide_amounts:p.invoice_mode!=="full",show_prices:!!p.show_prices,
-    hide_prices:!p.show_prices,show_inventory:!!p.show_inventory,
-    can_add_cash_in:!!p.can_cash_in,can_note:!!p.can_note,
-    can_request_spend:p.spend_mode!=="none",
-    can_direct_spend:p.spend_mode==="direct_limit"||p.spend_mode==="direct_unlimited",
-    can_spend:p.spend_mode!=="none",
-    can_edit_own_tx:p.edit_own!=="none",
-    can_edit_own_cash_in:p.edit_own!=="none",
-    can_edit_own_spend:p.edit_own!=="none",
-    edit_window_hours:p.edit_own==="always"?87600:Math.max(1,p.edit_window_hours||1),
-    can_attach_invoice:!!p.show_invoices,inventory_mode:p.inventory_mode||"none",price_mode:p.price_mode||"none",can_sell_inventory:!!p.can_sell_inventory,
-    can_view_quantity:p.show_inventory&&p.inventory_mode!=="none",
-    can_export:!!p.can_export,can_print:!!p.can_print,
-    invoice_required:!!p.require_invoice,
-    validity_mode:p.validity_mode,
-    notify_spend_request:!!p.notify_spend_request,
-    notify_large_spend:!!p.notify_large_spend,
-    notify_edit:!!p.notify_edit,notify_new_device:!!p.notify_new_device};
-  if(p.name_mode==="alias"&&p.alias)out.alias=p.alias;
-  if(p.balance_mode==="specified"&&p.balance_amount_minor!=null)out.balance_amount_minor=p.balance_amount_minor;
-  if(p.balance_mode==="category"&&p.balance_category_id)out.balance_category_id=p.balance_category_id;
-  if(p.tx_scope==="days"&&p.tx_days)out.tx_days=p.tx_days;
-  if(p.invoice_required_above_minor!=null)out.invoice_required_above_minor=p.invoice_required_above_minor;
-  if(p.notify_above_minor!=null)out.notify_above_minor=p.notify_above_minor;
-  if(p.spend_mode!=="direct_unlimited"&&p.per_request_limit_minor!=null)out.max_spend_minor=p.per_request_limit_minor;
-  if(p.spend_mode!=="direct_unlimited"&&p.daily_limit_minor!=null)out.daily_spend_limit_minor=p.daily_limit_minor;
-  if(p.spend_mode!=="direct_unlimited"&&p.monthly_limit_minor!=null)out.monthly_spend_limit_minor=p.monthly_limit_minor;
-  if(p.validity_mode==="days"&&p.validity_days){
-    out.validity_days=p.validity_days;
-    out.valid_until=new Date(Date.now()+p.validity_days*864e5).toISOString();
-  }
-  if(p.validity_mode==="date"&&p.valid_until_date){
-    out.valid_until=new Date(p.valid_until_date+"T23:59:59").toISOString();
-  }
-  return out;
-}
-async function saveWizard(another){
-  collectInputs();
-  const w=wizard;
-  if(w.itemType!=="section"&&!w.itemId){A.toast("اختر العنصر بعينه أولًا");w.step=0;renderWizard();return;}
-  const perms=sqlPerms();
+async function savePermissionDraft(e,d){
+  const existing=personGrant(e,d.person_id);
+  const old=(existing&&existing.permissions)||{};
+  const perms={...old,view:true,show_names:true,name_mode:old.name_mode||"real",
+    balance_mode:d.balance_mode,show_categories:!!d.category_id,tx_scope:d.tx_scope,
+    show_invoices:d.invoice_choice!=="none",
+    invoice_mode:d.invoice_choice==="view_upload"?"full":"images",
+    hide_amounts:d.invoice_choice!=="view_upload",
+    can_request_spend:d.spend_mode!=="none",
+    can_direct_spend:d.spend_mode==="direct_limit",
+    can_spend:d.spend_mode!=="none",
+    can_edit_own_tx:d.edit_choice==="approval",
+    can_edit_own_cash_in:d.edit_choice==="approval",
+    can_edit_own_spend:d.edit_choice==="approval",
+    can_attach_invoice:d.invoice_choice!=="none",
+    validity_mode:d.validity_mode};
+  if(d.balance_mode==="specified"&&d.balance_amount_minor!=null)perms.balance_amount_minor=d.balance_amount_minor;
+  else delete perms.balance_amount_minor;
+  if(d.balance_mode==="category"&&d.category_id)perms.balance_category_id=d.category_id;
+  else delete perms.balance_category_id;
+  if(d.daily_limit_minor!=null)perms.daily_spend_limit_minor=d.daily_limit_minor;
+  else delete perms.daily_spend_limit_minor;
+  if(d.validity_mode==="days"&&d.validity_days){
+    perms.validity_days=d.validity_days;
+    perms.valid_until=new Date(Date.now()+d.validity_days*864e5).toISOString();
+  }else if(d.validity_mode==="date"&&d.valid_until_date){
+    delete perms.validity_days;
+    perms.valid_until=new Date(d.valid_until_date+"T23:59:59").toISOString();
+  }else{delete perms.validity_days;delete perms.valid_until;}
   const {error}=await A.sb.rpc("band_owner_save_employee_grant",{
-    p_employee_id:w.employee.id,
-    p_resource_type:w.itemType,
-    p_resource_id:w.itemType==="section"?null:w.itemId,
-    p_section_key:w.itemType==="section"?w.sectionKey:null,
-    p_permissions:perms
-  });
+    p_employee_id:e.id,p_resource_type:"person",p_resource_id:d.person_id,
+    p_section_key:null,p_permissions:perms});
   if(error){A.toast(step39Missing(error)
     ?"لم تُحفظ الصلاحيات؛ خطوة قاعدة البيانات 39 لم تُشغَّل بعد على نسخة التجربة"
     :"لم تُحفظ الصلاحيات الآن؛ جرّب تاني، ولو استمرت ابعت صورة الرسالة");return;}
-  const catIds=[...new Set([...w.perms.category_ids,...w.perms.spend_category_ids])];
-  for(const catId of catIds){
+  if(d.category_id){
     await A.sb.rpc("band_owner_save_employee_grant",{
-      p_employee_id:w.employee.id,p_resource_type:"category",p_resource_id:catId,
-      p_section_key:null,p_permissions:{...perms,
-        can_request_spend:w.perms.spend_category_ids.includes(catId)&&perms.can_request_spend,
-        can_direct_spend:w.perms.spend_category_ids.includes(catId)&&perms.can_direct_spend,
-        can_spend:w.perms.spend_category_ids.includes(catId)&&perms.can_spend}
-    });
+      p_employee_id:e.id,p_resource_type:"category",p_resource_id:d.category_id,
+      p_section_key:null,p_permissions:perms});
   }
-  for(const section of w.perms.sections){
+  for(const section of d.sections||["ledger"]){
     await A.sb.rpc("band_owner_save_employee_grant",{
-      p_employee_id:w.employee.id,p_resource_type:"section",p_resource_id:null,
-      p_section_key:section,p_permissions:{view:true}
-    });
+      p_employee_id:e.id,p_resource_type:"section",p_resource_id:null,
+      p_section_key:section,p_permissions:{view:true}});
   }
-  A.toast("حُفظت الصلاحيات كما أضفتها بنفسك");
-  await load(true);
-  if(another){w.step=0;w.itemId="";w.perms=defaults();renderWizard();}
-  else{const id=w.employee.id;wizard=null;openEmployee(id);}
+  A.toast("حُفظت الصلاحيات كما اخترتها");
+  permDraft=null;
+  await load(true);detailId=e.id;detailTab="permissions";renderDetail();
+}
+async function saveInventoryChoice(e,itemId,choice){
+  const existing=grantsOf(e.id).find(g=>g.item_type==="inventory_item"&&g.item_id===itemId);
+  if(choice==="hidden"){
+    if(!existing)return;
+    const {error}=await A.sb.rpc("band_owner_save_employee_grant",{
+      p_employee_id:e.id,p_resource_type:"inventory_item",p_resource_id:itemId,
+      p_section_key:null,p_permissions:null});
+    if(error){A.toast("تعذر إخفاء الصنف الآن");return;}
+    A.toast("أُخفي الصنف عن الموظف");
+    await load(true);detailId=e.id;detailTab="inventory";renderDetail();return;
+  }
+  const old=(existing&&existing.permissions)||{};
+  const perms={...old,view:true,show_inventory:true,can_view_quantity:true,
+    inventory_mode:choice==="stocktake"||choice==="issue"?"edit":"qty",
+    can_issue_inventory:choice==="issue",
+    can_sell_inventory:choice==="sell",
+    can_stocktake_inventory:choice==="stocktake",
+    can_edit_inventory:choice==="issue"||choice==="stocktake"};
+  if(choice==="price"){
+    Object.assign(perms,{show_inventory:true,can_view_quantity:true,
+      inventory_mode:old.inventory_mode&&old.inventory_mode!=="none"?old.inventory_mode:"qty",
+      can_issue_inventory:!!old.can_issue_inventory,
+      can_sell_inventory:!!old.can_sell_inventory,
+      can_stocktake_inventory:!!old.can_stocktake_inventory,
+      can_edit_inventory:!!old.can_edit_inventory,
+      show_prices:!old.show_prices,hide_prices:!!old.show_prices,
+      price_mode:!old.show_prices?"all":"none"});
+  }else{
+    perms.show_prices=!!old.show_prices;
+    perms.hide_prices=!old.show_prices;
+    perms.price_mode=old.price_mode||"none";
+  }
+  const {error}=await A.sb.rpc("band_owner_save_employee_grant",{
+    p_employee_id:e.id,p_resource_type:"inventory_item",p_resource_id:itemId,
+    p_section_key:null,p_permissions:perms});
+  if(error){A.toast("تعذر حفظ صلاحية المخزون الآن");return;}
+  A.toast("حُفظت صلاحية المخزون");
+  await load(true);detailId=e.id;detailTab="inventory";renderDetail();
 }
 function openForPerson(personId){
-  detailId=null;wizard=null;permDraft=null;filter="all";query="";
+  detailId=null;permDraft=null;filter="all";query="";
   A.navigate({name:"employees",personId});
 }
-window.BandEmployees={init,render,load,reset,openForPerson,summary,isBusy:()=>!!wizard||!!detailId};
+window.BandEmployees={init,render,load,reset,openForPerson,summary,isBusy:()=>!!detailId};
 })();

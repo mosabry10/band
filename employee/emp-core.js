@@ -5,8 +5,7 @@ let ctx=null;
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=v=>{const n=Number(v);return Number.isFinite(n)?n:0;};
 const has=v=>v!==null&&v!==undefined&&v!=="";
-function numeralsMode(){return ctx&&ctx.prefs&&ctx.prefs.numerals==="arabic"?"arab":"latn";}
-function digits(s){return numeralsMode()==="arab"?String(s).replace(/[0-9]/g,d=>"٠١٢٣٤٥٦٧٨٩"[Number(d)]):String(s);}
+function digits(s){return String(s);}
 function fmtNum(v){return digits(new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(num(v)));}
 function money(minor){if(!has(minor))return "غير ظاهر لك";const v=num(minor)/100;const s=new Intl.NumberFormat("en-US",{minimumFractionDigits:Number.isInteger(v)?0:2,maximumFractionDigits:2}).format(v);return digits(s)+" جنيه";}
 function moneyNum(minor){if(!has(minor))return "—";const v=num(minor)/100;return digits(new Intl.NumberFormat("en-US",{minimumFractionDigits:Number.isInteger(v)?0:2,maximumFractionDigits:2}).format(v));}
@@ -117,7 +116,7 @@ ctx.root.querySelector("[data-emp-lock-logout]").addEventListener("click",()=>ct
 return new Promise(resolve=>{const btn=ctx.root.querySelector("[data-emp-unlock]");const msg=ctx.root.querySelector("[data-emp-lock-msg]");const attempt=async()=>{btn.disabled=true;msg.textContent="";try{if(!window.PublicKeyCredential||!navigator.credentials)throw new Error("unsupported");await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{id:b64urlToBytes(state.credentialId),type:"public-key"}],userVerification:"required",timeout:60000}});resolve(true);}catch(e){btn.disabled=false;msg.textContent="تعذر التحقق بالبصمة على هذا الجهاز. حاول مرة أخرى أو سجّل الخروج.";}};btn.addEventListener("click",attempt);attempt();});}
 async function mount(opts){const o=opts||{};document.body.classList.add("employee-mode");let root=document.getElementById("employeeView");if(!root){root=document.createElement("section");root.id="employeeView";const main=document.querySelector("main")||document.body;main.appendChild(root);}root.classList.remove("hidden");
 const emp=employeeOf(o.role);const accounts=accountsOf(o.role);const status=emp.status||o.role&&o.role.status;const blockedReason=emp.blocked_reason||(o.role&&o.role.blocked_reason)||"";
-const prefs=Object.assign({language:"ar",theme:"light",numerals:"western",notifications:true},(emp.preferences&&typeof emp.preferences==="object")?emp.preferences:{});
+const prefs=Object.assign({theme:"light"},(emp.preferences&&typeof emp.preferences==="object")?emp.preferences:{});
 ctx={sb:o.sb,user:o.user,role:o.role||{},logout:typeof o.logout==="function"?o.logout:()=>{},root:root,content:null,page:"home",params:{},prefs:prefs,waiting:false,blockedReason:"",blockedShown:false,
 navigate:(page,params)=>navigate(page,params),
 refresh:()=>navigate(ctx.page,ctx.params),

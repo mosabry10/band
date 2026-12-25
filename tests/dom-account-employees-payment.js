@@ -126,7 +126,7 @@ async function waitFor(fn,label){
   $("empAddName").value="موظف ثان";
   $("empAddForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));
   await sleep(350);
-  for(const t of ["موظف ثان","حساب الدخول","اسم المستخدم","كلمة المرور","تحكمك في حسابه","صلاحياته على العناصر","سجل نشاطه عندك"])
+  for(const t of ["موظف ثان","حساب الدخول","اسم المستخدم","كلمة المرور","تحكمك في حسابه","حساب الدخول","الصلاحيات","الأشخاص","الحركات","المخزون","الفواتير"])
     assert.ok(text().includes(t),"employee detail "+t);
   assert.ok(!text().includes("ابحث في المزيد"),"stays in employees after add, not More");
   $("empUsername").value="emp.two";
@@ -139,35 +139,34 @@ async function waitFor(fn,label){
   assert.ok(!text().includes("ابحث في المزيد"),"stays in employee after account creation");
   await click("#empSaveControls","save controls");
   assert.ok(window.__rpc.some(r=>r.name==="band_owner_update_employee_controls"),"controls rpc");
-  await click("#empDetailPerms","employee perms");
-  await click("[data-wiz-item='p1']","choose person item");
-  await click("#empWizNext","wizard see do");
-  for(const t of ["يشوف ويعمل إيه بالضبط","لا شيء محدد مسبقًا","الرصيد الذي يشوفه","مبلغ أحدده أنا","البيانات التي تظهر له — أنت الذي تختار","الحذف ممنوع دائمًا"])
-    assert.ok(text().includes(t),"see do "+t);
-  assert.ok(!window.document.querySelector("[data-perm-cat='c1']"),"categories hidden until owner chooses");
-  await click("[data-perm-check='show_categories']","choose categories data");
-  assert.ok(window.document.querySelector("[data-perm-cat='c1']")&&!window.document.querySelector("[data-perm-cat='c1']").classList.contains("active"),"category not preselected");
-  await click("[data-perm-cat='c1']","choose category");
-  await click("[data-perm-choice='balance_mode'][data-perm-value='specified']","specified balance");
-  $("permBalanceAmount").value="5000";
-  await click("[data-perm-check='can_cash_in']","cash in");
-  await click("#empWizNext","wizard spend");
-  for(const t of ["الصرف والمتابعة","حدود الصرف — اكتب الرقم بنفسك","مدة الصلاحية — تحكم كامل لك","بدون انتهاء","إيقاف يدوي فقط مني","حفظ الصلاحيات وتفعيل الحساب"])
-    assert.ok(text().includes(t),"spend "+t);
-  assert.strictEqual($("permPerLimit").value,"","spend limit not preset");
-  await click("[data-perm-choice='spend_mode'][data-perm-value='approval']","approval spend");
-  $("permPerLimit").value="2000";
-  await click("[data-perm-spend-cat='c1']","spend category");
-  await click("#empWizSave","save grant");
+  await click("[data-emp-tab='permissions']","employee permissions tab");
+  for(const t of ["اختر ما تتحكم فيه","الشخص / الحساب","البند","البيانات التي تظهر له","مشاهدة الحركات","إضافة مصروف","تعديل الحركة أو حذفها","الفواتير","حفظ الصلاحيات"])
+    assert.ok(text().includes(t),"permissions tab "+t);
+  assert.ok(!text().includes("اختر العنصر بعينه"),"no old element picker landing");
+  $("empCtlVisible").value="specified";
+  $("empCtlVisible").dispatchEvent(new window.Event("change",{bubbles:true}));
+  await sleep(120);
+  $("empCtlBalance").value="5000";
+  $("empCtlCategory").value="c1";
+  $("empCtlCategory").dispatchEvent(new window.Event("change",{bubbles:true}));
+  await click("[data-empctl='tx_scope'][data-empctl-value='all']","view movements");
+  await click("[data-empctl='spend_mode'][data-empctl-value='approval']","approval spend");
+  await click("[data-empctl='invoice_choice'][data-empctl-value='upload']","upload invoices");
+  $("empCtlDaily").value="2000";
+  await click("#empCtlSave","save grant");
   const grant=window.__rpc.find(r=>r.name==="band_owner_save_employee_grant"&&r.args.p_resource_type==="person");
   assert.ok(grant,"grant rpc");
   assert.strictEqual(grant.args.p_permissions.can_request_spend,true);
   assert.strictEqual(grant.args.p_permissions.balance_mode,"specified");
   assert.strictEqual(grant.args.p_permissions.balance_amount_minor,500000);
-  assert.strictEqual(grant.args.p_permissions.max_spend_minor,200000);
+  assert.strictEqual(grant.args.p_permissions.daily_spend_limit_minor,200000);
   assert.strictEqual(grant.args.p_permissions.validity_mode,"none");
   assert.ok(window.__rpc.some(r=>r.name==="band_owner_save_employee_grant"&&r.args.p_resource_type==="category"&&r.args.p_resource_id==="c1"),"category grant");
-  assert.ok(text().includes("صلاحياته على العناصر"),"returns to employee detail after permissions");
+  for(const tab of ["people","movements","inventory","invoices"]){
+    await click(`[data-emp-tab='${tab}']`,"employee tab "+tab);
+    assert.ok(!text().includes("اختر العنصر بعينه"),"no picker in "+tab);
+  }
+  assert.ok(text().includes("الفواتير المسموحة"),"invoices tab list");
   assert.ok(!text().includes("ابحث في المزيد"),"stays in employees after permissions, not More");
 
   await click("[data-bottom-nav='more']","more payment");
