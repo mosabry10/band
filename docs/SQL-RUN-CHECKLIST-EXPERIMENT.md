@@ -548,3 +548,16 @@ https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-write
   بس عشان تحذف حساب الدخول نفسه بعد حذف الصف.
 - النتيجة المتوقعة: `band_employee_delete_ready = true`
 - إعادة التشغيل آمنة، وعلى «التجربه» فقط، وممنوع على الأساسي.
+
+## خطوة 46 — تحسين الحمل (تجربة فقط)
+
+- الملف: `sql/band-load-optimization.txt`
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-load-optimization.txt
+- شرطها: خطوة 42 تكون اتشغلت قبلها على «التجربه».
+- بيعمل إيه: رئيسية الموظف تجيب آخر حركة مباشرة بدل حساب
+  الرصيد والحدود وكل الحركات، مجاميع الرئيسية تتجمع لكل شخص
+  بالفهارس، فحوص الشهر واليوم بمدى تاريخي، وفحوص RLS الخاصة
+  بالمستخدم تتحسب مرة واحدة في الاستعلام. النتائج والصلاحيات
+  زي ما هي.
+- النتيجة المتوقعة: `band_load_optimization_ready = true`
+- إعادة التشغيل آمنة، وعلى «التجربه» فقط، وممنوع على الأساسي.
