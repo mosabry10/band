@@ -1533,7 +1533,7 @@ function renderAppSidebar(){
   if(!state.user){box.innerHTML="";return;}
   const v=state.view||{name:"home"};
   const person=sidebarContextPerson();
-  const activeMap={home:"home",movements:"movements",person:"persons",persons:"persons",invoices:"invoices",invoicesHub:"invoices",invoice:"invoices",reports:"reports",category:"persons",more:"more",employees:"employees",subscription:"more",payment:"more",settings:"settings",inventory:"inventoryHub",inventoryHub:"inventoryHub"};
+  const activeMap={home:"home",movements:"movements",person:"persons",persons:"persons",invoices:"invoices",invoicesHub:"invoices",invoice:"invoices",reports:"reports",category:"persons",more:"more",employees:"employees",subscription:"more",payment:"more",settings:"more",inventory:"inventoryHub",inventoryHub:"inventoryHub"};
   const active=activeMap[v.name]||"";
   const invCount=(state.invoices||[]).filter(i=>i.owner_user_id===state.user.id&&(i.amount_minor==null||!i.transaction_id)).length;
   const lowThreshold=Number(state.settings&&state.settings.lowStockThreshold!=null?state.settings.lowStockThreshold:10);
@@ -1542,7 +1542,7 @@ function renderAppSidebar(){
   const groups=[
     ["",[["home","home","الرئيسية",0],["persons","people","الأشخاص",0],["movements","table","الحركات",0],["reports","chart","التقارير",0]]],
     ["الشغل",[["employees","shield","الموظفون",0],["inventoryHub","box","المخزون",lowCount],["invoices","invoice","الفواتير",invCount]]],
-    ["الحساب",[["more","menu","المزيد",0],["settings","gear","الإعدادات",0]]]
+    ["الحساب",[["more","menu","المزيد",0]]]
   ];
   const st=(state.subscriptionCatalog&&state.subscriptionCatalog.state)||state.subscription||{};
   const planLabel=st.status==="trial"?"الباقة الحالية: تجريبية":st.status==="active"?"الباقة الحالية: مفعّلة":st.status==="expired"||st.access_allowed===false?"الباقة الحالية: منتهية":st.plan_code==="pro"?"الباقة الحالية: احترافية":"الباقة الحالية: مجانية";
@@ -1570,7 +1570,6 @@ function renderAppSidebar(){
     else if(key==="employees")navigate({name:"employees"});
     else if(key==="inventoryHub")navigate({name:"inventoryHub"});
     else if(key==="more")navigate({name:"more"});
-    else if(key==="settings")navigate({name:"settings"});
   });
   const plans=box.querySelector("[data-mv-plans]");
   if(plans)plans.onclick=()=>navigate({name:"subscription"});
