@@ -10,6 +10,7 @@ with check(bucket_id='band-payment-receipts' and (storage.foldername(name))[1]=a
 drop policy if exists band_receipt_read_own_or_admin on storage.objects;
 create policy band_receipt_read_own_or_admin on storage.objects for select to authenticated
 using(bucket_id='band-payment-receipts' and ((storage.foldername(name))[1]=auth.uid()::text or exists(select 1 from public.band_admins a where a.user_id=auth.uid() and a.role in('owner','user_manager'))));
+drop function if exists public.request_my_band_subscription(text,text,text,text,text);
 create or replace function public.request_my_band_subscription(p_plan_code text,p_payment_method text default null,p_payment_reference text default null,p_note text default null,p_receipt_path text default null)
 returns jsonb language plpgsql security definer set search_path=public,auth as $$
 declare v_uid uuid:=auth.uid(); v_id uuid;
