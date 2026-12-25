@@ -17,6 +17,7 @@
  .mr-sec{margin-top:0}
  .mr-plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
  .mr-method-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+ .mr-page .mr-hero-big,.mr-page .mr-hero-lbl,.mr-page .mr-hero-bar,.mr-page .mr-hero-stats{display:none}
  .bp-card-foot{display:flex;gap:10px}
  .bp-card-foot button{flex:1}
  .modal-box{max-width:720px}

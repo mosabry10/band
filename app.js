@@ -762,7 +762,7 @@ async function loadAll(user,generation=state.authGeneration){
       return withTimeout(sb.from("user_settings").select("numerals,theme").eq("owner_user_id",user.id).maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات").catch(()=>({data:null}));
     })();
     const locksPromise=loadPersonLocks();
-    const core=unpackCoreData(await fetchCoreData(user));const{p,c,t,sh,links,inv}=core;
+    const core=unpackCoreData(await fetchCoreData(user,new Set(["persons","categories","transactions"])));const{p,c,t,sh,links,inv}=core;
     const s=await settingsPromise;
     if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return false;
     for(const r of[p,c,t]) if(r.error)throw new Error(r.error.message);
@@ -774,7 +774,7 @@ async function loadAll(user,generation=state.authGeneration){
     state.inventoryBatches=state.inventoryBatchesReady?(core.invBatches.data||[]):[];
     state.inventoryAllocations=(core.invAllocs&&!core.invAllocs.error)?(core.invAllocs.data||[]):[];
     await locksPromise;
-    state.shares=sh.error?[]:(sh.data||[]);if(sh.error)state.shareReady=false;
+    state.shares=sh&&!sh.error?(sh.data||[]):[];
     state.inviteLinks=links&&!links.error?(links.data||[]):[];
     if(s.data){
       const hasDbLow=s.data.low_stock_threshold!=null;
@@ -793,7 +793,7 @@ async function loadAll(user,generation=state.authGeneration){
       applyTheme();
       try{localStorage.setItem("band-theme",state.settings.theme);localStorage.setItem("band-low-stock-alert",lowAlert?"1":"0");localStorage.setItem("band-low-threshold",String(lowThreshold));if(hasDbLow)localStorage.setItem("band-low-stock-db","1");}catch(e){}
     }
-    if(window.BandEmployees)await window.BandEmployees.claimAndMerge();staleRefreshScopes.clear();resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;render();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();return true;
+    ["shares","inviteLinks","inventory","invoices"].forEach(scope=>staleRefreshScopes.add(scope));resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;render();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();const defer=window.requestIdleCallback||(fn=>setTimeout(fn,300));defer(()=>{if(state.user&&state.user.id===user.id){if(window.BandEmployees)window.BandEmployees.claimAndMerge().catch(()=>{});loadAllKeepView({silent:true,scopes:["shares","inviteLinks","inventory","invoices"]});}});return true;
   }catch(e){
     if(token!==state.loadToken||generation!==state.authGeneration)return false;
     resetNavigation();crumbs();
