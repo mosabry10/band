@@ -101,7 +101,7 @@ async function checkBandAccessOnce(user){
     state.maintenance=row&&row.maintenance||null;
     state.beta=row&&row.beta||null;
     state.subscription=row&&row.subscription||null;
-    await loadSubscriptionCatalog();
+    loadSubscriptionCatalog();
     // Expired subscription = read-only, never a full block: own data and
     // followed accounts stay visible; the database rejects writes and
     // the UI answers with one generic message (bandWriteErrorText).
@@ -433,7 +433,7 @@ function startLoad(user){
   state.lastLoadAttemptAt=Date.now();
   show("mainView");crumbs();
   if(!$("content").children.length||$("content").querySelector(".skeleton-wrap"))$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
-  const promise=(async()=>{if(!(await checkBandAccess(user)))return false;return loadAll(user,generation);})().finally(()=>{
+  const promise=(async()=>{const accessPromise=checkBandAccess(user);return loadAll(user,generation,accessPromise);})().finally(()=>{
     if(loadingPromise===promise){loadingForUser=null;loadingPromise=null;loadingGeneration=null;}
   });
   loadingPromise=promise;
@@ -564,15 +564,14 @@ function aggregatesFromTxs(txs){
   return[...map.values()];
 }
 async function fetchTransactionsLazy(){
+  const recentPromise=Promise.resolve(sb.from("transactions").select(TX_COLS).order("occurred_at",{ascending:false}).order("seq",{ascending:false}).limit(TX_RECENT_LIMIT)).catch(e=>({data:null,error:e}));
   const agg=await rpcWithTimeout("band_person_aggregates",null,12000).catch(e=>({data:null,error:e}));
   if(agg.error||!Array.isArray(agg.data)){
     const full=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).order("occurred_at").order("seq"));
     if(full.error)return full;
     return{data:full.data,error:null,aggregates:aggregatesFromTxs(full.data),complete:true};
   }
-  let recent;
-  try{recent=await sb.from("transactions").select(TX_COLS).order("occurred_at",{ascending:false}).order("seq",{ascending:false}).limit(TX_RECENT_LIMIT);}
-  catch(e){recent={data:null,error:e};}
+  const recent=await recentPromise;
   if(recent.error){
     const full=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).order("occurred_at").order("seq"));
     if(full.error)return full;
@@ -752,7 +751,7 @@ async function fetchCoreData(user,scopes){
   if(!state.claimedInvitePersonId&&claimedBefore)state.claimedInvitePersonId=claimedBefore;
   return second;
 }
-async function loadAll(user,generation=state.authGeneration){
+async function loadAll(user,generation=state.authGeneration,accessPromise=null){
   state.user=user;state.sessionUserId=user.id;resetNavigation();show("mainView");crumbs();
   const token=++state.loadToken;$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
   try{
@@ -763,7 +762,7 @@ async function loadAll(user,generation=state.authGeneration){
     })();
     const locksPromise=loadPersonLocks();
     const core=unpackCoreData(await fetchCoreData(user,new Set(["persons","categories","transactions"])));const{p,c,t,sh,links,inv}=core;
-    const s=await settingsPromise;
+    if(accessPromise&&!(await accessPromise))return false;
     if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return false;
     for(const r of[p,c,t]) if(r.error)throw new Error(r.error.message);
     state.persons=p.data;state.categories=c.data;applyTxResult(t);state.invoices=inv&&!inv.error?(inv.data||[]):[];
@@ -776,7 +775,7 @@ async function loadAll(user,generation=state.authGeneration){
     await locksPromise;
     state.shares=sh&&!sh.error?(sh.data||[]):[];
     state.inviteLinks=links&&!links.error?(links.data||[]):[];
-    if(s.data){
+    settingsPromise.then(s=>{if(!s||!s.data||!state.user||state.user.id!==user.id)return;{
       const hasDbLow=s.data.low_stock_threshold!=null;
       let lowAlert=hasDbLow?s.data.low_stock_alert!==false:localStorage.getItem("band-low-stock-alert")!=="0";
       let lowThreshold=hasDbLow?Number(s.data.low_stock_threshold):Number(localStorage.getItem("band-low-threshold")||10);
@@ -793,6 +792,7 @@ async function loadAll(user,generation=state.authGeneration){
       applyTheme();
       try{localStorage.setItem("band-theme",state.settings.theme);localStorage.setItem("band-low-stock-alert",lowAlert?"1":"0");localStorage.setItem("band-low-threshold",String(lowThreshold));if(hasDbLow)localStorage.setItem("band-low-stock-db","1");}catch(e){}
     }
+    if(state.loadedForUserId===user.id&&$("modal").classList.contains("hidden"))render();}).catch(()=>{});
     ["shares","inviteLinks","inventory","invoices"].forEach(scope=>staleRefreshScopes.add(scope));resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;render();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();const defer=window.requestIdleCallback||(fn=>setTimeout(fn,300));defer(()=>{if(state.user&&state.user.id===user.id){if(window.BandEmployees)window.BandEmployees.claimAndMerge().catch(()=>{});loadAllKeepView({silent:true,scopes:["shares","inviteLinks","inventory","invoices"]});}});return true;
   }catch(e){
     if(token!==state.loadToken||generation!==state.authGeneration)return false;
@@ -1758,9 +1758,11 @@ async function loadSubscriptionCatalog(){
     state.subscriptionCatalog=demoSubscriptionCatalog();
   }
   const st=state.subscriptionCatalog&&state.subscriptionCatalog.state||{};
+  const wasReadOnly=state.subscriptionReadOnly;
   state.subscription=st;
   state.subscriptionReadOnly=!!(st.require_subscription&&st.access_allowed===false);
   updateBandHeader();
+  if(wasReadOnly!==state.subscriptionReadOnly&&state.loadedForUserId&&$("modal").classList.contains("hidden"))render();
   return state.subscriptionCatalog;
 }
 function subscriptionStatusText(st){
@@ -2602,7 +2604,7 @@ async function loadPersonLocks(){
   state.locks={};state.unlocked={};state.lockReady=true;
   try{localStorage.removeItem("band-locks");}catch(e){}
   try{
-    const{data,error}=await sb.rpc("band_person_lock_status");
+    const{data,error}=await rpcWithTimeout("band_person_lock_status",null,6000);
     if(error){state.lockReady=false;return;}
     (data||[]).forEach(r=>{state.locks[r.person_id]=true;state.unlocked[r.person_id]=!!r.is_unlocked;});
     if(unlockedPids().length)ensureLockHeartbeat();

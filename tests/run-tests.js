@@ -838,7 +838,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(css.includes(".band-header{height:64px")&&css.includes("border-radius:999px"),"fixed-height pill header");
   assert.ok(css.includes(".band-header-search{position:relative;display:flex;align-items:center"),"header search icon sits in the pill row, never over the text");
   assert.ok(!css.includes(".band-header-search-icon{position:absolute"),"header search icon is not overlaid on the placeholder");
-  assert.ok(html.includes("styles.css?v=20261225-acct1")&&html.includes("app.js?v=20261225-desktop5")&&html.includes("home.js?v=20261225-desktop5")&&html.includes("css/home.css?v=20261225-deskhome6"),"v43 home/login merge busts the cached stylesheet and script");
+  assert.ok(html.includes("styles.css?v=20261225-acct1")&&html.includes("app.js?v=20261225-perf2")&&html.includes("home.js?v=20261225-desktop5")&&html.includes("css/home.css?v=20261225-deskhome6"),"v43 home/login merge busts the cached stylesheet and script");
   assert.ok(!js.includes('["settings","gear","الإعدادات",0]')&&js.includes('settings:"more"'),"settings stays inside More, never in the desktop sidebar");
   assert.ok(js.includes("ابحث عن مصروف في هذا البند"),"category page has its own expense search");
   assert.ok(/<img class="logo" src="data:image\/png;base64,/.test(html),"header logo embedded so preview hosts cannot break it");
