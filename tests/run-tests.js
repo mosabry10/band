@@ -107,7 +107,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(fn.includes("employee_lookup_failed")&&fn.includes("SUPABASE_SECRET_KEYS"),"employee auth lookup errors are not disguised as not_owner and new secret keys are read");
   assert.ok(fn.indexOf("keysFromJsonEnv(\"SUPABASE_SECRET_KEYS\")")<fn.indexOf("SUPABASE_SERVICE_ROLE_KEY")&&fn.includes("async function ensureAdmin()")&&fn.includes("employee-owner-6"),"employee auth prefers new secret keys and falls back to a working server key instead of failing lookup on a revoked legacy key");
   assert.ok(emp.includes("dataOwnerId")&&emp.includes("window.BandEmployees={init,render,load,reset")&&!emp.includes("claimAndMerge")&&!emp.includes("band_employee_workspace"),"employee data resets when the signed-in account changes");
-  assert.ok(emp.includes("جارٍ التأكد أن الموظف في حسابك الحالي")&&emp.includes("employees().find(x=>x.id===e.id)"),"employee account creation re-checks the employee in the current account before invoking the server");
+  assert.ok(emp.includes("جارٍ التأكد أن الموظف في حسابك الحالي")&&emp.includes("verifyEmployee(e.id)")&&emp.includes("rpcTimed(\"band_owner_list_employees\",undefined,8000)")&&emp.includes("verify_timeout")&&emp.includes("invoke_timeout")&&!emp.includes("await load(true);\n    const fresh"),"employee account creation verifies with a timed single RPC and retry instead of hanging on a full reload");
   {const grants=fs.readFileSync("sql/band-employee-service-grants.txt","utf8");
    assert.ok(grants.includes("grant select, insert, update on table public.band_employees to service_role")&&grants.includes("band_employee_service_grants_ready")&&!grants.includes("to anon")&&!grants.includes("to authenticated"),"step 41 grants employee tables to the server role only, fixing 42501 without opening them to clients");}
   assert.ok(fn.includes("FUNCTION_VERSION")&&fn.includes("server_not_configured")&&fn.includes("owner_mismatch"),"employee auth function reports its deployed version and separates missing server key from owner mismatch");
@@ -873,7 +873,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(html.includes("rel=\"preconnect\"")&&html.includes("<script defer src=\"app.js"),"perf: preconnect and deferred scripts");
   assert.ok(js.includes("starts.map(fetchPage)")&&js.includes("function txIndex()")&&js.includes("function scopeFingerprint"),"perf: parallel paging, tx index, fingerprint refresh");
   assert.ok(!js.includes('from("inventory_items").select("*")'),"perf: inventory explicit columns");
-  assert.ok(html.includes("account-settings.js?v=20261225-acct1")&&html.includes("employees-access.js?v=20261225-employeetabs1")&&html.includes("login.js?v=20261225-eye1"),"account and employees modules loaded");
+  assert.ok(html.includes("account-settings.js?v=20261225-acct1")&&html.includes("employees-access.js?v=20261225-employeecreate-timeout1")&&html.includes("login.js?v=20261225-eye1"),"account and employees modules loaded");
   assert.ok(js.includes('<details class="ledger-row-menu"><summary aria-label="إجراءات الحركة"')&&js.includes('data-del-tx="')&&js.includes('confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا.")'),"movement delete inside menu with confirmation");
   const empJs=fs.readFileSync("employees-access.js","utf8");
   assert.ok(empJs.includes("اكتب كلمة مرور من عندك")&&empJs.includes("اختر كلمة أخرى من عندك")&&empJs.includes('["empUsername","empPassword"]'),"custom employee password allowed and stale error clears on edit");

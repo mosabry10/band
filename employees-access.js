@@ -29,6 +29,47 @@ function defaultControls(){
     one_device:false,can_fingerprint:false,idle_minutes:null,max_failed_attempts:5,
     validity_mode:"none",validity_days:null,valid_until:null};
 }
+function withTimeout(promise,ms,code){
+  let timer;const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(code||"request_timeout")),ms);});
+  return Promise.race([Promise.resolve(promise),timeout]).finally(()=>clearTimeout(timer));
+}
+function rpcTimed(name,args,ms){
+  let query=A.sb.rpc(name,args);
+  const controller=typeof AbortController!=="undefined"?new AbortController():null;
+  if(controller&&query&&query.abortSignal)query=query.abortSignal(controller.signal);
+  const timer=controller?setTimeout(()=>controller.abort(),ms):null;
+  return withTimeout(query,ms+500,"request_timeout").finally(()=>{if(timer)clearTimeout(timer);});
+}
+function mapEmployees(rows){
+  return rows.map(e=>({...e,id:e.employee_id,status:e.status==="invited"?"pending":e.status,controls:{...defaultControls(),...(e.controls||{})},activity:e.activity||[]}));
+}
+function mapGrants(rows){
+  return rows.flatMap(e=>(e.grants||[]).map(g=>({...g,id:g.grant_id,employee_id:e.employee_id,
+    item_type:g.resource_type,item_id:g.resource_id})));
+}
+async function verifyEmployee(id){
+  let lastError=null;
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+      const res=await rpcTimed("band_owner_list_employees",undefined,8000);
+      if(res.error)throw res.error;
+      const rows=Array.isArray(res.data)?res.data:[];
+      const previous=data||{requests:[],activity:[],workspace:null};
+      data={...previous,employees:mapEmployees(rows),grants:mapGrants(rows)};
+      sqlMissing=false;dataOwnerId=currentUserId();
+      return employees().find(x=>x.id===id)||null;
+    }catch(err){
+      lastError=err;
+      const m=String((err&&(err.message||err.code))||err||"");
+      if(attempt===0&&/request_timeout|AbortError|aborted|Load failed|Failed to fetch|NetworkError/i.test(m)){
+        await new Promise(r=>setTimeout(r,700));continue;
+      }
+      break;
+    }
+  }
+  const m=String((lastError&&(lastError.message||lastError.code))||lastError||"");
+  throw new Error(/request_timeout|AbortError|aborted/i.test(m)?"verify_timeout":"verify_failed");
+}
 async function load(force){
   const ownerId=currentUserId();
   if(dataOwnerId&&ownerId&&dataOwnerId!==ownerId)reset();
@@ -37,25 +78,27 @@ async function load(force){
   loading=true;
   loadingPromise=(async()=>{
   try{
-    const [empRes,reqRes]=await Promise.all([
-      A.sb.rpc("band_owner_list_employees"),
-      A.sb.rpc("band_owner_list_spend_requests",{p_status:"pending"})
-    ]);
+    const reqPromise=rpcTimed("band_owner_list_spend_requests",{p_status:"pending"},10000).catch(()=>null);
+    const empRes=await rpcTimed("band_owner_list_employees",undefined,10000);
     if(empRes.error)throw empRes.error;
     const emps=Array.isArray(empRes.data)?empRes.data:[];
     data={
-      employees:emps.map(e=>({...e,id:e.employee_id,status:e.status==="invited"?"pending":e.status,controls:{...defaultControls(),...(e.controls||{})},activity:e.activity||[]})),
-      grants:emps.flatMap(e=>(e.grants||[]).map(g=>({...g,id:g.grant_id,employee_id:e.employee_id,
-        item_type:g.resource_type,item_id:g.resource_id}))),
-      requests:(Array.isArray(reqRes.data)?reqRes.data:[]).map(r=>({...r,id:r.request_id,
-        employee_name:r.employee_display_name})),
+      employees:mapEmployees(emps),
+      grants:mapGrants(emps),
+      requests:(data&&dataOwnerId===ownerId&&data.requests)||[],
       activity:[],
       workspace:null
     };
     sqlMissing=false;
     dataOwnerId=ownerId;
+    reqPromise.then(reqRes=>{
+      if(!reqRes||dataOwnerId!==ownerId||!data)return;
+      data.requests=(Array.isArray(reqRes.data)?reqRes.data:[]).map(r=>({...r,id:r.request_id,
+        employee_name:r.employee_display_name}));
+      if(A.state.view&&A.state.view.name==="employees"&&!detailId)render();
+    });
   }catch(e){
-    data={employees:[],grants:[],requests:[],activity:[],workspace:null};
+    if(!data||dataOwnerId!==ownerId)data={employees:[],grants:[],requests:[],activity:[],workspace:null};
     dataOwnerId=ownerId;
     sqlMissing=true;
   }finally{loading=false;loadingPromise=null;}
@@ -270,16 +313,16 @@ function generatePassword(){
 async function freshAccessToken(forceRefresh){
   try{
     if(!A.sb.auth||!A.sb.auth.getSession)return "";
-    const {data}=await A.sb.auth.getSession();
+    const {data}=await withTimeout(A.sb.auth.getSession(),8000,"request_timeout");
     let session=data&&data.session;
     if(session&&session.user&&currentUserId()&&session.user.id!==currentUserId()){
-      const refreshed=A.sb.auth.refreshSession?await A.sb.auth.refreshSession():null;
+      const refreshed=A.sb.auth.refreshSession?await withTimeout(A.sb.auth.refreshSession(),8000,"request_timeout"):null;
       session=refreshed&&refreshed.data?refreshed.data.session:null;
       if(!session||!session.user||session.user.id!==currentUserId())return "";
     }
     const expiresAt=session&&session.expires_at?session.expires_at*1000:0;
     if((forceRefresh||!session||(expiresAt&&expiresAt-Date.now()<120000))&&A.sb.auth.refreshSession){
-      const refreshed=await A.sb.auth.refreshSession();
+      const refreshed=await withTimeout(A.sb.auth.refreshSession(),8000,"request_timeout");
       if(refreshed&&refreshed.data&&refreshed.data.session)session=refreshed.data.session;
       else if(forceRefresh)session=null;
     }
@@ -291,7 +334,8 @@ async function invokeEmployeeAuth(body,retried){
   const token=await freshAccessToken(false);
   const opts={body};
   if(token)opts.headers={Authorization:`Bearer ${token}`};
-  const {data:d,error}=await A.sb.functions.invoke("band-employee-auth",opts);
+  let invokeResult;try{invokeResult=await withTimeout(A.sb.functions.invoke("band-employee-auth",opts),20000,"invoke_timeout");}catch(err){throw new Error(String(err&&err.message||err)==="invoke_timeout"?"invoke_timeout":"function_error");}
+  const {data:d,error}=invokeResult;
   if(error){
     let code="";
     try{const j=await error.context.clone().json();code=j&&j.error||"";}catch(err){}
@@ -615,11 +659,17 @@ function bindDetail(){
     if(e.username&&password&&password.length<8){msg.textContent="كلمة المرور الجديدة ٨ رموز على الأقل.";return;}
     const btn=acctForm.querySelector("button[type=submit]");if(btn)btn.disabled=true;
     msg.textContent="جارٍ التأكد أن الموظف في حسابك الحالي…";
-    await load(true);
-    const fresh=employees().find(x=>x.id===e.id);
-    if(sqlMissing||!fresh){
+    let fresh=null;
+    try{fresh=await verifyEmployee(e.id);}catch(err){
       if(btn)btn.disabled=false;
-      msg.textContent=sqlMissing?"تعذر التأكد من الموظفين في حسابك الآن؛ جرّب تاني بعد شوية.":"الموظف ده مش موجود في حسابك الحالي؛ ارجع لقائمة الموظفين وافتحه من هناك، ولو مش موجود أضفه من جديد.";
+      msg.textContent=String(err&&err.message||err)==="verify_timeout"
+        ?"الاتصال بطيء والتأكد خد وقت أطول من اللازم؛ اضغط إنشاء الحساب تاني، ولو استمرت جرّب شبكة أسرع."
+        :"تعذر التأكد من الموظف في حسابك الآن؛ اضغط إنشاء الحساب تاني، ولو استمرت ابعت صورة الرسالة دي.";
+      return;
+    }
+    if(!fresh){
+      if(btn)btn.disabled=false;
+      msg.textContent="الموظف ده مش موجود في حسابك الحالي؛ ارجع لقائمة الموظفين وافتحه من هناك، ولو مش موجود أضفه من جديد.";
       return;
     }
     e.username=fresh.username;e.status=fresh.status;
@@ -642,6 +692,7 @@ function bindDetail(){
         /account_save_failed/.test(m)?"اتعمل حساب الدخول لكن حفظه على الموظف فشل؛ جرّب تاني وهيكمل من مكانه.":
         /server_error/.test(m)?"حصل خطأ في الخادم أثناء إنشاء الحساب؛ جرّب تاني بعد شوية، ولو استمرت ابعت صورة الرسالة دي.":
         /origin_not_allowed/.test(m)?"رابط النسخة دي غير مسموح له بإنشاء حسابات الموظفين.":
+        /invoke_timeout/.test(m)?"إنشاء الحساب خد وقت أطول من اللازم؛ اضغط إنشاء الحساب تاني وهيكمل من مكانه من غير ما يعمل حسابين.":
         "تعذر إنشاء الحساب الآن؛ جرّب تاني، ولو استمرت المشكلة ابعت صورة الرسالة دي.";
       return;
     }
@@ -651,7 +702,8 @@ function bindDetail(){
       credentials={employeeId:e.id,username,password,text};
     }
     A.toast(actionNow==="create-account"?"أُنشئ حساب الموظف":"حُدث حساب الموظف");
-    await load(true);detailId=e.id;renderDetail();
+    detailId=e.id;renderDetail();
+    load(true).then(()=>{if(detailId===e.id)renderDetail();}).catch(()=>{});
   };
   const copy=A.$("empCopyCred");
   if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(credentials.text);A.toast("نُسخت بيانات الدخول");}catch(err){A.toast("انسخ البيانات الظاهرة بنفسك");}};
