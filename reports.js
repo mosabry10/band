@@ -185,7 +185,7 @@ function renderReports(personId){
   const exportPerson=view.exportPersonId?personOf(view.exportPersonId):null;
   A.$("content").innerHTML=`${A.subscriptionReadOnlyBannerHtml()}
   <div class="rpx-page">
-    <div class="rpx-brand"><img class="band-page-logo" src="assets/logo.png?v=20261226-logo1" alt="بند Band"></div>
+    <div class="rpx-brand"><img class="band-page-logo" src="${BAND_LOGO_SRC}" alt="بند Band"></div>
     <h1 class="rpx-title">التقارير</h1>
     ${A.sharedPersons().length?`<p class="rpx-shared-note">حسابات المتابعة متابعة فقط للقراءة، ولا يمكن تعديلها أو مشاركتها.</p>`:""}
     <div class="rpx-chips" role="group" aria-label="فترة التقرير">

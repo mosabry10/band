@@ -24,7 +24,7 @@ function cardHtml(p,shared){
   const rawPct=t.received>0?Math.round(t.expenses/t.received*100):0;
   const last=lastTx(p.id);
   const barCls=t.balance<0?"is-red":used>=90?"is-gold":"is-green";
-  const searchKey=A.normalizeSearchText([p.name,last?last.description:""].join(" "));
+  const searchKey=A.normalizeSearchText([p.name,last?last.description:"",...A.personCats(p.id).map(c=>c.name)].join(" "));
   const invValue=(A.state.inventoryItems||[]).filter(i=>!i.is_archived&&i.person_id===p.id).reduce((sum,i)=>sum+(A.inventoryItemValueMinor?A.inventoryItemValueMinor(i):0),0);
   const money=locked?`<div class="pl-money"><b>مغلق</b></div><div class="pl-use">افتح الحساب بكلمة السر لعرض الأرقام</div>`
     :`<div class="pl-money"><small title="الباقي النقدي">ج.م</small><b class="num ${t.balance<0?"is-over":""}" dir="ltr">${A.mvMoney(t.balance)}</b></div>
@@ -50,7 +50,8 @@ function renderPersons(){
   document.body.dataset.role="owner";
   if(!A.state.ppFilter||!["all","custody","closed"].includes(A.state.ppFilter))A.state.ppFilter="all";
   if(typeof A.state.ppQ!=="string")A.state.ppQ="";
-  const f={filter:A.state.ppFilter,q:A.state.ppQ};
+  if(typeof A.state.ppQRaw!=="string")A.state.ppQRaw=A.state.ppQ;
+  const f={filter:A.state.ppFilter,q:A.state.ppQ,qRaw:A.state.ppQRaw};
   const totalBalance=(A.ownTotals?A.ownTotals():A.computeTotals(A.ownTxs())).balance;
   const matches=p=>{
     const t=A.personTotals?A.personTotals(p.id):A.computeTotals(A.personTxs(p.id));
@@ -58,7 +59,7 @@ function renderPersons(){
     if(f.filter==="closed"&&t.balance>0)return false;
     if(f.q){
       const last=lastTx(p.id);
-      const key=A.normalizeSearchText([p.name,last?last.description:""].join(" "));
+      const key=A.normalizeSearchText([p.name,last?last.description:"",...A.personCats(p.id).map(c=>c.name)].join(" "));
       if(!key.includes(f.q))return false;
     }
     return true;
@@ -67,17 +68,17 @@ function renderPersons(){
   const chips=[["all","الكل"],["custody","لهم رصيد"],["closed","مقفولة"]];
   A.$("content").innerHTML=`
     <div class="pl-head">
-      <div class="pl-brand"><img class="band-page-logo" src="assets/logo.png?v=20261226-logo1" alt="بند Band"></div>
+      <div class="pl-brand"><img class="band-page-logo" src="${BAND_LOGO_SRC}" alt="بند Band"></div>
       <button type="button" class="pl-add" id="addPersonBtn">+ إضافة شخص</button>
     </div>
     <h1 class="pl-title">الأشخاص</h1>
     <p class="pl-sub">${mine.length} ${mine.length===1?"شخص":"أشخاص"} — إجمالي الباقي <b class="num" dir="ltr">${A.mvMoney(totalBalance)}</b> ج.م</p>
-    <label class="pl-search"><span class="pl-search-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span><input id="workSearch" type="search" data-no-translate value="${A.esc(f.q)}" placeholder="ابحث عن شخص أو حركة أو فاتورة..." aria-label="بحث في الأشخاص"></label>
+    <label class="pl-search"><span class="pl-search-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span><input id="workSearch" type="search" data-no-translate value="${A.esc(f.qRaw)}" placeholder="ابحث عن شخص أو بند أو حركة..." aria-label="بحث في الأشخاص"></label>
     <div class="pl-chips" role="group" aria-label="تصفية الأشخاص">
       ${chips.map(([k,l])=>`<button type="button" data-pp-filter="${k}" aria-pressed="${f.filter===k}" class="${f.filter===k?"active":""}">${l}</button>`).join("")}
     </div>
     <div class="pl-list" id="ppList">
-      ${visible.length?visible.map(p=>cardHtml(p,false)).join(""):`<p class="pl-none">${mine.length?"لا شخص مطابق للبحث أو التصفية.":"لا توجد حسابات بعد"}</p>`}
+      ${visible.length?visible.map(p=>cardHtml(p,false)).join(""):`<p class="pl-none">${mine.length?`الظاهر الآن لا شيء من ${mine.length} أشخاص بسبب البحث أو التصفية. <button type="button" id="ppClear">عرض كل الأشخاص</button>`:"لا توجد حسابات بعد"}</p>`}
     </div>
     ${following.length?`<section class="pl-sec" data-following-section><div class="pl-sec-head"><h2>حسابات أتابعها</h2><span data-last-refresh>${A.lastRefreshText()}</span><button type="button" id="refreshShared">تحديث</button></div>
       <div class="pl-list">${following.map(p=>cardHtml(p,true)).join("")}</div></section>`:""}
@@ -90,12 +91,13 @@ function bindPersons(){
   const rs=A.$("refreshShared");
   if(rs)rs.onclick=()=>A.loadAllKeepView();
   document.querySelectorAll("[data-pp-filter]").forEach(b=>b.onclick=()=>{A.state.ppFilter=b.dataset.ppFilter;renderPersons();});
+  const clear=A.$("ppClear");if(clear)clear.onclick=()=>{A.state.ppFilter="all";A.state.ppQ="";A.state.ppQRaw="";renderPersons();};
   const search=A.$("workSearch");
   if(search)search.oninput=()=>{
-    A.state.ppQ=A.normalizeSearchText(search.value);
+    A.state.ppQRaw=search.value;A.state.ppQ=A.normalizeSearchText(search.value);
     const q=A.state.ppQ;
     let shown=0;
-    document.querySelectorAll("#ppList [data-work-row]").forEach(row=>{
+    document.querySelectorAll("[data-work-row][data-person]").forEach(row=>{
       const ok=!q||row.dataset.search.includes(q);
       row.classList.toggle("hidden",!ok);
       if(ok)shown++;

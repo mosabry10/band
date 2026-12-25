@@ -27,7 +27,7 @@ function isDark(){return document.documentElement.dataset.theme==="dark";}
 function langLabel(){return window.BandI18n&&window.BandI18n.lang==="en"?"English":"العربية";}
 function numeralsLabel(){return A.state.settings&&A.state.settings.numerals==="arab"?"١٢٣ عربية":"123 إنجليزية";}
 function brandHtml(){
-  return `<div class="mr-brand"><img class="band-page-logo" src="assets/logo.png?v=20261226-logo1" alt="بند Band"></div>`;
+  return `<div class="mr-brand"><img class="band-page-logo" src="${BAND_LOGO_SRC}" alt="بند Band"></div>`;
 }
 function searchHtml(id,placeholder,label){
   return `<label class="mr-search">${ico("search")}<input id="${id}" type="search" data-no-translate placeholder="${placeholder}" aria-label="${label}"></label>`;
@@ -220,7 +220,11 @@ function bindRowSearch(inputId){
       if(ok)shown++;
     }
     const none=document.querySelector("[data-mr-none]");
-    if(none)none.classList.toggle("mr-hidden",shown>0);
+    if(none){
+      const isCategory=/بنود|بند|تصنيف/.test(q),isLoad=/اختبار.*حمل|حمل|١٢٠|120/.test(q);
+      none.textContent=isCategory?"البنود داخل حساب كل شخص: افتح الأشخاص ثم حساب الشخص وستجد بنوده هناك.":isLoad?"لوحة اختبار الحمل ليست داخل البرنامج؛ تُفتح من الرابط المرسل إليك في المحادثة.":"لا يوجد ما يطابق بحثك هنا.";
+      none.classList.toggle("mr-hidden",shown>0&&!isCategory&&!isLoad);
+    }
   };
 }
 function bindRows(handlers){

@@ -861,7 +861,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(css.includes(".band-header{height:64px")&&css.includes("border-radius:999px"),"fixed-height pill header");
   assert.ok(css.includes(".band-header-search{position:relative;display:flex;align-items:center"),"header search icon sits in the pill row, never over the text");
   assert.ok(!css.includes(".band-header-search-icon{position:absolute"),"header search icon is not overlaid on the placeholder");
-  assert.ok(html.includes("css/base.css?v=20261226-refactor1")&&html.includes("owner/core-access.js?v=20261226-testfix1")&&html.includes("app.js?v=20261226-testfix1")&&!html.includes("styles.css")&&html.includes("home.js?v=20261226-logo1")&&html.includes("css/home.css?v=20261226-logo1"),"v43 home/login merge busts the cached stylesheet and script");
+  assert.ok(html.includes("css/base.css?v=20261226-refactor1")&&html.includes("owner/core-access.js?v=20261226-testfix1")&&html.includes("app.js?v=20261226-testfix1")&&!html.includes("styles.css")&&html.includes("home.js?v=20261226-walk1")&&html.includes("css/home.css?v=20261226-logo1"),"v43 home/login merge busts the cached stylesheet and script");
   const moreJs=fs.readFileSync("more.js","utf8");
   assert.ok(fs.readFileSync("owner/settings-employee.js","utf8").includes("css/employee.css?v=")&&fs.readFileSync("employee/emp-myaccount.js","utf8").includes("band_emp_set_photo")&&fs.readFileSync("employees-access.js","utf8").includes("band-employee-photos"),"employee photo upload and owner display wired");
   assert.ok(!moreJs.includes("الباقي مع الموظفين")&&!moreJs.includes("عُهد الموظفين")&&moreJs.includes("window.BandEmployees.render()"),"employees page never falls back to persons as employees");
@@ -871,15 +871,15 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(js.includes("ابحث عن مصروف في هذا البند"),"category page has its own expense search");
   assert.ok(/<img class="logo" src="data:image\/png;base64,/.test(html),"header logo embedded so preview hosts cannot break it");
   assert.ok(js.includes("BAND_LOGO_SRC")&&!js.includes('class="mv-logo" src="assets/logo.png"'),"sidebar logo embedded too");
-  assert.ok((html.match(/assets\/logo\.png\?v=20261226-logo1/g)||[]).length>=2,"login and recovery use versioned actual logo");
-  for(const f of ["home.js","people.js","movements.js","reports.js","more.js","account-settings.js","employees-access.js","employee/emp-core.js"])assert.ok(fs.readFileSync(f,"utf8").includes("assets/logo.png?v=20261226-logo1"),f+" shows actual Band logo inside");
-  assert.ok(fs.readFileSync("sw.js","utf8").includes("band-shell-v6")&&fs.readFileSync("sw.js","utf8").includes("assets/logo.png?v=20261226-logo1"),"service worker precaches versioned logo");
+  assert.ok((html.match(/class="brand-logo" src="data:image\/png;base64,/g)||[]).length>=2,"login and recovery embed actual logo so raw.githack cannot break it");
+  for(const f of ["home.js","people.js","movements.js","reports.js","more.js","account-settings.js","employees-access.js","employee/emp-core.js"])assert.ok(fs.readFileSync(f,"utf8").includes("BAND_LOGO_SRC"),f+" shows embedded actual Band logo inside");
+  assert.ok(fs.readFileSync("sw.js","utf8").includes("band-shell-v7")&&fs.readFileSync("sw.js","utf8").includes("assets/logo.png?v=20261226-logo1"),"service worker precaches versioned logo");
   assert.ok(html.includes("rel=\"preconnect\"")&&html.includes("<script defer src=\"app.js"),"perf: preconnect and deferred scripts");
   assert.ok(js.includes('EMPLOYEE_INITIAL_MODULES=["employee/emp-core.js","employee/emp-home.js","employee/emp-waiting.js"]')&&js.includes("Promise.all([loadEmployeeStyles(),...EMPLOYEE_INITIAL_MODULES.map(loadEmployeeModule)])")&&js.includes('rpcWithTimeout("band_emp_home"'),"perf: employee login loads only initial modules in parallel and starts home RPC with scripts");
   assert.ok(fs.readFileSync("login.js","utf8").includes("A.preloadEmployee()"),"perf: employee modules preload during username authentication");
   assert.ok(js.includes("starts.map(fetchPage)")&&js.includes("function txIndex()")&&js.includes("function scopeFingerprint"),"perf: parallel paging, tx index, fingerprint refresh");
   assert.ok(!js.includes('from("inventory_items").select("*")'),"perf: inventory explicit columns");
-  assert.ok(html.includes("account-settings.js?v=20261226-logo1")&&html.includes("employees-access.js?v=20261226-logo1")&&html.includes("login.js?v=20261226-testfix1"),"account and employees modules loaded");
+  assert.ok(html.includes("account-settings.js?v=20261226-logo1")&&html.includes("employees-access.js?v=20261226-walk1")&&html.includes("login.js?v=20261226-walk1"),"account and employees modules loaded");
   assert.ok(js.includes('<details class="ledger-row-menu"><summary aria-label="إجراءات الحركة"')&&js.includes('data-del-tx="')&&js.includes('confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا.")'),"movement delete inside menu with confirmation");
   const empJs=fs.readFileSync("employees-access.js","utf8");
   assert.ok(empJs.includes("اكتب كلمة مرور من عندك")&&empJs.includes("اختر كلمة أخرى من عندك")&&empJs.includes('["empUsername","empPassword"]'),"custom employee password allowed and stale error clears on edit");
@@ -972,4 +972,17 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(badges.includes(".badge-view,.inv-chip.is-unlinked")&&badges.includes("background:#FCF0D9;color:#6B4A12"),"warning badges are pale gold with dark readable text");
   assert.ok(!badges.includes("background:var(--accent)"),"no status badge uses solid accent background");
   console.log("BADGE_CONTRAST_OK");
+}
+
+{
+  const fs=require("fs");
+  const login=fs.readFileSync("login.js","utf8"),people=fs.readFileSync("people.js","utf8"),home=fs.readFileSync("home.js","utf8"),emp=fs.readFileSync("employees-access.js","utf8"),hub=fs.readFileSync("owner/invoices-hub.js","utf8"),more=fs.readFileSync("more.js","utf8"),sql=fs.readFileSync("sql/band-walkthrough-fixes.txt","utf8");
+  assert.ok(login.includes("over_email_send_rate_limit")&&login.includes("البريد الوهمي لن يصله رابط التأكيد"),"signup fake-email and email rate-limit messages are explicit");
+  assert.ok(people.includes("ppQRaw")&&people.includes("عرض كل الأشخاص")&&people.includes("personCats(p.id).map"),"people search keeps raw query, searches categories, and can clear hiding filter");
+  assert.ok(home.includes("data-search-category")&&home.includes("invoice_number"),"home quick search finds categories and invoice numbers");
+  assert.ok(emp.includes('"@"+e.username')&&emp.includes("normalizeSearchText(query)"),"employee search matches @username with Arabic normalization");
+  assert.ok(hub.includes("إجمالي فواتير هذا الشهر")&&hub.includes("inv.issued_at||inv.created_at"),"invoice month total counts undated invoices by creation date");
+  assert.ok(sql.includes("band_walkthrough_fixes_ready")&&sql.includes("from public.band_emp42_invoices(v_employee))"),"employee invoice month summary is independent of search");
+  assert.ok(more.includes("البنود داخل حساب كل شخص")&&more.includes("لوحة اختبار الحمل ليست داخل البرنامج"),"More search guides to categories and load dashboard without duplicate rows");
+  console.log("WALKTHROUGH_FIXES_OK");
 }

@@ -147,11 +147,12 @@ function render(){
     if(filter==="active"&&e.status!=="active")return false;
     if(filter==="pending"&&e.status!=="pending"&&e.status!=="pending_account")return false;
     if(filter==="suspended"&&e.status!=="suspended")return false;
-    const q=query.trim();
-    return !q||((e.display_name||"")+" "+(e.username||"")+" "+(e.email||"")).includes(q);
+    const q=A.normalizeSearchText(query);
+    const hay=A.normalizeSearchText([(e.display_name||""),(e.username?"@"+e.username:""),(e.username||""),(e.email||""),(e.note||""),statusText(e.status)].join(" "));
+    return !q||hay.includes(q);
   });
   A.$("content").innerHTML=`<div class="mr-page emp-page">
-    <div class="mr-head"><div class="mr-brand"><img class="band-page-logo" src="assets/logo.png?v=20261226-logo1" alt="بند Band"></div>
+    <div class="mr-head"><div class="mr-brand"><img class="band-page-logo" src="${BAND_LOGO_SRC}" alt="بند Band"></div>
       <button type="button" class="mr-add-btn" id="empAddBtn">+ إضافة موظف</button></div>
     <h1 class="mr-title">${scopedPerson?`موظفو حساب <span data-no-translate>${esc(scopedPerson.name)}</span>`:"الموظفون والصلاحيات"}</h1>
     <p class="mr-sub">${scopedPerson?"هؤلاء الموظفون لهم صلاحيات على هذا الحساب. عيّن موظفًا جديدًا من هنا وستكون صلاحياته على هذا الحساب.":"الموظف لا يملك عهدة، ويشتغل فقط على ما تضيفه له بنفسك."}</p>

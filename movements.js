@@ -133,7 +133,7 @@ function renderMovements(personId){
   const chips=[["all","الكل",counts.all],["cash_in","استلام",counts.cash_in],["expense","صرف",counts.expense]];
   A.$("content").innerHTML=`${A.subscriptionReadOnlyBannerHtml()}
   <div class="mvx-page">
-    <div class="mvx-brand"><img class="band-page-logo" src="assets/logo.png?v=20261226-logo1" alt="بند Band"></div>
+    <div class="mvx-brand"><img class="band-page-logo" src="${BAND_LOGO_SRC}" alt="بند Band"></div>
     <h1 class="mvx-title">الحركات</h1>
     <p class="mvx-sub">كل استلام وصرف في مكان واحد</p>
     ${heroHtml(monthAll,prevAll,y,m)}

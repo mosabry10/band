@@ -4,7 +4,7 @@
  const svg=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
  document.querySelectorAll('[data-admin-tab-btn]').forEach(b=>{b.insertAdjacentHTML('afterbegin',svg(icons[b.dataset.adminTabBtn]||icons.more));});
  const theme=document.getElementById('adminThemeBtn'); if(theme)theme.innerHTML=svg('M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z');
- document.querySelectorAll('#loginView,#deniedView').forEach(v=>{v.insertAdjacentHTML('afterbegin','<img class="adm-logo" src="assets/logo.png?v=20261226-logo1" alt="بند Band">');});
+ document.querySelectorAll('#loginView,#deniedView').forEach(v=>{v.insertAdjacentHTML('afterbegin','<img class="adm-logo" alt="بند Band">');const admLogo=v.querySelector('.adm-logo'),brandLogo=document.querySelector('.topbar .logo');if(admLogo&&brandLogo)admLogo.src=brandLogo.src;});
  const loginH=document.querySelector('#loginView h1'); if(loginH)loginH.textContent='دخول المسؤول';
  const loginP=document.querySelector('#loginView .muted'); if(loginP)loginP.textContent='للمالك أو مساعد له صلاحية.';
  document.querySelectorAll('#loginView .admin-help').forEach(x=>x.remove());

@@ -36,6 +36,7 @@ function validateAuthInput(tab,email,password){
     if(tab==="login"&&(/^[a-z0-9][a-z0-9._-]{2,39}$/i.test(email)||/^\+?[0-9 ()-]{7,20}$/.test(email)))return null;
     return{field:"authEmail",message:tab==="login"?"اكتب البريد الإلكتروني أو رقم الموبايل أو اسم المستخدم بصورة صحيحة.":"اكتب البريد الإلكتروني بصورة صحيحة، مثل name@example.com."};
   }
+  if(tab!=="login"&&/@(example\.(com|org|net)|test|invalid|localhost)$/i.test(email))return{field:"authEmail",message:"اكتب بريدًا حقيقيًا تستطيع فتحه؛ البريد الوهمي لن يصله رابط التأكيد."};
   if(tab==="reset")return null;
   if(!password)return{field:"authPassword",message:"اكتب كلمة المرور."};
   if(password.length>128)return{field:"authPassword",message:"كلمة المرور طويلة جدًا؛ الحد الأقصى ١٢٨ رمزًا."};
@@ -113,9 +114,13 @@ function authErrorAr(err){
   if(/login_locked/i.test(m))return "قُفل الدخول مؤقتًا بعد محاولات فاشلة. انتظر أو اطلب من صاحب الحساب فتح القفل.";
   if(/invalid login credentials/i.test(m))return "اسم المستخدم أو البريد الإلكتروني أو كلمة المرور غير صحيحة.";
   if(/email not confirmed/i.test(m))return "لم تؤكد بريدك الإلكتروني بعد. افتح رابط التأكيد الذي وصلك في البريد أولًا.";
-  if(/already registered/i.test(m))return "تعذر إنشاء الحساب بهذا البريد. جرّب تسجيل الدخول أو استعادة كلمة المرور.";
+  if(/already registered|user already exists/i.test(m))return "هذا البريد مسجل من قبل. جرّب تسجيل الدخول أو استعادة كلمة المرور.";
+  if(/over_email_send_rate_limit|email rate limit|rate limit.*email/i.test(m))return "أُرسلت رسائل تأكيد كثيرة في وقت قصير. انتظر ساعة تقريبًا ثم حاول مرة واحدة، أو سجّل دخولك إن كان الحساب قد أُنشئ.";
+  if(/invalid.*email|email.*invalid|unable to validate email/i.test(m))return "البريد الإلكتروني غير مقبول. اكتب بريدًا حقيقيًا تستطيع فتحه، لأن رابط التأكيد سيصل إليه؛ البريد الوهمي لن يعمل.";
+  if(/signup.*disabled|signups not allowed/i.test(m))return "إنشاء حسابات جديدة موقوف مؤقتًا من إدارة البرنامج. حاول لاحقًا أو تواصل مع الدعم.";
+  if(/captcha/i.test(m))return "تعذر التحقق من أنك لست روبوتًا. حدّث الصفحة وحاول مرة أخرى.";
   if(/password/i.test(m)&&/least|short|weak/i.test(m)){const n=(m.match(/\d+/)||[])[0];return "كلمة المرور قصيرة؛ اجعلها "+(n||"٨")+" رموز على الأقل. يمكنك كتابة ما تريد: أرقامًا أو حروفًا عربية أو إنجليزية أو رموزًا أو مزيجًا منها، دون أي شروط أخرى.";}
-  if(/rate|too many/i.test(m))return "محاولات كثيرة في وقت قصير؛ انتظر قليلًا وحاول مرة أخرى.";
+  if(/rate|too many/i.test(m))return "محاولات كثيرة في وقت قصير؛ انتظر بضع دقائق ثم حاول مرة واحدة فقط.";
   if(/failed to fetch|network/i.test(m))return "تعذر الوصول إلى الخادم؛ تحقق من اتصال الإنترنت وحاول مرة أخرى.";
   return "حدثت مشكلة غير متوقعة؛ حاول مرة أخرى بعد قليل.";
 }

@@ -50,7 +50,7 @@ function render(){
   const devices=profile&&profile.devices_count!=null?Number(profile.devices_count):null;
   const lastLogin=profile&&profile.last_login_at?profile.last_login_at:u.last_sign_in_at;
   A.$("content").innerHTML=`<div class="mr-page acct-page">
-    <div class="mr-head"><div class="mr-brand"><img class="band-page-logo" src="assets/logo.png?v=20261226-logo1" alt="بند Band"></div></div>
+    <div class="mr-head"><div class="mr-brand"><img class="band-page-logo" src="${BAND_LOGO_SRC}" alt="بند Band"></div></div>
     <p class="acct-crumb">المزيد ‹ الإعدادات</p>
     <h1 class="mr-title">الإعدادات</h1>
     <p class="mr-sub">إعدادات حسابك نفسه فقط: الاسم والبريد ورقم الهاتف وكلمة المرور والأمان.</p>

@@ -603,6 +603,7 @@ function headerSearch(q){
   if(!needle){closeHeaderSearch();return;}
   const rows=[];
   for(const p of state.persons||[]){if(normalizeSearchText(p.name).includes(needle))rows.push({kind:"person",id:p.id,title:p.name,sub:"شخص"});if(rows.length>=8)break;}
+  for(const c of state.categories||[]){if(rows.length>=8)break;if(normalizeSearchText(c.name).includes(needle)){const person=personById(c.person_id);rows.push({kind:"category",id:c.id,personId:c.person_id,title:c.name,sub:"بند"+(person?" · "+person.name:"")});}}
   for(const t of state.transactions||[]){if(rows.length>=8)break;const person=personById(t.person_id);const hay=normalizeSearchText([t.description,person&&person.name].join(" "));if(hay.includes(needle))rows.push({kind:"tx",id:t.person_id,title:t.description||"حركة",sub:(person?person.name+" · ":"")+"حركة"});}
   for(const inv of state.invoices||[]){if(rows.length>=8)break;const hay=normalizeSearchText([inv.supplier,inv.invoice_number,inv.description].join(" "));if(hay.includes(needle))rows.push({kind:"invoice",id:inv.id,personId:inv.person_id,title:inv.supplier||inv.invoice_number||"فاتورة",sub:"فاتورة"});}
   box.innerHTML=rows.length?rows.map((r,i)=>`<button type="button" role="option" data-header-result="${i}"><span data-no-translate>${esc(r.title)}</span><small>${esc(r.sub)}</small></button>`).join(""):'<button type="button" disabled><span>لا نتائج</span></button>';

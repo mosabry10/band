@@ -51,6 +51,9 @@ function renderInvoicesHub(){
   const all=(state.invoices||[]).slice().sort((a,b)=>String(b.issued_at||"").localeCompare(String(a.issued_at||"")));
   const q=normalizeSearchText(f.q);
   const matchQ=inv=>!q||[inv.supplier,inv.invoice_number,inv.description,invPersonName(inv)].some(v=>normalizeSearchText(v||"").includes(q));
+  const now=new Date(),monthKey=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+  const monthInvoices=all.filter(inv=>String(inv.issued_at||inv.created_at||"").slice(0,7)===monthKey);
+  const monthTotal=monthInvoices.reduce((sum,inv)=>sum+Number(inv.amount_minor||0),0);
   const review=all.filter(invNeedsReview);
   const missing=all.filter(invIsMissing);
   const late=all.filter(invIsLate).sort((a,b)=>String(a.due_at).localeCompare(String(b.due_at)))[0]||null;
@@ -93,6 +96,7 @@ function renderInvoicesHub(){
       <h1>الفواتير</h1>
       <p class="mv-sub">كل فاتورة مربوطة بحركتها وشخصها.</p>
     </div>
+    <section class="inv-sum" aria-label="فواتير هذا الشهر"><div class="inv-sum-head"><span>إجمالي فواتير هذا الشهر</span><strong><span class="num" dir="ltr">${mvMoney(monthTotal)}</span> ج.م · ${monthInvoices.length} فاتورة</strong></div><small>الفاتورة بلا تاريخ تُحسب بتاريخ إضافتها.</small></section>
     <label class="inv-search">${mvIco("search")}<input id="invQ" type="search" data-no-translate value="${esc(f.q)}" placeholder="ابحث برقم الفاتورة أو مورد أو شخص..." aria-label="بحث في الفواتير"></label>
     ${lateHtml}
     ${sumHtml}

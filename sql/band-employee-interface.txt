@@ -2704,12 +2704,13 @@ begin
             from base),
          (select jsonb_build_object(
             'month_count', count(*) filter (
-              where date_trunc('month',
-                      created_at at time zone 'Africa/Cairo')
-                    = date_trunc('month', now() at time zone 'Africa/Cairo')),
+              where to_char(coalesce(issued_at,
+                      (created_at at time zone 'Africa/Cairo')::date),
+                    'YYYY-MM')
+                    = to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM')),
             'pending', count(*) filter (where review_status = 'pending'),
             'reupload', count(*) filter (where review_status = 'reupload'))
-            from base)
+            from public.band_emp42_invoices(v_employee))
     into v_items, v_next, v_counts, v_summary;
   return jsonb_build_object('summary', v_summary, 'items', v_items,
     'next_cursor', v_next, 'counts', v_counts);

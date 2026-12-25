@@ -256,7 +256,7 @@ function renderHome(){
     return;
   }
   A.$("content").innerHTML=`${A.subscriptionReadOnlyBannerHtml()}
-    <div class="hm-brand"><img class="band-page-logo" src="assets/logo.png?v=20261226-logo1" alt="بند Band"></div>
+    <div class="hm-brand"><img class="band-page-logo" src="${BAND_LOGO_SRC}" alt="بند Band"></div>
     ${searchHtml()}
     ${inviteNoticeHtml}
     ${heroHtml(tot)}
@@ -286,14 +286,17 @@ function bindSearch(){
     if(!q){close();return;}
     const persons=A.state.persons.filter(p=>!p.is_archived&&A.normalizeSearchText(p.name).includes(q)).slice(0,5)
       .map(p=>`<button type="button" class="hm-result" data-search-person="${p.id}"><span data-no-translate>${A.esc(p.name)}</span><small>شخص</small></button>`);
-    const txs=A.state.transactions.filter(t=>A.normalizeSearchText(t.description||"").includes(q)).slice(0,5)
+    const cats=(A.state.categories||[]).filter(c=>A.normalizeSearchText(c.name||"").includes(q)).slice(0,5)
+      .map(c=>{const p=A.state.persons.find(x=>x.id===c.person_id);return `<button type="button" class="hm-result" data-search-category="${c.id}" data-search-category-person="${c.person_id}"><span data-no-translate>${A.esc(c.name)}</span><small>بند${p?" · "+A.esc(p.name):""}</small></button>`;});
+    const txs=A.state.transactions.filter(t=>{const c=(A.state.categories||[]).find(x=>x.id===t.category_id);return A.normalizeSearchText([t.description||"",c?c.name:""].join(" ")).includes(q);}).slice(0,5)
       .map(t=>{const p=A.state.persons.find(x=>x.id===t.person_id);return `<button type="button" class="hm-result" data-search-tx="${t.person_id}"><span data-no-translate>${A.esc(t.description||"حركة")}</span><small data-no-translate>${A.esc(p?p.name:"")}</small></button>`;});
-    const invs=(A.state.invoices||[]).filter(i=>A.normalizeSearchText([i.supplier||"",i.number||""].join(" ")).includes(q)).slice(0,5)
-      .map(i=>`<button type="button" class="hm-result" data-search-invoice="${i.person_id}"><span data-no-translate>${A.esc(i.supplier||i.number||"فاتورة")}</span><small>فاتورة</small></button>`);
-    const all=[...persons,...txs,...invs];
+    const invs=(A.state.invoices||[]).filter(i=>A.normalizeSearchText([i.supplier||"",i.invoice_number||"",i.description||""].join(" ")).includes(q)).slice(0,5)
+      .map(i=>`<button type="button" class="hm-result" data-search-invoice="${i.person_id}"><span data-no-translate>${A.esc(i.supplier||i.invoice_number||"فاتورة")}</span><small>فاتورة</small></button>`);
+    const all=[...persons,...cats,...txs,...invs];
     box.innerHTML=all.length?all.join(""):`<div class="hm-result-none">لا نتائج مطابقة.</div>`;
     box.classList.remove("hidden");
     box.querySelectorAll("[data-search-person]").forEach(b=>b.onclick=()=>A.navigate({name:"person",personId:b.dataset.searchPerson}));
+    box.querySelectorAll("[data-search-category]").forEach(b=>b.onclick=()=>A.navigate({name:"category",personId:b.dataset.searchCategoryPerson,categoryId:b.dataset.searchCategory}));
     box.querySelectorAll("[data-search-tx]").forEach(b=>b.onclick=()=>A.navigate({name:"movements",personId:b.dataset.searchTx}));
     box.querySelectorAll("[data-search-invoice]").forEach(b=>b.onclick=()=>A.navigate({name:"invoices",personId:b.dataset.searchInvoice}));
   });
