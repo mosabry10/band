@@ -1,0 +1,744 @@
+"use strict";
+function modal(html){lastFocus=document.activeElement;document.body.style.overflow="hidden";$("app").inert=true;document.querySelector(".topbar").inert=true;$("modalBox").innerHTML=html;$("modal").classList.remove("hidden");
+  $("modalBox").querySelectorAll("[data-close-modal]").forEach(b=>b.onclick=closeModal);
+  const first=$("modalBox").querySelector("input,select,textarea,button");if(first)first.focus();}
+function closeModal(){scanObjectUrls.forEach(u=>URL.revokeObjectURL(u));scanObjectUrls=[];document.body.style.overflow="";$("app").inert=false;document.querySelector(".topbar").inert=false;
+  $("modal").classList.add("hidden");$("modalBox").innerHTML="";if(lastFocus)lastFocus.focus();}
+$("modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal();});
+document.addEventListener("keydown",e=>{if($("modal").classList.contains("hidden"))return;
+  if(e.key==="Escape")closeModal();
+  if(e.key==="Tab"){const els=[...$("modalBox").querySelectorAll("button,input,select,textarea,a[href]")].filter(x=>!x.disabled&&x.offsetParent!==null);
+    if(!els.length)return;const first=els[0],last=els[els.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
+
+function personModal(person,options){if(person&&!canManagePerson(person)){denyReadOnly();return;}
+  const fromInventory=!person&&options&&options.fromInventory;
+  modal(`<h3>${person?"تعديل شخص":fromInventory?"نشاط مخزون جديد":"شخص جديد"}</h3>${fromInventory?`<p class="muted">النشاط ده حساب في بند: مشترياته ومبيعاته بتتسجل عليه، فهيظهر في الرئيسية والأشخاص زي أي حساب.</p>`:""}<form id="pf">
+    <label>الاسم<input id="pName" data-no-translate required value="${esc(person?person.name:"")}"></label>
+    <label>ملاحظة<input id="pNote" data-no-translate value="${esc(person?person.note:"")}"></label>
+    <div class="row"><button class="primary" type="submit">حفظ</button>
+    <button type="button" data-close-modal>إلغاء</button>
+    ${person?`<button type="button" id="pArchive">${person.is_archived?"إلغاء الأرشفة":"أرشفة الشخص"}</button><button type="button" class="danger" id="pDelete">حذف الشخص وكل حركاته</button>`:""}</div>
+    <p class="msg" id="pMsg"></p></form>`);
+  $("pf").onsubmit=async e=>{e.preventDefault();
+    const row={name:$("pName").value.trim(),note:$("pNote").value.trim()};
+    if(person){
+      const{error}=await sb.from("persons").update(row).eq("id",person.id);
+      if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
+    }else{
+      const{error}=await sb.from("persons").insert(row);
+      if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
+    }
+    closeModal();toast("تم الحفظ");await loadAllKeepView({scopes:["persons"]});};
+  const arc=$("pArchive");if(arc)arc.onclick=async()=>{
+    const{error}=await sb.from("persons").update({is_archived:!person.is_archived}).eq("id",person.id);
+    if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
+    closeModal();toast(person.is_archived?"أُعيد الشخص من الأرشيف":"أُرشف الشخص");await loadAllKeepView({scopes:["persons"]});};
+  const del=$("pDelete");if(del)del.onclick=async()=>{
+    if(!confirm("سيُحذف الشخص وجميع بنوده وحركاته نهائيًا. هل أنت متأكد؟"))return;
+    const{error}=await sb.from("persons").delete().eq("id",person.id);
+    if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
+    closeModal();resetNavigation();await loadAllKeepView();};
+}
+function lastRefreshText(){
+  if(!state.lastRefreshAt)return "لم يُحدّث بعد";
+  return "آخر تحديث "+state.lastRefreshAt.toLocaleTimeString(window.BandI18n&&window.BandI18n.lang==="en"?"en-GB":"ar-EG",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+}
+
+function filterTxs(txs){
+  const f=state.filter;const now=new Date();const startOfDay=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x;};
+  let from=null,to=null;
+  if(f.range==="today"){from=startOfDay(now);to=new Date(from.getTime()+864e5);}
+  else if(f.range==="yesterday"){to=startOfDay(now);from=new Date(to.getTime()-864e5);}
+  else if(f.range==="week"){from=weekStartSaturday(now);to=new Date(from.getTime()+7*864e5);}
+  else if(f.range==="month"){from=new Date(now.getFullYear(),now.getMonth(),1);to=new Date(now.getFullYear(),now.getMonth()+1,1);}
+  else if(f.range==="custom"){if(f.from)from=startOfDay(f.from);if(f.to)to=new Date(startOfDay(f.to).getTime()+864e5);}
+  return txs.filter(t=>{
+    const d=new Date(t.occurred_at);
+    if(from&&d<from)return false; if(to&&d>=to)return false;
+    if(f.type!=="all"&&t.tx_type!==f.type)return false;
+    if(f.q&&!txMatchesSearch(t,f.q))return false;
+    return true;});
+}
+function categorySearchHtml(value){
+  return `<div class="search-box category-search no-print"><span aria-hidden="true">🔍</span><input id="catQ" data-no-translate type="search" value="${esc(value)}" placeholder="ابحث عن مصروف في هذا البند بالوصف أو المبلغ أو التاريخ" aria-label="بحث عن مصروف في هذا البند"><button type="button" id="catQClear" aria-label="مسح البحث" title="مسح البحث">✕</button></div>`;
+}
+function filtersHtml(categorySearch){
+  const f=state.filter;const ranges=[["all","الكل"],["today","اليوم"],["yesterday","أمس"],["week","الأسبوع"],["month","الشهر"],["custom","فترة مخصصة"]];
+  const search=categorySearch===undefined
+    ?`<input id="fQ" data-no-translate value="${esc(f.q)}" aria-label="بحث في الوصف">`
+    :categorySearch===null?"":categorySearchHtml(categorySearch);
+  return `<div class="filters no-print">${ranges.map(([k,l])=>`<button class="chip ${f.range===k?"active":""}" data-range="${k}">${l}</button>`).join("")}
+    ${f.range==="custom"?`<input type="date" id="fFrom" value="${f.from}"><input type="date" id="fTo" value="${f.to}">`:""}
+    <select id="fType"><option value="all" ${f.type==="all"?"selected":""}>كل الحركات</option>
+      <option value="cash_in" ${f.type==="cash_in"?"selected":""}>نقدية مستلمة</option>
+      <option value="expense" ${f.type==="expense"?"selected":""}>مصروفات</option></select>
+    <select id="fSort" aria-label="ترتيب الحركات"><option value="desc" ${f.sort==="desc"?"selected":""}>الأحدث أولًا</option><option value="asc" ${f.sort==="asc"?"selected":""}>الأقدم أولًا</option><option value="amount" ${f.sort==="amount"?"selected":""}>المبلغ الأكبر</option></select>
+    ${search}</div>`;
+}
+function bindFilters(rerender,updateLedger,onCategorySearch){
+  document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{state.filter.range=b.dataset.range;state.ledgerLimit=20;rerender();});
+  const from=$("fFrom"),to=$("fTo");
+  if(from)from.onchange=()=>{state.filter.from=from.value;rerender();};
+  if(to)to.onchange=()=>{state.filter.to=to.value;rerender();};
+  $("fType").onchange=e=>{state.filter.type=e.target.value;state.ledgerLimit=20;rerender();};
+  $("fSort").onchange=e=>{state.filter.sort=e.target.value;state.ledgerLimit=20;rerender();};
+  const fq=$("fQ");
+  if(fq)fq.oninput=e=>{if(e.target.value.trim())recordToolUse("search");state.filter.q=e.target.value;state.ledgerLimit=20;clearTimeout(window._fq);window._fq=setTimeout(updateLedger||rerender,350);};
+  const catQ=$("catQ");
+  if(catQ&&onCategorySearch){
+    catQ.oninput=e=>{if(e.target.value.trim())recordToolUse("search");state.ledgerLimit=20;onCategorySearch(e.target.value);};
+    $("catQClear").onclick=()=>{catQ.value="";state.ledgerLimit=20;onCategorySearch("");catQ.focus();};
+  }
+}
+function ledgerHtml(txs,personId,readOnly,emptyText){
+  const rows=withRunningBalance(personTxs(personId));
+  const balMap=new Map(rows.map(t=>[t.id,t._balance]));
+  const sorted=[...txs].sort((a,b)=>state.filter.sort==="asc"
+    ?new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0)
+    :state.filter.sort==="amount"?Number(b.amount_minor)-Number(a.amount_minor)
+    :new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
+  const shown=sorted;
+  if(!shown.length)return `<div class="card center muted">${esc(emptyText||"لا توجد حركات في هذه الفترة.")}</div>`;
+  const received=sorted.filter(t=>t.tx_type==="cash_in").reduce((sum,t)=>sum+Number(t.amount_minor),0);
+  const expenses=sorted.filter(t=>t.tx_type==="expense").reduce((sum,t)=>sum+Number(t.amount_minor),0);
+  return `<div class="ledger-total-bar" data-ledger-total-bar><span class="ledger-fx" aria-hidden="true">fx</span><span>المجموع: <b class="num">${fmt(received-expenses)}</b></span><span>المستلم: <b class="num income">${fmt(received)}</b></span><span>المصروف: <b class="num expense">${fmt(expenses)}</b></span><span>${sorted.length} حركة</span></div>
+  <div class="table-wrap ledger-wrap"><table class="ledger-table ledger-sheet"><thead><tr><th class="ledger-num-col">م</th><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>ملاحظات</th><th>المبلغ</th><th>الرصيد بعد الحركة</th>${readOnly?"":'<th class="no-print" aria-label="إجراءات الحركة"></th>'}</tr></thead>
+  <tbody>${shown.map((t,i)=>`<tr data-ledger-row="${t.id}">
+    <td class="num ledger-row-num" data-label="م">${i+1}</td>
+    <td class="num ledger-date" data-label="التاريخ"><span class="ledger-value">${fmtDate(t.occurred_at)}</span></td>
+    <td class="ledger-type ${t.tx_type==="cash_in"?"income":"expense"}" data-label="النوع"><span class="ledger-value">${t.tx_type==="cash_in"?"نقدية مستلمة":"مصروف"}</span></td>
+    <td class="ledger-category" data-label="البند"><span class="ledger-value" data-no-translate>${esc(txCategoryName(t))}</span></td>
+    <td class="ledger-desc" data-label="الوصف"><span class="ledger-value" data-no-translate>${esc(txDescriptionText(t))}</span></td>
+    <td class="ledger-notes" data-label="ملاحظات"><span class="ledger-value" data-no-translate>${t.notes?esc(t.notes):"—"}</span></td>
+    <td class="num ledger-amount ${t.tx_type==="cash_in"?"income":"expense"}" data-label="المبلغ"><span class="ledger-value">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</span></td>
+    <td class="num ledger-balance" data-label="الرصيد بعد الحركة"><span class="ledger-value"><b>${fmt(balMap.get(t.id))}</b></span></td>
+    ${readOnly?"":`<td class="no-print ledger-actions"><details class="ledger-row-menu"><summary aria-label="إجراءات الحركة" title="إجراءات الحركة">⋯</summary><div class="ledger-row-menu-items"><button type="button" data-edit-tx="${t.id}">تعديل</button><button type="button" class="danger" data-del-tx="${t.id}">حذف</button></div></details></td>`}
+  </tr>`).join("")}</tbody></table></div>
+  <p class="muted small center">عرض ${shown.length} من ${sorted.length} حركة</p>
+  `;
+}
+function bindLedger(){
+  document.querySelectorAll(".ledger-row-menu").forEach(menu=>menu.addEventListener("toggle",()=>{
+    if(menu.open)document.querySelectorAll(".ledger-row-menu[open]").forEach(other=>{if(other!==menu)other.open=false;});
+  }));
+  const more=$("moreLedger");if(more)more.onclick=()=>{state.ledgerLimit+=20;render();};
+  document.querySelectorAll("[data-edit-tx]").forEach(b=>b.onclick=()=>{
+    const t=state.transactions.find(x=>x.id===b.dataset.editTx);
+    if(!t||!canManagePerson(personById(t.person_id))){denyReadOnly();return;}
+    if(isInventoryTx(t)){denyInventoryTx();return;}
+    txModal(t.person_id,t.tx_type,t);});
+  document.querySelectorAll("[data-del-tx]").forEach(b=>b.onclick=async()=>{
+    const t=state.transactions.find(x=>x.id===b.dataset.delTx);
+    if(!t||!canManagePerson(personById(t.person_id))){denyReadOnly();return;}
+    if(isInventoryTx(t)){denyInventoryTx();return;}
+    if(!confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا."))return;
+    const{error}=await sb.from("transactions").delete().eq("id",b.dataset.delTx);
+    if(error){toast(bandWriteErrorText(error));return;}toastUndo("حُذفت");await loadAllKeepView({scopes:["transactions","invoices"]});});
+}
+function inviteReadyHtml(p,email,shareId){
+  const link=inviteLinkFor(location.href,email,p.name,shareId);
+  const message=inviteMessage(p.name,email,link);
+  return `<div class="invite-ready" data-invite-ready="${esc(email)}">
+    <p><b>الدعوة جاهزة للإرسال</b><br><span class="muted small">بند لا يرسل بريدًا تلقائيًا؛ انسخ الرابط أو النص وأرسله بنفسك. سيسجل المتابع ببريده الشخصي <span dir="ltr" data-no-translate>${esc(email)}</span>، وليس ببريدك أنت.</span></p>
+    <label>رابط الدعوة<input readonly dir="ltr" value="${esc(link)}" data-invite-link></label>
+    <label>نص جاهز للإرسال<textarea readonly rows="5" data-invite-message data-no-translate>${esc(message)}</textarea></label>
+    <div class="row">
+      <button type="button" class="primary" data-copy-invite="${esc(email)}" data-share-id="${esc(shareId||"")}">نسخ رابط الدعوة</button>
+      <button type="button" data-copy-invite-message="${esc(email)}" data-share-id="${esc(shareId||"")}">نسخ النص</button>
+      <a class="button-link accent" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(message)}">إرسال عبر واتساب</a>
+    </div>
+  </div>`;
+}
+function inviteTokenReadyHtml(p){
+  const ready=state.lastInviteLink;
+  if(!ready||ready.personId!==p.id)return "";
+  const link=inviteTokenLinkFor(location.href,ready.token);
+  const message=inviteLinkMessage(p.name,link);
+  return `<div class="invite-ready" data-token-invite-ready>
+    <p><b>رابط الدعوة جاهز للإرسال</b><br><span class="muted small">صالح لمدة ٧ أيام ولاستخدام واحد. سيسجل المتابع ببريده الشخصي.</span></p>
+    <label>رابط الدعوة<input readonly dir="ltr" value="${esc(link)}" data-token-invite-link></label>
+    <label>نص جاهز للإرسال<textarea readonly rows="5" data-token-invite-message data-no-translate>${esc(message)}</textarea></label>
+    <div class="row">
+      <button type="button" class="primary" data-copy-token-invite>نسخ رابط الدعوة</button>
+      <button type="button" data-copy-token-message>نسخ النص</button>
+      <a class="button-link accent" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(message)}">إرسال عبر واتساب</a>
+    </div>
+  </div>`;
+}
+function inviteLinkStatus(link){
+  if(link.revoked_at)return "أُلغي";
+  if(Number(link.used_count)>=Number(link.max_uses))return "استُخدم ✓";
+  if(new Date(link.expires_at)<=new Date())return "منتهي الصلاحية";
+  return "صالح حتى "+fmtDate(link.expires_at);
+}
+function accountViewersHtml(p,list,links){
+  const active=list.filter(sh=>sh.status==="active");
+  const pending=list.filter(sh=>sh.status!=="active");
+  const shareRow=(sh,isActive)=>`<div class="share-row" data-account-viewer="${isActive?"active":"pending"}">
+      <div class="row spread">
+        <span dir="ltr" data-no-translate>${esc(sh.viewer_email)}</span>
+        <span class="badge-view">${isActive?"يتابع الآن ✓":"دعوة معلقة"}</span>
+      </div>
+      <p class="muted small">${isActive?"لديه وصول للمتابعة فقط":"في انتظار تسجيله ببريده الشخصي"}</p>
+      <div class="row">
+        ${isActive?"":`<button type="button" data-copy-invite="${esc(sh.viewer_email)}" data-share-id="${esc(sh.id)}">نسخ رابط الدعوة</button>
+        <a class="button-link" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(inviteMessage(p.name,sh.viewer_email,inviteLinkFor(location.href,sh.viewer_email,p.name,sh.id)))}">إرسال عبر واتساب</a>`}
+        <button class="danger" data-revoke-share="${sh.id}">${isActive?"إلغاء الوصول":"إلغاء الدعوة"}</button>
+      </div></div>`;
+  const linkRow=link=>{
+    const valid=!link.revoked_at&&Number(link.used_count)<Number(link.max_uses)&&new Date(link.expires_at)>new Date();
+    return `<div class="share-row" data-invite-link-status="${link.revoked_at?"revoked":Number(link.used_count)>=Number(link.max_uses)?"used":new Date(link.expires_at)<=new Date()?"expired":"valid"}">
+      <div class="row spread"><span>رابط دعوة</span><span class="badge-view">${esc(inviteLinkStatus(link))}</span></div>
+      <p class="muted small">أُنشئ في ${fmtDate(link.created_at)}${link.last_used_at?` · آخر استخدام ${fmtDate(link.last_used_at)}`:""}</p>
+      ${valid?`<div class="row"><button class="danger" type="button" data-revoke-invite-link="${link.id}">إلغاء الرابط</button></div>`:""}
+    </div>`;
+  };
+  return `<section class="account-viewers" data-account-viewers aria-label="متابعو الحساب">
+    <div class="row spread"><h4>متابعو الحساب</h4><span class="muted small" data-last-refresh>${lastRefreshText()}</span></div>
+    <h5>المتابعون النشطون (${active.length})</h5>
+    ${active.length?active.map(sh=>shareRow(sh,true)).join(""):`<p class="muted small">لا يوجد متابعون نشطون بعد.</p>`}
+    <h5>الدعوات المعلقة (${pending.length})</h5>
+    ${pending.length?pending.map(sh=>shareRow(sh,false)).join(""):`<p class="muted small">لا توجد دعوات معلقة.</p>`}
+    <h5>روابط الدعوة (${links.length})</h5>
+    ${state.inviteLinkReady?(links.length?links.map(linkRow).join(""):`<p class="muted small">لا توجد روابط دعوة بعد.</p>`):`<p class="muted small">روابط الدعوة غير مفعّلة بعد في قاعدة البيانات.</p>`}
+  </section>`;
+}
+function shareSectionHtml(p){
+  if(!canManagePerson(p))return "";
+  if(!state.shareReady)return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
+    <p class="muted small">ميزة المشاركة غير مفعّلة بعد في قاعدة البيانات. شغّل ملف <b>band-share-viewer.sql</b> في Supabase SQL Editor مرة واحدة، ثم حدّث الصفحة.</p></div>`;
+  const list=state.shares.filter(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id);
+  const links=state.inviteLinks.filter(link=>link.person_id===p.id&&link.owner_user_id===state.user.id);
+  const ready=state.lastInvite&&state.lastInvite.personId===p.id?state.lastInvite:null;
+  return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
+    ${accountViewersHtml(p,list,links)}
+    <h4>إنشاء رابط دعوة</h4>
+    ${state.inviteLinkReady?`<div class="row"><button class="primary" type="button" id="createInviteLink">إنشاء رابط دعوة</button></div>
+    <p class="msg" id="inviteLinkMsg"></p>
+    <div id="tokenInviteReady">${inviteTokenReadyHtml(p)}</div>`
+    :`<p class="muted small">رابط الدعوة غير مفعّل بعد في قاعدة البيانات. شغّل ملف <b>band-invite-links.sql</b> في Supabase SQL Editor مرة واحدة، ثم حدّث الصفحة.</p>`}
+    <h4>دعوة ببريد المتابع</h4>
+    <p class="muted small">إنشاء الدعوة لا يرسل بريدًا للمتابع؛ بعد إنشائها انسخ الرابط أو النص الجاهز وأرسله بنفسك (واتساب مثلًا).</p>
+    <form id="shareForm" class="row">
+      <input id="shareEmail" type="email" required dir="ltr" placeholder="بريد المتابع الشخصي" style="flex:1;min-width:220px;margin:0">
+      <button class="primary" type="submit">دعوة للمتابعة</button>
+    </form>
+    <p class="msg" id="shareMsg"></p>
+    <div id="inviteReady">${ready?inviteReadyHtml(p,ready.email,ready.shareId):""}</div>
+  </div>`;
+}
+async function copyText(text,okMessage){
+  try{await navigator.clipboard.writeText(text);toast(okMessage);return true;}
+  catch(e){
+    if(typeof document==="undefined"||!document.body)return false;
+    const ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";
+    document.body.appendChild(ta);ta.select();
+    let ok=false;try{ok=document.execCommand("copy");}catch(_){}
+    ta.remove();toast(ok?okMessage:"انسخ الرابط الظاهر يدويًا وأرسله إلى المتابع");return ok;
+  }
+}
+function bindShareSection(p){
+  if(!canManagePerson(p))return;
+  const createLink=$("createInviteLink");
+  if(createLink)createLink.onclick=async()=>{
+    const msg=$("inviteLinkMsg");createLink.disabled=true;if(msg)msg.textContent="جارٍ إنشاء رابط الدعوة…";
+    try{
+      const{data,error}=await rpcWithTimeout("create_person_invite_link",{p_person_id:p.id});
+      if(error)throw error;
+      const row=Array.isArray(data)?data[0]:data;
+      if(!row||!row.token)throw new Error("لم يُنشأ رابط الدعوة");
+      state.lastInviteLink={personId:p.id,id:row.id,token:row.token,expiresAt:row.expires_at};
+      toast("تم إنشاء رابط الدعوة؛ انسخه أو أرسله عبر واتساب");
+      await loadAllKeepView({scopes:["inviteLinks"]});
+    }catch(e){
+      createLink.disabled=false;
+      if(msg)msg.textContent=inviteRpcErrorText(e);
+    }
+  };
+  document.querySelectorAll("[data-copy-token-invite]").forEach(b=>b.onclick=()=>{
+    if(state.lastInviteLink)copyText(inviteTokenLinkFor(location.href,state.lastInviteLink.token),"تم نسخ رابط الدعوة؛ أرسله إلى المتابع");
+  });
+  document.querySelectorAll("[data-copy-token-message]").forEach(b=>b.onclick=()=>{
+    if(state.lastInviteLink)copyText(inviteLinkMessage(p.name,inviteTokenLinkFor(location.href,state.lastInviteLink.token)),"تم نسخ نص الدعوة");
+  });
+  document.querySelectorAll("[data-revoke-invite-link]").forEach(b=>b.onclick=async()=>{
+    if(!confirm("هل تريد إلغاء رابط الدعوة؟ لن يتمكن من يفتحه من المتابعة."))return;
+    const{error}=await rpcWithTimeout("revoke_person_invite_link",{p_link_id:b.dataset.revokeInviteLink});
+    if(error){toast(bandWriteErrorText(error));return;}
+    if(state.lastInviteLink&&state.lastInviteLink.id===b.dataset.revokeInviteLink)state.lastInviteLink=null;
+    toast("أُلغي رابط الدعوة");await loadAllKeepView({scopes:["inviteLinks"]});
+  });
+  const form=$("shareForm");if(!form)return;
+  document.querySelectorAll("[data-copy-invite]").forEach(b=>b.onclick=()=>{
+    const email=b.dataset.copyInvite;
+    copyText(inviteLinkFor(location.href,email,p.name,b.dataset.shareId),"تم نسخ رابط الدعوة؛ أرسله إلى المتابع");
+  });
+  document.querySelectorAll("[data-copy-invite-message]").forEach(b=>b.onclick=()=>{
+    const email=b.dataset.copyInviteMessage;
+    copyText(inviteMessage(p.name,email,inviteLinkFor(location.href,email,p.name,b.dataset.shareId)),"تم نسخ نص الدعوة");
+  });
+  form.onsubmit=async e=>{e.preventDefault();
+    const email=normalizeInviteEmail($("shareEmail").value),msg=$("shareMsg");msg.className="msg";
+    if(!isValidInviteEmail(email)){msg.textContent="اكتب بريد المتابع الشخصي بصورة صحيحة.";return;}
+    if(email===normalizeInviteEmail(state.user.email)){msg.textContent="هذا بريدك أنت؛ اكتب بريد المتابع الشخصي، فهو لا علاقة له ببريدك.";return;}
+    msg.textContent="جارٍ إنشاء الدعوة…";
+    const{data,error}=await sb.from("person_shares")
+      .insert({person_id:p.id,owner_user_id:state.user.id,viewer_email:email})
+      .select("id,status").single();
+    if(error&&!/duplicate|unique/i.test(error.message)){
+      msg.textContent=/SELF_SHARE/.test(error.message)?"هذا بريدك أنت؛ اكتب بريد المتابع الشخصي.":bandWriteErrorText(error,"لم تتم الدعوة الآن، حاول مرة أخرى.");return;}
+    let shareId=data&&data.id||"";
+    if(!shareId){const existing=state.shares.find(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id&&normalizeInviteEmail(sh.viewer_email)===email);shareId=existing&&existing.id||"";}
+    state.lastInvite={personId:p.id,email,shareId};
+    toast(error?"هذا البريد مدعو بالفعل، ورابط الدعوة جاهز في الأسفل":"أُنشئت الدعوة ولم يُرسل بريد؛ انسخ الرابط أو أرسله عبر واتساب");
+    await loadAllKeepView({scopes:["shares"]});};
+  document.querySelectorAll("[data-revoke-share]").forEach(b=>b.onclick=async()=>{
+    if(!confirm("هل تريد إلغاء المشاركة؟ لن يتمكن المتابع من رؤية هذا الحساب مرة أخرى."))return;
+    const{error}=await sb.from("person_shares").delete().eq("id",b.dataset.revokeShare);
+    if(error){toast(bandWriteErrorText(error));return;}
+    if(state.lastInvite&&state.lastInvite.personId===p.id)state.lastInvite=null;
+    toast("أُلغيت المشاركة");await loadAllKeepView({scopes:["shares"]});});
+}
+function personHeroHtml(tot,txs,pid){
+  const over=tot.balance<0;
+  const last=[...txs].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null;
+  return `<section class="ps-hero" aria-label="ملخص العهدة">
+    <span class="ps-hero-label">الباقي النقدي في العهدة</span>
+    <div class="ps-hero-money num" dir="ltr">${over?"−":""}${mvMoney(Math.abs(tot.balance))}<small>ج.م</small></div>
+    <div class="ps-hero-stats">
+      <div><span>استلمت نقدًا</span><strong class="num" dir="ltr">${mvMoney(tot.received)}</strong></div>
+      <div><span>صرفت</span><strong class="num" dir="ltr">${mvMoney(tot.expenses)}</strong></div>
+      <div><span>قيمة المخزون</span><strong class="num" dir="ltr">${mvMoney((state.inventoryItems||[]).filter(i=>!i.is_archived&&i.person_id===pid).reduce((sum,i)=>sum+inventoryItemValueMinor(i),0))}</strong></div>
+      <div><span>آخر حركة</span><strong>${last?fmtDate(last.occurred_at):"—"}</strong></div>
+    </div>
+  </section>`;
+}
+/* قفل الشخص الفعلي: الرقم السري مجزأ في قاعدة البيانات والتحقق خادمي.
+   لا سر في الواجهة ولا في التخزين المحلي. الفتح يفضل طول النشاط،
+   ويقفل بعد 15 دقيقة من الخروج أو عدم النشاط (نبضة تجديد خادمية). */
+async function loadPersonLocks(){
+  state.locks={};state.unlocked={};state.lockReady=true;
+  try{localStorage.removeItem("band-locks");}catch(e){}
+  try{
+    const{data,error}=await rpcWithTimeout("band_person_lock_status",null,6000);
+    if(error){state.lockReady=false;return;}
+    (data||[]).forEach(r=>{state.locks[r.person_id]=true;state.unlocked[r.person_id]=!!r.is_unlocked;});
+    if(unlockedPids().length)ensureLockHeartbeat();
+  }catch(e){state.lockReady=false;}
+}
+const personLocked=pid=>!!(state.locks&&state.locks[pid]);
+const personUnlocked=pid=>!!(state.unlocked&&state.unlocked[pid]);
+function lockErrorText(error){
+  const m=String((error&&error.message)||"");
+  if(m.includes("BAND_LOCK_TEMPORARILY_LOCKED"))return "محاولات غلط كتير. القفل مقفول مؤقتًا 15 دقيقة.";
+  if(m.includes("BAND_LOCK_WRONG_PIN"))return "الرقم السري غلط.";
+  if(m.includes("BAND_LOCK_PIN_LENGTH"))return "الرقم السري من 4 لـ32 خانة.";
+  if(m.includes("BAND_LOCK_NOT_OWNER"))return "القفل ده لصاحب الحساب بس.";
+  return "القفل لسه مش مفعّل في قاعدة البيانات.";
+}
+const LOCK_IDLE_MS=15*60*1000,LOCK_HEARTBEAT_MS=60*1000;
+let lockLastActivity=Date.now(),lockHeartbeatTimer=null,lockActivityBound=false;
+const unlockedPids=()=>Object.keys(state.unlocked||{}).filter(pid=>state.unlocked[pid]);
+async function relockPersons(pids){
+  for(const pid of pids){try{await sb.rpc("band_relock_person",{p_person_id:pid});}catch(e){}state.unlocked[pid]=false;}
+  if(pids.length)await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
+}
+async function lockHeartbeat(){
+  const pids=unlockedPids();if(!pids.length)return;
+  if(Date.now()-lockLastActivity>=LOCK_IDLE_MS){await relockPersons(pids);return;}
+  if(document.hidden)return;
+  const expired=[];
+  for(const pid of pids){
+    try{const{data,error}=await sb.rpc("band_touch_person_unlock",{p_person_id:pid});
+      if(error||data!==true)expired.push(pid);}catch(e){expired.push(pid);}
+  }
+  if(expired.length)await relockPersons(expired);
+}
+function ensureLockHeartbeat(){
+  lockLastActivity=Date.now();
+  if(!lockActivityBound){lockActivityBound=true;
+    const mark=()=>{lockLastActivity=Date.now();};
+    ["pointerdown","keydown","touchstart","scroll"].forEach(ev=>document.addEventListener(ev,mark,{passive:true,capture:true}));
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)lockHeartbeat();});
+  }
+  if(!lockHeartbeatTimer)lockHeartbeatTimer=setInterval(lockHeartbeat,LOCK_HEARTBEAT_MS);
+}
+function scheduleRelock(pid){ensureLockHeartbeat();}
+/* فتح بالبصمة (وش/صباع) اختياري: التحقق الحقيقي على السيرفر
+   (Edge Function) والرقم السري يفضل بديل دايمًا. صورة البصمة
+   نفسها ما بتتبعتش ولا بتتخزن؛ المفتاح العام بس على السيرفر. */
+let bioSupportPromise=null;
+function bioSupported(){
+  if(!bioSupportPromise){
+    bioSupportPromise=(async()=>{
+      try{
+        if(!window.PublicKeyCredential||!navigator.credentials)return false;
+        if(typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable!=="function")return false;
+        return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+      }catch(e){return false;}
+    })();
+  }
+  return bioSupportPromise;
+}
+const bioB64ToBuf=s=>{const b=String(s).replace(/-/g,"+").replace(/_/g,"/");const pad="=".repeat((4-b.length%4)%4);const bin=atob(b+pad);const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out.buffer;};
+const bioBufToB64=buf=>{const bytes=new Uint8Array(buf);let bin="";bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");};
+function bioOptionsFromServer(options){
+  const out={...options,challenge:bioB64ToBuf(options.challenge)};
+  if(options.user)out.user={...options.user,id:bioB64ToBuf(options.user.id)};
+  const fix=list=>(list||[]).map(c=>({...c,id:bioB64ToBuf(c.id)}));
+  if(options.excludeCredentials)out.excludeCredentials=fix(options.excludeCredentials);
+  if(options.allowCredentials)out.allowCredentials=fix(options.allowCredentials);
+  return out;
+}
+function bioCredentialToServer(cred){
+  const r=cred.response,out={id:cred.id,rawId:bioBufToB64(cred.rawId),type:cred.type,clientExtensionResults:cred.getClientExtensionResults?cred.getClientExtensionResults():{},response:{clientDataJSON:bioBufToB64(r.clientDataJSON)}};
+  if(r.attestationObject)out.response.attestationObject=bioBufToB64(r.attestationObject);
+  if(r.authenticatorData)out.response.authenticatorData=bioBufToB64(r.authenticatorData);
+  if(r.signature)out.response.signature=bioBufToB64(r.signature);
+  if(r.userHandle)out.response.userHandle=bioBufToB64(r.userHandle);
+  if(typeof r.getTransports==="function")out.response.transports=r.getTransports();
+  return out;
+}
+/* كل فشل له رسالة عربية مميزة + كود قصير غير حساس يتصور
+   ويتبعت، بدل رسالة عامة واحدة تخفي السبب والمرحلة. */
+const BIO_ERROR_TEXTS={
+  wrong_pin:"الرقم السري الحالي غلط.",
+  temp_locked:"محاولات غلط كتير. القفل مقفول مؤقتًا 15 دقيقة.",
+  no_credentials:"مفيش بصمة مفعّلة للشخص ده على العنوان ده. فعّلها من إعدادات القفل بعد الفتح بالرقم السري.",
+  not_activated:"البصمة لسه مش مفعّلة على السيرفر (خطوة 28). الرقم السري شغال عادي.",
+  rate_limited:"محاولات بصمة كتير، استنى شوية وحاول تاني أو استخدم الرقم السري.",
+  too_many_devices:"وصلت لحد الأجهزة المفعّلة على العنوان ده. ألغي جهاز قديم الأول.",
+  session_required:"جلسة الدخول مش مقبولة عند دالة البصمة. سجّل خروج ودخول تاني وبعدين حاول.",
+  origin_not_allowed:"عنوان الموقع ده مش مسموح له يستخدم البصمة على السيرفر. افتح رابط التجربة الرسمي وحاول منه.",
+  challenge_expired:"طلب البصمة انتهى أو اتستخدم قبل كده. اضغط تفعيل/فتح من الأول وحاول تاني بسرعة.",
+  verification_failed:"السيرفر رفض التحقق من البصمة نفسها. جرّب تاني، ولو اتكررت ابعت صورة الكود اللي تحت.",
+  store_failed:"البصمة اتحققت بس ما اتحفظتش على السيرفر. حاول تاني، ولو اتكررت ابعت صورة الكود اللي تحت.",
+  not_owner:"السيرفر مش شايفك صاحب الشخص ده. اتأكد إنك داخل بنفس الحساب صاحب الحساب المقفول.",
+  no_lock:"الشخص ده ما عندوش قفل رقم سري على السيرفر. فعّل القفل الأول وبعدها البصمة.",
+  unknown_credential:"البصمة دي مش متسجلة للشخص ده على العنوان ده. فعّلها من إعدادات القفل الأول.",
+  unlock_failed:"البصمة اتحققت بس الفتح ما اتسجلش على السيرفر. افتح بالرقم السري وحاول البصمة بعدها.",
+  bad_request:"طلب البصمة وصل السيرفر ناقص أو غلط. حدّث الصفحة وحاول تاني.",
+  unknown_action:"طلب البصمة وصل السيرفر بنوع مش معروف. حدّث الصفحة عشان تجيب أحدث نسخة وحاول تاني.",
+  method_not_allowed:"طلب البصمة وصل السيرفر بطريقة مش مسموحة. حدّث الصفحة وحاول تاني.",
+  gateway_jwt_rejected:"بوابة Supabase رفضت جلسة الدخول قبل ما توصل لدالة البصمة. دي محتاجة إطفاء التحقق القديم من إعدادات الدالة على مشروع التجربة، والرقم السري شغال عادي.",
+  function_not_deployed:"دالة البصمة مش منشورة على مشروع التجربة أو اسمها غلط. الرقم السري شغال عادي.",
+  function_unreachable:"ما وصلناش لدالة البصمة أصلًا: يا النت قطع، يا عنوان الموقع مش مسموح، يا الدالة واقفة. جرّب تاني من رابط التجربة الرسمي.",
+  server_error:"حصل خطأ جوه سيرفر البصمة. حاول تاني، ولو اتكرر ابعت صورة الكود اللي تحت.",
+  malformed_response:"رد سيرفر البصمة وصل ناقص أو بصيغة مش متوقعة. حدّث الصفحة وحاول تاني.",
+  unknown_error:"ما قدرناش نتحقق من البصمة لسبب مش معروف. جرّب تاني أو استخدم الرقم السري، وابعت صورة الكود اللي تحت."
+};
+function bioSafeCode(code){
+  const c=String(code==null?"":code).trim();
+  return /^[a-z][a-z0-9_]{0,39}$/i.test(c)?c:"unknown_error";
+}
+function bioErrorText(code,stage){
+  const safe=bioSafeCode(code);
+  const text=BIO_ERROR_TEXTS[safe]||BIO_ERROR_TEXTS.unknown_error;
+  const where=/^[a-z][a-z-]{0,30}$/.test(String(stage||""))?String(stage)+"/":"";
+  return text+" (كود: "+where+safe+")";
+}
+/* استخراج كود الخطأ من كل صيغ الرد الممكنة: صيغتنا {error:"code"}،
+   وصيغ بوابة Supabase {code:401,message:"..."} أو {error:{...}}،
+   من غير ما نعرض أي نص خام من السيرفر على الشاشة. */
+function bioExtractCode(payload,status){
+  let code="";
+  if(payload&&typeof payload==="object"){
+    if(typeof payload.error==="string")code=payload.error;
+    else if(payload.error&&typeof payload.error==="object"&&typeof payload.error.code==="string")code=payload.error.code;
+    else if(typeof payload.code==="string")code=payload.code;
+    else if(typeof payload.error_code==="string")code=payload.error_code;
+  }
+  if(code)return bioSafeCode(code);
+  const message=payload&&typeof payload==="object"?String(payload.message||(payload.error&&payload.error.message)||""):"";
+  if(status===401||/invalid jwt|jwt.*(expired|invalid)|unauthorized/i.test(message))return "gateway_jwt_rejected";
+  if(status===404)return "function_not_deployed";
+  if(status&&status>=500)return "server_error";
+  return "unknown_error";
+}
+async function bioInvoke(body){
+  const stage=body&&body.action?String(body.action):"";
+  try{
+    const{data,error}=await sb.functions.invoke("band-webauthn",{body});
+    if(error){
+      const ctx=error.context;
+      const status=ctx&&typeof ctx.status==="number"?ctx.status:0;
+      if(!ctx||typeof ctx.text!=="function")return{error:"function_unreachable",stage};
+      let payload=null;
+      try{payload=JSON.parse(await ctx.clone().text());}catch(e){payload=null;}
+      return{error:bioExtractCode(payload,status),stage,status};
+    }
+    if(data&&data.error)return{error:bioExtractCode(data,200),stage};
+    if(!data||typeof data!=="object")return{error:"malformed_response",stage};
+    return{data,stage};
+  }catch(e){return{error:"function_unreachable",stage};}
+}
+function bioBrowserErrorText(e,stage){
+  const name=e&&e.name?String(e.name):"";
+  const text=name==="InvalidStateError"?"الجهاز ده مفعّل أصلًا للشخص ده على العنوان ده."
+    :name==="NotAllowedError"?"نافذة البصمة اتلغت أو الوقت خلص أو الجهاز رفض. حاول تاني ووافق على نافذة الوش/الصباع."
+    :name==="NotSupportedError"?"الجهاز أو المتصفح ده مش بيدعم نوع البصمة المطلوب هنا. الرقم السري شغال عادي."
+    :name==="SecurityError"?"المتصفح منع البصمة على العنوان ده. افتح رابط التجربة الرسمي مباشرة في المتصفح وحاول منه."
+    :name==="AbortError"?"طلب البصمة اتوقف قبل ما يكمل. حاول تاني."
+    :"اتلغت البصمة أو الجهاز مش بيدعمها هنا. الرقم السري شغال عادي.";
+  const where=/^[a-z][a-z-]{0,30}$/.test(String(stage||""))?String(stage)+"/":"";
+  const safe=/^[A-Za-z]{1,40}$/.test(name)?name:"browser_error";
+  return text+" (كود: "+where+safe+")";
+}
+function bioDeviceLabel(){
+  const ua=navigator.userAgent||"";
+  const kind=/iPhone/.test(ua)?"آيفون":/iPad/.test(ua)?"آيباد":/Android/.test(ua)?"أندرويد":/Windows/.test(ua)?"لاب ويندوز":/Mac/.test(ua)?"ماك":"جهاز";
+  return kind+" · "+new Date().toLocaleDateString("ar-EG");
+}
+async function bioStatus(pid){
+  try{
+    /* enrolled يتحسب لعنوان الموقع الحالي بس؛ البصمة المفعّلة على
+       عنوان تاني ما تشتغلش هنا. لو SQL لسه بالنسخة القديمة،
+       نرجع للصيغة القديمة بدل ما نخفي القسم كله. */
+    let{data,error}=await sb.rpc("band_webauthn_status",{p_person_id:pid,p_rp_id:location.hostname});
+    if(error){({data,error}=await sb.rpc("band_webauthn_status",{p_person_id:pid}));}
+    if(error||!data)return null;
+    return data;
+  }catch(e){return null;}
+}
+async function bioUnlock(pid,msgEl,btn){
+  btn.disabled=true;
+  try{
+    const opt=await bioInvoke({action:"auth-options",personId:pid});
+    if(opt.error){msgEl.textContent=bioErrorText(opt.error,opt.stage);return;}
+    if(!opt.data.options||!opt.data.challengeId){msgEl.textContent=bioErrorText("malformed_response",opt.stage);return;}
+    const cred=await navigator.credentials.get({publicKey:bioOptionsFromServer(opt.data.options)});
+    if(!cred)throw new Error("cancelled");
+    const ver=await bioInvoke({action:"auth-verify",personId:pid,challengeId:opt.data.challengeId,response:bioCredentialToServer(cred)});
+    if(ver.error){msgEl.textContent=bioErrorText(ver.error,ver.stage);return;}
+    state.unlocked[pid]=true;scheduleRelock(pid);
+    await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
+  }catch(e){
+    msgEl.textContent=bioBrowserErrorText(e,"auth-browser");
+  }finally{btn.disabled=false;}
+}
+async function bioEnroll(pid,pin,msgEl,btn,onDone){
+  btn.disabled=true;
+  try{
+    const opt=await bioInvoke({action:"register-options",personId:pid,pin});
+    if(opt.error){msgEl.textContent=bioErrorText(opt.error,opt.stage);return;}
+    if(!opt.data.options||!opt.data.challengeId){msgEl.textContent=bioErrorText("malformed_response",opt.stage);return;}
+    const cred=await navigator.credentials.create({publicKey:bioOptionsFromServer(opt.data.options)});
+    if(!cred)throw new Error("cancelled");
+    const ver=await bioInvoke({action:"register-verify",personId:pid,challengeId:opt.data.challengeId,response:bioCredentialToServer(cred),deviceLabel:bioDeviceLabel()});
+    if(ver.error){msgEl.textContent=bioErrorText(ver.error,ver.stage);return;}
+    toast("اتفعّلت البصمة على الجهاز ده");
+    if(onDone)await onDone();
+  }catch(e){
+    msgEl.textContent=bioBrowserErrorText(e,"register-browser");
+  }finally{btn.disabled=false;}
+}
+function renderPersonGate(pid){
+  const p=personById(pid),readOnly=isSharedPerson(p);
+  document.body.classList.add("page-warm");
+  document.body.dataset.role="owner";
+  $("content").innerHTML=`<div class="lock-gate">
+    <div class="lock-card">
+      <div class="lock-ico">${mvIco("lock")}</div>
+      <h2><span data-no-translate>${esc(p?p.name:"")}</span> مقفول</h2>
+      ${readOnly?`<p class="muted">الحساب ده مقفول من صاحبه.</p>`:`<p class="muted">اكتب الرقم السري ويفضل مفتوح طول ما انت شغال في البرنامج، ويقفل بعد 15 دقيقة من خروجك أو عدم نشاطك.</p>
+      <div id="lockBio"></div>
+      <input id="lockCode" type="password" autocomplete="off" maxlength="32" placeholder="الرقم السري" aria-label="الرقم السري">
+      <p class="msg" id="lockMsg"></p>
+      <button class="primary" id="lockOpenBtn" type="button">فتح</button>
+      <button id="lockForgotBtn" type="button">نسيت الرقم السري؟</button>`}
+    </div>
+  </div>`;
+  if(readOnly)return;
+  const code=$("lockCode"),msg=$("lockMsg"),btn=$("lockOpenBtn");
+  const tryOpen=async()=>{
+    const v=code.value;
+    if(!v){msg.textContent="اكتب الرقم السري";return;}
+    btn.disabled=true;
+    const{data,error}=await sb.rpc("band_unlock_person",{p_person_id:pid,p_pin:v});
+    btn.disabled=false;code.value="";
+    if(error||data!=="ok"){msg.textContent=data==="temp_locked"?"محاولات غلط كتير. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري غلط.":data==="session_required"?"سجّل خروج ودخول تاني عشان الفتح يتربط بالجهاز ده.":lockErrorText(error);return;}
+    state.unlocked[pid]=true;scheduleRelock(pid);
+    await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
+  };
+  btn.onclick=tryOpen;
+  (async()=>{
+    const box=$("lockBio");if(!box)return;
+    const[supported,status]=await Promise.all([bioSupported(),bioStatus(pid)]);
+    if(!supported||!status||!status.enrolled||!document.body.contains(box))return;
+    box.innerHTML=`<button class="primary" id="lockBioBtn" type="button">افتح بالبصمة</button><p class="muted lock-bio-or">أو استخدم الرقم السري</p>`;
+    $("lockBioBtn").onclick=()=>bioUnlock(pid,msg,$("lockBioBtn"));
+  })();
+  const forgot=$("lockForgotBtn");
+  if(forgot)forgot.onclick=()=>lockRecoveryModal(pid);
+  code.onkeydown=e=>{if(e.key==="Enter")tryOpen();};
+  setTimeout(()=>code.focus(),50);
+}
+/* Forgotten PIN (item 5): re-enter the ACCOUNT password. Supabase Auth
+   verifies it (its rate limits/MFA apply); the database then only
+   accepts the reset from that fresh session, and unlocks this device
+   only. The account password is never sent to our SQL. */
+function lockRecoveryModal(pid){
+  const p=personById(pid);
+  modal(`<div class="row spread"><h3>استرجاع الرقم السري — <span data-no-translate>${esc(p?p.name:"")}</span></h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+    <p class="muted">اكتب كلمة سر حسابك في بند عشان تثبت إنك صاحب الحساب، وبعدها اختار رقم سري جديد. الفتح هيبقى على الجهاز ده بس، وباقي الأجهزة تفضل مقفولة.</p>
+    <label>كلمة سر الحساب<input id="lrPassword" type="password" autocomplete="current-password"></label>
+    <label>الرقم السري الجديد<input id="lrNew" type="password" autocomplete="new-password" maxlength="32"></label>
+    <label>تأكيد الرقم السري<input id="lrConfirm" type="password" autocomplete="new-password" maxlength="32"></label>
+    <p class="msg" id="lrMsg"></p>
+    <div class="row"><button class="primary" id="lrSave" type="button">تغيير الرقم السري والفتح هنا</button>
+    <button type="button" data-close-modal>إلغاء</button></div>`);
+  $("lrSave").onclick=async()=>{
+    const password=$("lrPassword").value,pin=$("lrNew").value,confirmPin=$("lrConfirm").value,msg=$("lrMsg");
+    if(!password){msg.textContent="اكتب كلمة سر الحساب";return;}
+    if(pin.length<4||pin.length>32){msg.textContent="الرقم السري من 4 لـ32 خانة.";return;}
+    if(pin!==confirmPin){msg.textContent="الرقمان مش زي بعض.";return;}
+    const email=state.user&&state.user.email;
+    if(!email){msg.textContent="سجّل دخول تاني وبعدين حاول الاسترجاع.";return;}
+    $("lrSave").disabled=true;
+    const{error:authError}=await sb.auth.signInWithPassword({email,password});
+    $("lrPassword").value="";
+    if(authError){$("lrSave").disabled=false;msg.textContent="كلمة سر الحساب غلط، أو الحساب ده دخوله من غير كلمة سر.";return;}
+    const{data,error}=await sb.rpc("band_reset_person_lock_with_reauth",{p_person_id:pid,p_new_pin:pin});
+    $("lrSave").disabled=false;
+    if(error||data!=="ok"){
+      msg.textContent=data==="reauth_required"?"لازم تعيد كتابة كلمة سر الحساب دلوقتي، حاول تاني."
+        :data==="mfa_required"?"الحساب عليه تحقق بخطوتين، كمّله وبعدين حاول."
+        :data==="temp_locked"?"محاولات استرجاع كتير، استنى ساعة وحاول تاني."
+        :lockErrorText(error);
+      return;
+    }
+    state.locks[pid]=true;state.unlocked[pid]=true;scheduleRelock(pid);
+    closeModal();toast("اتغيّر الرقم السري واتفتح على الجهاز ده بس");
+    await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
+  };
+}
+function passcodeModal(pid,presetPin){
+  const locked=personLocked(pid);
+  modal(`<div class="row spread"><h3>${locked?"تغيير أو إلغاء القفل":"قفل الشخص"}</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+    <p class="muted">الرقم السري بيتحفظ مجزأً في قاعدة البيانات. بعد الفتح يفضل الشخص مفتوح طول ما انت شغال، ويقفل بعد 15 دقيقة من خروجك من البرنامج أو عدم نشاطك، ولو رجعت بعدها تكتب الرقم السري تاني.</p>
+    ${locked?`<label>الرقم السري الحالي<input id="pcCurrent" type="password" autocomplete="off" maxlength="32"></label>`:""}
+    <label>${locked?"الرقم السري الجديد":"الرقم السري"}<input id="pcNew" type="password" autocomplete="new-password" maxlength="32"></label>
+    <label>تأكيد الرقم السري<input id="pcConfirm" type="password" autocomplete="new-password" maxlength="32"></label>
+    <p class="msg" id="pcMsg"></p>
+    <div class="bio-box" id="pcBio"><p class="muted">الفتح بالبصمة على الجهاز ده (وش أو صباع) اختياري، والرقم السري يفضل شغال دايمًا. تغيير الرقم السري بيلغي كل البصمات المفعّلة.</p><div id="pcBioBody">${locked?"":`<p class="muted">فعّل القفل بالرقم السري الأول، وبعدها هيظهر هنا زرار «تفعيل البصمة على الجهاز ده» على طول.</p>`}</div></div>
+    <div class="row"><button class="primary" id="pcSave" type="button">${locked?"تغيير الرقم السري":"تفعيل القفل"}</button>
+    ${locked?`<button class="danger" id="pcRemove" type="button">إلغاء القفل</button>`:""}
+    <button type="button" data-close-modal>إلغاء</button></div>`);
+  $("pcSave").onclick=async()=>{
+    const pin=$("pcNew").value,confirmPin=$("pcConfirm").value;
+    if(pin.length<4||pin.length>32){$("pcMsg").textContent="الرقم السري من 4 لـ32 خانة.";return;}
+    if(pin!==confirmPin){$("pcMsg").textContent="الرقمان مش زي بعض.";return;}
+    const{data,error}=await sb.rpc("band_set_person_lock",{p_person_id:pid,p_pin:pin,p_current_pin:locked?$("pcCurrent").value:null});
+    if(error||data!=="ok"){$("pcMsg").textContent=data==="temp_locked"?"محاولات غلط كتير. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري الحالي غلط.":lockErrorText(error);return;}
+    state.locks[pid]=true;state.unlocked[pid]=false;
+    if(!locked){toast("اتفعّل قفل الشخص — فعّل البصمة من هنا لو حابب");passcodeModal(pid,pin);return;}
+    closeModal();toast("اتغيّر الرقم السري");await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
+  };
+  if(locked&&presetPin)$("pcCurrent").value=presetPin;
+  if(locked){
+    const renderBio=async()=>{
+      const bodyEl=$("pcBioBody");if(!bodyEl)return;
+      const[supported,status]=await Promise.all([bioSupported(),bioStatus(pid)]);
+      if(!document.body.contains(bodyEl))return;
+      if(!status){bodyEl.innerHTML=`<p class="muted">البصمة لسه مش مفعّلة على السيرفر. الرقم السري شغال عادي.</p>`;return;}
+      const devices=(status.devices||[]).map(d=>`<div class="row spread bio-device"><span data-no-translate>${esc(d.label||"جهاز")}${d.rp_id&&d.rp_id!==location.hostname?" · عنوان تاني":""}</span><button type="button" data-bio-revoke="${esc(d.id)}">إلغاء</button></div>`).join("");
+      bodyEl.innerHTML=`${devices}
+        ${supported?`<button type="button" id="pcBioEnroll">تفعيل البصمة على الجهاز ده</button><p class="muted">هيطلب الرقم السري الحالي اللي كتبته فوق، وبعدها وشك أو صباعك.</p>`:`<p class="muted">الجهاز أو المتصفح ده مش بيدعم بصمة هنا. افتح الرابط في Safari أو Chrome، والرقم السري شغال في كل الحالات.</p>`}`;
+      bodyEl.querySelectorAll("[data-bio-revoke]").forEach(b=>b.onclick=async()=>{
+        b.disabled=true;
+        const{data,error}=await sb.rpc("band_webauthn_revoke",{p_credential_row_id:b.dataset.bioRevoke});
+        if(error||data!==true){$("pcMsg").textContent="ما قدرناش نلغي الجهاز ده، حاول تاني.";b.disabled=false;return;}
+        toast("اتلغت بصمة الجهاز");await renderBio();
+      });
+      const enroll=$("pcBioEnroll");
+      if(enroll)enroll.onclick=()=>{
+        const pin=$("pcCurrent").value;
+        if(!pin){$("pcMsg").textContent="اكتب الرقم السري الحالي الأول عشان تفعّل البصمة.";$("pcCurrent").focus();return;}
+        bioEnroll(pid,pin,$("pcMsg"),enroll,renderBio);
+      };
+    };
+    renderBio();
+  }
+  const rm=$("pcRemove");
+  if(rm)rm.onclick=async()=>{
+    const{data,error}=await sb.rpc("band_remove_person_lock",{p_person_id:pid,p_pin:$("pcCurrent").value});
+    if(error||data!=="ok"){$("pcMsg").textContent=data==="temp_locked"?"محاولات غلط كتير. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري غلط.":lockErrorText(error);return;}
+    delete state.locks[pid];delete state.unlocked[pid];
+    closeModal();toast("اتلغى قفل الشخص");await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
+  };
+}
+function renderPerson(pid){
+  const p=personById(pid);if(!p){replaceView({name:"home"});return;}
+  if(personLocked(pid)&&!personUnlocked(pid)){renderPersonGate(pid);return;}
+  const readOnly=isSharedPerson(p);
+  const txs=personTxs(pid),tot=computeTotals(txs),cats=personCats(pid);
+  const catTotal=cid=>txs.filter(t=>t.tx_type==="expense"&&t.category_id===cid).reduce((s,t)=>s+Number(t.amount_minor),0);
+  const uncat=txs.filter(t=>t.tx_type==="expense"&&!t.category_id).reduce((s,t)=>s+Number(t.amount_minor),0);
+  $("content").innerHTML=`
+    <div class="row spread"><h2><span data-no-translate>${esc(p.name)}</span> ${readOnly?`<span class="badge-view">👁 متابعة فقط</span>`:""}</h2><div class="row">
+      ${readOnly?`<button id="refreshBtn">↻ تحديث</button>`:`
+      <button id="editPerson">تعديل الشخص</button>
+      <button id="lockPersonBtn">${personLocked(pid)?"🔓 تغيير/إلغاء القفل":"🔒 قفل الشخص"}</button>
+      <button class="accent" id="scanBtn">📷 مسح كشف ضوئيًا</button>
+      <button class="primary" id="addCash">+ نقدية مستلمة</button>
+      <button class="primary" id="addExpense">+ مصروف</button>`}</div></div>
+    ${readOnly?`<div class="card shared-note">👁 متابعة فقط · <span data-last-refresh>${lastRefreshText()}</span></div>`:""}
+    ${p.note&&!readOnly?`<p class="muted" data-no-translate>${esc(p.note)}</p>`:""}
+    ${personHeroHtml(tot,txs,pid)}
+    <div class="row spread"><h2>دفتر الحركات</h2>
+      <div class="row"><button id="csvBtn">تصدير Excel</button>
+      <button id="printBtn">كشف للطباعة / PDF</button>
+      <button id="invoicesBtn">🧾 الفواتير</button>
+      <button id="inventoryBtn">📦 المخزون</button>
+      <button id="mvPersonBtn">صفحة الحركات</button>
+      <button id="reportsBtn">${readOnly?"التقارير":"التقارير والنسخة الاحتياطية"}</button></div></div>
+    ${timelineHtml(txs,6)}
+    ${filtersHtml()}
+    <div id="ledger">${ledgerHtml(filterTxs(txs),pid,readOnly)}</div>
+    <details class="ps-tools" data-person-tools>
+      <summary>البنود والمشاركة</summary>
+      <div class="ps-tools-body">
+    <div class="row spread"><h2>البنود</h2>${readOnly?"":`<button id="addCat">+ بند جديد</button>${cats.some(c=>c.name==="مشتريات المخزن")?"":`<button id="addStoreCat">+ مشتريات المخزن</button>`}`}</div>
+    ${cats.length||uncat?`<div class="grid">${cats.map(c=>{const ct=catTotal(c.id);
+      const pct=tot.expenses?Math.round(ct/tot.expenses*100):0;
+      return `<div class="card clickable" data-cat="${c.id}" role="button" tabindex="0" aria-label="فتح بند">
+        <div class="row spread"><strong data-no-translate>${esc(c.name)}</strong><span class="num"><b>${fmt(ct)}</b></span></div>
+        <div class="bar" style="margin:10px 0"><i style="width:${pct}%"></i></div>
+        <p class="muted small">${pct}% من المصروفات · ${txs.filter(t=>t.category_id===c.id).length} حركة</p>
+        ${readOnly?"":`<button data-scan-cat="${c.id}">📷 مسح ضوئي لهذا البند</button>`}</div>`;}).join("")}
+      ${uncat?`<div class="card"><strong>بدون بند</strong><p class="num"><b>${fmt(uncat)}</b></p></div>`:""}</div>`
+    :`<div class="card center muted">لا توجد بنود بعد.${readOnly?"":` أضف بندًا مثل «مواد بناء» أو «نقل» أو «أجور».`}</div>`}
+        ${readOnly?"":shareSectionHtml(p)}
+      </div>
+    </details>`;
+  $("reportsBtn").onclick=()=>navigate({name:"reports",personId:pid});
+  $("invoicesBtn").onclick=()=>{recordToolUse("invoices");navigate({name:"invoices",personId:pid});};
+  const invBtn=$("inventoryBtn");if(invBtn)invBtn.onclick=()=>navigate({name:"inventory",personId:pid});
+  const mvBtn=$("mvPersonBtn");if(mvBtn)mvBtn.onclick=()=>navigate({name:"movements",personId:pid});
+  if(readOnly){$("refreshBtn").onclick=()=>loadAllKeepView();}
+  else{
+    $("editPerson").onclick=()=>personModal(p);
+    const lockBtn=$("lockPersonBtn");if(lockBtn)lockBtn.onclick=()=>passcodeModal(p.id);
+    $("addCash").onclick=()=>txModal(pid,"cash_in");
+    $("addExpense").onclick=()=>txModal(pid,"expense");
+    $("addCat").onclick=()=>catModal(pid);
+    const storeCatBtn=$("addStoreCat");
+    if(storeCatBtn)storeCatBtn.onclick=async()=>{
+      const{error}=await sb.from("categories").insert({person_id:pid,name:"مشتريات المخزن",sort_order:cats.length});
+      if(error){toast("تعذر إضافة البند الآن");return;}
+      toast("اتضاف بند مشتريات المخزن");await loadAllKeepView({scopes:["categories"]});
+    };
+    $("scanBtn").onclick=()=>scanModal(pid,null);
+    bindShareSection(p);
+  }
+  document.querySelectorAll("[data-cat]").forEach(el=>{const open=()=>navigate({name:"category",personId:pid,categoryId:el.dataset.cat});
+    el.onclick=e=>{if(e.target.closest("[data-scan-cat]"))return;open();};
+    el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}};});
+  document.querySelectorAll("[data-scan-cat]").forEach(b=>{b.onclick=()=>scanModal(pid,b.dataset.scanCat);b.onkeydown=e=>e.stopPropagation();});
+  $("csvBtn").onclick=()=>exportExcel(pid,filterTxs(txs));
+  $("printBtn").onclick=()=>printStatement(pid,filterTxs(txs));
+  bindFilters(()=>renderPerson(pid),()=>{$("ledger").innerHTML=ledgerHtml(filterTxs(txs),pid,readOnly);bindLedger();});bindLedger();
+}
+/* المخزون */

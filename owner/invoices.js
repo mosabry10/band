@@ -1,0 +1,372 @@
+"use strict";
+const INVOICE_BUCKET="band-invoices";
+const INVOICE_MAX_FILE=10*1024*1024;
+function invoiceStatusText(status){return status==="paid"?"مدفوعة":status==="unpaid"?"غير مدفوعة":"لم تُحدد الحالة";}
+function invoiceAmountText(inv){return inv.amount_minor==null?"بدون مبلغ":fmt(inv.amount_minor);}
+function invoiceDateText(value){return value?fmtDate(value+"T12:00:00"):"—";}
+function invoiceMatches(inv,q){
+  if(!q)return true;
+  const cat=inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"";
+  const hay=normalizeSearchText([inv.invoice_number,inv.supplier,inv.description,cat,inv.issued_at,inv.due_at,invoiceStatusText(inv.status),String(Number(inv.amount_minor)/100)].join(" "));
+  return hay.includes(normalizeSearchText(q));
+}
+function filteredInvoices(pid){
+  const f=state.invoiceSearch[pid]||{q:"",status:"all",category:"all"};
+  return personInvoices(pid).filter(inv=>
+    (f.status==="all"||(f.status==="unspecified"?!inv.status:f.status==="missing"?inv.amount_minor==null:f.status==="linked"?!!inv.transaction_id:inv.status===f.status))&&
+    (f.category==="all"||(f.category==="none"?!inv.category_id:inv.category_id===f.category))&&
+    invoiceMatches(inv,f.q));
+}
+function renderInvoices(pid){
+  const p=personById(pid);if(!p){replaceView({name:"home"});return;}
+  const readOnly=isSharedPerson(p);
+  const all=personInvoices(pid),visible=filteredInvoices(pid);
+  const f=state.invoiceSearch[pid]||{q:"",status:"all",category:"all"};
+  const sum=list=>list.reduce((a,i)=>a+Number(i.amount_minor||0),0);
+  const paid=all.filter(i=>i.status==="paid"),unpaid=all.filter(i=>i.status==="unpaid");
+  const setupHtml=state.invoicesReady?"":`<div class="card shared-note" data-invoices-setup><b>الفواتير غير مفعّلة بعد</b></div>`;
+  const rows=visible.map(inv=>{
+    const cat=inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"بدون بند";
+    return `<div class="card invoice-card" data-invoice-card="${inv.id}">
+      <div class="row spread"><strong data-no-translate>${esc(inv.supplier||"فاتورة")}</strong>
+        <span class="badge-view ${inv.status==="paid"?"invoice-paid":"invoice-unpaid"}">${invoiceStatusText(inv.status)}</span></div>
+      <p class="muted small">رقم الفاتورة: <span data-no-translate>${esc(inv.invoice_number||"—")}</span> · التاريخ: ${invoiceDateText(inv.issued_at)}${inv.due_at?` · الاستحقاق: ${invoiceDateText(inv.due_at)}`:""}<br>
+      البند: <span data-no-translate>${esc(cat)}</span>${inv.transaction_id?" · مرتبطة بحركة مصروف":" · غير مرتبطة بحركة"}</p>
+      <div class="invoice-paper" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="row invoice-badges">
+        ${inv.amount_minor==null?`<span class="badge-view invoice-unpaid">ناقص مبلغ</span>`:""}
+        <span class="badge-view">${inv.transaction_id?"مربوطة بحركة":"مش مربوطة"}</span>
+        ${inv.file_path?`<span class="badge-view">فيه ملف</span>`:`<span class="badge-view">من غير ملف</span>`}
+      </div>
+      ${inv.description?`<p data-no-translate>${esc(inv.description)}</p>`:""}
+      <div class="row spread"><b class="num">${invoiceAmountText(inv)}</b>
+        <div class="row">
+          ${inv.file_path?`<button type="button" data-invoice-view="${inv.id}">عرض الملف</button><button type="button" data-invoice-download="${inv.id}">تحميل الملف</button>`:""}
+          ${readOnly?"":`<button type="button" data-invoice-edit="${inv.id}">تعديل</button><button type="button" class="danger" data-invoice-delete="${inv.id}">حذف</button>`}
+        </div></div>
+      ${inv.file_name?`<p class="muted small" data-no-translate>${esc(inv.file_name)}</p>`:""}
+    </div>`;
+  }).join("");
+  $("content").innerHTML=`
+    <div class="row spread"><h2>🧾 الفواتير — <span data-no-translate>${esc(p.name)}</span> ${readOnly?`<span class="badge-view">👁 متابعة فقط</span>`:""}</h2>
+      <div class="row">${readOnly?`<button id="refreshInvoices">↻ تحديث</button>`:`<button class="primary" id="addInvoice" ${state.invoicesReady?"":"disabled"}>+ إضافة فاتورة</button>`}
+      <button id="printInvoices">طباعة القائمة</button><button id="exportInvoices">تصدير Excel</button></div></div>
+    ${setupHtml}
+    <div class="kpis">
+      <div class="kpi"><div class="muted">إجمالي الفواتير</div><div class="v num">${fmt(sum(all))}</div><small class="muted">${all.length} فاتورة</small></div>
+      <div class="kpi"><div class="muted">مدفوعة</div><div class="v num income">${fmt(sum(paid))}</div><small class="muted">${paid.length} فاتورة</small></div>
+      <div class="kpi gold-top"><div class="muted">غير مدفوعة</div><div class="v num expense">${fmt(sum(unpaid))}</div><small class="muted">${unpaid.length} فاتورة</small></div>
+    </div>
+    <div class="filters no-print">
+      <div class="search-box"><span aria-hidden="true">🔍</span><input id="invoiceQ" data-no-translate type="search" value="${esc(f.q)}" placeholder="ابحث برقم الفاتورة أو المورّد أو الوصف" aria-label="بحث في الفواتير"><button type="button" id="invoiceQClear" aria-label="مسح البحث" title="مسح البحث">✕</button></div>
+      <select id="invoiceStatus" aria-label="حالة الفاتورة"><option value="all" ${f.status==="all"?"selected":""}>كل الحالات</option><option value="paid" ${f.status==="paid"?"selected":""}>مدفوعة</option><option value="unpaid" ${f.status==="unpaid"?"selected":""}>غير مدفوعة</option><option value="unspecified" ${f.status==="unspecified"?"selected":""}>لم تُحدد الحالة</option></select>
+      <select id="invoiceCategory" aria-label="بند الفاتورة"><option value="all" ${f.category==="all"?"selected":""}>كل البنود</option><option value="none" ${f.category==="none"?"selected":""}>بدون بند</option>
+      ${personCats(pid).map(c=>`<option data-no-translate value="${c.id}" ${f.category===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select>
+    </div>
+    <div class="row invoice-chips" role="group" aria-label="فلترة سريعة للفواتير">
+      ${[["all","الكل"],["missing","ناقص مبلغ"],["linked","مربوطة"],["unpaid","غير مدفوعة"],["paid","مدفوعة"]].map(([value,label])=>`<button type="button" class="chip ${f.status===value?"active":""}" data-invoice-chip="${value}" aria-pressed="${f.status===value}">${label}</button>`).join("")}
+    </div>
+    <p class="muted small">الظاهر: ${visible.length} من ${all.length} · مجموع الظاهر: <b class="num">${fmt(sum(visible))}</b></p>
+    ${visible.length?`<div class="grid invoice-grid">${rows}</div>`:`<div class="card center muted">${all.length?"لا توجد فواتير مطابقة للبحث أو التصفية.":"لا توجد فواتير بعد."}</div>`}`;
+  const setFilter=(key,value)=>{state.invoiceSearch[pid]={...f,[key]:value};renderInvoices(pid);
+    if(key==="q"){const input=$("invoiceQ");input.focus();try{input.setSelectionRange(input.value.length,input.value.length);}catch(e){}}};
+  $("invoiceQ").oninput=e=>{if(e.target.value.trim())recordToolUse("search");setFilter("q",e.target.value);};
+  $("invoiceQClear").onclick=()=>setFilter("q","");
+  $("invoiceStatus").onchange=e=>setFilter("status",e.target.value);
+  document.querySelectorAll("[data-invoice-chip]").forEach(b=>b.onclick=()=>setFilter("status",b.dataset.invoiceChip));
+  $("invoiceCategory").onchange=e=>setFilter("category",e.target.value);
+  const add=$("addInvoice");if(add)add.onclick=()=>invoiceModal(pid);
+  const refresh=$("refreshInvoices");if(refresh)refresh.onclick=()=>loadAllKeepView({scopes:["invoices"]});
+  $("printInvoices").onclick=()=>printInvoices(pid,visible);
+  $("exportInvoices").onclick=()=>exportInvoicesCsv(pid,visible);
+  document.querySelectorAll("[data-invoice-view]").forEach(b=>b.onclick=()=>openInvoiceFile(b.dataset.invoiceView,false));
+  document.querySelectorAll("[data-invoice-download]").forEach(b=>b.onclick=()=>openInvoiceFile(b.dataset.invoiceDownload,true));
+  document.querySelectorAll("[data-invoice-edit]").forEach(b=>b.onclick=()=>{
+    const inv=state.invoices.find(i=>i.id===b.dataset.invoiceEdit);
+    if(inv)invoiceModal(pid,inv);});
+  document.querySelectorAll("[data-invoice-delete]").forEach(b=>b.onclick=()=>deleteInvoice(pid,b.dataset.invoiceDelete));
+}
+
+/* تفاصيل فاتورة */
+function invById(id){return (state.invoices||[]).find(i=>i.id===id)||null;}
+function invNeedLabels(inv){
+  const out=[];
+  if(inv.amount_minor==null)out.push("المبلغ");
+  if(!inv.transaction_id)out.push("الربط بحركة");
+  return out;
+}
+async function saveInvoiceAmount(inv,minor){
+  try{
+    const{error}=await sb.from("invoices").update({amount_minor:minor}).eq("id",inv.id);
+    if(error)throw error;
+    inv.amount_minor=minor;
+    toast("تم حفظ مبلغ الفاتورة");
+    render();
+  }catch(err){toast("تعذر حفظ مبلغ الفاتورة الآن، حاول مرة أخرى.");}
+}
+function invMenu(inv){
+  const p=personById(inv.person_id);
+  modal(`<div class="row spread"><h3>خيارات الفاتورة</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+    <div class="more-list">
+      <button type="button" class="more-row" data-inv-menu="edit">تعديل بيانات الفاتورة</button>
+      ${inv.file_path?`<button type="button" class="more-row" data-inv-menu="view">عرض الملف</button><button type="button" class="more-row" data-inv-menu="download">تحميل الملف</button>`:""}
+      <button type="button" class="more-row danger" data-inv-menu="delete">حذف الفاتورة</button>
+    </div>`);
+  document.querySelectorAll("[data-inv-menu]").forEach(b=>b.onclick=()=>{
+    const k=b.dataset.invMenu;closeModal();
+    if(k==="edit")invoiceModal(p.id,inv);
+    else if(k==="view")openInvoiceFile(inv.id,false);
+    else if(k==="download")openInvoiceFile(inv.id,true);
+    else if(k==="delete")deleteInvoice(p.id,inv.id);
+  });
+}
+function renderInvoiceDetail(v){
+  document.body.classList.add("page-warm");
+  const inv=invById(v.invoiceId);
+  if(!inv){replaceView({name:"invoicesHub"});return;}
+  const p=personById(inv.person_id);
+  const readOnly=p?isSharedPerson(p):true;
+  document.body.dataset.role=readOnly?"viewer":"owner";
+  const st=invStatusChip(inv);
+  const late=invIsLate(inv);
+  const need=invNeedLabels(inv);
+  const checklist=[
+    {label:"صورة الفاتورة مرفوعة",done:!!inv.file_path},
+    {label:"الشخص محدد",done:!!inv.person_id},
+    {label:"المبلغ مكتوب",done:inv.amount_minor!=null},
+    {label:"مربوطة بحركة",done:!!inv.transaction_id}
+  ];
+  const lateHtml=late?`<div class="ivd-late">
+      <span class="ivd-late-ico" aria-hidden="true">${mvIco("calendar")}</span>
+      <div><strong>متأخرة ${invLateDays(inv)===1?"يوم":invLateDays(inv)===2?"يومين":invLateDays(inv)+" أيام"}</strong>
+      <small>مستحقة ${fmtDate(inv.due_at+"T12:00:00")} — النهاردة ${fmtDate(todayInput()+"T12:00:00")}</small></div>
+    </div>`:"";
+  const paperHtml=inv.file_path
+    ?`<button type="button" class="ivd-paper has-file" id="ivdPaper"><span class="ivd-paper-ico" aria-hidden="true">${mvIco("invoice")}</span><span>صورة الفاتورة — اضغط للعرض</span><small data-no-translate>${esc(inv.file_name||"")}</small></button>`
+    :`<button type="button" class="ivd-paper" id="ivdPaper"><span class="ivd-paper-ico" aria-hidden="true">${mvIco("invoice")}</span><span>صورة الفاتورة — اضغط للإضافة</span></button>`;
+  const amountHtml=inv.amount_minor==null
+    ?`<section class="ivd-card ivd-amount">
+        <div class="ivd-amount-head"><span class="ivd-label">المبلغ</span><span class="inv-chip is-missing">ناقصة</span></div>
+        <strong class="ivd-amount-val is-missing">من غير مبلغ</strong>
+        ${readOnly?"":`<div class="ivd-amount-form"><input id="ivdAmount" inputmode="decimal" placeholder="اكتب المبلغ علشان تربطها بحركة" aria-label="مبلغ الفاتورة"><button type="button" id="ivdAmountSave">حفظ</button></div>`}
+      </section>`
+    :`<section class="ivd-card ivd-amount">
+        <div class="ivd-amount-head"><span class="ivd-label">المبلغ</span><span class="inv-chip ${st.cls}">${st.label}</span></div>
+        <strong class="ivd-amount-val num" dir="ltr">${mvMoney(inv.amount_minor)}<small>ج.م</small></strong>
+      </section>`;
+  $("content").innerHTML=`
+    <div class="ivd-top">
+      <button type="button" class="ivd-back" id="ivdBack" aria-label="رجوع">${mvIco("next")}</button>
+      <button type="button" class="ivd-menu" id="ivdMenu" aria-label="خيارات الفاتورة">⋯</button>
+    </div>
+    <div class="ivd-head">
+      <h1>فاتورة <span data-no-translate>${esc(inv.supplier||"")}</span></h1>
+      <p class="mv-sub"><span data-no-translate>${esc(p?p.name:"بدون شخص")}</span>${inv.issued_at?` — مضافة ${fmtDate(inv.issued_at+"T12:00:00")}`:""}</p>
+    </div>
+    ${lateHtml}
+    ${paperHtml}
+    ${amountHtml}
+    <section class="ivd-card ivd-check">
+      ${checklist.map(c=>`<div class="ivd-check-row"><i class="${c.done?"is-done":""}" aria-hidden="true">${c.done?"✓":""}</i><span>${c.label}</span></div>`).join("")}
+    </section>
+    ${!readOnly&&inv.review_status?`<section class="ivd-card"><strong>مراجعة فاتورة الموظف: ${invReviewText(inv)}</strong>${inv.review_reason?`<p data-no-translate>${esc(inv.review_reason)}</p>`:""}<div class="row"><button type="button" class="primary" id="ivdReviewAccept">قبول الفاتورة</button><button type="button" id="ivdReviewReupload">طلب إعادة الرفع</button></div></section>`:""}
+    <div class="ivd-foot">
+      <p>المطلوب: ${need.length?need.join(" و"):"مفيش، الفاتورة كاملة"}</p>
+      <button type="button" class="ivd-cta" id="ivdCta">${readOnly?"عرض الفاتورة":need.length?"اربط الفاتورة بحركة":"تعديل الفاتورة"}</button>
+    </div>`;
+  const back=$("ivdBack");if(back)back.onclick=()=>goBack();
+  const menu=$("ivdMenu");if(menu)menu.onclick=()=>readOnly?toast("متابعة فقط"):invMenu(inv);
+  const paper=$("ivdPaper");if(paper)paper.onclick=()=>{
+    if(readOnly)return;
+    if(inv.file_path)openInvoiceFile(inv.id,false);else if(p)invoiceModal(p.id,inv);
+  };
+  const save=$("ivdAmountSave");
+  if(save)save.onclick=()=>{
+    const raw=$("ivdAmount").value.trim();
+    const minor=raw?parseAmountToMinor(raw):null;
+    if(!minor){toast("اكتب مبلغ صحيح");return;}
+    saveInvoiceAmount(inv,minor);
+  };
+  const reviewAccept=$("ivdReviewAccept");if(reviewAccept)reviewAccept.onclick=()=>reviewEmployeeInvoice(inv,"accepted");
+  const reviewReupload=$("ivdReviewReupload");if(reviewReupload)reviewReupload.onclick=()=>reviewEmployeeInvoice(inv,"reupload");
+  const cta=$("ivdCta");
+  if(cta)cta.onclick=()=>{
+    if(readOnly)return;
+    if(p)invoiceModal(p.id,inv);
+  };
+}
+
+async function signedInvoiceUrl(inv,downloadFile){
+  if(!inv||!inv.file_path)throw new Error("لا يوجد ملف لهذه الفاتورة");
+  const options=downloadFile?{download:inv.file_name||true}:undefined;
+  const{data,error}=await sb.storage.from(INVOICE_BUCKET).createSignedUrl(inv.file_path,300,options);
+  if(error)throw error;
+  return data.signedUrl;
+}
+async function openInvoiceFile(id,downloadFile){
+  const inv=state.invoices.find(i=>i.id===id);
+  try{
+    const url=await signedInvoiceUrl(inv,downloadFile);
+    window.open(url,"_blank","noopener");
+  }catch(e){toast("تعذر فتح ملف الفاتورة الآن؛ حاول مرة أخرى.");}
+}
+function safeInvoiceFileName(name){
+  const clean=String(name||"invoice").normalize("NFKD").replace(/[^\w.-]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"");
+  return (clean||"invoice").slice(0,120);
+}
+function validateInvoiceFile(file){
+  if(!file)return "";
+  const allowed=["image/jpeg","image/png","image/webp","image/heic","image/heif","application/pdf"];
+  if(!allowed.includes(file.type))return "اختر صورة JPG أو PNG أو WebP أو HEIC أو ملف PDF.";
+  if(file.size>INVOICE_MAX_FILE)return "حجم ملف الفاتورة أكبر من 10 ميغابايت.";
+  return "";
+}
+function invoiceModal(pid,invoice){
+  const p=personById(pid);
+  if(!p||!canManagePerson(p)){denyReadOnly();return;}
+  if(!state.invoicesReady){toast("فعّل قسم الفواتير في قاعدة البيانات أولًا");return;}
+  const cats=personCats(pid);
+  const linkedIds=new Set(state.invoices.filter(i=>i.transaction_id&&(!invoice||i.id!==invoice.id)).map(i=>i.transaction_id));
+  const expenseOptions=personTxs(pid).filter(t=>t.tx_type==="expense"&&!linkedIds.has(t.id))
+    .sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at));
+  modal(`<h3>${invoice?"تعديل فاتورة":"إضافة فاتورة"} — <span data-no-translate>${esc(p.name)}</span></h3>
+  <form id="invoiceForm">
+    <div class="form-grid">
+      <label>رقم الفاتورة<input id="invNumber" data-no-translate maxlength="120" value="${esc(invoice?invoice.invoice_number:"")}"></label>
+      <label>المورّد / الجهة<input id="invSupplier" data-no-translate maxlength="200" value="${esc(invoice?invoice.supplier:"")}"></label>
+      <label>المبلغ (جنيه، اختياري)<input id="invAmount" inputmode="decimal" value="${invoice&&invoice.amount_minor!=null?minorToMajor(invoice.amount_minor):""}"><small class="muted" id="invAmountParsed"></small></label>
+      <label>الحالة<select id="invStatus"><option value="" ${!invoice||!invoice.status?"selected":""}>لم تُحدد الحالة</option><option value="unpaid" ${invoice&&invoice.status==="unpaid"?"selected":""}>غير مدفوعة</option><option value="paid" ${invoice&&invoice.status==="paid"?"selected":""}>مدفوعة</option></select></label>
+      <label>تاريخ الفاتورة (اختياري)<input id="invIssued" type="date" value="${invoice&&invoice.issued_at?invoice.issued_at:""}"></label>
+      <label>تاريخ الاستحقاق (اختياري)<input id="invDue" type="date" value="${invoice&&invoice.due_at?invoice.due_at:""}"></label>
+      <label>البند<select id="invCategory"><option value="">بدون بند</option>
+        ${cats.map(c=>`<option data-no-translate value="${c.id}" ${invoice&&invoice.category_id===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select></label>
+      <label>الربط بحركة مصروف<select id="invLink">
+        <option value="none" ${!invoice||!invoice.transaction_id?"selected":""}>فاتورة فقط — لا تغيّر الرصيد</option>
+        ${invoice&&invoice.transaction_id?"":`<option value="create">إنشاء حركة مصروف جديدة وربطها</option>`}
+        ${expenseOptions.map(t=>`<option data-no-translate value="${t.id}" ${invoice&&invoice.transaction_id===t.id?"selected":""}>${esc(fmtDate(t.occurred_at)+" · "+t.description+" · "+fmt(t.amount_minor))}</option>`).join("")}
+      </select></label>
+    </div>
+    <label>وصف<textarea id="invDescription" data-no-translate rows="3" maxlength="1000">${esc(invoice?invoice.description:"")}</textarea></label>
+    <div class="invoice-file-actions">
+      <label class="button-link accent">📷 صوّر الفاتورة<input id="invCamera" class="hidden-file" type="file" accept="image/*" capture="environment"></label>
+      <label class="button-link">اختر صورة أو ملف PDF<input id="invFile" class="hidden-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"></label>
+      <span class="muted small" id="invFileName"></span>
+    </div>
+    ${invoice&&invoice.file_path?`<label class="check-row"><input id="invRemoveFile" type="checkbox"> حذف الملف الحالي <span data-no-translate>(${esc(invoice.file_name)})</span></label>`:""}
+    <div class="row"><button class="primary" type="submit">حفظ الفاتورة</button>
+    <button type="button" data-close-modal>إلغاء</button></div>
+    <p class="msg" id="invMsg"></p>
+  </form>`);
+  const showParsed=()=>{const m=parseAmountToMinor($("invAmount").value);$("invAmountParsed").textContent=$("invAmount").value?("المبلغ = "+(m?fmt(m):"تحقق من الرقم")):"";};
+  $("invAmount").oninput=showParsed;showParsed();
+  const showFileName=()=>{const f=$("invCamera").files[0]||$("invFile").files[0];$("invFileName").textContent=f?f.name:"";};
+  $("invCamera").onchange=showFileName;$("invFile").onchange=showFileName;
+  $("invoiceForm").onsubmit=async e=>{
+    e.preventDefault();
+    const msg=$("invMsg");
+    const amountText=$("invAmount").value.trim();
+    const minor=amountText?parseAmountToMinor(amountText):null;
+    if(amountText&&!minor){msg.textContent="تحقق من مبلغ الفاتورة أولًا، أو اتركه فارغًا لحفظ الصورة فقط.";return;}
+    if(minor&&!confirmLargeAmount(minor,"مبلغ الفاتورة")){msg.textContent="أُلغي الحفظ لمراجعة المبلغ الكبير.";return;}
+    const issued=$("invIssued").value||null,due=$("invDue").value||null;
+    if(due&&issued&&due<issued){msg.textContent="تاريخ الاستحقاق لا يمكن أن يكون قبل تاريخ الفاتورة.";return;}
+    const file=$("invCamera").files[0]||$("invFile").files[0]||null;
+    const fileError=validateInvoiceFile(file);
+    if(fileError){msg.textContent=fileError;return;}
+    const willHaveFile=!!file||!!(invoice&&invoice.file_path&&!($("invRemoveFile")&&$("invRemoveFile").checked));
+    if(!minor&&!willHaveFile){msg.textContent="صوّر الفاتورة أو اختر صورتها، أو اكتب المبلغ.";return;}
+    if(!minor&&$("invLink").value!=="none"){msg.textContent="الفاتورة دون مبلغ لا تُربط بحركة مصروف ولا تؤثر في الحسابات.";return;}
+    const invoiceId=invoice?invoice.id:(crypto.randomUUID?crypto.randomUUID():null);
+    if(!invoiceId){msg.textContent="المتصفح لا يدعم إنشاء معرف الفاتورة؛ حدّث المتصفح وحاول مرة أخرى.";return;}
+    let uploadedPath=null,createdTxId=null;
+    try{
+      let fileFields=invoice&&invoice.file_path?{
+        file_path:invoice.file_path,file_name:invoice.file_name,file_mime:invoice.file_mime,file_size:invoice.file_size
+      }:{file_path:null,file_name:"",file_mime:"",file_size:null};
+      if(file){
+        uploadedPath=`${state.user.id}/${pid}/${invoiceId}/${safeInvoiceFileName(file.name)}`;
+        const up=await sb.storage.from(INVOICE_BUCKET).upload(uploadedPath,file,{contentType:file.type,upsert:false});
+        if(up.error)throw up.error;
+        fileFields={file_path:uploadedPath,file_name:file.name,file_mime:file.type,file_size:file.size};
+      }else if(invoice&&$("invRemoveFile")&&$("invRemoveFile").checked){
+        fileFields={file_path:null,file_name:"",file_mime:"",file_size:null};
+      }
+      let transactionId=invoice?invoice.transaction_id:null;
+      const link=$("invLink").value;
+      if(link==="create"){
+        const txRow={person_id:pid,tx_type:"expense",amount_minor:minor,
+          description:($("invSupplier").value.trim()||"فاتورة")+($("invNumber").value.trim()?" — "+$("invNumber").value.trim():""),
+          notes:$("invDescription").value.trim(),
+          category_id:$("invCategory").value||null,
+          occurred_at:occurredAtForDate(issued||todayInput()),source:"invoice"};
+        const txInsert=await sb.from("transactions").insert(txRow).select("id").single();
+        if(txInsert.error)throw txInsert.error;
+        createdTxId=txInsert.data.id;transactionId=createdTxId;
+      }else if(link==="none"){
+        transactionId=null;
+      }else{
+        transactionId=link;
+      }
+      const row={id:invoiceId,owner_user_id:state.user.id,person_id:pid,
+        category_id:$("invCategory").value||null,transaction_id:transactionId,
+        invoice_number:$("invNumber").value.trim(),supplier:$("invSupplier").value.trim(),
+        description:$("invDescription").value.trim(),amount_minor:minor,
+        issued_at:issued,due_at:due,status:$("invStatus").value||null,...fileFields};
+      const q=invoice?sb.from("invoices").update(row).eq("id",invoice.id):sb.from("invoices").insert(row);
+      const{error}=await q;
+      if(error)throw error;
+      if(invoice&&invoice.file_path&&fileFields.file_path!==invoice.file_path){
+        await sb.storage.from(INVOICE_BUCKET).remove([invoice.file_path]);
+      }
+      closeModal();toast("تم حفظ الفاتورة");await loadAllKeepView({scopes:["invoices","transactions"]});
+    }catch(err){
+      if(uploadedPath)await sb.storage.from(INVOICE_BUCKET).remove([uploadedPath]).catch(()=>{});
+      if(createdTxId)await sb.from("transactions").delete().eq("id",createdTxId);
+      msg.textContent=bandWriteErrorText(err,"تعذر حفظ الفاتورة الآن، حاول مرة أخرى.");
+    }
+  };
+}
+async function deleteInvoice(pid,id){
+  const p=personById(pid),inv=state.invoices.find(i=>i.id===id);
+  if(!p||!inv||!canManagePerson(p)){denyReadOnly();return;}
+  if(!confirm("هل تريد حذف هذه الفاتورة وملفها؟ حركة المصروف المرتبطة بها ستبقى ولن تُحذف."))return;
+  const{error}=await sb.from("invoices").delete().eq("id",id);
+  if(error){toast(bandWriteErrorText(error));return;}
+  if(inv.file_path)await sb.storage.from(INVOICE_BUCKET).remove([inv.file_path]).catch(()=>{});
+  toastUndo("حُذفت الفاتورة");await loadAllKeepView({scopes:["invoices"]});
+}
+function exportInvoicesCsv(pid,list){recordToolUse("excel");
+  const p=personById(pid);
+  const head=["رقم الفاتورة","المورّد / الجهة","التاريخ","تاريخ الاستحقاق","البند","الحالة","المبلغ","الوصف","مرتبطة بحركة مصروف","اسم الملف"];
+  const rows=list.map(inv=>[inv.invoice_number,inv.supplier,inv.issued_at,inv.due_at||"",
+    inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"بدون بند",
+    invoiceStatusText(inv.status),inv.amount_minor==null?"":(Number(inv.amount_minor)/100).toFixed(2),inv.description,
+    inv.transaction_id?"نعم":"لا",inv.file_name||""]);
+  const csv="\ufeff"+[head,...rows].map(r=>r.map(csvCell).join(",")).join("\r\n");
+  const safeName=String(p?p.name:"band").replace(/[\\/:*?"<>|]/g," ").trim()||"band";
+  download("band-invoices-"+safeName+"-"+todayInput()+".csv",csv,"text/csv;charset=utf-8");
+  toast("تم تنزيل قائمة الفواتير");
+}
+function printInvoices(pid,list){recordToolUse("print");
+  const p=personById(pid);if(!p)return;
+  const total=list.reduce((a,i)=>a+Number(i.amount_minor||0),0);
+  const paid=list.filter(i=>i.status==="paid").reduce((a,i)=>a+Number(i.amount_minor||0),0);
+  $("printArea").innerHTML=`
+    <div class="print-brand"><img src="${BAND_LOGO_SRC}" alt="بند Band">
+      <div><div class="print-brand-name">بند <span>Band</span></div><h1>قائمة الفواتير</h1></div></div>
+    <p>الحساب: <b data-no-translate>${esc(p.name)}</b> · تاريخ الطباعة: ${fmtDate(new Date().toISOString())}</p>
+    <table><tr><th>عدد الفواتير</th><th>الإجمالي</th><th>مدفوعة</th><th>غير مدفوعة</th></tr>
+    <tr><td>${list.length}</td><td><b>${fmt(total)}</b></td><td>${fmt(paid)}</td><td>${fmt(total-paid)}</td></tr></table>
+    <table><thead><tr><th>رقم الفاتورة</th><th>المورّد / الجهة</th><th>التاريخ</th><th>البند</th><th>الحالة</th><th>المبلغ</th><th>الوصف</th></tr></thead>
+    <tbody>${list.length?list.map(inv=>`<tr>
+      <td data-no-translate>${esc(inv.invoice_number||"—")}</td>
+      <td data-no-translate>${esc(inv.supplier||"—")}</td>
+      <td>${invoiceDateText(inv.issued_at)}</td>
+      <td data-no-translate>${esc(inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"بدون بند")}</td>
+      <td>${invoiceStatusText(inv.status)}</td><td>${invoiceAmountText(inv)}</td>
+      <td data-no-translate>${esc(inv.description||"—")}</td></tr>`).join(""):`<tr><td colspan="7">لا توجد فواتير.</td></tr>`}</tbody></table>
+    <p class="print-footer">بند Band — قائمة فواتير <span data-no-translate>${esc(p.name)}</span></p>`;
+  if(window.BandI18n)window.BandI18n.apply($("printArea"));
+  window.print();
+}
+

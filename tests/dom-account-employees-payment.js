@@ -5,7 +5,7 @@ const path=require("path");
 const {JSDOM}=require("jsdom");
 const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8").replace(/<script[^>]*><\/script>/g,"");
-const files=["app-core.js","login.js","home.js","people.js","person.js","movements.js","reports.js","more.js","account-settings.js","employees-access.js","app.js"];
+const files=["app-core.js","login.js","home.js","people.js","person.js","movements.js","reports.js","more.js","account-settings.js","employees-access.js",...require("./owner-app-source").files];
 const appJs=files.map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n");
 const stub=`
 window.__rpc=[];window.__employees=[{employee_id:"e1",email:null,username:"emp.one",display_name:"موظف أول",status:"active",controls:{},activity:[],grants:[]}];

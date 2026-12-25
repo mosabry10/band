@@ -1,0 +1,714 @@
+"use strict";
+function isValidView(v){
+  if(!v||v.name==="home")return true;
+  if(v.personId&&v.personId!=="all"&&!personById(v.personId))return false;
+  if(v.name==="category"&&(!v.categoryId||!catById(v.categoryId)))return false;
+  return ["person","category","reports","invoices","persons","invoicesHub","movements","invoice","more","inventory","inventoryHub","employees","followers","settings","subscription","payment"].includes(v.name);
+}
+function currentNav(){return{stack:state.navStack,index:state.navIndex};}
+function applyNav(nav){
+  state.navStack=nav.stack;state.navIndex=nav.index;
+  if(nav.target)state.view={...nav.target};
+}
+function pruneNavHistory(){
+  const stack=(state.navStack&&state.navStack.length?state.navStack:[state.view||{name:"home"}]);
+  let index=Math.min(Math.max(Number(state.navIndex)||0,0),stack.length-1);
+  const kept=[];
+  stack.forEach((v,i)=>{
+    if(i===index||isValidView(v))kept.push({...v});
+    else if(i<index)index--;
+  });
+  if(!kept.length){resetNavigation();return;}
+  state.navStack=kept;state.navIndex=Math.min(index,kept.length-1);
+  if(!isValidView(state.view)){
+    state.view={...kept[state.navIndex]};
+    if(!isValidView(state.view))resetNavigation();
+  }
+}
+function navigate(view){
+  if(!view)return;
+  if(sameView(state.view,view)){render();return;}
+  applyNav(navigateNavState(currentNav(),view));
+  render();window.scrollTo({top:0,behavior:"auto"});refreshStaleForView();
+}
+function replaceView(view){
+  const stack=(state.navStack&&state.navStack.length?state.navStack.slice():[{name:"home"}]);
+  let index=Math.min(Math.max(Number(state.navIndex)||0,0),stack.length-1);
+  stack[index]={...view};
+  state.navStack=stack;state.navIndex=index;state.view={...view};
+  pruneNavHistory();render();refreshStaleForView();
+}
+function goBack(){
+  pruneNavHistory();
+  const result=backNavState(currentNav(),isValidView);
+  if(!result.target)return false;
+  applyNav(result);render();window.scrollTo({top:0,behavior:"auto"});refreshStaleForView();return true;
+}
+function crumbs(){
+  const v=state.view;
+  pruneNavHistory();
+  const showBack=v.name!=="home"&&canGoBack(currentNav(),isValidView);
+  if(["home","movements","invoicesHub","invoice","reports","persons","more"].includes(v.name)){$("crumbs").innerHTML="";return;}
+  let h=`${showBack?`<button type="button" id="backBtn" class="back-btn" aria-label="رجوع للصفحة السابقة" title="رجوع للصفحة السابقة المستلم بند"><span aria-hidden="true">→</span> رجوع</button>`:""}<span class="crumbs-path"><button data-nav="home">الرئيسية</button>`;
+  if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="person" data-no-translate>${esc(p?p.name:"")}</button>${isSharedPerson(p)?` <span class="badge-view">👁 متابعة فقط</span>`:""}`;}
+  if(v.name==="category"&&v.categoryId){const c=catById(v.categoryId);h+=` ← <span data-no-translate>${esc(c?c.name:"")}</span>`;}
+  if(v.name==="persons")h+=` ← الأشخاص`;
+  if(v.name==="invoicesHub")h+=` ← الفواتير`;
+  if(v.name==="reports")h+=` ← التقارير والنسخة الاحتياطية`;
+  if(v.name==="invoices")h+=` ← الفواتير`;
+  h+=`</span>`;
+  $("crumbs").innerHTML=h;
+  const back=$("backBtn");if(back)back.onclick=()=>goBack();
+  $("crumbs").querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{
+    navigate(b.dataset.nav==="home"?{name:"home"}:{name:"person",personId:v.personId});});
+}
+function kpis(tot,extra=""){
+  const balCls=tot.balance>0?"income":tot.balance<0?"expense":"";
+  const balLabel=tot.balance>0?"المتبقي (فائض)":tot.balance<0?"العجز":"الرصيد (متوازن)";
+  return `<div class="kpis">
+    <div class="kpi"><div class="muted">إجمالي المستلم</div><div class="v num income">${fmt(tot.received)}</div></div>
+    <div class="kpi"><div class="muted">إجمالي المصروفات</div><div class="v num expense">${fmt(tot.expenses)}</div></div>
+    <div class="kpi gold-top"><div class="muted">${balLabel}</div><div class="v num ${balCls}">${fmt(Math.abs(tot.balance))}</div></div>
+    ${extra}</div>`;
+}
+function mvIco(name,cls){
+  const P={
+    search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+    calendar:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3.5v3M16 3.5v3M3.5 10h17"/>',
+    download:'<path d="M12 4.5v10"/><path d="M8 11l4 4 4-4"/><path d="M5 19.5h14"/>',
+    printer:'<path d="M7.5 9.5v-5h9v5"/><rect x="4" y="9.5" width="16" height="6.5" rx="2.5"/><path d="M7.5 16h9v3.5h-9z"/>',
+    edit:'<path d="M4.5 19.5h3.6L19 8.6l-3.6-3.6L4.5 15.9z"/><path d="M14.4 6l3.6 3.6"/>',
+    trash:'<path d="M5 7.5h14"/><path d="M9.5 7.5V5h5v2.5"/><path d="M7 7.5 8 20h8l1-12.5"/>',
+    table:'<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M9.5 9.5V19.5"/>',
+    prev:'<path d="M14 6.5 8.5 12l5.5 5.5"/>',
+    next:'<path d="M10 6.5 15.5 12 10 17.5"/>',
+    close:'<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    down:'<path d="M12 5v13"/><path d="M6.5 12.5 12 18l5.5-5.5"/>',
+    up:'<path d="M12 19V6"/><path d="M6.5 11.5 12 6l5.5 5.5"/>',
+    plus:'<path d="M12 5.5v13M5.5 12h13"/>',
+    home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
+    people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.3"/><path d="M17.5 15.3c2 .6 3.5 2.2 4 4.7"/>',
+    invoice:'<path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6"/>',
+    chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+    shield:'<path d="M12 3.5 19 6v5.5c0 4-2.9 7.4-7 9-4.1-1.6-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    upload:'<path d="M12 19.5V6"/><path d="M7.5 10.5 12 6l4.5 4.5"/><path d="M5 4.5h14"/>',
+    globe:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.6 2.4 4 5.4 4 8.5s-1.4 6.1-4 8.5c-2.6-2.4-4-5.4-4-8.5s1.4-6.1 4-8.5z"/>',
+    help:'<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.4"/><path d="M12 17h.01"/>',
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/>',
+    moon:'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+    menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+    box:'<path d="M3.5 8 12 4l8.5 4v8L12 20l-8.5-4z"/><path d="M3.5 8 12 12l8.5-4M12 12v8"/>',
+    lock:'<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+    gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>'
+  };
+  return `<svg class="mv-ico ${cls||""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[name]||""}</svg>`;
+}
+function mvMoney(minor){
+  const n=BigInt(Math.trunc(Number(minor||0))),neg=n<0n,a=neg?-n:n,pi=a%100n;
+  let s=(neg?"-":"")+(a/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,",");
+  if(pi)s+="."+String(pi).padStart(2,"0");
+  if(state.settings.numerals==="arab")s=s.replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]).replace(/,/g,"٬").replace(/\./g,"٫");
+  return s;
+}
+function mvCountLabel(n){
+  if(n===1)return "حركة واحدة";
+  if(n===2)return "حركتان";
+  if(n>=3&&n<=10)return n+" حركات";
+  return n+" حركة";
+}
+function render(){if(state.role==="employee")return;if(!state.view||state.view.name!=="inventory")invFocusDoneFor="";recordPageUse();updateBandHeader();crumbs();document.body.dataset.page=(state.view&&state.view.name)||"home";
+  document.body.classList.remove("page-warm");
+  document.body.classList.add("mv-page");
+  const v=state.view;
+  if(v.name==="home")renderHome();
+  else if(v.name==="movements")window.BandMovements.renderMovements(v.personId);
+  else if(v.name==="person"){renderPerson(v.personId);if(!state.txComplete&&!state.txLoadedPersons[v.personId]&&!(personLocked(v.personId)&&!personUnlocked(v.personId)))ensurePersonTxs(v.personId).then(ok=>{if(ok&&state.view.name==="person"&&state.view.personId===v.personId)render();});}
+  else if(v.name==="category"){renderCategory(v.personId,v.categoryId);if(!state.txComplete&&!state.txLoadedPersons[v.personId])ensurePersonTxs(v.personId).then(ok=>{if(ok&&state.view.name==="category")render();});}
+  else if(v.name==="reports")window.BandReports.renderReports(v.personId);
+  else if(v.name==="invoices")renderInvoices(v.personId);
+  else if(v.name==="persons")renderPersons();
+  else if(v.name==="invoicesHub")renderInvoicesHub();
+  else if(v.name==="invoice")renderInvoiceDetail(v);
+  else if(v.name==="more")window.BandMore.renderMore();
+  else if(v.name==="employees")window.BandMore.renderEmployees();
+  else if(v.name==="followers")window.BandMore.renderFollowers();
+  else if(v.name==="settings")window.BandMore.renderSettings();
+  else if(v.name==="subscription")window.BandMore.renderSubscription();
+  else if(v.name==="payment")window.BandMore.renderPayment(v.planCode);
+  else if(v.name==="inventory")renderInventory(v.personId,v.itemId);
+  else if(v.name==="inventoryHub")renderInventoryHub();
+  renderBottomNav();
+  renderAppSidebar();
+}
+function sidebarContextPerson(){
+  const v=state.view||{};
+  if(v.personId&&personById(v.personId))return personById(v.personId);
+  return ownPersons().filter(p=>!p.is_archived)[0]||null;
+}
+function renderAppSidebar(){
+  const box=$("appSidebar");
+  if(!box)return;
+  if(!state.user){box.innerHTML="";return;}
+  const v=state.view||{name:"home"};
+  const person=sidebarContextPerson();
+  const activeMap={home:"home",movements:"movements",person:"persons",persons:"persons",invoices:"invoices",invoicesHub:"invoices",invoice:"invoices",reports:"reports",category:"persons",more:"more",employees:"employees",subscription:"more",payment:"more",settings:"more",followers:"more",inventory:"inventoryHub",inventoryHub:"inventoryHub"};
+  const active=activeMap[v.name]||"";
+  const invCount=(state.invoices||[]).filter(i=>i.owner_user_id===state.user.id&&(i.amount_minor==null||!i.transaction_id)).length;
+  const lowThreshold=Number(state.settings&&state.settings.lowStockThreshold!=null?state.settings.lowStockThreshold:10);
+  const lowCount=(!state.settings||state.settings.lowStockAlert!==false)
+    ?(state.inventoryReady?state.inventoryItems:[]).filter(i=>!i.is_archived&&i.owner_user_id===state.user.id&&!(personLocked(i.person_id)&&!personUnlocked(i.person_id))&&Number(i.quantity)<=(Number(i.min_quantity)>0?Number(i.min_quantity):lowThreshold)).length:0;
+  const groups=[
+    ["",[["home","home","الرئيسية",0],["persons","people","الأشخاص",0],["movements","table","الحركات",0],["reports","chart","التقارير",0]]],
+    ["الشغل",[["employees","shield","الموظفون",0],["inventoryHub","box","المخزون",lowCount],["invoices","invoice","الفواتير",invCount]]],
+    ["الحساب",[["more","menu","المزيد",0]]]
+  ];
+  const st=(state.subscriptionCatalog&&state.subscriptionCatalog.state)||state.subscription||{};
+  const planLabel=st.status==="trial"?"الباقة الحالية: تجريبية":st.status==="active"?"الباقة الحالية: مفعّلة":st.status==="expired"||st.access_allowed===false?"الباقة الحالية: منتهية":st.plan_code==="pro"?"الباقة الحالية: احترافية":"الباقة الحالية: مجانية";
+  const end=st.trial_ends_at||st.ends_at;
+  const daysLeft=end?Math.ceil((new Date(end)-new Date())/864e5):null;
+  const trialTotal=Number(st.trial_days)||30;
+  const progress=daysLeft!=null&&daysLeft>0?Math.max(0,Math.min(100,Math.round(daysLeft/trialTotal*100))):null;
+  box.innerHTML=`<div class="mv-brand"><img class="mv-logo" src="${BAND_LOGO_SRC}" alt="بند Band"><div class="mv-brand-text"><strong>بند</strong><small>BAND</small></div></div>
+    <nav class="mv-nav">${groups.map(([label,items])=>`${label?`<p class="mv-side-label">${label}</p>`:""}${items.map(([key,icon,text,badge])=>`<button type="button" class="mv-nav-item ${key===active?"active":""}" data-mv-nav="${key}" ${key===active?'aria-current="page"':""}>${mvIco(icon)}<span>${text}</span>${badge?`<span class="mv-nav-badge num" dir="ltr">${badge}</span>`:""}</button>`).join("")}`).join("")}</nav>
+    <div class="mv-side-plan">
+      <strong>${planLabel}</strong>
+      ${daysLeft!=null&&daysLeft>0?`<small>باقي <span class="num" dir="ltr">${daysLeft}</span> يومًا على انتهاء ${st.status==="trial"?"التجربة":"الاشتراك"}</small>`:""}
+      ${progress!=null?`<span class="mv-side-plan-bar" aria-hidden="true"><i style="width:${progress}%"></i></span>`:""}
+      <button type="button" class="mv-side-plan-btn" data-mv-plans>عرض الباقات</button>
+    </div>
+    <button type="button" class="mv-side-logout" data-mv-logout>تسجيل الخروج</button>`;
+  box.querySelectorAll("[data-mv-nav]").forEach(b=>b.onclick=()=>{
+    const key=b.dataset.mvNav;
+    const pid=(person&&person.id)||null;
+    if(key==="home")navigate({name:"home"});
+    else if(key==="movements")navigate({name:"movements",personId:"all"});
+    else if(key==="persons")navigate({name:"persons"});
+    else if(key==="invoices")navigate({name:"invoicesHub"});
+    else if(key==="reports")navigate({name:"reports",personId:pid});
+    else if(key==="employees")navigate({name:"employees"});
+    else if(key==="inventoryHub")navigate({name:"inventoryHub"});
+    else if(key==="more")navigate({name:"more"});
+  });
+  const plans=box.querySelector("[data-mv-plans]");
+  if(plans)plans.onclick=()=>navigate({name:"subscription"});
+  const logout=box.querySelector("[data-mv-logout]");
+  if(logout)logout.onclick=()=>{const b=$("logoutBtn");if(b)b.click();};
+}
+function personLastTx(pid){
+  return [...personTxs(pid)].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null;
+}
+function remainingPct(t){
+  if(!t.received)return t.balance<0?0:100;
+  return Math.max(0,Math.min(100,Math.round(t.balance/t.received*100)));
+}
+function dashboardActivityHtml(sourceTxs){
+  const txs=[...(sourceTxs||ownTxs())].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
+  if(!txs.length)return "";
+  const months=[];const now=new Date();
+  for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+    const inM=txs.filter(t=>{const x=new Date(t.occurred_at);return x.getFullYear()===d.getFullYear()&&x.getMonth()===d.getMonth();});
+    months.push({label:d.toLocaleDateString(window.BandI18n&&window.BandI18n.lang==="en"?"en-GB":"ar-EG",{month:"short"}),
+      inc:inM.filter(t=>t.tx_type==="cash_in").reduce((a,t)=>a+Number(t.amount_minor),0),
+      out:inM.filter(t=>t.tx_type==="expense").reduce((a,t)=>a+Number(t.amount_minor),0)});}
+  const max=Math.max(1,...months.flatMap(m=>[m.inc,m.out]));
+  return `<div class="grid" style="margin-top:14px">
+    <div class="card"><h3>نشاط الأشهر الستة الأخيرة</h3><div class="chart" role="img" aria-label="مخطط المستلم والمصروفات في الأشهر الستة الأخيرة">
+      ${months.map(m=>`<div class="chart-col"><div class="chart-bars">
+        <div class="chart-bar in" style="height:${Math.max(3,m.inc/max*88)}px" title="المستلم ${fmt(m.inc)}"></div>
+        <div class="chart-bar out" style="height:${Math.max(3,m.out/max*88)}px" title="مصروفات ${fmt(m.out)}"></div></div>
+        <small class="muted">${esc(m.label)}</small></div>`).join("")}</div>
+      <p class="muted small"><span class="income">■</span> المستلم · <span class="expense">■</span> مصروفات</p></div>
+    <div class="card"><h3>أحدث الحركات</h3>${txs.slice(0,5).map(t=>`<div class="row spread share-row">
+      <span><span data-no-translate>${esc(t.description)}</span><br><small class="muted"><span data-no-translate>${esc(personById(t.person_id)?personById(t.person_id).name:"")}</span> · ${fmtDate(t.occurred_at)}</small></span>
+      <b class="num ${t.tx_type==="cash_in"?"income":"expense"}">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</b></div>`).join("")}</div>
+  </div>`;
+}
+
+const bandPageReported={};
+function recordPageUse(){
+  if(!state.user)return;
+  const page=state.view&&state.view.name||"home";
+  if(!["home","person","category","reports","invoices","support"].includes(page))return;
+  const now=Date.now();
+  if(bandPageReported[page]&&now-bandPageReported[page]<60000)return;
+  bandPageReported[page]=now;
+  sb.rpc("record_band_page",{p_page:page}).then(()=>{},()=>{});
+}
+async function supportModal(){
+  recordToolUse("search");
+  modal(`<h3>الدعم والتقييم</h3>
+    <details><summary>الأسئلة الشائعة</summary>
+      <p><strong>هل الفاتورة شرط للصرف؟</strong> لا، يمكن إرفاقها لاحقًا.</p>
+      <p><strong>كيف أسترجع محذوفًا؟</strong> من المزيد ثم المحذوفات خلال ثلاثين يومًا.</p>
+      <p><strong>هل يرى المتابع غير حسابه؟</strong> لا، يرى الحساب المشترك له فقط قراءة فقط.</p>
+    </details>
+    <form id="supportForm">
+      <label>موضوع المشكلة<input id="supportSubject" maxlength="160" required></label>
+      <label>اشرح المشكلة<textarea id="supportBody" rows="4" maxlength="4000" required></textarea></label>
+      <button class="primary" type="submit">إرسال للدعم</button>
+      <p class="msg" id="supportMsg"></p>
+    </form>
+    <div id="mySupportList"><p class="muted">جارٍ تحميل طلباتك…</p></div>
+    <hr>
+    <form id="feedbackForm">
+      <label>تقييمك<select id="feedbackRating"><option value="">اختر النجوم</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>
+      <label>اقتراحك<textarea id="feedbackBody" rows="3" maxlength="2000"></textarea></label>
+      <button type="submit">إرسال التقييم والاقتراح</button>
+      <p class="msg" id="feedbackMsg"></p>
+    </form>
+    <button type="button" data-close-modal>إغلاق</button>`);
+  const loadMine=async()=>{
+    const{data,error}=await sb.rpc("get_my_band_support");
+    const box=$("mySupportList");if(!box)return;
+    if(error){box.innerHTML='<p class="muted">الدعم غير مفعّل بعد في قاعدة البيانات.</p>';return;}
+    const tickets=Array.isArray(data)?data:[];
+    box.innerHTML=tickets.length?tickets.map(t=>`<div class="card" style="margin-top:10px">
+      <div class="row spread"><b>${esc(t.subject)}</b><span>${{open:"مفتوح",in_progress:"قيد المعالجة",closed:"مغلق"}[t.status]||esc(t.status)}</span></div>
+      ${(t.messages||[]).map(m=>`<p><b>${m.sender_role==="admin"?"المالك":"أنت"}:</b> ${esc(m.body)}</p>`).join("")}
+      <div class="row"><input data-my-reply="${t.id}" placeholder="رد إضافي" style="flex:1">
+      <button type="button" data-my-send="${t.id}">إرسال</button></div></div>`).join("")
+      :'<p class="muted">لا توجد طلبات دعم بعد.</p>';
+    box.querySelectorAll("[data-my-send]").forEach(b=>b.onclick=async()=>{
+      const input=box.querySelector(`[data-my-reply="${b.dataset.mySend}"]`);
+      const{error}=await sb.rpc("reply_band_support_ticket",{p_ticket_id:b.dataset.mySend,p_body:input.value.trim()});
+      if(error){toast("تعذر إرسال الرد");return;}
+      loadMine();
+    });
+  };
+  $("supportForm").onsubmit=async e=>{
+    e.preventDefault();
+    const{error}=await sb.rpc("create_band_support_ticket",{
+      p_subject:$("supportSubject").value.trim(),p_body:$("supportBody").value.trim()});
+    $("supportMsg").textContent=error?"تعذر إرسال طلب الدعم الآن.":"وصل طلبك لصاحب البرنامج.";
+    if(!error){$("supportSubject").value="";$("supportBody").value="";loadMine();}
+  };
+  $("feedbackForm").onsubmit=async e=>{
+    e.preventDefault();
+    const rating=$("feedbackRating").value;
+    const{error}=await sb.rpc("submit_band_feedback",{
+      p_rating:rating?Number(rating):null,p_category:rating?"rating":"suggestion",
+      p_body:$("feedbackBody").value.trim()});
+    $("feedbackMsg").textContent=error?"تعذر إرسال التقييم الآن.":"شكرًا، وصل تقييمك واقتراحك.";
+    if(!error)$("feedbackBody").value="";
+  };
+  loadMine();
+}
+async function cloudBackupsModal(){
+  modal(`<h3>نسخي الاحتياطية والمحذوفات</h3>
+    <div class="row"><button class="primary" id="saveCloudBackupBtn" type="button">حفظ نسخة الآن داخل حسابي</button></div>
+    <p class="muted small">تُحفظ آخر ٥ نسخ داخل حسابك. الاستعادة تستبدل مساحتك الخاصة فقط بعد تأكيدك.</p>
+    <div id="cloudBackupsList"><p class="muted">جارٍ التحميل…</p></div>
+    <h3>المحذوفات آخر ٣٠ يومًا</h3>
+    <p class="muted small">استرجع الحساب أولًا، ثم بنوده وحركاته وفواتيره. ملف فاتورة حُذف من التخزين قد لا يعود مع سجل الفاتورة.</p>
+    <div id="trashList"><p class="muted">جارٍ التحميل…</p></div>
+    <p class="msg" id="cloudBackupMsg"></p>
+    <button type="button" data-close-modal>إغلاق</button>`);
+  const tableNames={persons:"حساب",categories:"بند",transactions:"حركة",invoices:"فاتورة"};
+  const loadLists=async()=>{
+    const[backups,trash]=await Promise.all([
+      sb.rpc("list_my_band_backups"),sb.rpc("list_my_band_trash")]);
+    const bb=$("cloudBackupsList"),tb=$("trashList");if(!bb||!tb)return;
+    bb.innerHTML=backups.error?'<p class="muted">النسخ داخل الحساب غير مفعّلة بعد في قاعدة البيانات.</p>'
+      :(backups.data||[]).length?backups.data.map(b=>`<div class="row spread"><span>${esc(b.label)} · ${fmtDate(b.created_at)} · ${(Number(b.size_bytes)/1024).toFixed(1)} KB</span>
+        <span><button type="button" data-cloud-restore="${b.id}">استعادة</button>
+        <button type="button" class="danger" data-cloud-delete="${b.id}">حذف</button></span></div>`).join("")
+      :'<p class="muted">لا توجد نسخ محفوظة داخل الحساب بعد.</p>';
+    tb.innerHTML=trash.error?'<p class="muted">سجل المحذوفات غير مفعّل بعد في قاعدة البيانات.</p>'
+      :(trash.data||[]).length?trash.data.map(t=>`<div class="row spread"><span>${tableNames[t.table_name]||esc(t.table_name)} · حُذف ${fmtDate(t.deleted_at)} · ينتهي ${fmtDate(t.expires_at)}</span>
+        <span><button type="button" data-trash-restore="${t.id}">استرجاع</button>
+        <button type="button" class="danger" data-trash-delete="${t.id}">حذف نهائي</button></span></div>`).join("")
+      :'<p class="muted">لا توجد محذوفات قابلة للاسترجاع.</p>';
+    bb.querySelectorAll("[data-cloud-restore]").forEach(b=>b.onclick=async()=>{
+      if(!confirm("استعادة هذه النسخة واستبدال مساحتك الخاصة الحالية؟"))return;
+      const{data,error}=await sb.rpc("get_my_band_backup",{p_id:b.dataset.cloudRestore});
+      if(error||!data){toast("تعذر تحميل النسخة");return;}
+      closeModal();
+      const file=new File([JSON.stringify(data)],"band-cloud-backup.json",{type:"application/json"});
+      navigate({name:"reports",personId:ownPersons()[0]?ownPersons()[0].id:null});
+      setTimeout(()=>restoreBackup(file),50);
+    });
+    bb.querySelectorAll("[data-cloud-delete]").forEach(b=>b.onclick=async()=>{
+      if(!confirm("حذف هذه النسخة الاحتياطية؟"))return;
+      await sb.rpc("delete_my_band_backup",{p_id:b.dataset.cloudDelete});loadLists();
+    });
+    tb.querySelectorAll("[data-trash-restore]").forEach(b=>b.onclick=async()=>{
+      const{data,error}=await sb.rpc("restore_my_band_trash",{p_id:b.dataset.trashRestore});
+      if(error&&/BAND_INVOICE_FILE_MISSING/.test(error.message||"")){toast("ملف هذه الفاتورة حُذف من التخزين، فلا يمكن استرجاعها كصورة فقط؛ بقيت في المحذوفات");return;}
+      if(error||!data||data==="not_found"){toast("تعذر الاسترجاع؛ استرجع الحساب والبند أولًا إن كانا محذوفين");return;}
+      toast(data==="restored_without_file"?"استرجعت الفاتورة من غير ملفها المحذوف؛ المبلغ والبيانات موجودة":"تم الاسترجاع");await loadAllKeepView();loadLists();
+    });
+    tb.querySelectorAll("[data-trash-delete]").forEach(b=>b.onclick=async()=>{
+      if(!confirm("حذف نهائي من سجل المحذوفات؟"))return;
+      await sb.rpc("delete_my_band_trash",{p_id:b.dataset.trashDelete});loadLists();
+    });
+  };
+  $("saveCloudBackupBtn").onclick=async()=>{
+    try{
+      const payload=await buildBackup();
+      const{error}=await sb.rpc("save_my_band_backup",{p_label:"نسخة "+todayInput(),p_data:payload});
+      if(error)throw error;
+      $("cloudBackupMsg").textContent="حُفظت النسخة داخل حسابك.";
+      loadLists();
+    }catch(e){$("cloudBackupMsg").textContent=e&&/مقفول/.test(e.message||"")?e.message:"تعذر حفظ النسخة داخل الحساب الآن.";}
+  };
+  loadLists();
+}
+$("maintenanceSupportBtn").onclick=()=>supportModal();
+
+function demoSubscriptionCatalog(){
+  const trialEnd=localStorage.getItem("band-experiment-trial-ends");
+  const pending=JSON.parse(localStorage.getItem("band-experiment-subscription-request")||"null");
+  return {demo:true,state:{enabled:true,require_subscription:true,trial_days:14,trial_plan_code:"pro",plan_code:trialEnd?"pro":"free",status:trialEnd?(new Date(trialEnd)>new Date()?"trial":"expired"):"free",trial_available:!trialEnd,trial_ends_at:trialEnd,access_allowed:!trialEnd||new Date(trialEnd)>new Date(),payment_instructions:"حوّل قيمة الباقة ثم اكتب رقم العملية هنا، وسيتم تفعيل اشتراكك بعد المراجعة.",payment_instructions_en:"Transfer the plan price, enter the transaction reference here, and your subscription will be activated after review.",payment_instapay_destination:"",payment_vodafone_cash_destination:""},
+  plans:[
+   {code:"free",name:"مجانية",name_en:"Free",description:"البداية الأساسية لإدارة الحسابات.",description_en:"The basics for managing accounts.",price_minor:0,currency:"EGP",billing_period_days:null,accounts_limit:3,invoices_limit:20,storage_mb_limit:50,is_paid:false,is_active:true},
+   {code:"pro",name:"احترافية",name_en:"Pro",description:"حسابات وفواتير ومساحة بلا حدود.",description_en:"Unlimited accounts, invoices, and storage.",price_minor:0,currency:"EGP",billing_period_days:30,accounts_limit:null,invoices_limit:null,storage_mb_limit:null,is_paid:true,is_active:true}],
+  requests:pending?[pending]:[]};
+}
+async function loadSubscriptionCatalog(){
+  if(!state.user)return null;
+  try{
+    const {data,error}=await rpcWithTimeout("get_my_subscription_catalog",null,8000);
+    if(error)throw error;
+    if(!data||!Array.isArray(data.plans)||!data.state)throw new Error("subscription catalog unavailable");
+    state.subscriptionCatalog=data;
+  }catch(e){
+    // Experiment preview before its SQL is approved: local demo only, no production writes.
+    state.subscriptionCatalog=demoSubscriptionCatalog();
+  }
+  const st=state.subscriptionCatalog&&state.subscriptionCatalog.state||{};
+  const wasReadOnly=state.subscriptionReadOnly;
+  state.subscription=st;
+  state.subscriptionReadOnly=!!(st.require_subscription&&st.access_allowed===false);
+  updateBandHeader();
+  if(wasReadOnly!==state.subscriptionReadOnly&&state.loadedForUserId&&$("modal").classList.contains("hidden"))render();
+  return state.subscriptionCatalog;
+}
+function subscriptionStatusText(st){
+  const en=currentBandLang()==="en";
+  if(!st)return en?"No subscription yet":"لا يوجد اشتراك بعد";
+  if(st.status==="trial")return (en?"Free trial until ":"فترة تجريبية حتى ")+(st.trial_ends_at?fmtDate(st.trial_ends_at):"");
+  if(st.status==="active")return (en?"Active subscription":"اشتراك مفعّل")+(st.ends_at?(en?" until ":" حتى ")+fmtDate(st.ends_at):"");
+  if(st.status==="expired"||st.access_allowed===false)return en?"Your trial or subscription has ended":"انتهت فترتك التجريبية أو اشتراكك";
+  return en?"Free plan":"الباقة المجانية";
+}
+function planLimitText(v,en){return v==null?(en?"Unlimited":"بلا حد"):v;}
+function subscriptionPlansHtml(catalog){
+  const en=currentBandLang()==="en",st=catalog.state||{};
+  return `<div class="subscription-status"><b>${esc(subscriptionStatusText(st))}</b><br>${en?"Choose a plan yourself. After the trial ends, choose a paid plan to continue.":"اختار باقتك بنفسك. بعد انتهاء التجربة اختار باقة مدفوعة علشان تكمل."}</div>
+  ${st.trial_available?`<button class="primary big" id="startTrialBtn" type="button">${en?"Start":"ابدأ"} ${st.trial_days||14} ${en?"-day free trial":"يوم فترة تجريبية مجانية"}</button>`:""}
+  <div class="subscription-grid">${(catalog.plans||[]).map(plan=>`<article class="plan-card ${plan.is_paid?"featured":""}">
+    <h3 data-no-translate>${esc(en&&plan.name_en?plan.name_en:plan.name)}</h3>
+    <div class="plan-price">${plan.price_minor?esc((plan.price_minor/100).toLocaleString(en?"en-GB":"ar-EG"))+" "+esc(plan.currency||"EGP"):(plan.is_paid?(en?"Price set by admin":"السعر يحدده المسؤول"):(en?"Free":"مجاني"))}${plan.billing_period_days?`<small> / ${plan.billing_period_days} ${en?"days":"يوم"}</small>`:""}</div>
+    <p data-no-translate>${esc(en&&plan.description_en?plan.description_en:plan.description||"")}</p>
+    <ul><li>${en?"Accounts":"الحسابات"}: ${planLimitText(plan.accounts_limit,en)}</li><li>${en?"Invoices":"الفواتير"}: ${planLimitText(plan.invoices_limit,en)}</li><li>${en?"Storage":"المساحة"}: ${plan.storage_mb_limit==null?planLimitText(null,en):plan.storage_mb_limit+" MB"}</li></ul>
+    ${st.plan_code===plan.code&&st.access_allowed!==false?`<button type="button" disabled>${en?"Current plan":"باقتك الحالية"}</button>`:`<button class="primary" type="button" data-subscribe-plan="${esc(plan.code)}">${plan.is_paid?(en?"Subscribe now":"اشترك الآن"):(en?"Choose free plan":"اختر المجانية")}</button>`}
+  </article>`).join("")}</div>
+  ${(catalog.requests||[]).length?`<div class="subscription-status"><b>${en?"Latest subscription request":"آخر طلب اشتراك"}</b><br>${esc(catalog.requests[0].plan_code)} · ${esc(catalog.requests[0].status)}</div>`:""}
+  <p id="subscriptionMsg" class="msg" role="status"></p>`;
+}
+function bindSubscriptionActions(root=document){
+  const trial=root.querySelector("#startTrialBtn");
+  if(trial)trial.onclick=async()=>{
+    trial.disabled=true;
+    try{
+      if(state.subscriptionCatalog&&state.subscriptionCatalog.demo){
+        const end=new Date(Date.now()+14*864e5).toISOString();localStorage.setItem("band-experiment-trial-ends",end);
+      }else{
+        const {error}=await sb.rpc("start_my_band_trial");if(error)throw error;
+      }
+      const wasSubscriptionReadOnly=state.subscriptionReadOnly;
+    await loadSubscriptionCatalog();
+    if(wasSubscriptionReadOnly&&!state.subscriptionReadOnly)setTimeout(()=>loadAllKeepView(),0);toast("بدأت الفترة التجريبية");
+      if(!$("modal").classList.contains("hidden"))subscriptionModal();else if(state.view&&state.view.name==="subscription")render();else renderHome();
+    }catch(e){const m=root.querySelector("#subscriptionMsg");if(m)m.textContent="تعذر بدء الفترة التجريبية؛ ربما استخدمتها قبل كده.";trial.disabled=false;}
+  };
+  root.querySelectorAll("[data-subscribe-plan]").forEach(btn=>btn.onclick=()=>subscriptionCheckoutModal(btn.dataset.subscribePlan));
+}
+async function subscriptionModal(){
+  if(!state.subscriptionCatalog)await loadSubscriptionCatalog();
+  modal(`<h3>الباقات والاشتراك</h3><p class="muted">🧪 نسخة تجربة وتعديلات</p>${subscriptionPlansHtml(state.subscriptionCatalog||demoSubscriptionCatalog())}<button type="button" data-close-modal>إغلاق</button>`);
+  bindSubscriptionActions($("modalBox"));
+}
+function subscriptionCheckoutModal(planCode,prefill){
+  const catalog=state.subscriptionCatalog||demoSubscriptionCatalog(),plan=(catalog.plans||[]).find(p=>p.code===planCode),st=catalog.state||{},en=currentBandLang()==="en";
+  const destinations={"InstaPay":String(st.payment_instapay_destination||"").trim(),"محفظة كاش":String(st.payment_vodafone_cash_destination||"").trim()};
+  const amount=plan&&plan.price_minor?mvMoney(plan.price_minor)+(en?" EGP":" جنيه"):(en?"the plan price":"قيمة الباقة");
+  modal(`<h3>${en?"Subscribe to":"الاشتراك في"} <span data-no-translate>${esc(en&&plan&&plan.name_en?plan.name_en:plan?plan.name:planCode)}</span></h3>
+  <p data-no-translate>${esc(en&&st.payment_instructions_en?st.payment_instructions_en:st.payment_instructions||"")}</p>
+  <form id="subscriptionCheckoutForm">
+    <label>${en?"Payment method":"طريقة الدفع"}<select id="subscriptionPaymentMethod"><option>InstaPay</option><option>محفظة كاش</option><option>${en?"Cash":"نقدي"}</option><option>${en?"Other":"أخرى"}</option></select></label>
+    <p id="subscriptionDestination" class="muted" role="status"></p>
+    <label>${en?"Transaction reference":"رقم العملية"}<input id="subscriptionPaymentReference" data-no-translate required autocomplete="off" placeholder="${en?"Example: 123456789":"مثال: 123456789"}">
+    <small class="muted">${en?"This is the reference shown on your transfer receipt after you send the money. Writing any number does not activate the subscription; the owner matches it with the money actually received, then approves.":"ده الرقم اللي بيظهر في إيصال التحويل بعد ما تبعت الفلوس. كتابة أي رقم لوحدها لا تفعّل الاشتراك؛ المسؤول بيطابق الرقم مع الفلوس اللي وصلت عنده فعلًا، وبعدها يوافق ويفعّل."}</small></label>
+    <label>${en?"Note (optional)":"ملاحظة اختيارية"}<textarea id="subscriptionNote" data-no-translate rows="3"></textarea></label>
+    <button class="primary big" type="submit">${en?"Send subscription request":"إرسال طلب الاشتراك"}</button>
+    <p id="subscriptionCheckoutMsg" class="msg" role="status"></p>
+  </form><button type="button" id="backToPlansBtn">${en?"Back to plans":"رجوع للباقات"}</button>`);
+  const destinationBox=$("subscriptionDestination"),methodSelect=$("subscriptionPaymentMethod");
+  function showDestination(){
+    const method=methodSelect.value,dest=destinations[method];
+    if(dest){
+      destinationBox.innerHTML=(en
+        ?`First transfer <b>${esc(amount)}</b> via <b data-no-translate>${esc(method)}</b> to: <b dir="ltr" data-no-translate>${esc(dest)}</b>. The money goes to the owner's account or wallet; then enter the receipt reference below.`
+        :`حوّل أولًا <b>${esc(amount)}</b> عبر <b data-no-translate>${esc(method)}</b> إلى: <b dir="ltr" data-no-translate>${esc(dest)}</b>. الفلوس هتوصل لحساب أو محفظة صاحب البرنامج، وبعد التحويل اكتب رقم العملية من الإيصال تحت.`);
+    }else if(method==="InstaPay"||method==="محفظة كاش"){
+      destinationBox.textContent=en
+        ?`The ${method} receiving number has not been set by the owner yet. Do not transfer to any other number and do not send this request until the number appears here.`
+        :`رقم استلام ${method} لسه ما اتضبطش من صاحب البرنامج. ما تحوّلش لأي رقم تاني وما تبعتش الطلب بالطريقة دي لحد ما الرقم يظهر هنا.`;
+    }else{
+      destinationBox.textContent=en
+        ?"Only send this request after the owner has actually received the money, and write the receipt reference below."
+        :"ما تبعتش الطلب إلا بعد ما الفلوس توصل صاحب البرنامج فعلًا، واكتب رقم العملية من الإيصال تحت.";
+    }
+  }
+  if(prefill){
+    if(prefill.method&&[...methodSelect.options].some(o=>o.value===prefill.method))methodSelect.value=prefill.method;
+    if(prefill.reference)$("subscriptionPaymentReference").value=prefill.reference;
+    if(prefill.note)$("subscriptionNote").value=prefill.note;
+  }
+  methodSelect.onchange=showDestination;showDestination();
+  $("backToPlansBtn").onclick=()=>subscriptionModal();
+  $("subscriptionCheckoutForm").onsubmit=async e=>{e.preventDefault();
+    const method=methodSelect.value,reference=$("subscriptionPaymentReference").value.trim();
+    if((method==="InstaPay"||method==="محفظة كاش")&&!destinations[method]){
+      $("subscriptionCheckoutMsg").textContent=en?"The receiving number is not set yet, so this request cannot be sent by this method.":"رقم الاستلام لسه ما اتضبطش، فمش هينفع تبعت الطلب بالطريقة دي دلوقتي.";
+      return;
+    }
+    if(reference.length<4){
+      $("subscriptionCheckoutMsg").textContent=en?"Enter the full transaction reference from your transfer receipt.":"اكتب رقم العملية كاملًا من إيصال التحويل.";
+      return;
+    }
+    try{
+      if(catalog.demo){
+        localStorage.setItem("band-experiment-subscription-request",JSON.stringify({id:"demo",plan_code:planCode,status:"pending",payment_method:method,payment_reference:reference,created_at:new Date().toISOString()}));
+      }else{
+        let promoCode="";
+        try{promoCode=(localStorage.getItem("band-promo-code")||"").trim();}catch(e){}
+        const requestArgs={p_plan_code:planCode,p_payment_method:method,p_payment_reference:reference,p_note:$("subscriptionNote").value};
+        let result=promoCode
+          ?await sb.rpc("request_my_band_subscription",{...requestArgs,p_promo_code:promoCode})
+          :await sb.rpc("request_my_band_subscription",requestArgs);
+        if(promoCode&&result.error&&(result.error.code==="PGRST202"||/could not find the function|schema cache/i.test(result.error.message||""))){
+          result=await sb.rpc("request_my_band_subscription",requestArgs);
+        }
+        if(result.error)throw result.error;
+        if(result.data&&result.data.error){
+          $("subscriptionCheckoutMsg").textContent=result.data.promo_error==="locked"
+            ?"محاولات كثيرة غير صحيحة على كود الخصم، حاول مرة أخرى بعد 15 دقيقة."
+            :"كود الخصم غير صالح لهذا الاشتراك، راجعه أو احذفه ثم أعد الإرسال.";
+          return;
+        }
+        if(promoCode)try{localStorage.removeItem("band-promo-code");}catch(e){}
+      }
+      const wasSubscriptionReadOnly=state.subscriptionReadOnly;
+    await loadSubscriptionCatalog();
+    if(wasSubscriptionReadOnly&&!state.subscriptionReadOnly)setTimeout(()=>loadAllKeepView(),0);
+      modal(`<h3>تم إرسال طلب الاشتراك</h3><p>طلبك بانتظار مراجعة الدفع، وسيتم تفعيل الباقة بعد ما يتأكد المسؤول إن الفلوس وصلت ويوافق.</p><button class="primary" type="button" data-close-modal>تمام</button>`);
+    }catch(err){$("subscriptionCheckoutMsg").textContent="تعذر إرسال طلب الاشتراك؛ ربما عندك طلب قيد المراجعة لنفس الباقة.";}
+  };
+}
+
+function reviewDismissed(){
+  try{return JSON.parse(localStorage.getItem("band-review-dismissed")||"{}");}catch(e){return {};}
+}
+function reviewItems(){
+  const items=[],now=new Date(),dismissed=reviewDismissed();
+  const push=item=>{const until=dismissed[item.key];if(!until||new Date(until)<=now)items.push(item);};
+  ownPersons().filter(p=>!p.is_archived).forEach(p=>{
+    const t=computeTotals(personTxs(p.id));
+    if(t.balance<0)push({key:"deficit:"+p.id+":"+t.balance,urgent:true,title:"حساب به عجز",note:p.name+" — العجز "+fmt(Math.abs(t.balance)),personId:p.id,view:"person"});
+    else if(t.received>0&&t.balance/t.received<0.1)push({key:"low:"+p.id+":"+t.balance,urgent:true,title:"حساب قرب يخلص",note:p.name+" — المتبقي أقل من 10% ("+fmt(t.balance)+")",personId:p.id,view:"person"});
+  });
+  state.invoices.filter(i=>state.user&&i.owner_user_id===state.user.id).forEach(inv=>{
+    const p=personById(inv.person_id),who=p?p.name:"";
+    if(inv.amount_minor==null)push({key:"inv-missing:"+inv.id,title:"فاتورة من غير مبلغ",note:(inv.supplier||"فاتورة")+" — "+who+"، راجعها وكمّل بياناتها",personId:inv.person_id,view:"invoices"});
+    else if(!inv.transaction_id)push({key:"inv-unlinked:"+inv.id,title:"فاتورة مش مربوطة بحركة",note:(inv.supplier||"فاتورة")+" — "+who+"، اربطها أو راجعها",personId:inv.person_id,view:"invoices"});
+    if(inv.status==="unpaid"&&inv.due_at){
+      const days=Math.ceil((new Date(inv.due_at+"T12:00:00")-now)/86400000);
+      if(days<=7)push({key:"inv-due:"+inv.id+":"+inv.due_at,urgent:days<0,title:days<0?"فاتورة عدّى استحقاقها":"فاتورة قرب استحقاقها",note:(inv.supplier||"فاتورة")+" — "+who+"، الاستحقاق "+invoiceDateText(inv.due_at),personId:inv.person_id,view:"invoices"});
+    }
+  });
+  if(state.inventoryReady)state.inventoryItems.filter(i=>!i.is_archived&&state.user&&i.owner_user_id===state.user.id&&Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity)).forEach(i=>{
+    const p=personById(i.person_id);
+    push({key:"inv-low:"+i.id+":"+i.quantity,urgent:Number(i.quantity)===0,title:"صنف قرب يخلص من المخزون",note:i.name+" — باقي "+inventoryQtyText(i.quantity,i.unit)+(p?" ("+p.name+")":""),personId:i.person_id,view:"inventory"});
+  });
+  state.inviteLinks.filter(l=>!l.revoked_at&&Number(l.used_count)<Number(l.max_uses)).forEach(link=>{
+    const days=Math.ceil((new Date(link.expires_at)-now)/86400000);
+    if(days>=0&&days<=2){const p=personById(link.person_id);
+      push({key:"invite:"+link.id,title:"دعوة متابع قربت تنتهي",note:(p?p.name:"")+" — باقي "+(days===0?"أقل من يوم":days+" يوم"),personId:link.person_id,view:"person"});}
+  });
+  return items.sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)).slice(0,8);
+}
+function bindTasksReview(){
+  const save=(key,days)=>{
+    const all=reviewDismissed();all[key]=new Date(Date.now()+days*86400000).toISOString();
+    try{localStorage.setItem("band-review-dismissed",JSON.stringify(all));}catch(e){}
+    renderHome();
+  };
+  document.querySelectorAll("[data-review-open]").forEach(b=>b.onclick=()=>navigate({name:b.dataset.reviewView,personId:b.dataset.reviewPerson}));
+  document.querySelectorAll("[data-review-snooze]").forEach(b=>b.onclick=()=>save(b.dataset.reviewSnooze,1));
+  document.querySelectorAll("[data-review-done]").forEach(b=>b.onclick=()=>save(b.dataset.reviewDone,30));
+}
+function timelineHtml(sourceTxs,limit){
+  const txs=[...sourceTxs].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0)).slice(0,limit||8);
+  if(!txs.length)return `<section class="card" data-design="6"><h3>خط الحركات</h3><p class="muted">لا توجد حركات بعد.</p></section>`;
+  return `<section class="card" data-design="6" aria-label="خط الحركات"><h3>خط الحركات</h3><div class="timeline">
+    ${txs.map(t=>{const p=personById(t.person_id),c=t.category_id?catById(t.category_id):null;
+      return `<article class="timeline-item ${t.tx_type==="expense"?"expense-item":"income-item"}">
+        <div class="timeline-text"><strong data-no-translate>${esc(t.description)}</strong>
+        <p class="muted small"><span data-no-translate>${esc(p?p.name:"")}</span>${c?` · <span data-no-translate>${esc(c.name)}</span>`:""} · ${fmtDate(t.occurred_at)}</p></div>
+        <b class="num ${t.tx_type==="cash_in"?"income":"expense"}">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</b></article>`;}).join("")}
+  </div></section>`;
+}
+function monthCategoriesHtml(){
+  const now=new Date(),groups=new Map();let total=0;
+  ownTxs().filter(t=>{const d=new Date(t.occurred_at);return t.tx_type==="expense"&&d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth();})
+    .forEach(t=>{const c=t.category_id?catById(t.category_id):null,name=c?c.name:"بدون بند";
+      groups.set(name,(groups.get(name)||0)+Number(t.amount_minor));total+=Number(t.amount_minor);});
+  const rows=[...groups.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6);
+  return `<section class="card" data-design="7" aria-label="البنود والميزانية">
+    <div class="row spread"><h3>البنود والميزانية</h3><span class="muted small">مصروف الشهر حسب البند</span></div>
+    <div class="month-total num">${fmt(total)}</div>
+    ${rows.length?rows.map(([name,value])=>{const pct=total?Math.round(value/total*100):0;
+      return `<article class="budget-row"><div class="row spread"><strong data-no-translate>${esc(name)}</strong><span class="num"><b>${fmt(value)}</b></span></div>
+      <div class="bar"><i class="${pct>=50?"bar-gold":""}" style="width:${pct}%"></i></div>
+      <p class="muted small">${pct}% من مصروف الشهر</p></article>`;}).join("")
+    :`<p class="muted">لا توجد مصروفات في الشهر الحالي بعد.</p>`}
+  </section>`;
+}
+
+function subscriptionReadOnlyBannerHtml(){
+  if(!state.subscriptionReadOnly)return "";
+  return `<section class="card paywall" role="status"><h2>انتهت فترتك التجريبية أو اشتراكك</h2><p>بياناتك والحسابات اللي بتتابعها ظاهرة للقراءة بس، ومش هتتمسح. اختار باقة علشان ترجع تضيف وتعدّل.</p><div class="row"><button type="button" class="primary" data-subscription-banner-plans>الباقات والاشتراك</button></div></section>`;
+}
+function bindSubscriptionReadOnlyBanner(root){
+  const btn=(root||document).querySelector("[data-subscription-banner-plans]");
+  if(btn)btn.onclick=()=>subscriptionModal();
+}
+// One generic message for a database write rejection (expired
+// subscription / RLS). Never surface the raw database error.
+function bandWriteErrorText(error,fallback){
+  const message=String(error&&error.message||error||"");
+  const code=String(error&&error.code||"");
+  if(message.includes("BAND_MAINTENANCE"))
+    return "بند في صيانة مؤقتة الآن؛ لم يُحفظ التعديل. حاول بعد انتهاء الصيانة.";
+  if(message.includes("BAND_ACCOUNT_DISABLED"))
+    return "هذا الحساب موقوف؛ لم يُحفظ التعديل. تواصل مع صاحب البرنامج.";
+  if(message.includes("BAND_PERSON_LOCKED")||message.includes("PERSON_LOCKED"))
+    return "الحساب مقفول؛ افتحه بالرقم السري الأول ثم حاول مرة أخرى.";
+  if(message.includes("BAND_SUBSCRIPTION_REQUIRED")||code==="42501"||/row-level security|permission denied/i.test(message))
+    return "تعذر الحفظ الآن. راجع حالة اشتراكك من «الباقات والاشتراك» وحاول مرة أخرى.";
+  return fallback||"تعذر الحفظ الآن، حاول مرة أخرى.";
+}
+function bandIcon(name){
+  const paths={
+    home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+    people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.3"/><path d="M17.5 15.3c2 .6 3.5 2.2 4 4.7"/>',
+    invoice:'<path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6"/>',
+    chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+    plus:'<path d="M12 5v14M5 12h14"/>',
+    menu:'<path d="M7 4v13"/><path d="M3.5 13.5 7 17l3.5-3.5"/><path d="M17 20V7"/><path d="M13.5 10.5 17 7l3.5 3.5"/>',
+    more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+    moon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>',
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.5 4.5l1.4 1.4M18.1 18.1l1.4 1.4M19.5 4.5l-1.4 1.4M5.9 18.1l-1.4 1.4"/>'
+  };
+  return `<svg class="band-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[name]||""}</svg>`;
+}
+
+function bandHeaderTrialText(){
+  const st=(state.subscriptionCatalog&&state.subscriptionCatalog.state)||state.subscription||{};
+  const en=currentBandLang()==="en",compact=window.innerWidth<=640;
+  const end=st.trial_ends_at?new Date(st.trial_ends_at):null;
+  if(st.status==="trial"&&end&&end>new Date()){
+    const days=Math.max(1,Math.ceil((end-new Date())/864e5));
+    return en?(compact?`Trial · ${days} days`:`Trial · ${days} days left`):(compact?`تجريبي · ${days} يوم`:`نسخة تجريبية · فاضل ${days} يوم`);
+  }
+  if(st.status==="expired"||st.access_allowed===false)return en?"Trial ended":"انتهت التجربة";
+  if(st.status==="active")return en?"Subscribed":"اشتراك مفعّل";
+  return en?(compact?"Trial":"Free trial"):(compact?"تجريبي":"نسخة تجريبية");
+}
+function updateBandHeader(){
+  const lang=$("langBtn"),avatar=$("userAvatar"),trial=$("headerTrialText"),logout=$("logoutBtn"),searchBtn=$("headerSearchBtn");
+  if(lang){const en=currentBandLang()==="en";lang.textContent=en?"ع":"EN";lang.title=en?"التبديل للعربية":"Switch to English";lang.setAttribute("aria-label",lang.title);}
+  if(logout&&!logout.innerHTML)logout.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>';
+  if(searchBtn&&!searchBtn.innerHTML)searchBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+  if(trial)trial.textContent=bandHeaderTrialText();
+  if(avatar){
+    const meta=state.user&&state.user.user_metadata||{};
+    const name=String(meta.full_name||meta.name||(state.user&&state.user.email)||"ب").trim();
+    avatar.textContent=(name[0]||"ب").toUpperCase();
+    avatar.title=state.user?state.user.email:"";
+  }
+}
+function closeHeaderSearch(){const r=$("headerSearchResults");if(r){r.classList.add("hidden");r.innerHTML="";}const h=document.querySelector(".band-header");if(h)h.classList.remove("search-open");const b=$("headerSearchBtn");if(b)b.setAttribute("aria-expanded","false");}
+function headerSearch(q){
+  const box=$("headerSearchResults");if(!box)return;
+  const needle=normalizeSearchText(q||"");
+  if(!needle){closeHeaderSearch();return;}
+  const rows=[];
+  for(const p of state.persons||[]){if(normalizeSearchText(p.name).includes(needle))rows.push({kind:"person",id:p.id,title:p.name,sub:"شخص"});if(rows.length>=8)break;}
+  for(const t of state.transactions||[]){if(rows.length>=8)break;const person=personById(t.person_id);const hay=normalizeSearchText([t.description,person&&person.name].join(" "));if(hay.includes(needle))rows.push({kind:"tx",id:t.person_id,title:t.description||"حركة",sub:(person?person.name+" · ":"")+"حركة"});}
+  for(const inv of state.invoices||[]){if(rows.length>=8)break;const hay=normalizeSearchText([inv.supplier,inv.invoice_number,inv.description].join(" "));if(hay.includes(needle))rows.push({kind:"invoice",id:inv.id,personId:inv.person_id,title:inv.supplier||inv.invoice_number||"فاتورة",sub:"فاتورة"});}
+  box.innerHTML=rows.length?rows.map((r,i)=>`<button type="button" role="option" data-header-result="${i}"><span data-no-translate>${esc(r.title)}</span><small>${esc(r.sub)}</small></button>`).join(""):'<button type="button" disabled><span>لا نتائج</span></button>';
+  box.classList.remove("hidden");
+  box.querySelectorAll("[data-header-result]").forEach(btn=>btn.onclick=()=>{
+    const r=rows[Number(btn.dataset.headerResult)];closeHeaderSearch();
+    if(r.kind==="person")navigate({name:"person",personId:r.id});
+    else if(r.kind==="tx")navigate({name:"movements",personId:r.id});
+    else navigate({name:"invoice",personId:r.personId,invoiceId:r.id});
+  });
+}
+document.addEventListener("DOMContentLoaded",()=>{
+  updateBandHeader();
+  const add=$("headerAddBtn");if(add)add.onclick=()=>{if(state.user)addMovementModal();};
+  const sub=$("headerSubscribeBtn");if(sub)sub.onclick=()=>{if(state.user)subscriptionModal();};
+  const input=$("headerSearchInput"),btn=$("headerSearchBtn"),header=document.querySelector(".band-header");
+  if(btn)btn.onclick=()=>{
+    if(window.innerWidth<=900&&header&&!header.classList.contains("search-open")){header.classList.add("search-open");btn.setAttribute("aria-expanded","true");if(input)input.focus();return;}
+    if(input)headerSearch(input.value);
+  };
+  if(input){input.addEventListener("input",()=>headerSearch(input.value));input.addEventListener("keydown",e=>{if(e.key==="Escape"){closeHeaderSearch();input.blur();}});}
+  document.addEventListener("click",e=>{if(header&&!header.contains(e.target))closeHeaderSearch();});
+  window.addEventListener("resize",updateBandHeader);
+});
+function renderBottomNav(){
+  const nav=$("bottomNav");if(!nav)return;
+  const v=state.view&&state.view.name||"home";
+  const item=(key,cls,icon,label,active)=>`<button type="button" class="bottom-nav-item ${cls} ${active?"active":""}" data-bottom-nav="${key}" ${active?'aria-current="page"':""}>${bandIcon(icon)}<span>${label}</span></button>`;
+  nav.innerHTML=item("home","c1","home","الرئيسية",v==="home")
+    +item("persons","c2","people","الأشخاص",v==="persons"||v==="person"||v==="category")
+    +item("movements","c3","menu","الحركات",v==="movements")
+    +item("reports","c4","chart","التقارير",v==="reports")
+    +`<button type="button" class="bottom-nav-item c5 ${["more","employees","followers","settings","subscription","payment","inventoryHub","invoicesHub"].includes(v)?"active":""}" id="moreBtn" data-bottom-nav="more" ${["more","employees","followers","settings","subscription","payment","inventoryHub","invoicesHub"].includes(v)?'aria-current="page"':""}>${bandIcon("more")}<span>المزيد</span></button>`;
+  nav.querySelectorAll("[data-bottom-nav]").forEach(b=>b.onclick=()=>{
+    const key=b.dataset.bottomNav;
+    if(key==="home")navigate({name:"home"});
+    else if(key==="persons")navigate({name:"persons"});
+    else if(key==="movements")navigate({name:"movements"});
+    else if(key==="invoices")navigate({name:"invoicesHub"});
+    else if(key==="reports")navigate({name:"reports"});
+    else if(key==="inventoryHub")navigate({name:"inventoryHub"});
+    else if(key==="more")navigate({name:"more"});
+    else addMovementModal();
+  });
+}
+function addMovementModal(){
+  const mine=ownPersons().filter(p=>!p.is_archived);
+  if(!mine.length){personModal();return;}
+  modal(`<div class="row spread"><h3>إضافة حركة</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+    <p class="muted">اختر الحساب ونوع الحركة.</p>
+    ${state.subscription?`<p class="muted">${esc(subscriptionStatusText(state.subscription))}</p>`:""}
+    ${state.beta&&state.beta.flags&&state.beta.flags.beta_preview?'<p class="muted">أنت في مجموعة اختبار النسخة الجديدة.</p>':""}
+    <div class="more-list">${mine.map(p=>`<div class="row spread more-row"><strong data-no-translate>${esc(p.name)}</strong>
+      <div class="row"><button type="button" class="primary" data-add-move="${p.id}" data-add-type="expense">+ مصروف</button>
+      <button type="button" data-add-move="${p.id}" data-add-type="cash_in">+ مستلم</button></div></div>`).join("")}</div>`);
+  document.querySelectorAll("[data-add-move]").forEach(b=>b.onclick=()=>{closeModal();txModal(b.dataset.addMove,b.dataset.addType);});
+}
+function moreOpenReportsBackup(){
+  navigate({name:"reports",personId:(ownPersons().filter(p=>!p.is_archived)[0]||{}).id||null});
+  setTimeout(()=>{
+    const card=document.querySelector('[data-rep-card="backup"]');
+    if(card){card.open=true;card.scrollIntoView({block:"center"});}
+  },80);
+}
+function renderPersons(){return window.BandPeople.renderPersons();}

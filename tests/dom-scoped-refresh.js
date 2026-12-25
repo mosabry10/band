@@ -8,7 +8,7 @@ const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8")
   .replace(/<script[^>]*><\/script>/g, "");
 assert.ok(!html.includes('src="xlsx.js'), "xlsx must not load with the first page");
-const appJs = ["app-core.js", "login.js", "home.js", "people.js", "person.js", "movements.js", "reports.js", "more.js", "app.js"]
+const appJs = ["app-core.js", "login.js", "home.js", "people.js", "person.js", "movements.js", "reports.js", "more.js", ...require("./owner-app-source").files]
   .map(f => fs.readFileSync(path.join(root, f), "utf8")).join("\n");
 
 const stub = `

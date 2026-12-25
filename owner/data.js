@@ -1,0 +1,660 @@
+"use strict";
+let loadingForUser=null,loadingPromise=null,loadingGeneration=null;
+function startLoad(user){
+  if(!user)return Promise.resolve(false);
+  const generation=state.authGeneration;
+  if(loadingPromise&&loadingForUser===user.id&&loadingGeneration===generation)return loadingPromise;
+  if(state.loadedForUserId===user.id)return Promise.resolve(true);
+  state.user=user;state.sessionUserId=user.id;loadingForUser=user.id;loadingGeneration=generation;
+  state.lastLoadAttemptAt=Date.now();
+  document.body.classList.add("role-resolving");
+  const likelyEmployee=!!(user.user_metadata&&user.user_metadata.band_employee_id);
+  if(likelyEmployee){
+    loadEmployeeScripts().catch(()=>{});
+    show("employeeView");
+    $("employeeView").innerHTML='<div class="emp-boot-skeleton" aria-label="جارٍ تحميل شغلك"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton short"></div></div>';
+  }else{
+    show("mainView");crumbs();
+    if(!$("content").children.length||$("content").querySelector(".skeleton-wrap"))$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
+  }
+  const promise=(async()=>{
+    const role=await resolveBandRole(user);
+    document.body.classList.remove("role-resolving");
+    if(generation!==state.authGeneration||!state.user||state.user.id!==user.id)return false;
+    if(role.role==="employee")return startEmployeeInterface(user,role);
+    state.role="owner";state.roleForUserId=user.id;
+    const accessPromise=checkBandAccess(user);
+    return loadAll(user,generation,accessPromise);
+  })().finally(()=>{
+    if(loadingPromise===promise){loadingForUser=null;loadingPromise=null;loadingGeneration=null;}
+  });
+  loadingPromise=promise;
+  setTimeout(()=>{
+    if(loadingPromise!==promise||state.loadedForUserId===user.id)return;
+    if(!$("content").querySelector(".skeleton-wrap")&&!$("employeeView").querySelector(".emp-boot-skeleton"))return;
+    (likelyEmployee?$("employeeView"):$("content")).innerHTML="<div class='card center'><p class='msg'>طال تحميل بياناتك أكثر من المعتاد؛ تحقق من الاتصال ثم حاول مرة أخرى.</p><button class='primary' id='retryLoadBtn' type='button'>حاول مرة أخرى</button></div>";
+    const b=$("retryLoadBtn");if(b)b.onclick=()=>{loadingForUser=null;loadingPromise=null;loadingGeneration=null;state.authGeneration++;startLoad(user);};
+  },30000);
+  return loadingPromise;
+}
+sb.auth.onAuthStateChange((event,session)=>{
+  setTimeout(()=>{
+    if(event==="PASSWORD_RECOVERY"||event==="SIGNED_OUT"){
+      if(event==="SIGNED_OUT"&&state.sessionUserId)return;
+      state.authGeneration++;state.loadToken=(state.loadToken||0)+1;
+      state.user=event==="PASSWORD_RECOVERY"?(session?session.user:null):null;
+      state.sessionUserId=state.user?state.user.id:null;
+      loadingForUser=null;loadingPromise=null;loadingGeneration=null;
+      clearAccountState();
+      show(event==="PASSWORD_RECOVERY"?"recoveryView":"authView");return;
+    }
+    if(session&&session.user&&(event==="INITIAL_SESSION"||event==="SIGNED_IN")){
+      if(state.sessionUserId!==session.user.id)beginFreshLogin(session.user);
+      else{state.user=session.user;if(!state.lastRefreshAt)startLoad(session.user);}
+      return;
+    }
+    if(session&&session.user&&(event==="TOKEN_REFRESHED"||event==="USER_UPDATED")){
+      if(state.clearingInviteMetadata){state.user=session.user;return;}
+      state.user=session.user;
+      if(!loadingPromise&&state.loadedForUserId!==session.user.id&&Date.now()-(state.lastLoadAttemptAt||0)>15000)startLoad(session.user);
+    }
+  },0);
+});
+
+async function fetchAllPaged(makeQuery){
+  const pageSize=1000;
+  const isAbortError=e=>!!e&&(e.name==="AbortError"||/AbortError|Fetch is aborted|The operation was aborted/i.test(String(e.message||e)));
+  const fetchPage=async(from,attempt=0)=>{
+    try{
+      const controller=typeof AbortController!=="undefined"?new AbortController():null;
+      let query=makeQuery().range(from,from+pageSize-1);
+      if(controller&&query.abortSignal)query=query.abortSignal(controller.signal);
+      const timer=controller?setTimeout(()=>controller.abort(),12000):null;
+      let result;
+      try{result=await withTimeout(query,15000,"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى.");}
+      finally{if(timer)clearTimeout(timer);}
+      if(result&&result.error&&isAbortError(result.error)){
+        if(attempt<1)return fetchPage(from,attempt+1);
+        return{data:null,error:{message:"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى."}};
+      }
+      return result;
+    }catch(e){
+      if(isAbortError(e)&&attempt<1)return fetchPage(from,attempt+1);
+      return{data:null,error:{message:isAbortError(e)?"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى.":String(e&&e.message||e)}};
+    }
+  };
+  const first=await fetchPage(0);
+  if(first.error)return{data:null,error:first.error};
+  let all=first.data||[];
+  if(all.length<pageSize)return{data:all,error:null};
+  let from=pageSize;
+  for(;;){
+    const starts=[0,1,2,3,4,5].map(i=>from+i*pageSize);
+    const pages=await Promise.all(starts.map(fetchPage));
+    let done=false;
+    for(const page of pages){
+      if(page.error)return{data:null,error:page.error};
+      if(done)break;
+      all=all.concat(page.data||[]);
+      if(!page.data||page.data.length<pageSize)done=true;
+    }
+    if(done)break;
+    from+=6*pageSize;
+  }
+  return{data:all,error:null};
+}
+function isPermissionDenied(error){
+  return String(error&&error.code||"")==="42501"||/permission denied/i.test(String(error&&error.message||error||""));
+}
+function isMissingSharedPersons(error){
+  return String(error&&error.code||"")==="PGRST205"||/shared_persons.*(schema cache|does not exist|not found)|could not find.*shared_persons/i.test(String(error&&error.message||error||""));
+}
+function isMissingRelation(error,name){
+  const message=String(error&&error.message||error||"");
+  return String(error&&error.code||"")==="PGRST205"||message.includes(name);
+}
+async function fetchOwnPersons(userId){
+  const visible=await fetchAllPaged(()=>sb.from("band_persons_visible").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at"));
+  if(!visible.error&&(visible.data||[]).length)return visible;
+  if(visible.error&&!isMissingRelation(visible.error,"band_persons_visible"))return visible;
+  const legacy=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at"));
+  if(!visible.error){
+    if(legacy.error)return isPermissionDenied(legacy.error)?visible:legacy;
+    return (legacy.data||[]).length?legacy:visible;
+  }
+  return legacy;
+}
+async function fetchPersons(userId){
+  const[own,shared]=await Promise.all([
+    fetchOwnPersons(userId),
+    fetchAllPaged(()=>sb.from("shared_persons").select("id,owner_user_id,name,is_archived,created_at").order("created_at"))
+  ]);
+  if(shared.error&&!isMissingSharedPersons(shared.error))return shared;
+  if(shared.error)state.shareReady=false;
+  const sharedRows=shared.error?[]:shared.data;
+  if(own.error){
+    if(isPermissionDenied(own.error)&&(sharedRows.length||state.claimedInvitePersonId||state.pendingInvite||state.inviteClaimError)){
+      state.ownPersonsUnavailable=true;
+      return{data:sharedRows.map(x=>({...x,note:""})),error:null};
+    }
+    return own;
+  }
+  state.ownPersonsUnavailable=false;
+  return{data:[...own.data,...sharedRows.map(x=>({...x,note:""}))],error:null};
+}
+async function rpcWithTimeout(name,args,timeout=8000){
+  const controller=typeof AbortController!=="undefined"?new AbortController():null;
+  let query=args?sb.rpc(name,args):sb.rpc(name);
+  if(controller&&query.abortSignal)query=query.abortSignal(controller.signal);
+  const timer=controller?setTimeout(()=>controller.abort(),Math.max(1000,timeout-2000)):null;
+  try{return await withTimeout(query,timeout,"انتهت مهلة ربط دعوات المتابعة");}
+  finally{if(timer)clearTimeout(timer);}
+}
+
+const TX_COLS="id,owner_user_id,person_id,category_id,draft_id,tx_type,amount_minor,description,notes,occurred_at,seq,source";
+const TX_RECENT_LIMIT=300;
+function aggregatesFromTxs(txs){
+  const map=new Map();
+  for(const t of txs||[]){
+    let a=map.get(t.person_id);
+    if(!a){a={person_id:t.person_id,owner_user_id:t.owner_user_id,received_minor:0,expenses_minor:0,balance_minor:0,tx_count:0,uncategorized_expense_count:0,last_occurred_at:null,category_totals:{}};map.set(t.person_id,a);}
+    const amt=Number(t.amount_minor||0);a.tx_count++;
+    if(t.tx_type==="cash_in")a.received_minor+=amt;else{a.expenses_minor+=amt;if(t.category_id)a.category_totals[t.category_id]=(a.category_totals[t.category_id]||0)+amt;else a.uncategorized_expense_count++;}
+    if(!a.last_occurred_at||new Date(t.occurred_at)>new Date(a.last_occurred_at))a.last_occurred_at=t.occurred_at;
+  }
+  for(const a of map.values())a.balance_minor=a.received_minor-a.expenses_minor;
+  return[...map.values()];
+}
+async function fetchTransactionsLazy(){
+  const recentPromise=Promise.resolve(sb.from("transactions").select(TX_COLS).order("occurred_at",{ascending:false}).order("seq",{ascending:false}).limit(TX_RECENT_LIMIT)).catch(e=>({data:null,error:e}));
+  const agg=await rpcWithTimeout("band_person_aggregates",null,12000).catch(e=>({data:null,error:e}));
+  if(agg.error||!Array.isArray(agg.data)){
+    const full=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).order("occurred_at").order("seq"));
+    if(full.error)return full;
+    return{data:full.data,error:null,aggregates:aggregatesFromTxs(full.data),complete:true};
+  }
+  const recent=await recentPromise;
+  if(recent.error){
+    const full=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).order("occurred_at").order("seq"));
+    if(full.error)return full;
+    return{data:full.data,error:null,aggregates:agg.data,complete:true};
+  }
+  const rows=(recent.data||[]).slice().reverse();
+  return{data:rows,error:null,aggregates:agg.data||[],complete:false};
+}
+function applyTxResult(t){
+  state.transactions=t.data||[];state.aggregates=t.aggregates||aggregatesFromTxs(state.transactions);
+  state.txComplete=!!t.complete;state.txLoadedPersons={};state.txLoadedRanges={};
+  if(state.txComplete)for(const p of state.persons)state.txLoadedPersons[p.id]=true;
+}
+function mergeTxs(rows){
+  const byId=new Map(state.transactions.map(t=>[t.id,t]));
+  for(const t of rows||[])byId.set(t.id,t);
+  state.transactions=[...byId.values()].sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0));
+}
+const txLoadInFlight={};
+async function ensurePersonTxs(pid){
+  if(!pid||state.txComplete||state.txLoadedPersons[pid])return true;
+  if(txLoadInFlight[pid])return txLoadInFlight[pid];
+  txLoadInFlight[pid]=(async()=>{
+    const r=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).eq("person_id",pid).order("occurred_at").order("seq"));
+    if(r.error){toast("تعذر تحميل حركات الحساب الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return false;}
+    state.transactions=state.transactions.filter(t=>t.person_id!==pid);mergeTxs(r.data);
+    state.txLoadedPersons[pid]=true;return true;
+  })().finally(()=>delete txLoadInFlight[pid]);
+  return txLoadInFlight[pid];
+}
+async function ensureRangeTxs(from,to){
+  const key=from.toISOString()+"|"+to.toISOString();
+  if(state.txComplete||state.txLoadedRanges[key])return true;
+  if(txLoadInFlight[key])return txLoadInFlight[key];
+  txLoadInFlight[key]=(async()=>{
+    const r=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).gte("occurred_at",from.toISOString()).lt("occurred_at",to.toISOString()).order("occurred_at").order("seq"));
+    if(r.error){toast("تعذر تحميل حركات الفترة الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return false;}
+    mergeTxs(r.data);state.txLoadedRanges[key]=true;return true;
+  })().finally(()=>delete txLoadInFlight[key]);
+  return txLoadInFlight[key];
+}
+function aggregateOf(pid){return (state.aggregates||[]).find(a=>a.person_id===pid)||null;}
+function personTotals(pid){
+  if(state.txComplete||state.txLoadedPersons[pid])return computeTotals(personTxs(pid));
+  const a=aggregateOf(pid);
+  if(a)return{received:Number(a.received_minor||0),expenses:Number(a.expenses_minor||0),balance:Number(a.balance_minor||0)};
+  return computeTotals(personTxs(pid));
+}
+function ownTotals(){
+  const uid=state.user&&state.user.id;
+  if(state.txComplete)return computeTotals(ownTxs());
+  let received=0,expenses=0;
+  for(const a of state.aggregates||[])if(a.owner_user_id===uid){received+=Number(a.received_minor||0);expenses+=Number(a.expenses_minor||0);}
+  return{received,expenses,balance:received-expenses};
+}
+function categoryTotalsOf(pid){
+  const a=aggregateOf(pid);const out=new Map();
+  if(a&&a.category_totals){
+    const rows=Array.isArray(a.category_totals)?a.category_totals:Object.entries(a.category_totals).map(([category_id,amount_minor])=>({category_id,amount_minor}));
+    for(const r of rows)out.set(r.category_id,Number(r.amount_minor||0));
+    if(out.size||state.txLoadedPersons[pid])return out;
+  }
+  for(const t of personTxs(pid))if(t.tx_type==="expense"&&t.category_id)out.set(t.category_id,(out.get(t.category_id)||0)+Number(t.amount_minor||0));
+  return out;
+}
+function lastTxOf(pid){
+  const rows=personTxs(pid);
+  const last=rows.length?[...rows].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]:null;
+  const a=aggregateOf(pid);
+  if(a&&a.last_occurred_at&&(!last||new Date(a.last_occurred_at)>new Date(last.occurred_at)))return{occurred_at:a.last_occurred_at,description:""};
+  return last;
+}
+function uncategorizedCount(){
+  const uid=state.user&&state.user.id;let n=0;
+  for(const a of state.aggregates||[])if(a.owner_user_id===uid&&!(personLocked(a.person_id)&&!personUnlocked(a.person_id)))n+=Number(a.uncategorized_expense_count||0);
+  return n;
+}
+
+async function fetchInvoicesWithReview(){
+  const base="id,owner_user_id,person_id,category_id,transaction_id,invoice_number,supplier,description,amount_minor,issued_at,due_at,status,file_path,file_name,file_mime,file_size,created_at,updated_at";
+  const full=await fetchAllPaged(()=>sb.from("invoices").select(base+",review_status,review_reason,uploaded_by_employee_id").order("issued_at",{ascending:false}).order("created_at",{ascending:false}));
+  if(!full.error)return full;
+  if(!/review_status|review_reason|uploaded_by_employee_id|column/i.test(String(full.error.message||"")))return full;
+  return fetchAllPaged(()=>sb.from("invoices").select(base).order("issued_at",{ascending:false}).order("created_at",{ascending:false}));
+}
+async function fetchCoreDataOnce(user,scopes){
+  const userId=user&&user.id;
+  if(!userId)throw new Error("الجلسة غير متاحة لتحميل البيانات؛ سجّل دخولك وحاول مرة أخرى.");
+  // Privacy: never claim every pending email invite on login. Only the
+  // invite explicitly opened (token link or scoped email invite) is claimed.
+  const want=scope=>!scopes||scopes.has(scope);
+  if(want("persons")){
+  if(!state.pendingInvite)state.pendingInvite=inviteFromUserMetadata(user)||inviteFromStorage();
+  state.claimedInvitePersonId=null;
+  state.inviteNeedsConfirmation=!!state.pendingInvite&&!inviteClaimAllowed(user);
+  }
+  let pendingToken=want("persons")&&state.pendingInvite&&state.pendingInvite.type==="link"&&!state.inviteNeedsConfirmation?state.pendingInvite.token:"";
+  if(/^[A-Za-z0-9_-]{43}$/.test(pendingToken)){
+    try{
+      const claimed=await rpcWithTimeout("claim_person_invite_link",{p_token:pendingToken});
+      if(claimed.error)throw claimed.error;
+      const row=Array.isArray(claimed.data)?claimed.data[0]:claimed.data;
+      state.claimedInvitePersonId=row&&row.person_id||null;
+      state.inviteClaimError="";
+      state.inviteLinkReady=true;
+      clearPendingInviteStorage();clearPendingInviteMetadata(user);
+    }catch(e){
+      const message=String(e&&e.message||e);
+      if(String(e&&e.code||"")==="PGRST202"||/schema cache|could not find the function/i.test(message)){
+        state.inviteLinkReady=false;
+        state.inviteClaimError=inviteRpcErrorText(e).replace("لم يُنشأ رابط الدعوة:","تعذر تفعيل رابط الدعوة:");
+      }else if(/EMAIL_NOT_CONFIRMED|email.*confirm/i.test(message)){
+        state.inviteClaimError="أكّد بريدك الإلكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.";
+      }else{
+        state.inviteClaimError=/INVITE_EXPIRED/.test(message)?"انتهت صلاحية رابط الدعوة؛ اطلب رابطًا جديدًا.":
+          /INVITE_REVOKED/.test(message)?"أُلغي رابط الدعوة؛ اطلب رابطًا جديدًا.":
+          /INVITE_USED/.test(message)?"استُخدم رابط الدعوة بالفعل؛ اطلب رابطًا جديدًا.":
+          /SELF_SHARE/.test(message)?"هذا رابط دعوة أنشأته أنت؛ أرسله إلى المتابع ليفتحه من حسابه.":
+          "رابط الدعوة غير صالح؛ اطلب رابطًا جديدًا.";
+        clearPendingInviteStorage();clearPendingInviteMetadata(user);
+      }
+    }
+  }else if(want("persons")&&state.pendingInvite&&!state.inviteNeedsConfirmation&&state.pendingInvite.type==="email"&&normalizeInviteEmail(user.email)===state.pendingInvite.email&&(isUuid(state.pendingInvite.shareId)||state.pendingInvite.account)){
+    try{
+      const claimed=await rpcWithTimeout("claim_person_share",{
+        p_share_id:isUuid(state.pendingInvite.shareId)?state.pendingInvite.shareId:null,
+        p_account_name:state.pendingInvite.account||null
+      });
+      if(claimed.error)throw claimed.error;
+      const row=Array.isArray(claimed.data)?claimed.data[0]:claimed.data;
+      state.claimedInvitePersonId=row&&row.person_id||null;
+      state.inviteClaimError="";
+      clearPendingInviteStorage();clearPendingInviteMetadata(user);
+    }catch(e){
+      const message=String(e&&e.message||e);
+      if(String(e&&e.code||"")==="PGRST202"||/schema cache|could not find the function/i.test(message)){
+        state.inviteClaimError="تفعيل دعوة البريد يحتاج تحديث قاعدة البيانات؛ اطلب من صاحب الحساب رابط دعوة جديدًا أو تحديث البرنامج.";
+      }else if(/EMAIL_NOT_CONFIRMED|email.*confirm/i.test(message)){
+        state.inviteClaimError="أكّد بريدك الإلكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.";
+      }else if(/INVITE_AMBIGUOUS/.test(message)){
+        state.inviteClaimError="رابط الدعوة القديم لا يحدد الحساب بدقة؛ اطلب رابط دعوة جديدًا لهذا الحساب.";
+        clearPendingInviteStorage();clearPendingInviteMetadata(user);
+      }else{
+        state.inviteClaimError="دعوة هذا الحساب غير متاحة؛ اطلب رابط دعوة جديدًا.";
+        clearPendingInviteStorage();clearPendingInviteMetadata(user);
+      }
+    }
+  }
+  const jobs=[];
+  const job=(key,scope,run)=>{if(want(scope))jobs.push([key,run()]);};
+  job("p","persons",()=>fetchPersons(userId));
+  job("c","categories",()=>fetchAllPaged(()=>sb.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at")));
+  job("t","transactions",()=>fetchTransactionsLazy());
+  job("sh","shares",()=>fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at")));
+  job("links","inviteLinks",()=>fetchAllPaged(()=>sb.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at")));
+  job("invItems","inventory",()=>fetchAllPaged(()=>sb.from("inventory_items").select("id,owner_user_id,person_id,name,unit,quantity,min_quantity,purchase_price_minor,avg_cost_minor,last_purchase_price_minor,margin_type,margin_percent,margin_amount_minor,is_archived,opening_batch_date,created_at,updated_at").order("created_at")));
+  job("invMoves","inventory",()=>fetchAllPaged(()=>sb.from("inventory_movements").select("id,owner_user_id,person_id,item_id,kind,qty_entered,unit_entered,qty_delta,qty_after,unit_price_minor,total_minor,cost_minor,profit_minor,avg_cost_after_minor,client_request_id,supplier,reason,note,transaction_id,created_at").order("created_at",{ascending:false})));
+  job("invBatches","inventory",()=>fetchAllPaged(()=>sb.from("inventory_batches").select("id,owner_user_id,person_id,item_id,batch_date,qty_initial,qty_remaining,purchase_price_minor,margin_type,margin_percent,margin_amount_minor,supplier,created_at,updated_at").order("batch_date").order("created_at")));
+  job("invAllocs","inventory",()=>fetchAllPaged(()=>sb.from("inventory_batch_allocations").select("id,owner_user_id,person_id,item_id,movement_id,batch_id,qty,purchase_price_minor,sale_price_minor,created_at").order("created_at")));
+  job("inv","invoices",()=>fetchInvoicesWithReview());
+  const out={};
+  (await Promise.all(jobs.map(j=>j[1]))).forEach((r,i)=>{out[jobs[i][0]]=r;});
+  if(out.links)state.inviteLinkReady=!out.links.error;
+  if(out.inv)state.invoicesReady=!out.inv.error;
+  return out;
+}
+async function fetchCoreData(user,scopes){
+  const first=await fetchCoreDataOnce(user,scopes);
+  if(scopes&&!scopes.has("persons"))return first;
+  const denied=[first.p,first.c,first.t].some(r=>r&&isPermissionDenied(r.error));
+  const rows=first.p&&Array.isArray(first.p.data)?first.p.data:[];
+  const sharedVisible=rows.some(p=>p.owner_user_id!==user.id);
+  const claimedMissing=!!state.claimedInvitePersonId&&!rows.some(p=>p.id===state.claimedInvitePersonId);
+  const emailInviteExpected=!!state.pendingInvite&&state.pendingInvite.type==="email"&&normalizeInviteEmail(user.email)===state.pendingInvite.email&&!sharedVisible;
+  if(!denied&&!claimedMissing&&!emailInviteExpected)return first;
+  if(denied&&sb.auth.refreshSession){
+    try{
+      const refreshed=await withTimeout(sb.auth.refreshSession(),10000,"انتهت مهلة تحديث الجلسة");
+      if(refreshed&&refreshed.data&&refreshed.data.user&&refreshed.data.user.id===user.id)state.user=refreshed.data.user;
+    }catch(e){}
+  }
+  await new Promise(r=>setTimeout(r,800));
+  const claimedBefore=state.claimedInvitePersonId;
+  const second=await fetchCoreDataOnce(user,scopes);
+  if(!state.claimedInvitePersonId&&claimedBefore)state.claimedInvitePersonId=claimedBefore;
+  return second;
+}
+async function loadAll(user,generation=state.authGeneration,accessPromise=null){
+  state.user=user;state.sessionUserId=user.id;resetNavigation();show("mainView");crumbs();
+  const token=++state.loadToken;$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
+  try{
+    const settingsPromise=(async()=>{
+      const full=await withTimeout(sb.from("user_settings").select("numerals,theme,low_stock_alert,low_stock_threshold").eq("owner_user_id",user.id).maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات").catch(e=>({data:null,error:e}));
+      if(!full.error)return full;
+      return withTimeout(sb.from("user_settings").select("numerals,theme").eq("owner_user_id",user.id).maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات").catch(()=>({data:null}));
+    })();
+    const locksPromise=loadPersonLocks();
+    const core=unpackCoreData(await fetchCoreData(user,new Set(["persons","categories","transactions"])));const{p,c,t,sh,links,inv}=core;
+    if(accessPromise&&!(await accessPromise))return false;
+    if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return false;
+    for(const r of[p,c,t]) if(r.error)throw new Error(r.error.message);
+    state.persons=p.data;state.categories=c.data;applyTxResult(t);state.invoices=inv&&!inv.error?(inv.data||[]):[];
+    state.inventoryReady=!!(core.invItems&&!core.invItems.error&&core.invMoves&&!core.invMoves.error);
+    state.inventoryItems=state.inventoryReady?(core.invItems.data||[]):[];
+    state.inventoryMovements=state.inventoryReady?(core.invMoves.data||[]):[];
+    state.inventoryBatchesReady=!!(core.invBatches&&!core.invBatches.error);
+    state.inventoryBatches=state.inventoryBatchesReady?(core.invBatches.data||[]):[];
+    state.inventoryAllocations=(core.invAllocs&&!core.invAllocs.error)?(core.invAllocs.data||[]):[];
+    await locksPromise;
+    state.shares=sh&&!sh.error?(sh.data||[]):[];
+    state.inviteLinks=links&&!links.error?(links.data||[]):[];
+    settingsPromise.then(s=>{if(!state.user||state.user.id!==user.id)return;
+      if(pendingSettingsRow(user.id)){flushPendingSettings();if(state.loadedForUserId===user.id&&$("modal").classList.contains("hidden"))render();return;}
+      if(!s||!s.data)return;{
+      const hasDbLow=s.data.low_stock_threshold!=null;
+      let lowAlert=hasDbLow?s.data.low_stock_alert!==false:localStorage.getItem("band-low-stock-alert")!=="0";
+      let lowThreshold=hasDbLow?Number(s.data.low_stock_threshold):Number(localStorage.getItem("band-low-threshold")||10);
+      if(hasDbLow&&!localStorage.getItem("band-low-stock-db")&&lowAlert&&lowThreshold===10){
+        const localAlert=localStorage.getItem("band-low-stock-alert");
+        const localThreshold=localStorage.getItem("band-low-threshold");
+        if(localAlert==="0"||(localThreshold!=null&&Number(localThreshold)!==10)){
+          lowAlert=localAlert!=="0";lowThreshold=Number(localThreshold||10);
+          sb.from("user_settings").upsert({owner_user_id:user.id,numerals:s.data.numerals,theme:s.data.theme,currency:"EGP",decimals:2,low_stock_alert:lowAlert,low_stock_threshold:lowThreshold})
+            .then(({error})=>{if(!error)try{localStorage.setItem("band-low-stock-db","1");}catch(e){}},()=>{});
+        }
+      }
+      state.settings={numerals:s.data.numerals,theme:s.data.theme,lowStockAlert:lowAlert,lowStockThreshold:lowThreshold};
+      applyTheme();
+      try{localStorage.setItem("band-theme",state.settings.theme);localStorage.setItem("band-low-stock-alert",lowAlert?"1":"0");localStorage.setItem("band-low-threshold",String(lowThreshold));if(hasDbLow)localStorage.setItem("band-low-stock-db","1");}catch(e){}
+    }
+    if(state.loadedForUserId===user.id&&$("modal").classList.contains("hidden"))render();}).catch(()=>{});
+    ["shares","inviteLinks","inventory","invoices"].forEach(scope=>staleRefreshScopes.add(scope));resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;render();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();const defer=window.requestIdleCallback||(fn=>setTimeout(fn,300));defer(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee")loadAllKeepView({silent:true,scopes:["shares","inviteLinks","inventory","invoices"]});});return true;
+  }catch(e){
+    if(token!==state.loadToken||generation!==state.authGeneration)return false;
+    resetNavigation();crumbs();
+    $("content").innerHTML="<div class='card center'><p class='msg'>تعذر تحميل بياناتك الآن؛ تحقق من الاتصال وحاول مرة أخرى.</p><button class='primary' id='retryLoadBtn' type='button'>حاول مرة أخرى</button></div>";
+    const b=$("retryLoadBtn");if(b)b.onclick=()=>startLoad(user);
+    return false;
+  }
+}
+function inviteNoticeOnce(msg){
+  const key=(state.user?state.user.id:"")+":"+msg;
+  if(state.inviteNoticeShown===key)return;
+  state.inviteNoticeShown=key;toast(msg);
+}
+function finishInvite(target){
+  try{history.replaceState(null,"",location.pathname);}catch(e){}
+  state.pendingInvite=null;state.inviteHandled=true;state.inviteClaimError="";
+  clearPendingInviteStorage();clearPendingInviteMetadata(state.user);
+  navigate({name:"person",personId:target.id});
+  toast("هذه صفحة المتابعة الخاصة بك؛ ستتمكن من رؤية هذا الحساب فقط، وسيظهر هنا كل جديد.");
+}
+function handleInviteAfterLoad(){
+  if(!state.user||state.inviteHandled)return;
+  const invite=state.pendingInvite||(state.claimedInvitePersonId?{type:"link"}:null);
+  if(!invite)return;
+  if(state.inviteNeedsConfirmation&&state.pendingInvite){
+    const key=state.user.id+":"+invite.type+":"+(invite.shareId||invite.email||"link");
+    if(state.inviteConfirmShownFor!==key){
+      state.inviteConfirmShownFor=key;
+      confirmStoredInviteModal();
+    }
+    return;
+  }
+  const shared=sharedPersons();
+  if(invite.type==="link"){
+    const target=shared.find(p=>p.id===state.claimedInvitePersonId)||(shared.length===1?shared[0]:null);
+    if(target){finishInvite(target);return;}
+    if(shared.length){
+      state.pendingInvite=null;state.inviteHandled=true;clearPendingInviteStorage();clearPendingInviteMetadata(state.user);
+      inviteNoticeOnce("تم تفعيل الدعوة؛ اختر الحساب من «حسابات أتابعها» في الرئيسية.");
+      if(state.view.name!=="home")navigate({name:"home"});else render();
+      return;
+    }
+    inviteNoticeOnce(state.inviteClaimError||"لم تظهر الدعوة بعد؛ تأكد من تأكيد بريدك الشخصي واضغط «تحديث» في الرئيسية.");
+    if(state.view.name==="home")render();
+    return;
+  }
+  const mine=normalizeInviteEmail(state.user.email);
+  if(mine!==invite.email){
+    clearPendingInviteMetadata(state.user);
+    inviteNoticeOnce("هذه الدعوة مخصصة لبريد المتابع الشخصي؛ سجّل الخروج وادخل ببريد الدعوة نفسه.");
+    if(state.view.name==="home")render();
+    return;
+  }
+  const target=shared.find(p=>p.id===state.claimedInvitePersonId)||shared.find(p=>invite.account&&p.name===invite.account)||(!state.inviteClaimError&&shared.length===1?shared[0]:null);
+  if(target){finishInvite(target);return;}
+  if(shared.length&&!state.inviteClaimError){
+    state.pendingInvite=null;state.inviteHandled=true;clearPendingInviteStorage();clearPendingInviteMetadata(state.user);
+    inviteNoticeOnce("تم تفعيل الدعوة؛ اختر الحساب من «حسابات أتابعها» في الرئيسية.");
+    if(state.view.name!=="home")navigate({name:"home"});else render();
+  }else{
+    inviteNoticeOnce(state.inviteClaimError||"لم تظهر الدعوة بعد؛ تأكد من تأكيد بريدك الشخصي واضغط «تحديث» في الرئيسية.");
+    if(state.view.name==="home")render();
+  }
+}
+const ALL_REFRESH_SCOPES=["persons","categories","transactions","shares","inviteLinks","inventory","invoices"];
+const staleRefreshScopes=new Set();
+let refreshRunning=null,refreshPending=null;
+function normalizeRefreshScopes(scopes){
+  if(!Array.isArray(scopes)||!scopes.length)return new Set(ALL_REFRESH_SCOPES);
+  const picked=new Set(scopes.filter(scope=>ALL_REFRESH_SCOPES.includes(scope)));
+  return picked.size?picked:new Set(ALL_REFRESH_SCOPES);
+}
+function viewRefreshScopes(view){
+  const v=view||state.view||{name:"home"};
+  if(v.name==="home")return["persons","categories","transactions","inventory","invoices"];
+  if(v.name==="persons")return["persons","categories","transactions","shares","inviteLinks"];
+  if(v.name==="person"){
+    const scopes=["persons","categories","transactions","inventory","invoices"];
+    if(canManagePerson(personById(v.personId)))scopes.push("shares","inviteLinks");
+    return scopes;
+  }
+  if(v.name==="category"||v.name==="movements"||v.name==="inventory"||v.name==="inventoryHub")return["persons","categories","transactions","inventory"];
+  if(v.name==="invoices"||v.name==="invoice"||v.name==="invoicesHub")return["persons","categories","transactions","invoices"];
+  if(v.name==="reports")return["persons","categories","transactions","inventory","invoices"];
+  if(v.name==="employees")return["persons","categories","transactions"];
+  if(v.name==="followers")return["persons","shares","inviteLinks"];
+  return ALL_REFRESH_SCOPES.slice();
+}
+function refreshStaleForView(){
+  if(!state.user||!staleRefreshScopes.size||!state.loadedForUserId)return;
+  const need=viewRefreshScopes(state.view).filter(scope=>staleRefreshScopes.has(scope));
+  if(need.length)loadAllKeepView({silent:true,scopes:need});
+}
+function scopeStateSlices(scopes){
+  const slices={
+    persons:()=>[state.persons],
+    categories:()=>[state.categories],
+    transactions:()=>[state.transactions],
+    shares:()=>[state.shares],
+    inviteLinks:()=>[state.inviteLinks],
+    inventory:()=>[state.inventoryItems,state.inventoryMovements,state.inventoryBatches,state.inventoryAllocations,state.inventoryReady,state.inventoryBatchesReady],
+    invoices:()=>[state.invoices]
+  };
+  return ALL_REFRESH_SCOPES.filter(scope=>scopes.has(scope)).flatMap(scope=>slices[scope]());
+}
+function scopeFingerprint(scopes){
+  let hash=2166136261;
+  const mix=value=>{const text=String(value==null?"":value);for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,16777619);}};
+  for(const slice of scopeStateSlices(scopes)){
+    if(!Array.isArray(slice)){mix(slice);continue;}
+    mix(slice.length);
+    for(const row of slice){
+      if(!row||typeof row!=="object"){mix(row);continue;}
+      mix(row.id);mix(row.amount_minor);mix(row.quantity);mix(row.qty_remaining);mix(row.status);mix(row.name);mix(row.updated_at);mix(row.created_at);mix(row.occurred_at);mix(row.seq);mix(row.is_archived);
+    }
+  }
+  return hash>>>0;
+}
+async function executeRefresh(user,scopes,silent){
+  if(loadingPromise)await loadingPromise;
+  if(!state.user||state.user.id!==user.id)return;
+  const generation=state.authGeneration;
+  const token=++state.loadToken;
+  const before=silent?scopeFingerprint(scopes):null;
+  let core;
+  try{core=unpackCoreData(await fetchCoreData(user,scopes));}
+  catch(e){if(!silent&&token===state.loadToken)toast("تعذر تحديث البيانات الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return;}
+  if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return;
+  const bad=[core.p,core.c,core.t].find(r=>r&&r.error);
+  if(bad){if(!silent)toast("تعذر تحديث البيانات الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return;}
+  if(scopes.has("persons"))state.persons=core.p.data;
+  if(scopes.has("categories"))state.categories=core.c.data;
+  if(scopes.has("transactions"))applyTxResult(core.t);
+  if(scopes.has("invoices"))state.invoices=core.inv&&!core.inv.error?(core.inv.data||[]):[];
+  if(scopes.has("inventory")){
+    state.inventoryReady=!!(core.invItems&&!core.invItems.error&&core.invMoves&&!core.invMoves.error);
+    state.inventoryItems=state.inventoryReady?(core.invItems.data||[]):[];
+    state.inventoryMovements=state.inventoryReady?(core.invMoves.data||[]):[];
+    state.inventoryBatchesReady=!!(core.invBatches&&!core.invBatches.error);
+    state.inventoryBatches=state.inventoryBatchesReady?(core.invBatches.data||[]):[];
+    state.inventoryAllocations=(core.invAllocs&&!core.invAllocs.error)?(core.invAllocs.data||[]):[];
+  }
+  if(scopes.has("shares")){state.shares=core.sh.error?[]:(core.sh.data||[]);if(core.sh.error)state.shareReady=false;}
+  if(scopes.has("inviteLinks"))state.inviteLinks=core.links&&!core.links.error?(core.links.data||[]):[];
+  scopes.forEach(scope=>staleRefreshScopes.delete(scope));
+  if(silent)ALL_REFRESH_SCOPES.forEach(scope=>{if(!scopes.has(scope))staleRefreshScopes.add(scope);});
+  state.lastRefreshAt=new Date();state.loadedForUserId=user.id;
+  if(state.view.personId&&!personById(state.view.personId))resetNavigation();
+  pruneNavHistory();
+  if(state.view.name==="employees"&&window.BandEmployees&&window.BandEmployees.isBusy&&window.BandEmployees.isBusy())return;
+  if(silent&&before===scopeFingerprint(scopes)){
+    document.querySelectorAll("[data-last-refresh]").forEach(el=>el.textContent=lastRefreshText());
+    return;
+  }
+  render();handleInviteAfterLoad();
+}
+function loadAllKeepView(options={}){
+  const user=state.user;
+  if(!user)return Promise.resolve();
+  const scopes=normalizeRefreshScopes(options.scopes);
+  const silent=!!options.silent;
+  if(refreshRunning){
+    if(silent&&!refreshPending)return refreshRunning;
+    if(!refreshPending){
+      let resolvePending;
+      const promise=new Promise(resolve=>{resolvePending=resolve;});
+      refreshPending={scopes:new Set(scopes),silent,resolve:resolvePending,promise};
+    }else{
+      scopes.forEach(scope=>refreshPending.scopes.add(scope));
+      refreshPending.silent=refreshPending.silent&&silent;
+    }
+    return refreshPending.promise;
+  }
+  refreshRunning=(async()=>{
+    try{await executeRefresh(user,scopes,silent);}
+    finally{
+      refreshRunning=null;
+      const pending=refreshPending;
+      refreshPending=null;
+      if(pending)loadAllKeepView({scopes:[...pending.scopes],silent:pending.silent}).then(pending.resolve,pending.resolve);
+    }
+  })();
+  return refreshRunning;
+}
+function sharedRefreshDue(){
+  const current=state.view&&state.view.personId?personById(state.view.personId):null;
+  const shareEmail=$("shareEmail");
+  return !!state.user&&(sharedPersons().length>0||canManagePerson(current)||!!state.pendingInvite)&&document.visibilityState!=="hidden"&&$("modal").classList.contains("hidden")&&!state.refreshInFlight&&!loadingPromise&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))&&!(shareEmail&&shareEmail.value.trim());
+}
+async function refreshSharedSilently(){
+  if(!sharedRefreshDue())return;
+  state.refreshInFlight=true;
+  try{await loadAllKeepView({silent:true,scopes:viewRefreshScopes(state.view)});}finally{state.refreshInFlight=false;}
+}
+setInterval(refreshSharedSilently,Number(window.__BAND_SHARED_REFRESH_MS__||30000));
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshSharedSilently();});
+window.addEventListener("focus",refreshSharedSilently);
+const personById=id=>state.persons.find(p=>p.id===id);
+const catById=id=>catIndex().byId.get(id);
+const inventoryMoveForTx=t=>state.inventoryMovements.find(m=>m.transaction_id===t.id)||null;
+const isInventoryTx=t=>!!t&&(t.source==="inventory"||!!inventoryMoveForTx(t));
+function denyInventoryTx(){toast("حركة فلوس مرتبطة بالمخزون: صحّحها بعكس أو مرتجع من صفحة المخزون، مش بتعديل أو حذف من الدفتر");}
+function txCategoryName(t,fallback="—"){
+  const c=t.category_id&&catById(t.category_id);
+  return c?c.name:(inventoryTxCategoryName(inventoryMoveForTx(t))||fallback);
+}
+function txDescriptionText(t){
+  const move=inventoryMoveForTx(t);
+  const item=move&&state.inventoryItems.find(i=>i.id===move.item_id);
+  return inventoryTxDescription(t,move,item&&item.unit);
+}
+let txIndexCache={src:null,len:-1,byPerson:new Map(),own:null,ownFor:null};
+function txIndex(){
+  if(txIndexCache.src!==state.transactions||txIndexCache.len!==state.transactions.length){
+    const byPerson=new Map();
+    for(const t of state.transactions){let rows=byPerson.get(t.person_id);if(!rows){rows=[];byPerson.set(t.person_id,rows);}rows.push(t);}
+    txIndexCache={src:state.transactions,len:state.transactions.length,byPerson,own:null,ownFor:null};
+  }
+  return txIndexCache;
+}
+const personTxs=pid=>txIndex().byPerson.get(pid)||[];
+let catIndexCache={src:null,len:-1,byPerson:new Map(),byId:new Map()};
+function catIndex(){
+  if(catIndexCache.src!==state.categories||catIndexCache.len!==state.categories.length){
+    const byPerson=new Map(),byId=new Map();
+    for(const c of state.categories){byId.set(c.id,c);let rows=byPerson.get(c.person_id);if(!rows){rows=[];byPerson.set(c.person_id,rows);}rows.push(c);}
+    catIndexCache={src:state.categories,len:state.categories.length,byPerson,byId};
+  }
+  return catIndexCache;
+}
+const personCats=pid=>catIndex().byPerson.get(pid)||[];
+const isOwnPerson=p=>!!p&&!!state.user&&p.owner_user_id===state.user.id;
+const isSharedPerson=p=>!!p&&!!state.user&&p.owner_user_id!==state.user.id;
+const ownPersons=()=>state.persons.filter(isOwnPerson);
+const sharedPersons=()=>state.persons.filter(isSharedPerson);
+const ownTxs=()=>{
+  const cache=txIndex(),uid=state.user&&state.user.id;
+  if(cache.ownFor!==uid){cache.own=uid?state.transactions.filter(t=>t.owner_user_id===uid):[];cache.ownFor=uid;}
+  return cache.own;
+};
+let invoiceIndexCache={src:null,len:-1,byPerson:new Map()};
+const personInvoices=pid=>{
+  if(invoiceIndexCache.src!==state.invoices||invoiceIndexCache.len!==state.invoices.length){
+    const byPerson=new Map();
+    for(const i of state.invoices){let rows=byPerson.get(i.person_id);if(!rows){rows=[];byPerson.set(i.person_id,rows);}rows.push(i);}
+    invoiceIndexCache={src:state.invoices,len:state.invoices.length,byPerson};
+  }
+  return invoiceIndexCache.byPerson.get(pid)||[];
+};
+const canManagePerson=p=>isOwnPerson(p);
+const denyReadOnly=()=>{toast("هذا حساب للمتابعة فقط، ولا يمكنك تعديله أو إدارته");return false;};
+
