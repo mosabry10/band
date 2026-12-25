@@ -5,13 +5,16 @@ function init(deps){A=deps;}
 function lastTx(pid){
   return A.lastTxOf?A.lastTxOf(pid):([...A.personTxs(pid)].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null);
 }
-function catChips(p,invValue){
+function catChips(p){
   const sums=A.categoryTotalsOf?A.categoryTotalsOf(p.id):new Map();
   const cats=A.personCats(p.id).filter(c=>sums.has(c.id)).sort((a,b)=>sums.get(b.id)-sums.get(a.id)).slice(0,4);
-  if(!cats.length&&!invValue)return "";
+  if(!cats.length)return "";
   const tones=["is-green","is-gold","is-blue","is-rose"];
-  const inv=invValue?`<span class="pl-cat is-inv"><span>قيمة المخزون لوحدها</span> <b class="num" dir="ltr">${A.mvMoney(invValue)}</b></span>`:"";
-  return `<div class="pl-cats">${cats.map((c,i)=>`<span class="pl-cat ${tones[i%tones.length]}"><span data-no-translate>${A.esc(c.name)}</span> <b class="num" dir="ltr">${A.mvMoney(sums.get(c.id))}</b></span>`).join("")}${inv}</div>`;
+  return `<div class="pl-cats">${cats.map((c,i)=>`<span class="pl-cat ${tones[i%tones.length]}"><span data-no-translate>${A.esc(c.name)}</span> <b class="num" dir="ltr">${A.mvMoney(sums.get(c.id))}</b></span>`).join("")}</div>`;
+}
+function inventoryLine(invValue){
+  if(!invValue)return "";
+  return `<div class="pl-inv"><span>قيمة المخزون لوحدها</span><span class="pl-inv-val"><b class="num" dir="ltr">${A.mvMoney(invValue)}</b> <small>ج.م</small></span></div>`;
 }
 function cardHtml(p,shared){
   const locked=A.personLocked(p.id)&&!A.personUnlocked(p.id);
@@ -27,7 +30,8 @@ function cardHtml(p,shared){
     :`<div class="pl-money"><small title="الباقي النقدي">ج.م</small><b class="num ${t.balance<0?"is-over":""}" dir="ltr">${A.mvMoney(t.balance)}</b></div>
       <div class="pl-pct"><span class="num" dir="ltr">${rawPct}%</span> مستخدم</div>
       <span class="pl-bar" aria-hidden="true"><i class="${barCls}" style="width:${used}%"></i></span>
-      ${catChips(p,invValue)}
+      ${catChips(p)}
+      ${inventoryLine(invValue)}
       <div class="pl-foot"><span>استلمت منه <b class="num" dir="ltr">${A.mvMoney(t.received)}</b> · صرفت <b class="num" dir="ltr">${A.mvMoney(t.expenses)}</b></span><span class="pl-open"><i aria-hidden="true">‹</i> افتح</span></div>`;
   return `<article class="pl-card" data-work-row data-person="${p.id}" data-search="${A.esc(searchKey)}" tabindex="0" role="button" aria-label="فتح حساب ${A.esc(p.name)}">
     <div class="pl-top">

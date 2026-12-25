@@ -112,3 +112,10 @@ html[data-theme=dark] .pl-cats+.pl-foot{border-top-color:#1F2926}
 .pl-foot{margin-top:10px;font-size:12.5px}
 .pl-open{font-size:13.5px;direction:ltr}
 @media(max-width:700px){.pl-card{padding:15px 16px 13px}.pl-money b{font-size:31px}}
+.pl-inv{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:10px;padding-top:9px;border-top:1px solid #DDDAD0;font-size:12.5px;color:#6B4A12}
+.pl-inv-val{flex:0 0 auto;font-variant-numeric:tabular-nums}
+.pl-inv-val b{font-size:14px}
+.pl-inv-val small{font-size:11px;color:#8A6D3B}
+.pl-inv+.pl-foot{margin-top:8px}
+html[data-theme=dark] .pl-inv{border-top-color:#27312D;color:#D9BE85}
+html[data-theme=dark] .pl-inv-val small{color:#B79B62}
