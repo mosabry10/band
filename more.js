@@ -603,6 +603,23 @@ function brandMarks(method){
   if(method==="instapay")return `<span class="mr-marks"><span class="mr-mark is-instapay" data-no-translate>InstaPay</span></span>`;
   return `<span class="mr-marks"><span class="mr-mark is-vodafone" data-no-translate>vodafone</span></span>`;
 }
+function storedPromoCode(){
+  try{return localStorage.getItem("band-promo-code")||"";}catch(e){return "";}
+}
+function promoErrorText(error){
+  const messages={
+    invalid_code:"هذا الكود غير صحيح أو غير متاح لحسابك.",
+    expired:"انتهت صلاحية هذا الكود.",
+    not_started:"هذا الكود لم يبدأ بعد.",
+    exhausted:"استُخدم هذا الكود بالكامل.",
+    per_user_limit:"استخدمت هذا الكود من قبل.",
+    wrong_plan:"هذا الكود لا ينطبق على هذه الباقة.",
+    not_stackable:"لا يمكن جمع هذا الكود مع ميزة حالية على حسابك.",
+    locked:"محاولات كثيرة غير صحيحة، حاول مرة أخرى بعد 15 دقيقة.",
+    plan_not_found:"هذه الباقة غير متاحة حاليًا."
+  };
+  return messages[error]||"تعذر التحقق من الكود، راجعه وحاول مرة أخرى.";
+}
 function renderPayment(planCode){
   document.body.classList.add("page-warm");
   ensureCatalog(()=>{if(A.state.view&&A.state.view.name==="payment")renderPayment(planCode);});
@@ -629,7 +646,8 @@ function renderPayment(planCode){
       <div class="mr-card mr-summary">
         <div class="mr-summary-row"><span>الباقة المختارة</span><b data-no-translate>${plan?A.esc(plan.name):A.esc(planCode||"")}</b></div>
         <div class="mr-summary-row"><span>المدة</span><b>${plan&&plan.billing_period_days?`${plan.billing_period_days} يومًا`:"حسب الباقة"}</b></div>
-        <div class="mr-summary-row is-total"><span>الإجمالي</span><b>${priceText(plan)}</b></div>
+        <div class="mr-summary-row" id="mrPromoDiscountRow" hidden><span>الخصم</span><b id="mrPromoDiscount"></b></div>
+        <div class="mr-summary-row is-total"><span>الإجمالي</span><b id="mrPayTotal">${priceText(plan)}</b></div>
         <button type="button" class="mr-change-plan" id="mrChangePlan">تغيير الباقة</button>
       </div>
     </section>
@@ -648,7 +666,7 @@ function renderPayment(planCode){
     <section class="mr-sec"><h2>كود خصم</h2>
       <div class="mr-card mr-discount">
         <label>أدخل الكود إن وجد، وسيظهر الخصم قبل الدفع.
-          <span class="mr-discount-row"><input id="mrPromoCode" data-no-translate placeholder="كود الخصم">
+          <span class="mr-discount-row"><input id="mrPromoCode" data-no-translate placeholder="كود الخصم" value="${A.esc(storedPromoCode())}">
           <button type="button" id="mrPromoApply">تطبيق</button></span></label>
         <p class="mr-method-note" id="mrPromoMsg" role="status"></p>
       </div>
@@ -665,12 +683,35 @@ function renderPayment(planCode){
   document.querySelectorAll("[data-mr-method]").forEach(b=>{
     b.onclick=()=>{payMethod=b.dataset.mrMethod;renderPayment(planCode);};
   });
-  A.$("mrPromoApply").onclick=()=>{
+  A.$("mrPromoApply").onclick=async()=>{
     const code=A.$("mrPromoCode").value.trim();
-    A.$("mrPromoMsg").textContent=code
-      ?"سيُتحقق من الكود عند إتمام الدفع، ويظهر الخصم قبل تأكيد الاشتراك."
-      :"اكتب كود الخصم أولًا.";
-    if(code)try{localStorage.setItem("band-promo-code",code);}catch(e){}
+    const msg=A.$("mrPromoMsg"),btn=A.$("mrPromoApply");
+    if(!code){msg.textContent="اكتب كود الخصم أولًا.";return;}
+    btn.disabled=true;msg.textContent="جارٍ التحقق من الكود…";
+    try{
+      const {data,error}=await A.sb.rpc("band_preview_promo",{p_code:code,p_plan_code:planCode});
+      if(error)throw error;
+      if(data&&data.valid){
+        try{localStorage.setItem("band-promo-code",code);}catch(e){}
+        const discount=Number(data.discount_minor)||0,finalPrice=Number(data.final_price_minor)||0;
+        const row=A.$("mrPromoDiscountRow");
+        if(row){row.hidden=discount<=0;A.$("mrPromoDiscount").textContent="− "+A.mvMoney(discount)+" جنيه";}
+        if(A.$("mrPayTotal"))A.$("mrPayTotal").textContent=A.mvMoney(finalPrice)+" جنيه";
+        msg.textContent=discount>0
+          ?"تم تطبيق الكود: خصم "+A.mvMoney(discount)+" جنيه، والإجمالي بعد الخصم "+A.mvMoney(finalPrice)+" جنيه."
+          :(Number(data.granted_days)>0
+            ?"تم تطبيق الكود: "+data.granted_days+" يومًا إضافيًا بعد الموافقة على الاشتراك."
+            :"تم تطبيق الكود، وستُفعَّل مزاياه بعد الموافقة على الاشتراك.");
+      }else{
+        try{localStorage.removeItem("band-promo-code");}catch(e){}
+        const row=A.$("mrPromoDiscountRow");if(row)row.hidden=true;
+        if(A.$("mrPayTotal"))A.$("mrPayTotal").textContent=priceText(plan);
+        msg.textContent=promoErrorText(data&&data.error);
+      }
+    }catch(e){
+      try{localStorage.setItem("band-promo-code",code);}catch(err){}
+      msg.textContent="سيُتحقق من الكود عند إتمام الدفع، ويظهر الخصم قبل تأكيد الاشتراك.";
+    }finally{btn.disabled=false;}
   };
   bindSwipe(plan,price,planCode);
 }

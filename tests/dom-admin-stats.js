@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const rawAdminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8");
 const adminHtml = rawAdminHtml.replace(/<script[^>]*><\/script>/g, "");
-assert.ok(rawAdminHtml.includes('admin.js?v=20261222-item8') && rawAdminHtml.includes('admin-i18n.js?v=20261221-experiment-subscriptions'), "bilingual scripts bypass stale cache");
+assert.ok(rawAdminHtml.includes('admin.js?v=20261225-admin-control') && rawAdminHtml.includes('admin-i18n.js?v=20261221-experiment-subscriptions'), "bilingual scripts bypass stale cache");
 const adminJs = fs.readFileSync(path.join(root, "admin.js"), "utf8");
 const adminI18nJs = fs.readFileSync(path.join(root, "admin-i18n.js"), "utf8");
 const stylesCss = fs.readFileSync(path.join(root, "styles.css"), "utf8");
@@ -150,7 +150,7 @@ async function login(dom, email) {
   assert.ok(a.d.querySelector('[data-feedback-delete="f1"]'), "feedback delete control");
   a.d.querySelector('[data-support-send="t1"]').click();
   assert.ok(a.$("supportMsg").textContent.includes("اكتب الرد"), "empty support reply blocked with explanation");
-  assert.ok(a.d.body.textContent.includes("أزرار التحكم السريعة") && a.d.body.textContent.includes("النسخ الاحتياطي وسلة المهملات"), "quick controls and backups section");
+  assert.ok(a.d.body.textContent.includes("نظرة عامة") && a.d.body.textContent.includes("الفيتشرات") && a.d.body.textContent.includes("الأكواد") && a.d.body.textContent.includes("النسخ الاحتياطي وسلة المهملات"), "quick controls and backups section");
   assert.ok(a.d.querySelector('[data-admin-jump="usersSection"]') && a.$("exportStatsCsvBtn") && a.$("downloadBackupBtn2"), "actual admin control buttons");
   a.$("exportStatsCsvBtn").click();
   a.d.querySelector('[data-chart-mode="registrations"]').click();
@@ -216,8 +216,8 @@ async function login(dom, email) {
   assert.ok(a.d.body.textContent.includes("All users") && a.d.body.textContent.includes("Active today"), "English user filters");
   assert.ok(a.d.body.textContent.includes("User alerts") && a.d.body.textContent.includes("Program status") && a.d.body.textContent.includes("Tool usage"), "English admin sections");
   assert.ok(a.d.body.textContent.includes("Plans and limits") && a.d.body.textContent.includes("User support") && a.d.body.textContent.includes("Maintenance mode and subscriptions"), "English admin forms");
-  assert.ok(a.d.body.textContent.includes("Quick control buttons") && a.d.body.textContent.includes("Backups and trash"), "English quick controls and backups");
-  assert.ok(a.d.body.textContent.includes("Each button takes you to the section") && a.d.body.textContent.includes("All accounts registered in Band"), "English section and card explanations");
+  assert.ok(a.d.body.textContent.includes("Overview") && a.d.body.textContent.includes("Features") && a.d.body.textContent.includes("Codes") && a.d.body.textContent.includes("Backups and trash"), "English quick controls and backups");
+  assert.ok(a.d.body.textContent.includes("All accounts registered in Band"), "English section and card explanations");
   assert.ok(a.d.body.textContent.includes("Clear search and filters") && a.d.body.textContent.includes("Delete resolved errors"), "English control buttons");
   assert.ok(a.d.body.textContent.includes("zeta@example.com") && a.d.body.textContent.includes("alpha@example.com"), "emails preserved in English mode");
   assert.ok(a.d.body.textContent.includes("الدقهلية"), "governorate user data preserved");

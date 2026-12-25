@@ -80,7 +80,9 @@ async function copyAdminText(text) {
 }
 function jumpAdmin(id) {
   const target = el(id);
-  if (target) target.scrollIntoView({behavior:"smooth", block:"start"});
+  if (!target) return;
+  if (target.dataset.adminTab && window.BandAdminControl) window.BandAdminControl.showTab(target.dataset.adminTab, false);
+  target.scrollIntoView({behavior:"smooth", block:"start"});
 }
 async function refreshAdmin(button) {
   if (button) button.disabled = true;
@@ -146,7 +148,7 @@ function activityLabel(u) {
 
 function renderUsers(users) {
     el("usersCount").textContent = users.length.toLocaleString(adminLocale()) + " مستخدم";
-    el("usersRows").innerHTML = users.length ? users.map(u => `<tr>
+    el("usersRows").innerHTML = users.length ? users.map(u => `<tr data-user-plan="${esc(u.plan_code||"free")}" data-user-status="${esc(u.subscription_status||"free")}" data-user-activity="${u.is_disabled ? "disabled" : esc(u.activity_status||"inactive")}" data-user-confirmed="${u.email_confirmed ? "confirmed" : "unconfirmed"}">
       <td class="admin-email" dir="ltr" data-no-translate>${esc(u.email)}${u.is_admin ? " 👑" : ""}</td>
       <td class="num">${statDate(u.created_at)}</td>
       <td class="num">${statDate(u.last_sign_in_at)}</td>
@@ -434,6 +436,7 @@ async function loadSuite() {
     renderErrors(adminSuite.errors || [], adminSuite.open_errors || 0);
     renderAdminExtras(adminSuite);
     applyAdminRole(adminSuite);
+    if (window.BandAdminControl) await window.BandAdminControl.load();
     el("suiteMsg").textContent = "";
     return true;
   } catch (error) {
@@ -701,6 +704,11 @@ function resetAnnouncementForm() {
   el("announcementStarts").value = "";
   el("announcementEnds").value = "";
   el("announcementActive").checked = true;
+  ["announcementEmail","announcementActionLabel","announcementActionUrl"].forEach(id => { if (el(id)) el(id).value = ""; });
+  if (el("announcementKind")) el("announcementKind").value = "info";
+  if (el("announcementAudience")) el("announcementAudience").value = "all";
+  if (el("announcementPlacement")) el("announcementPlacement").value = "top";
+  if (el("announcementStatus")) el("announcementStatus").value = "active";
 }
 el("announcementCancelBtn").onclick = resetAnnouncementForm;
 el("announcementForm").onsubmit = async event => {
@@ -717,6 +725,17 @@ el("announcementForm").onsubmit = async event => {
   }
   const wasActive = el("announcementActive").checked;
   try {
+    if (window.BandAdminControl && window.BandAdminControl.saveAnnouncementV2) {
+      const v2 = await window.BandAdminControl.saveAnnouncementV2();
+      if (v2 && v2.handled) {
+        if (!v2.invalid) {
+          resetAnnouncementForm();
+          el("announcementMsg").textContent = "حُفظ الإعلان.";
+          await loadSuite();
+        }
+        return;
+      }
+    }
     const { error, bilingualSqlMissing } = await saveAnnouncementRpc({
       p_id: el("announcementId").value || null,
       p_title: el("announcementTitle").value.trim(),
@@ -833,7 +852,9 @@ el("planForm").onsubmit = async event => {
       p_is_paid:el("planPaid").checked
     });
     if (pricing.error) throw pricing.error;
-    el("planMsg").textContent = "حُفظت الباقة.";
+    el("planMsg").textContent = window.BandAdminControl
+      ? await window.BandAdminControl.savePlanControl(el("planCode").value.trim().toLowerCase())
+      : "حُفظت الباقة.";
     await loadSuite();
   } catch (e) { el("planMsg").textContent = adminError(e, "تعذر حفظ الباقة؛ راجع الكود والحدود."); }
 };
@@ -1254,6 +1275,7 @@ el("startMaintenanceNowBtn").onclick = () => {
 };
 el("sendAnnouncementNowBtn").onclick = () => {
   el("announcementActive").checked = true;
+  if (el("announcementStatus")) el("announcementStatus").value = "active";
   el("announcementStarts").value = "";
   el("announcementEnds").value = "";
   el("announcementForm").requestSubmit();
@@ -1322,4 +1344,5 @@ document.addEventListener("band-admin-langchange", () => {
   }
   if (window.BandAdminI18n) window.BandAdminI18n.apply(document.body);
 });
+window.BandAdmin = {sb, el, esc, statDate, statValue, refresh: loadStats, getSuite: () => adminSuite, getUsers: () => adminUsers, canAdmin, applyRole: applyAdminRole};
 boot();

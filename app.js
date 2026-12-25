@@ -1802,8 +1802,23 @@ function subscriptionCheckoutModal(planCode){
       if(catalog.demo){
         localStorage.setItem("band-experiment-subscription-request",JSON.stringify({id:"demo",plan_code:planCode,status:"pending",payment_method:$("subscriptionPaymentMethod").value,payment_reference:$("subscriptionPaymentReference").value,created_at:new Date().toISOString()}));
       }else{
-        const {error}=await sb.rpc("request_my_band_subscription",{p_plan_code:planCode,p_payment_method:$("subscriptionPaymentMethod").value,p_payment_reference:$("subscriptionPaymentReference").value,p_note:$("subscriptionNote").value});
-        if(error)throw error;
+        let promoCode="";
+        try{promoCode=(localStorage.getItem("band-promo-code")||"").trim();}catch(e){}
+        const requestArgs={p_plan_code:planCode,p_payment_method:$("subscriptionPaymentMethod").value,p_payment_reference:$("subscriptionPaymentReference").value,p_note:$("subscriptionNote").value};
+        let result=promoCode
+          ?await sb.rpc("request_my_band_subscription",{...requestArgs,p_promo_code:promoCode})
+          :await sb.rpc("request_my_band_subscription",requestArgs);
+        if(promoCode&&result.error&&(result.error.code==="PGRST202"||/could not find the function|schema cache/i.test(result.error.message||""))){
+          result=await sb.rpc("request_my_band_subscription",requestArgs);
+        }
+        if(result.error)throw result.error;
+        if(result.data&&result.data.error){
+          $("subscriptionCheckoutMsg").textContent=result.data.promo_error==="locked"
+            ?"محاولات كثيرة غير صحيحة على كود الخصم، حاول مرة أخرى بعد 15 دقيقة."
+            :"كود الخصم غير صالح لهذا الاشتراك، راجعه أو احذفه ثم أعد الإرسال.";
+          return;
+        }
+        if(promoCode)try{localStorage.removeItem("band-promo-code");}catch(e){}
       }
       const wasSubscriptionReadOnly=state.subscriptionReadOnly;
     await loadSubscriptionCatalog();
