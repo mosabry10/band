@@ -23,7 +23,7 @@ const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ||
   firstKeyFromJsonEnv("SUPABASE_SECRET_KEYS");
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ||
   firstKeyFromJsonEnv("SUPABASE_PUBLISHABLE_KEYS");
-const FUNCTION_VERSION = "2026-12-25-employee-owner-3";
+const FUNCTION_VERSION = "2026-12-25-employee-owner-4";
 const admin = createClient(url, serviceKey, {
   auth: { persistSession: false },
 });
@@ -327,7 +327,7 @@ Deno.serve(async (req) => {
         if (action !== "create-account") {
           return fail(origin, "account_missing", 409);
         }
-        const internalEmail = `employee-${employee.id}@employees.band.invalid`;
+        const internalEmail = `employee-${employee.id}@employees.mosabry10.github.io`;
         const { data, error } = await admin.auth.admin.createUser({
           email: internalEmail,
           password,
@@ -344,7 +344,7 @@ Deno.serve(async (req) => {
           }
           if (error?.code === "email_exists" || error?.code === "user_already_exists") {
             const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-            const existing = list?.users?.find((u) => u.email === internalEmail);
+            const existing = list?.users?.find((u) => u.email === internalEmail || u.email === `employee-${employee.id}@employees.band.invalid`);
             if (!existing) return fail(origin, "account_create_failed", 500);
             const { error: pwError } = await admin.auth.admin.updateUserById(existing.id, { password });
             if (pwError) {
@@ -353,7 +353,7 @@ Deno.serve(async (req) => {
             }
             userId = existing.id;
           } else {
-            return fail(origin, "account_create_failed", 500);
+            return fail(origin, "account_create_failed:" + String(error?.code || "unknown").replace(/[^a-z0-9_]/gi, ""), 500);
           }
         } else {
           userId = data.user.id;

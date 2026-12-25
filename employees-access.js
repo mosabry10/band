@@ -603,6 +603,7 @@ function bindDetail(){
     const msg=A.$("empAccountMsg");
     if(!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)){msg.textContent="اسم المستخدم حروف إنجليزية وأرقام ونقطة أو شرطة، من 3 إلى 40.";return;}
     if(!e.username&&password.length<8){msg.textContent="كلمة المرور ٨ رموز على الأقل، أو اضغط توليد كلمة مرور.";return;}
+    if(password&&(/^(0123456789|123456789|12345678|password|qwerty)/i.test(password)||/^(.)\1+$/.test(password))){msg.textContent="كلمة المرور دي معروفة والخادم هيرفضها؛ اضغط «توليد كلمة مرور» وبعدين إنشاء الحساب.";return;}
     if(e.username&&password&&password.length<8){msg.textContent="كلمة المرور الجديدة ٨ رموز على الأقل.";return;}
     const btn=acctForm.querySelector("button[type=submit]");if(btn)btn.disabled=true;
     msg.textContent="جارٍ التأكد أن الموظف في حسابك الحالي…";
@@ -629,7 +630,7 @@ function bindDetail(){
         /password_weak/.test(m)?"كلمة المرور دي مرفوضة من الخادم لأنها ضعيفة أو معروفة؛ اضغط «توليد كلمة مرور» وجرّب تاني.":
         /employee_lookup_failed/.test(m)?"الخادم ما قدرش يقرأ بيانات الموظف دلوقتي؛ جرّب تاني بعد شوية.":
         /server_not_configured/.test(m)?"دالة الخادم ناقصها مفتاح الخادم على نسخة التجربة؛ دي محتاجة تظبيط من لوحة Supabase.":
-        /account_create_failed/.test(m)?"الخادم رفض إنشاء حساب الدخول نفسه؛ جرّب كلمة مرور مولّدة، ولو استمرت ابعت صورة الرسالة دي.":
+        /account_create_failed/.test(m)?"الخادم رفض إنشاء حساب الدخول نفسه ("+m.replace(/.*account_create_failed:?/,"").slice(0,40)+")؛ جرّب كلمة مرور مولّدة، ولو استمرت ابعت صورة الرسالة دي.":
         /account_save_failed/.test(m)?"اتعمل حساب الدخول لكن حفظه على الموظف فشل؛ جرّب تاني وهيكمل من مكانه.":
         /server_error/.test(m)?"حصل خطأ في الخادم أثناء إنشاء الحساب؛ جرّب تاني بعد شوية، ولو استمرت ابعت صورة الرسالة دي.":
         /origin_not_allowed/.test(m)?"رابط النسخة دي غير مسموح له بإنشاء حسابات الموظفين.":
