@@ -23,7 +23,7 @@ const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ||
   firstKeyFromJsonEnv("SUPABASE_SECRET_KEYS");
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ||
   firstKeyFromJsonEnv("SUPABASE_PUBLISHABLE_KEYS");
-const FUNCTION_VERSION = "2026-12-25-employee-owner-2";
+const FUNCTION_VERSION = "2026-12-25-employee-owner-3";
 const admin = createClient(url, serviceKey, {
   auth: { persistSession: false },
 });
@@ -338,14 +338,34 @@ Deno.serve(async (req) => {
           },
         });
         if (error || !data.user) {
-          return fail(origin, "account_create_failed", 500);
+          console.error("band-employee-auth create user", error?.code, error?.message);
+          if (error?.code === "weak_password") {
+            return fail(origin, "password_weak", 422);
+          }
+          if (error?.code === "email_exists" || error?.code === "user_already_exists") {
+            const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+            const existing = list?.users?.find((u) => u.email === internalEmail);
+            if (!existing) return fail(origin, "account_create_failed", 500);
+            const { error: pwError } = await admin.auth.admin.updateUserById(existing.id, { password });
+            if (pwError) {
+              console.error("band-employee-auth reuse user", pwError.code, pwError.message);
+              return fail(origin, pwError.code === "weak_password" ? "password_weak" : "account_create_failed", pwError.code === "weak_password" ? 422 : 500);
+            }
+            userId = existing.id;
+          } else {
+            return fail(origin, "account_create_failed", 500);
+          }
+        } else {
+          userId = data.user.id;
         }
-        userId = data.user.id;
       } else if (action !== "change-username") {
         const { error } = await admin.auth.admin.updateUserById(userId, {
           password,
         });
-        if (error) return fail(origin, "password_reset_failed", 500);
+        if (error) {
+          console.error("band-employee-auth reset password", error.code, error.message);
+          return fail(origin, error.code === "weak_password" ? "password_weak" : "password_reset_failed", error.code === "weak_password" ? 422 : 500);
+        }
       }
       const { data: updated, error: updateError } = await admin.from(
         "band_employees",
@@ -360,6 +380,7 @@ Deno.serve(async (req) => {
       }).eq("id", employee.id).eq("owner_user_id", owner.id).select("*")
         .single();
       if (updateError || !updated) {
+        console.error("band-employee-auth save account", updateError?.code, updateError?.message);
         return fail(origin, "account_save_failed", 500);
       }
       await log(
