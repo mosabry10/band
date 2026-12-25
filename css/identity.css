@@ -47,7 +47,7 @@ html[data-theme=dark] .bottom-nav-item.active.c5 .band-icon{color:#FFFFFF}
 html[data-theme=dark] .bottom-nav-item.active span{color:#FFFFFF}
 html{scroll-padding-bottom:calc(58px + env(safe-area-inset-bottom) + 24px)}
 body.has-bottom-nav .wrap{padding-bottom:calc(58px + env(safe-area-inset-bottom) + 36px)}
-body[data-page="home"] .band-header-add-person,body[data-page="persons"] .band-header-add-person,body[data-page="home"] .band-header-search,body[data-page="persons"] .band-header-search{display:none!important}
+body[data-page="home"] .band-header-search,body[data-page="persons"] .band-header-search{display:none!important}
 @media(min-width:1100px){
   .bottom-nav{display:none}
   body.has-bottom-nav .wrap{padding-bottom:40px}
@@ -86,7 +86,6 @@ body[data-page="home"] .band-header-add-person,body[data-page="persons"] .band-h
 }
 @media(max-width:900px){
   .band-header-add-move{display:none}
-  .band-header-add-person{display:inline-flex;align-items:center;height:30px;min-height:30px;padding:0 12px;font-size:11.5px}
 }
 @media(max-width:700px){
   .band-header{height:56px;min-height:56px;padding-inline:16px;gap:8px}

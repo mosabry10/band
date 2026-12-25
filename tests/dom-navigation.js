@@ -109,7 +109,7 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.ok(!window.document.querySelector("[data-person='p1']"), "no people list on home");
 
   // Home buttons: add person modal opens/closes; backup/reports opens; back returns.
-  click($("headerAddPersonBtn"));
+  click(window.document.querySelector("[data-bp-add-person]"));
   await waitFor(() => !$("modal").classList.contains("hidden"), "add person modal");
   click(window.document.querySelector("[data-close-modal]"));
   await waitFor(() => $("modal").classList.contains("hidden"), "modal closed");

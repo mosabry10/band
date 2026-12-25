@@ -11,6 +11,7 @@ let detailId=null;
 let credentials=null;
 let detailTab="permissions";
 let permDraft=null;
+let personFilterId=null;
 function init(deps){A=deps;}
 function esc(s){return A.esc(s==null?"":String(s));}
 function defaults(){
@@ -86,7 +87,12 @@ function render(){
   if(wizard){renderWizard();return;}
   if(detailId){renderDetail();return;}
   if(!data)load();
-  const list=employees();
+  personFilterId=(A.state.view&&A.state.view.name==="employees"&&A.state.view.personId)||null;
+  const scopedPerson=personFilterId?(A.state.persons||[]).find(p=>p.id===personFilterId):null;
+  const allList=employees();
+  const list=personFilterId?allList.filter(e=>grantsOf(e.id).some(g=>
+    (g.item_type==="person"&&g.item_id===personFilterId)||
+    (g.item_type==="category"&&(A.state.categories||[]).some(c=>c.id===g.item_id&&c.person_id===personFilterId)))):allList;
   const active=list.filter(e=>e.status==="active").length;
   const pending=list.filter(e=>e.status==="pending"||e.status==="pending_account").length;
   const req=requests();
@@ -101,8 +107,9 @@ function render(){
   A.$("content").innerHTML=`<div class="mr-page emp-page">
     <div class="mr-head"><div class="mr-brand" aria-hidden="true"><b>بند</b><small data-no-translate>BAND</small></div>
       <button type="button" class="mr-add-btn" id="empAddBtn">+ إضافة موظف</button></div>
-    <h1 class="mr-title">الموظفون والصلاحيات</h1>
-    <p class="mr-sub">الموظف لا يملك عهدة، ويشتغل فقط على ما تضيفه له بنفسك.</p>
+    <h1 class="mr-title">${scopedPerson?`موظفو حساب <span data-no-translate>${esc(scopedPerson.name)}</span>`:"الموظفون والصلاحيات"}</h1>
+    <p class="mr-sub">${scopedPerson?"هؤلاء الموظفون لهم صلاحيات على هذا الحساب. عيّن موظفًا جديدًا من هنا وستكون صلاحياته على هذا الحساب.":"الموظف لا يملك عهدة، ويشتغل فقط على ما تضيفه له بنفسك."}</p>
+    ${scopedPerson?`<div class="emp-actions"><button type="button" id="empBackPerson">رجوع لحساب <span data-no-translate>${esc(scopedPerson.name)}</span></button><button type="button" id="empShowAll">كل الموظفين</button></div>`:""}
     <section class="emp-hero">
       <strong>التحكم كله في يدك</strong>
       <p>لا صلاحيات جاهزة مفروضة. اختر الموظف ثم العنصر بعينه، وأضف له ما تريد فقط. وما لم تضفه لا يظهر له أصلًا.</p>
@@ -131,12 +138,14 @@ function render(){
       ${[["all","الكل"],["active","نشطون"],["pending","بانتظار الحساب"],["suspended","موقوفون"]].map(([k,l])=>`<button type="button" data-emp-filter="${k}" class="${filter===k?"active":""}" aria-pressed="${filter===k}">${l}</button>`).join("")}
     </div>
     <div class="emp-list">
-      ${visible.length?visible.map(empCard).join(""):`<p class="mr-none">${list.length?"لا موظف مطابق لهذه التصفية.":"لا يوجد موظفون بعد، عيّن أول موظف وحدد صلاحياته بنفسك."}</p>`}
+      ${visible.length?visible.map(empCard).join(""):`<p class="mr-none">${scopedPerson?"لا موظف على هذا الحساب بعد، عيّن موظفًا من هنا وحدد صلاحياته على هذا الحساب.":list.length?"لا موظف مطابق لهذه التصفية.":"لا يوجد موظفون بعد، عيّن أول موظف وحدد صلاحياته بنفسك."}</p>`}
     </div>
     ${ws&&ws.persons&&ws.persons.length?workspaceHtml(ws):""}
     <p class="acct-note">اسم الموظف يظهر بجانب كل حركة يسجلها. إلغاء الوصول أو إيقافه يوقف دخوله فورًا وتبقى حركاته المسجلة كما هي.</p>
   </div>`;
   A.$("empAddBtn").onclick=inviteModal;
+  const backPerson=A.$("empBackPerson");if(backPerson)backPerson.onclick=()=>A.navigate({name:"person",personId:personFilterId});
+  const showAll=A.$("empShowAll");if(showAll)showAll.onclick=()=>A.navigate({name:"employees"});
   A.$("empSearch").oninput=e=>{query=e.target.value;render();const s=A.$("empSearch");s.focus();s.setSelectionRange(s.value.length,s.value.length);};
   document.querySelectorAll("[data-emp-filter]").forEach(b=>b.onclick=()=>{filter=b.dataset.empFilter;render();});
   document.querySelectorAll("[data-emp-open]").forEach(b=>b.onclick=()=>openEmployee(b.dataset.empOpen));
@@ -258,7 +267,9 @@ function inviteModal(){
       p_display_name:A.$("empAddName").value.trim(),
       p_note:A.$("empAddNote").value.trim()
     });
-    if(error){A.$("empAddMsg").textContent="تعذر إضافة الموظف؛ خطوة قاعدة البيانات 39 لم تُشغَّل بعد على نسخة التجربة.";btn.disabled=false;return;}
+    if(error){A.$("empAddMsg").textContent=step39Missing(error)
+      ?"تعذر إضافة الموظف؛ خطوة قاعدة البيانات 39 لم تُشغَّل بعد على نسخة التجربة."
+      :"تعذر إضافة الموظف الآن؛ جرّب تاني، ولو استمرت ابعت صورة الرسالة.";btn.disabled=false;return;}
     const row=Array.isArray(d)?d[0]||{}:d||{};
     A.closeModal();
     await load(true);
@@ -274,6 +285,7 @@ function openEmployee(id,fallback){
   }
   const e=currentEmployee();
   detailTab=e&&e.username?"permissions":"account";
+  if(e&&personFilterId){permDraft=draftFromGrant(e,personFilterId);permDraft.employee_id=e.id;}
   renderDetail();
 }
 function currentEmployee(){return employees().find(e=>e.id===detailId);}
@@ -489,11 +501,31 @@ function collectControls(extra){
   c.valid_until=c.validity_mode==="date"&&until?new Date(until+"T23:59:59").toISOString():null;
   return c;
 }
+function step39Missing(error){
+  const m=String((error&&(error.message||error.code))||"");
+  return /PGRST202|42883|Could not find the function|does not exist/i.test(m);
+}
 async function saveControls(extra){
   const e=currentEmployee();const controls=collectControls(extra);
+  if(controls.validity_mode==="days"&&!controls.validity_days){
+    A.toast("اكتب عدد الأيام، أو اختر «بدون انتهاء»");return false;}
+  if(controls.validity_mode==="date"&&!controls.valid_until){
+    A.toast("اختر تاريخ الانتهاء، أو اختر «بدون انتهاء»");return false;}
+  const allowed=["can_change_password","one_device","login_alert","notify_spend_request",
+    "notify_large_spend","notify_edit","notify_new_device","unlock_login","reset_device",
+    "idle_minutes","max_failed_attempts","notify_above_minor","login_from_hour",
+    "login_to_hour","login_days","validity_mode","validity_days","valid_until"];
+  const payload={};
+  for(const k of allowed)if(controls[k]!=null)payload[k]=controls[k];
   const {error}=await A.sb.rpc("band_owner_update_employee_controls",{
-    p_employee_id:e.id,p_controls:controls,p_display_name:null,p_note:null});
-  if(error){A.toast("تعذر حفظ تحكم الحساب؛ خطوة 39 لم تُشغَّل بعد");return false;}
+    p_employee_id:e.id,p_controls:payload,p_display_name:null,p_note:null});
+  if(error){
+    const m=String(error.message||"");
+    A.toast(step39Missing(error)?"تعذر حفظ تحكم الحساب؛ خطوة 39 لم تُشغَّل بعد"
+      :/EMPLOYEE_NOT_FOUND/.test(m)?"الموظف ده مش موجود في حسابك؛ ارجع لقائمة الموظفين وافتحه تاني"
+      :/EMPLOYEE_CONTROLS_INVALID/.test(m)?"راجع الأرقام اللي كتبتها في تحكم الحساب وحاول تاني"
+      :"تعذر حفظ تحكم الحساب الآن؛ جرّب تاني، ولو استمرت ابعت صورة الرسالة");
+    return false;}
   e.controls=controls;A.toast("حُفظ تحكم الحساب كما اخترته");renderDetail();return true;
 }
 function bindDetail(){
@@ -881,7 +913,9 @@ async function saveWizard(another){
     p_section_key:w.itemType==="section"?w.sectionKey:null,
     p_permissions:perms
   });
-  if(error){A.toast("لم تُحفظ الصلاحيات؛ خطوة قاعدة البيانات 39 لم تُشغَّل بعد على نسخة التجربة");return;}
+  if(error){A.toast(step39Missing(error)
+    ?"لم تُحفظ الصلاحيات؛ خطوة قاعدة البيانات 39 لم تُشغَّل بعد على نسخة التجربة"
+    :"لم تُحفظ الصلاحيات الآن؛ جرّب تاني، ولو استمرت ابعت صورة الرسالة");return;}
   const catIds=[...new Set([...w.perms.category_ids,...w.perms.spend_category_ids])];
   for(const catId of catIds){
     await A.sb.rpc("band_owner_save_employee_grant",{
@@ -943,5 +977,9 @@ async function claimAndMerge(){
     return work;
   }catch(e){return null;}
 }
-window.BandEmployees={init,render,claimAndMerge,load,isBusy:()=>!!wizard||!!detailId};
+function openForPerson(personId){
+  detailId=null;wizard=null;permDraft=null;filter="all";query="";
+  A.navigate({name:"employees",personId});
+}
+window.BandEmployees={init,render,claimAndMerge,load,openForPerson,isBusy:()=>!!wizard||!!detailId};
 })();

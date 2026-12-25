@@ -96,7 +96,7 @@ async function waitFor(fn, label, timeout = 5000) {
   await sleep(100);
 
   window.__selects = {};
-  $("headerAddPersonBtn").click();
+  window.document.querySelector("[data-bp-add-person]").click();
   await waitFor(() => $("pf"), "add person form");
   $("pName").value = "شخص جديد";
   $("pf").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));

@@ -195,7 +195,7 @@ function openApp(url, mode, opts) {
   o$("authPassword").value = "12345678";
   o$("authForm").dispatchEvent(new ow.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => od.body.textContent.includes("الباقي من عهدتك"), "owner home");
-  assert.ok(o$("headerAddPersonBtn") && o$("moreBtn"), "owner retains home management");
+  assert.ok(!o$("headerAddPersonBtn") && o$("moreBtn"), "owner retains home management, no duplicate header add person");
   od.querySelector("[data-bottom-nav='persons']").click(); await sleep(100); od.querySelector("[data-work-row][data-person='p1']").click();
   await waitFor(() => od.body.textContent.includes("مشاركة للمتابعة"), "share section");
   od.querySelector("[data-bp-act='share']").click(); await sleep(150);
@@ -312,7 +312,7 @@ function openApp(url, mode, opts) {
 
   vd.querySelector("[data-bottom-nav='home']").click();
   await waitFor(() => vd.body.textContent.includes("حسابات أتابعها") && vd.body.textContent.includes("الباقي من عهدتك"), "viewer normal home plus followed accounts");
-  assert.ok(v$("headerAddPersonBtn") && v$("moreBtn"), "viewer can use own private workspace normally");
+  assert.ok(!v$("headerAddPersonBtn") && v$("moreBtn"), "viewer can use own private workspace normally, no duplicate header add person");
   assert.ok(vd.querySelector("[data-following-section]"), "followed accounts section is explicit on home");
   assert.ok(vd.body.textContent.includes("لا يوجد أشخاص بعد"), "empty own workspace beside followed accounts");
   vw.__mutations.length = 0;

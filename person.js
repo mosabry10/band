@@ -166,6 +166,11 @@ function enhancePerson(personId){
         <span class="bp-action-title">${lockTitle}</span>
         <span class="bp-action-sub">برقم سري وبصمة</span>
       </button>
+      <button type="button" class="bp-action" data-bp-act="employees">
+        <span class="bp-action-ico" aria-hidden="true">${depIcon("people")}</span>
+        <span class="bp-action-title">الموظفون</span>
+        <span class="bp-action-sub">صلاحياتهم على هذا الحساب</span>
+      </button>
       <button type="button" class="bp-action is-share" data-bp-act="share">
         <span class="bp-action-ico" aria-hidden="true">${icon("share")}</span>
         <span class="bp-action-title">مشاركة للمتابعة</span>
@@ -184,6 +189,10 @@ function enhancePerson(personId){
           const act=btn.dataset.bpAct;
           if(act==="invoices")A.navigate({name:"invoices",personId});
           else if(act==="lock")A.passcodeModal(personId);
+          else if(act==="employees"){
+            if(window.BandEmployees&&window.BandEmployees.openForPerson)window.BandEmployees.openForPerson(personId);
+            else A.navigate({name:"employees",personId});
+          }
           else if(act==="share")openShareSheet(p);
         };
       });

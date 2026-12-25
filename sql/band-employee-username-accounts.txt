@@ -680,7 +680,9 @@ begin
     raise exception 'EMPLOYEE_CONTROLS_INVALID' using errcode = '22023';
   end if;
   for v_key, v_val in select key, value from jsonb_each(p_controls) loop
-    if v_key = any(v_bool) then
+    if jsonb_typeof(v_val) = 'null' then
+      continue;
+    elsif v_key = any(v_bool) then
       if jsonb_typeof(v_val) <> 'boolean' then raise exception 'EMPLOYEE_CONTROLS_INVALID: %', v_key using errcode='22023'; end if;
     elsif v_key = any(v_int) then
       if jsonb_typeof(v_val) <> 'number' or (v_val #>> '{}') !~ '^[0-9]{1,15}$' then raise exception 'EMPLOYEE_CONTROLS_INVALID: %', v_key using errcode='22023'; end if;

@@ -2043,7 +2043,6 @@ function headerSearch(q){
 document.addEventListener("DOMContentLoaded",()=>{
   updateBandHeader();
   const add=$("headerAddBtn");if(add)add.onclick=()=>{if(state.user)addMovementModal();};
-  const addPerson=$("headerAddPersonBtn");if(addPerson)addPerson.onclick=()=>{if(state.user)personModal();};
   const sub=$("headerSubscribeBtn");if(sub)sub.onclick=()=>{if(state.user)subscriptionModal();};
   const input=$("headerSearchInput"),btn=$("headerSearchBtn"),header=document.querySelector(".band-header");
   if(btn)btn.onclick=()=>{
