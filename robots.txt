@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mosabry10.github.io/band/sitemap.xml

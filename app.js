@@ -161,7 +161,21 @@ window.addEventListener("unhandledrejection",event=>{
   const reason=event.reason||{};
   reportClientError(reason.message||String(reason),"unhandledrejection",reason.stack||"");
 });
-function toast(msg){const t=$("toast");t.textContent=window.BandI18n?window.BandI18n.translateString(msg):msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3500);}
+let toastTimer=null;
+function toast(msg,actionLabel,action){
+  const t=$("toast");
+  t.textContent=window.BandI18n?window.BandI18n.translateString(msg):msg;
+  if(actionLabel&&action){
+    const b=document.createElement("button");
+    b.type="button";b.className="toast-action";b.textContent=actionLabel;
+    b.onclick=()=>{t.classList.add("hidden");action();};
+    t.appendChild(b);
+  }
+  t.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.add("hidden"),action?8000:3500);
+}
+function toastUndo(msg){toast(msg,"تراجع",()=>cloudBackupsModal());}
 function fmt(m){return formatMoney(m,state.settings.numerals,window.BandI18n&&window.BandI18n.lang);}
 function confirmLargeAmount(minor,label){
   if(Number(minor)<LARGE_AMOUNT_MINOR)return true;
@@ -1436,7 +1450,7 @@ function bindMvBody(person,readOnly){
     if(!confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا."))return;
     const{error}=await sb.from("transactions").delete().eq("id",b.dataset.mvDel);
     if(error){toast(bandWriteErrorText(error));return;}
-    toast("حُذفت");await loadAllKeepView({scopes:["transactions","invoices"]});
+    toastUndo("حُذفت");await loadAllKeepView({scopes:["transactions","invoices"]});
   });
 }
 function bindMovements(person,readOnly){
@@ -1606,6 +1620,11 @@ function recordPageUse(){
 async function supportModal(){
   recordToolUse("search");
   modal(`<h3>الدعم والتقييم</h3>
+    <details><summary>الأسئلة الشائعة</summary>
+      <p><strong>هل الفاتورة شرط للصرف؟</strong> لا، يمكن إرفاقها لاحقًا.</p>
+      <p><strong>كيف أسترجع محذوفًا؟</strong> من المزيد ثم المحذوفات خلال ثلاثين يومًا.</p>
+      <p><strong>هل يرى المتابع غير حسابه؟</strong> لا، يرى الحساب المشترك معه فقط قراءة فقط.</p>
+    </details>
     <form id="supportForm">
       <label>موضوع المشكلة<input id="supportSubject" maxlength="160" required></label>
       <label>اشرح المشكلة<textarea id="supportBody" rows="4" maxlength="4000" required></textarea></label>
@@ -2397,7 +2416,7 @@ function bindLedger(){
     if(isInventoryTx(t)){denyInventoryTx();return;}
     if(!confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا."))return;
     const{error}=await sb.from("transactions").delete().eq("id",b.dataset.delTx);
-    if(error){toast(bandWriteErrorText(error));return;}toast("حُذفت");await loadAllKeepView({scopes:["transactions","invoices"]});});
+    if(error){toast(bandWriteErrorText(error));return;}toastUndo("حُذفت");await loadAllKeepView({scopes:["transactions","invoices"]});});
 }
 function inviteReadyHtml(p,email,shareId){
   const link=inviteLinkFor(location.href,email,p.name,shareId);
@@ -4469,7 +4488,7 @@ async function deleteInvoice(pid,id){
   const{error}=await sb.from("invoices").delete().eq("id",id);
   if(error){toast(bandWriteErrorText(error));return;}
   if(inv.file_path)await sb.storage.from(INVOICE_BUCKET).remove([inv.file_path]).catch(()=>{});
-  toast("حُذفت الفاتورة");await loadAllKeepView({scopes:["invoices"]});
+  toastUndo("حُذفت الفاتورة");await loadAllKeepView({scopes:["invoices"]});
 }
 function exportInvoicesCsv(pid,list){recordToolUse("excel");
   const p=personById(pid);

@@ -77,7 +77,7 @@ function render(){
       ${switchRow("person-lock","lock","green","قفل حسابات الأشخاص","برقم سري أو بصمة قبل فتح أي حساب",lockCount()>0)}
       ${switchRow("login-alerts","shield","violet","تنبيهات تسجيل الدخول","إشعار عند الدخول من جهاز جديد",alertsOn())}
       ${row("devices","box","rose","الأجهزة المسجلة",lastLogin?"آخر دخول: "+A.fmtDate(lastLogin):"أجهزة دخلت إلى حسابك",devices==null?"":String(devices))}
-      ${row("signout-others","logout","gold","تسجيل الخروج من كل الأجهزة","إنهاء كل الجلسات ما عدا هذا الجهاز","")}
+      ${row("signout-others","logout","gold","تسجيل الخروج من كل الأجهزة","إنهاء كل الجلسات بما فيها هذا الجهاز","")}
     </div></section>
     <p class="acct-note">مكانها المزيد، وليس هنا: الوضع الداكن واللغة وشكل الأرقام والباقات والاشتراك موجودة في صفحة المزيد خارج الإعدادات.</p>
     <section class="mr-card acct-danger">
@@ -177,20 +177,20 @@ function devicesModal(){
 }
 async function signOutOthers(){
   A.modal(`<h3>تسجيل الخروج من كل الأجهزة</h3>
-    <p>ستنتهي كل الجلسات ما عدا هذا الجهاز، وسيحتاج أي جهاز آخر إلى تسجيل الدخول من جديد.</p>
+    <p>ستنتهي كل الجلسات بما فيها هذا الجهاز، وستحتاج إلى تسجيل الدخول من جديد على كل جهاز.</p>
     <div class="mr-modal-actions">
       <button type="button" class="primary" id="acctOutConfirm">تأكيد</button>
       <button type="button" data-close-modal>إلغاء</button>
     </div>`);
   A.$("acctOutConfirm").onclick=async()=>{
-    const {error}=await A.sb.auth.signOut({scope:"others"});
+    const {error}=await A.sb.auth.signOut({scope:"global"});
     A.closeModal();
-    A.toast(error?"تعذر إنهاء الجلسات الأخرى الآن":"أُنهيت الجلسات على الأجهزة الأخرى");
+    if(error)A.toast("تعذر إنهاء كل الجلسات الآن");
   };
 }
 function deleteModal(){
   A.modal(`<h3>حذف الحساب نهائيًا</h3>
-    <p>سيُسجَّل طلب حذف حسابك وبياناتك كلها لتنفيذه نهائيًا، ولا يمكن التراجع بعد التنفيذ. نزّل نسخة احتياطية أولًا إن احتجت بياناتك.</p>
+    <p>سيُحذف حسابك وبياناتك كلها نهائيًا، ولا يمكن التراجع بعد التنفيذ. نزّل نسخة احتياطية أولًا إن احتجت بياناتك.</p>
     <form id="acctDeleteForm">
       <label>اكتب «حذف» للتأكيد<input id="acctDeleteWord" data-no-translate required></label>
       <label>كلمة المرور<input id="acctDeletePass" type="password" required autocomplete="current-password"></label>
@@ -205,8 +205,14 @@ function deleteModal(){
     const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
     const check=await A.sb.auth.signInWithPassword({email:user().email,password:A.$("acctDeletePass").value});
     if(check.error){msg.textContent="كلمة المرور غير صحيحة.";btn.disabled=false;return;}
+    const immediate=await A.sb.rpc("band_delete_my_account");
+    if(!immediate.error){
+      A.closeModal();A.toast("حُذف حسابك نهائيًا");
+      await A.sb.auth.signOut({scope:"global"});
+      return;
+    }
     const {error}=await A.sb.rpc("band_request_my_account_deletion",{p_reason:""});
-    if(error){msg.textContent="حذف الحساب يحتاج خطوة قاعدة البيانات 34 على نسخة التجربة.";btn.disabled=false;return;}
+    if(error){msg.textContent="حذف الحساب يحتاج خطوة قاعدة البيانات على نسخة التجربة.";btn.disabled=false;return;}
     A.closeModal();A.toast("سُجّل طلب حذف الحساب");render();
   };
 }

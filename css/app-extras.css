@@ -1,0 +1,11 @@
+.band-onboarding{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(12,35,27,.48)}
+.band-onboarding-card{width:min(520px,100%);background:#fff;color:#17231e;border-radius:18px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.24)}
+.band-onboarding-card h2{margin:0 0 16px;font-size:24px}
+.band-onboarding-card ol{display:grid;gap:14px;margin:0;padding-inline-start:24px}
+.band-onboarding-card li strong,.band-onboarding-card li span{display:block}
+.band-onboarding-card li span{color:#5d6b64;margin-top:3px}
+.band-onboarding-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.band-extra-link{text-decoration:none;color:inherit}
+.toast-action{margin-inline-start:12px;text-decoration:underline;font-weight:700}
+html[data-theme="dark"] .band-onboarding-card{background:#17231e;color:#f4f7f5}
+html[data-theme="dark"] .band-onboarding-card li span{color:#b9c6bf}
