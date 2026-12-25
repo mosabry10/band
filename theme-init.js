@@ -1,4 +1,5 @@
 (function(){
+  if(window.top!==window.self){try{window.top.location.replace(window.self.location.href);}catch(e){document.documentElement.style.display="none";}return;}
   try{
     var lang=localStorage.getItem("band-lang");
     if(lang==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}

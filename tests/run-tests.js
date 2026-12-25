@@ -510,6 +510,9 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
     assert.ok(body.includes('<meta name="referrer" content="no-referrer">'),f+" needs no-referrer");
     assert.ok(!body.includes("zasvqsltdanapsktvrrh"),f+" must not reference production");
   }
+  assert.ok(read("theme-init.js").includes("window.top!==window.self"),"frame guard against clickjacking");
+  assert.ok(read("_headers").includes("X-Frame-Options: DENY"),"security headers file");
+  assert.ok(read("docs/SECURITY-27-CHECKLIST.md").includes("السبعة والعشرون"),"27 security checks report");
   const cfg=read("experiment-config.js");
   assert.ok(cfg.includes("xiftdvnqpasdclnvnkmh.supabase.co"),"experiment project only");
   assert.ok(cfg.includes("sb_publishable_"),"publishable key only in frontend");
