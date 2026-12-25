@@ -3,7 +3,7 @@
 let A=null;
 function init(deps){A=deps;document.querySelectorAll("[data-auth-tab]").forEach(b=>b.onclick=()=>{setAuthTab(b.dataset.authTab);A.$("authMsg").textContent="";});
   const eye=A.$("authEye");
-  if(eye)eye.onclick=()=>{const pw=A.$("authPassword"),show=pw.type==="password";pw.type=show?"text":"password";eye.setAttribute("aria-pressed",String(show));eye.setAttribute("aria-label",show?"إخفاء كلمة المرور":"إظهار كلمة المرور");eye.textContent=show?"إخفاء":"إظهار";pw.focus();};
+  if(eye)eye.onclick=()=>{const pw=A.$("authPassword"),show=pw.type==="password";pw.type=show?"text":"password";eye.setAttribute("aria-pressed",String(show));eye.setAttribute("aria-label",show?"إخفاء كلمة المرور":"إظهار كلمة المرور");eye.innerHTML=show?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';pw.focus();};
   bindAuthForm();}
 function setAuthTab(tab){
   A.state.authTab=tab;
