@@ -82,6 +82,14 @@ function normalizeWorkspace(ws){
     inventory_items:p.inventory_items,permissions:p.permissions}))};
 }
 function employees(){return (data&&data.employees)||[];}
+function summary(){
+  const list=employees();
+  return {loaded:!!data,total:list.length,
+    active:list.filter(e=>e.status==="active").length,
+    pending:list.filter(e=>e.status==="pending"||e.status==="pending_account").length,
+    suspended:list.filter(e=>e.status==="suspended").length,
+    requests:requests().length};
+}
 function grants(){return (data&&data.grants)||[];}
 function requests(){return ((data&&data.requests)||[]).filter(r=>r.status==="pending");}
 function grantsOf(id){return grants().filter(g=>g.employee_id===id);}
@@ -1036,5 +1044,5 @@ function openForPerson(personId){
   detailId=null;wizard=null;permDraft=null;filter="all";query="";
   A.navigate({name:"employees",personId});
 }
-window.BandEmployees={init,render,claimAndMerge,load,reset,openForPerson,isBusy:()=>!!wizard||!!detailId};
+window.BandEmployees={init,render,claimAndMerge,load,reset,openForPerson,summary,isBusy:()=>!!wizard||!!detailId};
 })();

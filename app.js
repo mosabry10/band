@@ -516,15 +516,25 @@ sb.auth.onAuthStateChange((event,session)=>{
 
 async function fetchAllPaged(makeQuery){
   const pageSize=1000;
-  const fetchPage=async from=>{
+  const isAbortError=e=>!!e&&(e.name==="AbortError"||/AbortError|Fetch is aborted|The operation was aborted/i.test(String(e.message||e)));
+  const fetchPage=async(from,attempt=0)=>{
     try{
       const controller=typeof AbortController!=="undefined"?new AbortController():null;
       let query=makeQuery().range(from,from+pageSize-1);
       if(controller&&query.abortSignal)query=query.abortSignal(controller.signal);
       const timer=controller?setTimeout(()=>controller.abort(),12000):null;
-      try{return await withTimeout(query,15000,"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى.");}
+      let result;
+      try{result=await withTimeout(query,15000,"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى.");}
       finally{if(timer)clearTimeout(timer);}
-    }catch(e){return{data:null,error:{message:e&&e.name==="AbortError"?"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى.":String(e&&e.message||e)}};}
+      if(result&&result.error&&isAbortError(result.error)){
+        if(attempt<1)return fetchPage(from,attempt+1);
+        return{data:null,error:{message:"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى."}};
+      }
+      return result;
+    }catch(e){
+      if(isAbortError(e)&&attempt<1)return fetchPage(from,attempt+1);
+      return{data:null,error:{message:isAbortError(e)?"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى.":String(e&&e.message||e)}};
+    }
   };
   const first=await fetchPage(0);
   if(first.error)return{data:null,error:first.error};

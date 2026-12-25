@@ -49,6 +49,31 @@ function employees(){
     return a.ratio-b.ratio;
   });
 }
+let empSummaryLoading=false;
+function realEmployeeSummary(){
+  if(!window.BandEmployees||!window.BandEmployees.summary)return null;
+  const sum=window.BandEmployees.summary();
+  if(!sum.loaded&&!empSummaryLoading){
+    empSummaryLoading=true;
+    Promise.resolve(window.BandEmployees.load()).catch(()=>{}).finally(()=>{
+      empSummaryLoading=false;
+      if(A.state.view&&A.state.view.name==="more")renderMore();
+    });
+  }
+  return sum;
+}
+function employeeHeroHtml(sum){
+  if(!sum||!sum.loaded)return `<div class="mr-hero-big"><b class="num" dir="ltr">…</b></div>
+    <div class="mr-hero-lbl">جارٍ تحميل الموظفين</div>`;
+  return `<div class="mr-hero-big"><b class="num" dir="ltr">${sum.total}</b><i>موظف</i></div>
+    <div class="mr-hero-lbl">الموظفون الذين عيّنتهم بنفسك</div>
+    <div class="mr-hero-stats is-four">
+      <span><small>نشطون</small><b class="num" dir="ltr">${sum.active}</b></span>
+      <span><small>بانتظار الحساب</small><b class="num" dir="ltr">${sum.pending}</b></span>
+      <span><small>موقوفون</small><b class="num" dir="ltr">${sum.suspended}</b></span>
+      <span><small>طلبات صرف</small><b class="num" dir="ltr">${sum.requests}</b></span>
+    </div>`;
+}
 function employeeTotals(list){
   return list.filter(e=>!e.locked).reduce((s,e)=>({
     received:s.received+e.t.received,
@@ -300,7 +325,7 @@ function renderFollowers(){
 function renderMore(){
   document.body.classList.add("page-warm");
   ensureCatalog(()=>{if(A.state.view&&A.state.view.name==="more")renderMore();});
-  const list=employees();
+  const empSum=realEmployeeSummary();
   const low=lowStockCount();
   const review=invoiceReviewList().length;
   const followers=followersCount();
@@ -310,7 +335,7 @@ function renderMore(){
     ?(new Date(A.state.lastBackupAt).toDateString()===new Date().toDateString()?"اليوم":A.fmtDate(A.state.lastBackupAt))
     :"";
   const work=[
-    rowHtml({key:"employees",icon:"people",tone:"green",title:"الموظفون",sub:"تعيين موظفين وصلاحيات على حسابات الأشخاص",badge:list.length?`${list.length} موظف`:""}),
+    rowHtml({key:"employees",icon:"people",tone:"green",title:"الموظفون",sub:"تعيين موظفين وصلاحيات على حسابات الأشخاص",badge:empSum&&empSum.loaded&&empSum.total?`${empSum.total} موظف`:""}),
     rowHtml({key:"inventory",icon:"box",tone:"green",title:"المخزون",sub:"الأصناف والدفعات والمرتجع والآجل",badge:low?`${low} صنف منخفض`:"",badgeTone:"gold"}),
     rowHtml({key:"invoices",icon:"invoice",tone:"gold",title:"الفواتير",sub:"فواتير الشراء والمصروفات",badge:review?`${review} تحتاج مراجعة`:"",badgeTone:"rose"}),
     rowHtml({key:"followers",icon:"eye",tone:"blue",title:"المتابعون",sub:"يشاهدون حساباتهم قراءة فقط",badge:followers?`${followers} متابعين`:""})
@@ -340,7 +365,7 @@ function renderMore(){
       <span class="mr-hero-top"><span class="mr-hero-ico">${ico("people")}</span>
         <span class="mr-hero-head"><strong>الموظفون</strong><small>صلاحيات تحددها بنفسك لكل موظف</small></span>
         <span class="mr-hero-chev" aria-hidden="true">‹</span></span>
-      ${heroHtml(list,false)}
+      ${employeeHeroHtml(empSum)}
     </button>
     ${sectionHtml("الشغل",work)}
     ${sectionHtml("البيانات",data)}
