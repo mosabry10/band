@@ -435,3 +435,15 @@ https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-write
 - لو طلعت `false`: حساب التجربة ببريد مختلف عن بريد المالك
   الأصلي؛ وقف وابعت صورة النتيجة قبل أي منح صلاحية يدوي.
 - إعادة التشغيل آمنة، وعلى «التجربه» فقط.
+
+## خطوة 37 — مالك لوحة الإدارة لحساب التجربة (تجربة فقط)
+
+- الملف: `sql/band-admin-experiment-owner.txt`
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-admin-experiment-owner.txt
+- بيعمل إيه: حساب التجربة الظاهر في صفحة «غير مسموح» يصبح
+  المالك الوحيد للوحة الإدارة على «التجربه»، ببصمة بريد مشفرة
+  من غير كتابة البريد نفسه في الملف. أي مالك آخر يتشال من دور
+  المالك، ولو الحساب مش موجود الخطوة تقف من غير تغيير.
+- النتيجة المتوقعة: `band_admin_experiment_owner_ready = true`
+  و`band_admin_owner_count = 1`
+- إعادة التشغيل آمنة، وعلى «التجربه» فقط، وممنوع على الأساسي.

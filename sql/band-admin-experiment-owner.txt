@@ -1,0 +1,61 @@
+begin;
+
+do $$
+declare
+  v_target uuid;
+begin
+  if to_regclass('public.band_admins') is null then
+    raise exception 'BAND_STEP37_PREREQ: band_admins is missing; run the admin suite first'
+      using errcode = '42P01';
+  end if;
+
+  select u.id into v_target
+  from auth.users u
+  where u.deleted_at is null
+    and encode(sha256(lower(trim(u.email))::bytea), 'hex') =
+        '3033374405391624371628d2c3286609e5174b0a7afbd7b7a0091ea7a301753f';
+
+  if v_target is null then
+    raise exception 'BAND_STEP37_TARGET_NOT_FOUND: experiment owner account is missing'
+      using errcode = 'P0002';
+  end if;
+
+  alter table public.band_admins
+    add column if not exists role text not null default 'owner';
+
+  insert into public.band_admins (user_id, role)
+  values (v_target, 'owner')
+  on conflict (user_id) do update set role = 'owner';
+
+  delete from public.band_admins
+  where role = 'owner'
+    and user_id <> v_target;
+end $$;
+
+commit;
+
+notify pgrst, 'reload schema';
+
+select
+  (
+    exists (
+    select 1
+    from public.band_admins a
+    join auth.users u on u.id = a.user_id
+    where a.role = 'owner'
+      and u.deleted_at is null
+      and encode(sha256(lower(trim(u.email))::bytea), 'hex') =
+          '3033374405391624371628d2c3286609e5174b0a7afbd7b7a0091ea7a301753f'
+  )
+  and (
+    select count(*)
+    from public.band_admins
+    where role = 'owner'
+    ) = 1
+  ) as band_admin_experiment_owner_ready,
+  (
+    select count(*)
+    from public.band_admins
+    where role = 'owner'
+  ) as band_admin_owner_count,
+  (select count(*) from public.band_admins) as band_admin_count;
