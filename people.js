@@ -14,7 +14,7 @@ function catChips(p){
 }
 function inventoryLine(invValue){
   if(!invValue)return "";
-  return `<div class="pl-inv"><span>قيمة المخزون لوحدها</span><span class="pl-inv-val"><b class="num" dir="ltr">${A.mvMoney(invValue)}</b> <small>ج.م</small></span></div>`;
+  return `<div class="pl-inv"><span>قيمة المخزون</span><span class="pl-inv-val"><b class="num" dir="ltr">${A.mvMoney(invValue)}</b> <small>ج.م</small></span></div>`;
 }
 function cardHtml(p,shared){
   const locked=A.personLocked(p.id)&&!A.personUnlocked(p.id);
@@ -32,7 +32,7 @@ function cardHtml(p,shared){
       <span class="pl-bar" aria-hidden="true"><i class="${barCls}" style="width:${used}%"></i></span>
       ${catChips(p)}
       ${inventoryLine(invValue)}
-      <div class="pl-foot"><span>استلمت منه <b class="num" dir="ltr">${A.mvMoney(t.received)}</b> · صرفت <b class="num" dir="ltr">${A.mvMoney(t.expenses)}</b></span><span class="pl-open"><i aria-hidden="true">‹</i> افتح</span></div>`;
+      <div class="pl-foot"><span>استلمت منه <b class="num" dir="ltr">${A.mvMoney(t.received)}</b> · صرفت <b class="num" dir="ltr">${A.mvMoney(t.expenses)}</b></span><span class="pl-open"><i aria-hidden="true">‹</i> فتح الحساب</span></div>`;
   return `<article class="pl-card" data-work-row data-person="${p.id}" data-search="${A.esc(searchKey)}" tabindex="0" role="button" aria-label="فتح حساب ${A.esc(p.name)}">
     <div class="pl-top">
       <span class="pl-avatar" aria-hidden="true">${A.mvIco("people")}</span>

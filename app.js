@@ -2592,7 +2592,7 @@ function personHeroHtml(tot,txs,pid){
     <div class="ps-hero-stats">
       <div><span>استلمت نقدًا</span><strong class="num" dir="ltr">${mvMoney(tot.received)}</strong></div>
       <div><span>صرفت</span><strong class="num" dir="ltr">${mvMoney(tot.expenses)}</strong></div>
-      <div><span>قيمة المخزون لوحدها</span><strong class="num" dir="ltr">${mvMoney((state.inventoryItems||[]).filter(i=>!i.is_archived&&i.person_id===pid).reduce((sum,i)=>sum+inventoryItemValueMinor(i),0))}</strong></div>
+      <div><span>قيمة المخزون</span><strong class="num" dir="ltr">${mvMoney((state.inventoryItems||[]).filter(i=>!i.is_archived&&i.person_id===pid).reduce((sum,i)=>sum+inventoryItemValueMinor(i),0))}</strong></div>
       <div><span>آخر حركة</span><strong>${last?fmtDate(last.occurred_at):"—"}</strong></div>
     </div>
   </section>`;
