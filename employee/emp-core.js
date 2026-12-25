@@ -62,7 +62,19 @@ function statusBadge(status){return '<span class="emp-badge '+statusClass(status
 function toast(message,kind){if(!ctx)return;let box=ctx.root.querySelector(".emp-toast");if(!box){box=document.createElement("div");box.className="emp-toast";box.setAttribute("role","status");box.setAttribute("aria-live","polite");ctx.root.appendChild(box);}box.textContent=message;box.className="emp-toast show"+(kind==="error"?" is-error":"");clearTimeout(box._t);box._t=setTimeout(()=>box.classList.remove("show"),4200);}
 function friendlyError(error){const raw=String((error&&(error.message||error.code))||error||"");const low=raw.toLowerCase();if(low.includes("limit")||raw.includes("الحد"))return "تجاوز هذا المبلغ الحد المسموح لك. راجع المبلغ أو تواصل مع صاحب الحساب.";if(low.includes("duplicate")||low.includes("already"))return "سُجّل هذا الطلب من قبل، ولن يُكرَّر.";if(low.includes("permission")||low.includes("not allowed")||low.includes("forbidden"))return "ليست لديك صلاحية لهذا الإجراء على هذا الحساب.";if(low.includes("not found"))return "لم يعد هذا العنصر متاحًا. حدّث الصفحة وحاول مرة أخرى.";if(low.includes("network")||low.includes("fetch")||low.includes("failed to fetch"))return "تعذر الاتصال. تحقق من الإنترنت ثم حاول مرة أخرى.";if(low.includes("file")||low.includes("storage")||low.includes("bucket"))return "تعذر رفع الملف. تحقق من نوعه وحجمه ثم حاول مرة أخرى.";return "حدث خطأ غير متوقع. حاول مرة أخرى، وإن تكرر تواصل مع صاحب الحساب.";}
 function isBlockedError(error){const raw=String((error&&(error.message||error.code||error.status))||error||"").toLowerCase();return raw.includes("blocked")||raw.includes("suspended")||raw.includes("session")||raw.includes("jwt")||raw.includes("unauthorized")||raw.includes("28000")||raw.includes("employee_not_active")||raw.includes("not_active");}
-async function rpc(name,params){const res=await ctx.sb.rpc(name,params||{});if(res.error){if(isBlockedError(res.error)&&ctx&&!ctx.blockedShown){ctx.blockedShown=true;showBlocked("انتهت الجلسة أو تغيّرت صلاحيات حسابك. سجّل الدخول مرة أخرى أو تواصل مع صاحب الحساب.");}const e=new Error(friendlyError(res.error));e.raw=res.error;throw e;}return res.data;}
+async function rpc(name,params){
+let query=ctx.sb.rpc(name,params||{});
+const controller=typeof AbortController!=="undefined"?new AbortController():null;
+if(controller&&query.abortSignal)query=query.abortSignal(controller.signal);
+let timer=null;
+const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{if(controller)controller.abort();reject(new Error("طال التحميل أكثر من المعتاد. تحقق من الاتصال ثم حاول مرة أخرى."));},10000);});
+let res;
+try{res=await Promise.race([query,timeout]);}finally{clearTimeout(timer);}
+if(res.error){if(isBlockedError(res.error)&&ctx&&!ctx.blockedShown){ctx.blockedShown=true;showBlocked("انتهت الجلسة أو تغيّرت صلاحيات حسابك. سجّل الدخول مرة أخرى أو تواصل مع صاحب الحساب.");}const e=new Error(friendlyError(res.error));e.raw=res.error;throw e;}
+return res.data;}
+async function ensureExpense(){if(Pages.expense)return Pages.expense;if(ctx.loadPage)await ctx.loadPage("expense");if(!Pages.expense)throw new Error("تعذر تحميل نموذج المصروف. حاول مرة أخرى.");return Pages.expense;}
+async function openExpense(opts){try{const expense=await ensureExpense();return expense.openExpense(ctx,opts);}catch(err){toast(err.message,"error");}}
+async function openUpload(opts){try{const expense=await ensureExpense();return expense.openUpload(ctx,opts);}catch(err){toast(err.message,"error");}}
 function loadingHtml(text){return '<div class="emp-state"><span class="emp-spinner" aria-hidden="true"></span><p>'+esc(text||"جارٍ التحميل…")+"</p></div>";}
 function emptyHtml(text,sub){return '<div class="emp-state emp-empty">'+icon("doc","emp-state-ico")+"<p>"+esc(text)+"</p>"+(sub?"<small>"+esc(sub)+"</small>":"")+"</div>";}
 function errorHtml(message){return '<div class="emp-state emp-error">'+icon("alert","emp-state-ico")+"<p>"+esc(message)+'</p><button type="button" class="emp-btn emp-btn-ghost" data-emp-retry>إعادة المحاولة</button></div>';}
@@ -91,10 +103,10 @@ async function invoiceSignedUrl(invoiceId){if(signedCache.has(invoiceId))return 
 async function viewInvoice(invoiceId){const box=openModal('<h2 class="emp-modal-title">الفاتورة</h2>'+loadingHtml("جارٍ فتح الفاتورة…"),{label:"عرض الفاتورة"});try{const file=await invoiceSignedUrl(invoiceId);const isImage=String(file.mime).startsWith("image/")||/\.(png|jpe?g|webp|gif)$/i.test(file.name);box.innerHTML='<button type="button" class="emp-modal-close" data-emp-modal-close aria-label="إغلاق">'+icon("close")+'</button><h2 class="emp-modal-title">الفاتورة</h2>'+(isImage?'<img class="emp-invoice-img" src="'+esc(file.url)+'" alt="صورة الفاتورة">':'<div class="emp-state">'+icon("doc","emp-state-ico")+"<p>"+esc(file.name||"ملف الفاتورة")+"</p></div>")+'<a class="emp-btn emp-btn-primary emp-btn-block" href="'+esc(file.url)+'" target="_blank" rel="noopener">فتح الملف في صفحة جديدة</a>';box.querySelector("[data-emp-modal-close]").addEventListener("click",closeModal);}catch(err){box.innerHTML='<button type="button" class="emp-modal-close" data-emp-modal-close aria-label="إغلاق">'+icon("close")+"</button>"+errorHtml(err.message);box.querySelector("[data-emp-modal-close]").addEventListener("click",closeModal);const retry=box.querySelector("[data-emp-retry]");if(retry)retry.addEventListener("click",()=>viewInvoice(invoiceId));}}
 function bindThumbs(root){const thumbs=root.querySelectorAll("[data-emp-thumb]:not([data-emp-thumb-bound])");if(!thumbs.length)return;const observer=new IntersectionObserver(entries=>{entries.forEach(entry=>{if(!entry.isIntersecting)return;observer.unobserve(entry.target);const id=entry.target.dataset.empThumb;invoiceSignedUrl(id).then(file=>{entry.target.innerHTML='<img src="'+esc(file.url)+'" alt="" loading="lazy">';}).catch(()=>{});});},{rootMargin:"240px"});thumbs.forEach(el=>{el.dataset.empThumbBound="1";observer.observe(el);});}
 function bindMovementActions(root,itemsById,onDone){root.querySelectorAll("[data-emp-view-invoice]:not([data-emp-bound])").forEach(btn=>{btn.dataset.empBound="1";btn.addEventListener("click",()=>viewInvoice(btn.dataset.empViewInvoice));});
-root.querySelectorAll("[data-emp-attach]:not([data-emp-bound])").forEach(btn=>{btn.dataset.empBound="1";btn.addEventListener("click",()=>{const m=itemsById.get(String(btn.dataset.empAttach));if(Pages.expense&&Pages.expense.openAttach)Pages.expense.openAttach(ctx,m,onDone);});});
-root.querySelectorAll("[data-emp-edit-movement]:not([data-emp-bound])").forEach(btn=>{btn.dataset.empBound="1";btn.addEventListener("click",()=>{const m=itemsById.get(String(btn.dataset.empEditMovement));if(Pages.expense&&Pages.expense.openEdit)Pages.expense.openEdit(ctx,m,onDone);});});}
+root.querySelectorAll("[data-emp-attach]:not([data-emp-bound])").forEach(btn=>{btn.dataset.empBound="1";btn.addEventListener("click",()=>{const m=itemsById.get(String(btn.dataset.empAttach));ensureExpense().then(expense=>expense.openAttach(ctx,m,onDone)).catch(err=>toast(err.message,"error"));});});
+root.querySelectorAll("[data-emp-edit-movement]:not([data-emp-bound])").forEach(btn=>{btn.dataset.empBound="1";btn.addEventListener("click",()=>{const m=itemsById.get(String(btn.dataset.empEditMovement));ensureExpense().then(expense=>expense.openEdit(ctx,m,onDone)).catch(err=>toast(err.message,"error"));});});}
 function bindInvoiceActions(root,itemsById,onDone){root.querySelectorAll("[data-emp-view-invoice]:not([data-emp-bound])").forEach(btn=>{btn.dataset.empBound="1";btn.addEventListener("click",()=>viewInvoice(btn.dataset.empViewInvoice));});
-root.querySelectorAll("[data-emp-reupload]:not([data-emp-bound])").forEach(btn=>{btn.dataset.empBound="1";btn.addEventListener("click",()=>{const inv=itemsById.get(String(btn.dataset.empReupload));if(Pages.expense&&Pages.expense.openReupload)Pages.expense.openReupload(ctx,inv,onDone);});});
+root.querySelectorAll("[data-emp-reupload]:not([data-emp-bound])").forEach(btn=>{btn.dataset.empBound="1";btn.addEventListener("click",()=>{const inv=itemsById.get(String(btn.dataset.empReupload));ensureExpense().then(expense=>expense.openReupload(ctx,inv,onDone)).catch(err=>toast(err.message,"error"));});});
 bindThumbs(root);}
 function employeeOf(role){return (role&&role.employee)||role||{};}
 function accountsOf(role){if(!role)return null;if(Array.isArray(role.accounts))return role.accounts;const emp=employeeOf(role);if(Array.isArray(emp.accounts))return emp.accounts;if(Array.isArray(role.account_ids))return role.account_ids;if(has(role.accounts_count))return num(role.accounts_count)>0?[1]:[];if(has(emp.accounts_count))return num(emp.accounts_count)>0?[1]:[];if(role.has_accounts===false||emp.has_accounts===false)return [];if(role.has_accounts===true||emp.has_accounts===true)return [1];return null;}
@@ -102,9 +114,20 @@ function displayName(){const emp=employeeOf(ctx.role);return emp.display_name||e
 function navItems(){const emp=employeeOf(ctx.role);if(ctx.waiting)return[{key:"home",label:"الرئيسية",icon:"home"},{key:"myaccount",label:"حسابي",icon:"myaccount"}];const items=[{key:"home",label:"الرئيسية",icon:"home"},{key:"accounts",label:"الحسابات",icon:"accounts"},{key:"movements",label:"الحركات",icon:"movements"}];if(emp.has_inventory)items.push({key:"inventory",label:"المخزون",icon:"inventory"});items.push({key:"invoices",label:"الفواتير",icon:"invoices"},{key:"myaccount",label:"حسابي",icon:"myaccount"});return items;}
 function renderShell(){const items=navItems();ctx.root.innerHTML='<div class="emp-shell"><aside class="emp-side"><div class="emp-brand"><img class="emp-logo" src="assets/logo.png" alt="بند Band"><div class="emp-brand-name"><strong>'+esc(displayName())+"</strong><small>موظف</small></div></div>"+(ctx.waiting?'<span class="emp-badge is-warn emp-waiting-badge">'+icon("clock")+"بانتظار الصلاحيات</span>":"")+'<nav class="emp-nav emp-nav-'+items.length+'" aria-label="تنقل الموظف">'+items.map(it=>'<button type="button" class="emp-nav-item'+(ctx.page===it.key||(ctx.page==="account"&&it.key==="accounts")?" is-active":"")+'" data-emp-nav="'+it.key+'">'+icon(it.icon)+"<span>"+esc(it.label)+"</span></button>").join("")+'</nav><div class="emp-side-foot"><strong>'+esc(displayName())+'</strong><small>موظف — صلاحياتك من صاحب الحساب</small><button type="button" class="emp-logout-link" data-emp-logout>تسجيل الخروج</button></div></aside><main class="emp-main" id="empMain"></main></div>';
 ctx.content=ctx.root.querySelector("#empMain");
-ctx.root.querySelectorAll("[data-emp-nav]").forEach(btn=>btn.addEventListener("click",()=>navigate(btn.dataset.empNav)));
+ctx.root.querySelectorAll("[data-emp-nav]").forEach(btn=>{btn.addEventListener("pointerdown",()=>{if(ctx.loadPage)ctx.loadPage(btn.dataset.empNav).catch(()=>{});},{once:true});btn.addEventListener("click",()=>navigate(btn.dataset.empNav));});
 const logoutBtn=ctx.root.querySelector("[data-emp-logout]");if(logoutBtn)logoutBtn.addEventListener("click",()=>ctx.logout());}
-function navigate(page,params){ctx.page=page;ctx.params=params||{};closeModal();renderShell();window.scrollTo({top:0,behavior:"auto"});const render=Pages[page];if(ctx.waiting&&page==="home"&&Pages.waiting)return Pages.waiting(ctx,ctx.params);if(typeof render==="function")return render(ctx,ctx.params);ctx.content.innerHTML=errorHtml("هذه الصفحة غير متاحة حاليًا.");}
+async function navigate(page,params){
+ctx.page=page;ctx.params=params||{};closeModal();renderShell();window.scrollTo({top:0,behavior:"auto"});
+if(ctx.waiting&&page==="home"&&Pages.waiting)return Pages.waiting(ctx,ctx.params);
+let render=Pages[page];
+if(typeof render!=="function"&&ctx.loadPage){
+ctx.content.innerHTML=loadingHtml();
+try{await ctx.loadPage(page);}catch(err){if(ctx.page===page){ctx.content.innerHTML=errorHtml("تعذر تحميل هذه الصفحة. تحقق من الاتصال ثم حاول مرة أخرى.");const retry=ctx.content.querySelector("[data-emp-retry]");if(retry)retry.addEventListener("click",()=>navigate(page,params));}return;}
+if(ctx.page!==page)return;
+render=Pages[page];
+}
+if(typeof render==="function")return render(ctx,ctx.params);
+ctx.content.innerHTML=errorHtml("هذه الصفحة غير متاحة حاليًا.");}
 function showBlocked(reason){if(!ctx)return;ctx.waiting=true;ctx.blockedReason=reason||"";ctx.page="home";renderShell();if(Pages.waiting)Pages.waiting(ctx,{blocked:true,reason:ctx.blockedReason});}
 function deviceKey(){let key=null;try{key=localStorage.getItem("band-employee-device-key");if(!key){key=uuid();localStorage.setItem("band-employee-device-key",key);}}catch(e){key=key||uuid();}return key;}
 function fingerprintKey(){return "band-emp-fingerprint-"+(ctx.user&&ctx.user.id||"");}
@@ -117,11 +140,11 @@ return new Promise(resolve=>{const btn=ctx.root.querySelector("[data-emp-unlock]
 async function mount(opts){const o=opts||{};document.body.classList.add("employee-mode");let root=document.getElementById("employeeView");if(!root){root=document.createElement("section");root.id="employeeView";const main=document.querySelector("main")||document.body;main.appendChild(root);}root.classList.remove("hidden");
 const emp=employeeOf(o.role);const accounts=accountsOf(o.role);const status=emp.status||o.role&&o.role.status;const blockedReason=emp.blocked_reason||(o.role&&o.role.blocked_reason)||"";
 const prefs=Object.assign({theme:"light"},(emp.preferences&&typeof emp.preferences==="object")?emp.preferences:{});
-ctx={sb:o.sb,user:o.user,role:o.role||{},logout:typeof o.logout==="function"?o.logout:()=>{},root:root,content:null,page:"home",params:{},prefs:prefs,waiting:false,blockedReason:"",blockedShown:false,
+ctx={sb:o.sb,user:o.user,role:o.role||{},initialHome:o.initialHome||null,loadPage:typeof o.loadPage==="function"?o.loadPage:null,logout:typeof o.logout==="function"?o.logout:()=>{},root:root,content:null,page:"home",params:{},prefs:prefs,waiting:false,blockedReason:"",blockedShown:false,
 navigate:(page,params)=>navigate(page,params),
 refresh:()=>navigate(ctx.page,ctx.params),
 showBlocked:(reason)=>showBlocked(reason),
-remount:(role)=>mount({sb:ctx.sb,user:ctx.user,role:role,logout:ctx.logout})};
+remount:(role)=>mount({sb:ctx.sb,user:ctx.user,role:role,logout:ctx.logout,loadPage:ctx.loadPage})};
 window.BandEmployeeCore.ctx=ctx;
 applyTheme();
 const unlocked=await requireFingerprint();if(!unlocked)return;
@@ -129,7 +152,7 @@ if(blockedReason||(has(status)&&status!=="active")){ctx.waiting=true;ctx.blocked
 if(accounts!==null&&accounts.length===0){ctx.waiting=true;ctx.page="home";renderShell();if(Pages.waiting)Pages.waiting(ctx,{});return;}
 navigate("home");}
 function applyTheme(){if(!ctx)return;ctx.root.classList.toggle("emp-dark",ctx.prefs.theme==="dark");}
-window.BandEmployeeCore={esc,num,has,digits,fmtNum,money,moneyNum,fmtDate,fmtDateTime,relDate,todayInput,dateInput,uuid,amountToMinor,minorToInput,icon,modeBadge,spendModeLabel,statusLabel,statusClass,statusBadge,toast,friendlyError,rpc,loadingHtml,emptyHtml,errorHtml,pageHead,chipsHtml,searchHtml,bindSearch,bindChips,createList,openModal,closeModal,movementCard,invoiceCard,viewInvoice,invoiceSignedUrl,bindMovementActions,bindInvoiceActions,bindThumbs,employeeOf,accountsOf,displayName,deviceKey,fingerprintState,fingerprintKey,bytesToB64url,applyTheme,ctx:null};
+window.BandEmployeeCore={esc,num,has,digits,fmtNum,money,moneyNum,fmtDate,fmtDateTime,relDate,todayInput,dateInput,uuid,amountToMinor,minorToInput,icon,modeBadge,spendModeLabel,statusLabel,statusClass,statusBadge,toast,friendlyError,rpc,loadingHtml,emptyHtml,errorHtml,pageHead,chipsHtml,searchHtml,bindSearch,bindChips,createList,openModal,closeModal,movementCard,invoiceCard,viewInvoice,invoiceSignedUrl,bindMovementActions,bindInvoiceActions,bindThumbs,openExpense,openUpload,employeeOf,accountsOf,displayName,deviceKey,fingerprintState,fingerprintKey,bytesToB64url,applyTheme,ctx:null};
 function unmount(){closeModal();if(ctx&&ctx.list&&ctx.list.destroy)ctx.list.destroy();if(ctx&&ctx.root){ctx.root.innerHTML="";ctx.root.classList.add("hidden");}document.body.classList.remove("employee-mode","emp-modal-open");ctx=null;}
 window.BandEmployeeInterface={mount,unmount};
 })();

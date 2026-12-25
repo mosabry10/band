@@ -4,8 +4,9 @@ const fs=require("fs");
 const path=require("path");
 const {JSDOM}=require("jsdom");
 const root=path.join(__dirname,"..");
-const files=["emp-core.js","emp-home.js","emp-accounts.js","emp-account.js","emp-movements.js","emp-invoices.js","emp-expense.js","emp-inventory.js","emp-myaccount.js","emp-waiting.js"];
-const src=files.map(f=>fs.readFileSync(path.join(root,"employee",f),"utf8")).join("\n");
+const initialFiles=["emp-core.js","emp-home.js","emp-waiting.js"];
+const src=initialFiles.map(f=>fs.readFileSync(path.join(root,"employee",f),"utf8")).join("\n");
+const pageFiles={accounts:"emp-accounts.js",account:"emp-account.js",movements:"emp-movements.js",invoices:"emp-invoices.js",expense:"emp-expense.js",inventory:"emp-inventory.js",myaccount:"emp-myaccount.js"};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function waitFor(fn,label){for(let i=0;i<200;i++){if(fn())return;await sleep(20);}throw new Error("timeout "+label);}
 (async()=>{
@@ -30,9 +31,17 @@ async function waitFor(fn,label){for(let i=0;i<200;i++){if(fn())return;await sle
   };
   const sb={rpc:async(name,params)=>{calls.push([name,params]);return{data:data[name]||{},error:null};},auth:{updateUser:async()=>({error:null})},storage:{from:()=>({upload:async()=>({error:null}),createSignedUrl:async()=>({data:{signedUrl:"blob:test"},error:null})})}};
   window.eval(src);
-  await window.BandEmployeeInterface.mount({sb,user:{id:"u-emp"},role:{role:"employee",employee:{display_name:"موظف تجريبي",username:"emp1",status:"active",has_accounts:true,has_inventory:true,has_invoices:true,can_change_password:true,can_fingerprint:true,preferences:{language:"ar",theme:"light",numerals:"latn",notifications:true}}},logout:()=>{}});
+  const loadedPages=[];
+  const loadPage=async page=>{await sleep(15);loadedPages.push(page);window.eval(fs.readFileSync(path.join(root,"employee",pageFiles[page]),"utf8"));return true;};
+  const homeStarted=Date.now();
+  const initialHome=sleep(30).then(()=>data.band_emp_home);
+  await window.BandEmployeeInterface.mount({sb,user:{id:"u-emp"},initialHome,loadPage,role:{role:"employee",employee:{display_name:"موظف تجريبي",username:"emp1",status:"active",has_accounts:true,has_inventory:true,has_invoices:true,can_change_password:true,can_fingerprint:true,preferences:{language:"ar",theme:"light",numerals:"latn",notifications:true}}},logout:()=>{}});
   const text=()=>window.document.body.textContent;
   await waitFor(()=>text().includes("شغلي")&&text().includes("حساب تجريبي"),"employee home");
+  const homeMs=Date.now()-homeStarted;
+  assert.ok(homeMs<250,"employee home renders from initial modules and prefetched RPC, took "+homeMs+"ms");
+  assert.deepStrictEqual(loadedPages,[],"no secondary employee page loaded before home");
+  assert.ok(!calls.some(c=>c[0]==="band_emp_home"),"initial home RPC is not duplicated");
   assert.ok(!text().includes("المزيد")&&!text().includes("الاشتراك"),"no owner sections");
   assert.strictEqual(window.document.querySelectorAll("[data-emp-nav]").length,6,"six nav items with inventory");
   for(const [key,label] of [["accounts","الحسابات المسموحة"],["movements","حركاتي"],["invoices","فواتيري"],["inventory","المخزون"],["myaccount","حسابي"]]){
@@ -48,8 +57,8 @@ async function waitFor(fn,label){for(let i=0;i<200;i++){if(fn())return;await sle
   assert.ok(!window.document.querySelector("script"),"movement description is escaped");
   window.BandEmployeeInterface.unmount();
   assert.strictEqual(window.document.getElementById("employeeView").textContent,"","unmount clears employee view");
-  await window.BandEmployeeInterface.mount({sb,user:{id:"u-emp"},role:{role:"employee",employee:{display_name:"موظف تجريبي",status:"active",has_accounts:false,has_inventory:false}},logout:()=>{}});
+  await window.BandEmployeeInterface.mount({sb,user:{id:"u-emp"},role:{role:"employee",employee:{display_name:"موظف تجريبي",status:"active",has_accounts:false,has_inventory:false}},logout:()=>{},loadPage});
   await waitFor(()=>text().includes("بانتظار"),"waiting");
   assert.strictEqual(window.document.querySelectorAll("[data-emp-nav]").length,2,"waiting nav only home and my account");
-  console.log("EMPLOYEE_INTERFACE_DOM_OK",calls.length);
+  console.log("EMPLOYEE_INTERFACE_DOM_OK",calls.length,"HOME_MS",homeMs,"LAZY_PAGES",loadedPages.join(","));
 })().catch(e=>{console.error(e);process.exit(1);});

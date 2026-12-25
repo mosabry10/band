@@ -12,8 +12,8 @@ onPage:(page,reset)=>{if(reset&&page){if(page.counts){state.counts=page.counts;r
 renderItem:item=>core.invoiceCard(item),
 bindItems:root=>core.bindInvoiceActions(root,byId,()=>list.load())});
 renderChips();core.bindSearch(ctx.content,value=>{state.query=value;list.load();});
-ctx.content.querySelector("[data-emp-upload]").addEventListener("click",()=>window.BandEmployeePages.expense.openUpload(ctx,{onDone:()=>list.load()}));
-ctx.content.querySelector("[data-emp-camera]").addEventListener("click",()=>window.BandEmployeePages.expense.openUpload(ctx,{camera:true,onDone:()=>list.load()}));
+ctx.content.querySelector("[data-emp-upload]").addEventListener("click",()=>core.openUpload({onDone:()=>list.load()}));
+ctx.content.querySelector("[data-emp-camera]").addEventListener("click",()=>core.openUpload({camera:true,onDone:()=>list.load()}));
 list.load();}
 window.BandEmployeePages=window.BandEmployeePages||{};
 window.BandEmployeePages.invoices=renderInvoices;

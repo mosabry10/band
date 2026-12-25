@@ -1,5 +1,5 @@
 "use strict";
-const CACHE="band-shell-v2";
+const CACHE="band-shell-v3";
 const SHELL=["index.html","404.html","faq.html","privacy.html","terms.html","manifest.webmanifest","assets/favicon-192.png","assets/favicon-512.png"];
 self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});

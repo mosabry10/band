@@ -19,7 +19,7 @@ fetchPage:cursor=>core.rpc("band_emp_accounts",{p_query:state.query||null,p_filt
 onPage:(page,reset)=>{if(reset&&page&&page.counts){state.counts=page.counts;renderChips();}},
 renderItem:acc=>accountCard(ctx,acc),
 bindItems:root=>{root.querySelectorAll("[data-emp-open-account]:not([data-emp-bound])").forEach(btn=>{btn.dataset.empBound="1";btn.addEventListener("click",()=>ctx.navigate("account",{personId:btn.dataset.empOpenAccount}));});
-root.querySelectorAll("[data-emp-expense-for]:not([data-emp-bound])").forEach(btn=>{btn.dataset.empBound="1";btn.addEventListener("click",()=>window.BandEmployeePages.expense.openExpense(ctx,{personId:btn.dataset.empExpenseFor,onDone:()=>list.load()}));});}});
+root.querySelectorAll("[data-emp-expense-for]:not([data-emp-bound])").forEach(btn=>{btn.dataset.empBound="1";btn.addEventListener("click",()=>core.openExpense({personId:btn.dataset.empExpenseFor,onDone:()=>list.load()}));});}});
 renderChips();core.bindSearch(ctx.content,value=>{state.query=value;list.load();});list.load();}
 window.BandEmployeePages=window.BandEmployeePages||{};
 window.BandEmployeePages.accounts=renderAccounts;

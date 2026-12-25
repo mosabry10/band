@@ -76,6 +76,7 @@ function bindAuthForm(){A.$("authForm").onsubmit=async e=>{e.preventDefault();
         deviceId=localStorage.getItem("band-device-id")||"";
         if(!deviceId){deviceId=crypto.randomUUID();localStorage.setItem("band-device-id",deviceId);}
       }catch(e){}
+      if(A.preloadEmployee)A.preloadEmployee();
       const invoked=await A.withTimeout(A.sb.functions.invoke("band-employee-auth",{
         body:{action:"login",username:email,password,deviceId}
       }),20000,"انتهت مهلة تسجيل الدخول؛ تحقق من الاتصال وحاول مرة أخرى.");

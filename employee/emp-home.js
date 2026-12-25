@@ -2,7 +2,7 @@
 (function(){
 const C=()=>window.BandEmployeeCore;
 async function renderHome(ctx){const core=C();ctx.content.innerHTML=core.pageHead("شغلي","الحسابات والطلبات المسموحة لك فقط")+core.loadingHtml();
-let data;try{data=await core.rpc("band_emp_home",{});}catch(err){if(ctx.page!=="home")return;ctx.content.innerHTML=core.pageHead("شغلي","الحسابات والطلبات المسموحة لك فقط")+core.errorHtml(err.message);const retry=ctx.content.querySelector("[data-emp-retry]");if(retry)retry.addEventListener("click",()=>renderHome(ctx));return;}
+let data;try{data=ctx.initialHome?await ctx.initialHome:await core.rpc("band_emp_home",{});ctx.initialHome=null;}catch(err){if(ctx.page!=="home")return;ctx.content.innerHTML=core.pageHead("شغلي","الحسابات والطلبات المسموحة لك فقط")+core.errorHtml(err.message);const retry=ctx.content.querySelector("[data-emp-retry]");if(retry)retry.addEventListener("click",()=>renderHome(ctx));return;}
 if(ctx.page!=="home")return;data=data||{};const accounts=data.accounts||[];const requests=data.requests||{};const follow=data.follow_up||{};
 const followTotal=core.num(follow.without_invoice)+core.num(follow.reupload)+core.num(follow.rejected);
 let hero='<section class="emp-hero"><div class="emp-hero-main"><small>صرفت هذا الشهر</small><strong class="emp-hero-amount"><span class="emp-num">'+core.esc(core.moneyNum(data.month_spent_minor))+'</span> <small>جنيه</small></strong></div>';
@@ -17,8 +17,8 @@ ctx.content.innerHTML=core.pageHead("شغلي","الحسابات والطلبا�
 +'<div class="emp-card emp-stats"><button type="button" data-emp-requests-filter="pending"><strong class="is-warn-text emp-num">'+core.esc(core.digits(core.num(requests.pending)))+'</strong><small>بانتظار الموافقة</small></button><button type="button" data-emp-requests-filter="recorded"><strong class="is-ok-text emp-num">'+core.esc(core.digits(core.num(requests.approved)))+'</strong><small>تمت الموافقة</small></button><button type="button" data-emp-requests-filter="rejected"><strong class="is-bad-text emp-num">'+core.esc(core.digits(core.num(requests.rejected)))+"</strong><small>مرفوض</small></button></div>"
 +(followTotal>0?'<div class="emp-follow">'+core.icon("alert","emp-follow-ico")+'<div><strong>يحتاج متابعتك: '+core.esc(core.digits(followTotal))+(followTotal===1?" عنصر":" عناصر")+"</strong><small>"+core.esc([core.num(follow.without_invoice)?core.digits(core.num(follow.without_invoice))+" حركة بلا فاتورة":"",core.num(follow.reupload)?core.digits(core.num(follow.reupload))+" فاتورة تحتاج إعادة رفع":"",core.num(follow.rejected)?core.digits(core.num(follow.rejected))+" طلب مرفوض يحتاج تعديلًا":""].filter(Boolean).join(" · "))+'</small></div><button type="button" class="emp-link" data-emp-follow>عرض</button></div>':"")
 +"</section></div>";
-ctx.content.querySelector("[data-emp-add-expense]").addEventListener("click",()=>window.BandEmployeePages.expense.openExpense(ctx,{onDone:()=>renderHome(ctx)}));
-ctx.content.querySelector("[data-emp-upload]").addEventListener("click",()=>window.BandEmployeePages.expense.openUpload(ctx,{onDone:()=>renderHome(ctx)}));
+ctx.content.querySelector("[data-emp-add-expense]").addEventListener("click",()=>core.openExpense({onDone:()=>renderHome(ctx)}));
+ctx.content.querySelector("[data-emp-upload]").addEventListener("click",()=>core.openUpload({onDone:()=>renderHome(ctx)}));
 ctx.content.querySelector("[data-emp-all-accounts]").addEventListener("click",()=>ctx.navigate("accounts"));
 ctx.content.querySelector("[data-emp-all-requests]").addEventListener("click",()=>ctx.navigate("movements"));
 ctx.content.querySelectorAll("[data-emp-open-account]").forEach(btn=>btn.addEventListener("click",()=>ctx.navigate("account",{personId:btn.dataset.empOpenAccount})));

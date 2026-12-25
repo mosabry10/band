@@ -12,8 +12,8 @@ onPage:(page,reset)=>{if(reset&&page){if(page.counts){state.counts=page.counts;r
 renderItem:item=>core.movementCard(item),
 bindItems:root=>core.bindMovementActions(root,byId,()=>list.load())});
 renderChips();core.bindSearch(ctx.content,value=>{state.query=value;list.load();});
-ctx.content.querySelector("[data-emp-add-expense]").addEventListener("click",()=>window.BandEmployeePages.expense.openExpense(ctx,{onDone:()=>list.load()}));
-ctx.content.querySelector("[data-emp-request]").addEventListener("click",()=>window.BandEmployeePages.expense.openExpense(ctx,{onDone:()=>list.load()}));
+ctx.content.querySelector("[data-emp-add-expense]").addEventListener("click",()=>core.openExpense({onDone:()=>list.load()}));
+ctx.content.querySelector("[data-emp-request]").addEventListener("click",()=>core.openExpense({onDone:()=>list.load()}));
 list.load();}
 window.BandEmployeePages=window.BandEmployeePages||{};
 window.BandEmployeePages.movements=renderMovements;
