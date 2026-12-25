@@ -97,7 +97,7 @@ body[data-page="home"] .band-header-add-person,body[data-page="persons"] .band-h
 @keyframes v43-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.hmhero,.lh-kpis,.hmrow,.entry-card{animation:none}}
 
-@media(max-width:700px){body[data-page="home"] .band-header,body[data-page="persons"] .band-header{display:none}body[data-page="home"] .wrap,body[data-page="persons"] .wrap{padding-top:14px}}
+@media(max-width:700px){body[data-page="home"] .band-header,body[data-page="persons"] .band-header,body[data-page="movements"] .band-header,body[data-page="reports"] .band-header,body[data-page="more"] .band-header{display:none}body[data-page="home"] .wrap,body[data-page="persons"] .wrap,body[data-page="movements"] .wrap,body[data-page="reports"] .wrap,body[data-page="more"] .wrap{padding-top:14px}}
 @media(min-width:1100px){
 .mv-side-label{margin:16px 10px 6px;font-size:11px;color:#8A948F}
 .mv-nav-item{position:relative}
