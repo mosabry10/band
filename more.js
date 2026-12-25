@@ -4,6 +4,7 @@ let A=null;
 let empFilter="all";
 let empQ="";
 let payMethod="card";
+let payFields={reference:"",sender:"",mobile:"",receiptName:""};
 let catalogLoading=false;
 function init(deps){A=deps;}
 function ico(name){
@@ -601,7 +602,7 @@ function brandMarks(method){
     <span class="mr-mark is-meeza">ميزة</span></span>`;
   if(method==="fawry")return `<span class="mr-marks"><span class="mr-mark is-fawry" data-no-translate>fawry</span></span>`;
   if(method==="instapay")return `<span class="mr-marks"><span class="mr-mark is-instapay" data-no-translate>InstaPay</span></span>`;
-  return `<span class="mr-marks"><span class="mr-mark is-vodafone" data-no-translate>vodafone</span></span>`;
+  return `<span class="mr-marks"><span class="mr-mark is-cash">محفظة كاش</span></span>`;
 }
 function storedPromoCode(){
   try{return localStorage.getItem("band-promo-code")||"";}catch(e){return "";}
@@ -620,6 +621,29 @@ function promoErrorText(error){
   };
   return messages[error]||"تعذر التحقق من الكود، راجعه وحاول مرة أخرى.";
 }
+function payOrderCode(planCode){
+  const key="band-pay-order-code-"+(planCode||"plan");
+  try{
+    let code=sessionStorage.getItem(key);
+    if(!code){
+      const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let tail="";
+      const buf=new Uint8Array(6);
+      if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(buf);
+      else for(let i=0;i<6;i++)buf[i]=Math.floor(Math.random()*256);
+      for(const b of buf)tail+=chars[b%chars.length];
+      code="BND-"+tail;sessionStorage.setItem(key,code);
+    }
+    return code;
+  }catch(e){return "BND-طلبك";}
+}
+function copyPayText(text,label){
+  const done=()=>A.toast("تم نسخ "+label);
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done).catch(()=>A.toast(text));
+  else A.toast(text);
+}
+function payField(id,label,placeholder,value,inputMode){
+  return `<label class="mr-pay-field">${label}<input id="${id}" data-no-translate autocomplete="off" inputmode="${inputMode||"text"}" placeholder="${placeholder}" value="${A.esc(value||"")}"></label>`;
+}
 function renderPayment(planCode){
   document.body.classList.add("page-warm");
   ensureCatalog(()=>{if(A.state.view&&A.state.view.name==="payment")renderPayment(planCode);});
@@ -627,47 +651,69 @@ function renderPayment(planCode){
   const price=planPrice(plan);
   const payState=(catalog().state||{});
   const instapayDest=String(payState.payment_instapay_destination||"").trim();
-  const vodafoneDest=String(payState.payment_vodafone_cash_destination||"").trim();
-  const destNote=(label,dest)=>dest
-    ?`حوّل قيمة الباقة أولًا إلى ${label}: <b dir="ltr" data-no-translate>${A.esc(dest)}</b> ثم اكتب رقم العملية الظاهر في إيصال التحويل في الخطوة التالية. لا يُفعَّل الاشتراك إلا بعد ما يراجع المسؤول وصول الفلوس ويوافق.`
-    :`رقم استلام ${label} لم يُضبط بعد من الإدارة، فلا تحوّل إلى أي رقم آخر ولا ترسل طلبًا بهذه الطريقة حتى يظهر الرقم هنا.`;
+  const cashDest=String(payState.payment_vodafone_cash_destination||"").trim();
+  const orderCode=payOrderCode(planCode);
+  const amountText=priceText(plan);
   const methods=[
-    {key:"card",title:"بطاقة بنكية",sub:"غير مفعّلة بعد",
-     note:"الدفع بالبطاقة غير مفعّل بعد. اختر InstaPay أو Vodafone Cash، وحوّل إلى الرقم الظاهر عند الطريقة."},
-    {key:"fawry",title:"فوري",sub:"غير مفعّلة بعد",
-     note:"الدفع بفوري غير مفعّل بعد. اختر InstaPay أو Vodafone Cash، وحوّل إلى الرقم الظاهر عند الطريقة."},
-    {key:"instapay",title:"InstaPay",sub:"تحويل فوري من حسابك البنكي",
-     note:destNote("InstaPay",instapayDest)},
-    {key:"vodafone",title:"Vodafone Cash",sub:"محفظة إلكترونية",
-     note:destNote("Vodafone Cash",vodafoneDest)}
+    {key:"card",title:"بطاقة",sub:"فوري وآمن"},
+    {key:"fawry",title:"فوري",sub:"كود منفذ"},
+    {key:"instapay",title:"InstaPay",sub:"تحويل بنكي"},
+    {key:"cash",title:"محفظة كاش",sub:"أي محفظة"}
   ];
+  const destRow=(label,dest)=>dest
+    ?`<p class="mr-pay-label">${label}</p><div class="mr-copy-row"><b dir="ltr" data-no-translate>${A.esc(dest)}</b><button type="button" data-copy-pay="${A.esc(dest)}" data-copy-label="الرقم">نسخ الرقم</button></div>`
+    :`<p class="mr-pay-warn">رقم الاستلام لم يُضبط بعد من الإدارة، فلا تحوّل إلى أي رقم آخر ولا ترسل طلبًا بهذه الطريقة حتى يظهر الرقم هنا.</p>`;
+  const manualFields=(kind,dest,appName,senderLabel)=>`
+    <h3 class="mr-pay-fields-title">حوّل ثم أثبت التحويل</h3>
+    ${destRow(kind==="cash"?"رقم محفظة المسؤول للتحويل إليه":"رقم المسؤول للتحويل إليه",dest)}
+    ${kind==="cash"?`<p class="mr-pay-note">حوّل من أي محفظة كاش: فودافون أو اتصالات أو أورانج، وتأكد من اسم المستلم قبل التأكيد.</p>`:""}
+    <p class="mr-pay-warn">في تطبيق ${appName} نفسه، اكتب كود طلبك <b dir="ltr" data-no-translate>${orderCode}</b> في خانة ملاحظة التحويل قبل الإرسال.</p>
+    <div class="mr-copy-btns">
+      <button type="button" data-copy-pay="${orderCode}" data-copy-label="كود الطلب">نسخ كود الطلب</button>
+      <button type="button" data-copy-pay="${A.esc(amountText)}" data-copy-label="المبلغ">نسخ المبلغ</button>
+    </div>
+    ${payField("mrPayReference","رقم العملية كما ظهر في الإيصال","رقم العملية",payFields.reference,"numeric")}
+    ${payField("mrPaySender",senderLabel,"01xx xxx xxxx",payFields.sender,"tel")}
+    <label class="mr-pay-field">صورة إيصال التحويل
+      <span class="mr-receipt"><input id="mrPayReceipt" type="file" accept="image/*">
+      <small id="mrPayReceiptName">${payFields.receiptName?A.esc(payFields.receiptName):"ارفعها أو غيّرها قبل الإرسال"}</small></span>
+    </label>
+    <p class="mr-pay-note">لا يُفعَّل الاشتراك إلا بعد ما يتأكد المسؤول من وصول المبلغ ويوافق. رقم العملية وحده لا يثبت الدفع.</p>`;
+  const fields={
+    card:`<h3 class="mr-pay-fields-title">بيانات الفيزا لا تُكتب هنا</h3>
+      <p class="mr-pay-note">عند السحب تُفتح صفحة بوابة الدفع الآمنة وحدها لإدخال رقم البطاقة وتاريخ الانتهاء والرقم السري، ثم تعود تلقائيًا ويُفعَّل الاشتراك عند نجاح الدفع. لا تُحفظ بيانات بطاقتك عندنا.</p>
+      <div class="mr-pay-marks">${brandMarks("card")}</div>
+      <p class="mr-pay-warn">الدفع بالبطاقة غير مفعّل بعد حتى تُربط بوابة الدفع. اختر InstaPay أو محفظة كاش للدفع الآن.</p>`,
+    fawry:`<h3 class="mr-pay-fields-title">كود الدفع الخاص بطلبك ${brandMarks("fawry")}</h3>
+      <p class="mr-pay-note">يُنشأ كود فوري خاص بطلبك عند تفعيل بوابة الدفع، وتدفعه في أي منفذ فوري قبل انتهاء مدته، ويُفعَّل الاشتراك تلقائيًا عند وصول الدفع.</p>
+      ${payField("mrPayMobile","رقم موبايلك لوصول التأكيد","01xx xxx xxxx",payFields.mobile,"tel")}
+      <p class="mr-pay-warn">الدفع بفوري غير مفعّل بعد حتى تُربط بوابة الدفع، فلا يوجد كود حقيقي الآن. اختر InstaPay أو محفظة كاش للدفع الآن.</p>`,
+    instapay:manualFields("instapay",instapayDest,"إنستا باي","رقمك الذي حوّلت منه"),
+    cash:manualFields("cash",cashDest,"المحفظة","رقم محفظتك التي حوّلت منها")
+  };
+  const swipeLabels={card:"اسحب لفتح صفحة الدفع الآمنة",fawry:"اسحب لإنشاء كود فوري",instapay:"اسحب لإرسال طلب الدفع",cash:"اسحب لإرسال طلب الدفع"};
   A.$("content").innerHTML=`<div class="mr-page">
     <button type="button" class="mr-back-link" id="mrPayBack">رجوع للباقات <span aria-hidden="true">→</span></button>
-    <h1 class="mr-title">الدفع</h1>
+    <h1 class="mr-title">إتمام الاشتراك</h1>
     <p class="mr-sub">أكمل اشتراكك في الباقة ${plan?A.esc(plan.name):""}</p>
-    <div class="mr-steps" aria-hidden="true">
-      <span class="is-done">${ico("check")} اختيار الباقة</span><i></i><span class="is-now">الدفع</span>
+    <div class="mr-pay-steps" aria-hidden="true">
+      <span class="is-now"><b>١</b> الطريقة</span><i></i><span class="is-now"><b>٢</b> البيانات</span><i></i><span><b>٣</b> التأكيد</span>
     </div>
-    <section class="mr-sec"><h2>ملخص الطلب</h2>
-      <div class="mr-card mr-summary">
+    <section class="mr-sec"><div class="mr-card mr-summary">
         <div class="mr-summary-row"><span>الباقة المختارة</span><b data-no-translate>${plan?A.esc(plan.name):A.esc(planCode||"")}</b></div>
         <div class="mr-summary-row"><span>المدة</span><b>${plan&&plan.billing_period_days?`${plan.billing_period_days} يومًا`:"حسب الباقة"}</b></div>
         <div class="mr-summary-row" id="mrPromoDiscountRow" hidden><span>الخصم</span><b id="mrPromoDiscount"></b></div>
-        <div class="mr-summary-row is-total"><span>الإجمالي</span><b id="mrPayTotal">${priceText(plan)}</b></div>
+        <div class="mr-summary-row is-total"><span>المبلغ المطلوب</span><b id="mrPayTotal">${amountText}</b></div>
         <button type="button" class="mr-change-plan" id="mrChangePlan">تغيير الباقة</button>
       </div>
     </section>
     <section class="mr-sec"><h2>طريقة الدفع</h2>
-      <div class="mr-card mr-methods" role="radiogroup" aria-label="طريقة الدفع">
-        ${methods.map(m=>`<div class="mr-method ${payMethod===m.key?"is-selected":""}">
-          <button type="button" class="mr-method-head" data-mr-method="${m.key}" role="radio" aria-checked="${payMethod===m.key}">
-            <span class="mr-radio" aria-hidden="true"></span>
-            <span class="mr-method-txt"><strong data-no-translate>${m.title}</strong><small>${m.sub}</small></span>
-            ${brandMarks(m.key)}
-          </button>
-          ${payMethod===m.key?`<p class="mr-method-note">${m.note}</p>`:""}
-        </div>`).join("")}
+      <div class="mr-method-tiles" role="radiogroup" aria-label="طريقة الدفع">
+        ${methods.map(m=>`<button type="button" class="mr-method-tile ${payMethod===m.key?"is-selected":""}" data-mr-method="${m.key}" role="radio" aria-checked="${payMethod===m.key}">
+          <strong data-no-translate>${m.title}</strong><small>${m.sub}</small>
+        </button>`).join("")}
       </div>
+      <div class="mr-card mr-pay-fields" id="mrPayFields">${fields[payMethod]}</div>
     </section>
     <section class="mr-sec"><h2>كود خصم</h2>
       <div class="mr-card mr-discount">
@@ -677,10 +723,10 @@ function renderPayment(planCode){
         <p class="mr-method-note" id="mrPromoMsg" role="status"></p>
       </div>
     </section>
-    <div class="mr-swipe" id="mrSwipe" role="button" tabindex="0" aria-label="اسحب للدفع">
+    <div class="mr-swipe" id="mrSwipe" role="button" tabindex="0" aria-label="${swipeLabels[payMethod]}">
       <span class="mr-swipe-fill" id="mrSwipeFill"></span>
-      <span class="mr-swipe-label" id="mrSwipeLabel">اسحب للدفع</span>
-      <span class="mr-swipe-thumb" id="mrSwipeThumb" aria-hidden="true">«</span>
+      <span class="mr-swipe-label" id="mrSwipeLabel">${swipeLabels[payMethod]}</span>
+      <span class="mr-swipe-thumb" id="mrSwipeThumb" aria-hidden="true">←</span>
     </div>
     <p class="mr-pay-foot">اسحب المقبض لليسار حتى النهاية، وإن تركته قبلها عاد لمكانه دون دفع. بياناتك لا تُحذف عند انتهاء التجربة.</p>
   </div>`;
@@ -689,6 +735,17 @@ function renderPayment(planCode){
   document.querySelectorAll("[data-mr-method]").forEach(b=>{
     b.onclick=()=>{payMethod=b.dataset.mrMethod;renderPayment(planCode);};
   });
+  document.querySelectorAll("[data-copy-pay]").forEach(b=>{
+    b.onclick=()=>copyPayText(b.dataset.copyPay,b.dataset.copyLabel||"النص");
+  });
+  const bindField=(id,key)=>{const el=A.$(id);if(el)el.oninput=()=>{payFields[key]=el.value;};};
+  bindField("mrPayReference","reference");bindField("mrPaySender","sender");bindField("mrPayMobile","mobile");
+  const receipt=A.$("mrPayReceipt");
+  if(receipt)receipt.onchange=()=>{
+    payFields.receiptName=receipt.files&&receipt.files[0]?receipt.files[0].name:"";
+    const name=A.$("mrPayReceiptName");
+    if(name)name.textContent=payFields.receiptName||"ارفعها أو غيّرها قبل الإرسال";
+  };
   A.$("mrPromoApply").onclick=async()=>{
     const code=A.$("mrPromoCode").value.trim();
     const msg=A.$("mrPromoMsg"),btn=A.$("mrPromoApply");
@@ -719,11 +776,12 @@ function renderPayment(planCode){
       msg.textContent="سيُتحقق من الكود عند إتمام الدفع، ويظهر الخصم قبل تأكيد الاشتراك.";
     }finally{btn.disabled=false;}
   };
-  bindSwipe(plan,price,planCode);
+  bindSwipe(plan,price,planCode,{instapayDest,cashDest,orderCode});
 }
-function bindSwipe(plan,price,planCode){
+function bindSwipe(plan,price,planCode,pay){
   const bar=A.$("mrSwipe"),thumb=A.$("mrSwipeThumb"),fill=A.$("mrSwipeFill"),label=A.$("mrSwipeLabel");
   if(!bar)return;
+  const idleLabel=label.textContent;
   let drag=null,done=false;
   function setPos(ratio){
     const max=bar.clientWidth-thumb.offsetWidth-8;
@@ -738,15 +796,24 @@ function bindSwipe(plan,price,planCode){
     if(done)return;
     if(plan&&!plan.is_paid){A.toast("هذه باقة مجانية، لا تحتاج إلى دفع");reset();return;}
     if(price==null){A.toast("لم يُحدَّد سعر هذه الباقة بعد، سيُعلن عنه المسؤول قريبًا");reset();return;}
-    done=true;setPos(1);label.textContent="تم الدفع ✓";label.style.opacity="1";
-    thumb.textContent="✓";bar.classList.add("is-done");bar.setAttribute("aria-label","تم الدفع");
+    if(payMethod==="card"||payMethod==="fawry"){
+      A.toast(payMethod==="card"?"الدفع بالبطاقة غير مفعّل بعد حتى تُربط بوابة الدفع":"الدفع بفوري غير مفعّل بعد حتى تُربط بوابة الدفع");
+      reset();return;
+    }
+    const dest=payMethod==="instapay"?pay.instapayDest:pay.cashDest;
+    if(!dest){A.toast("رقم الاستلام لم يُضبط بعد من الإدارة، فلا تحوّل إلى أي رقم آخر");reset();return;}
+    if(String(payFields.reference||"").trim().length<4){A.toast("اكتب رقم العملية كاملًا من إيصال التحويل");reset();return;}
+    if(String(payFields.sender||"").trim().length<7){A.toast("اكتب الرقم الذي حوّلت منه");reset();return;}
+    done=true;setPos(1);label.textContent="تم السحب ✓";label.style.opacity="1";
+    thumb.textContent="✓";bar.classList.add("is-done");bar.setAttribute("aria-label","تم السحب");
     try{
       const ctx=new (window.AudioContext||window.webkitAudioContext)();
       const osc=ctx.createOscillator(),gain=ctx.createGain();
       osc.frequency.value=880;gain.gain.value=0.08;
       osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+0.18);
     }catch(e){}
-    setTimeout(()=>{A.subscriptionCheckoutModal(planCode);done=false;label.textContent="اسحب للدفع";thumb.textContent="«";bar.classList.remove("is-done");reset();},650);
+    const note="كود الطلب: "+pay.orderCode+" · حوّل من: "+String(payFields.sender).trim()+(payFields.receiptName?" · إيصال: "+payFields.receiptName:"");
+    setTimeout(()=>{A.subscriptionCheckoutModal(planCode,{method:payMethod==="instapay"?"InstaPay":"محفظة كاش",reference:String(payFields.reference).trim(),note});done=false;label.textContent=idleLabel;thumb.textContent="←";bar.classList.remove("is-done");reset();},650);
   }
   thumb.addEventListener("pointerdown",e=>{
     if(done)return;

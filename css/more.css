@@ -372,3 +372,38 @@ html[data-theme=dark] .mr-swipe-label{color:#BFE8D8}
 html[data-theme=dark] .emp-credentials{background:#12241D;border-color:#245243}
 .emp-link-btn{font-weight:700;border:1px solid #D8E0DA;background:#fff;color:#17211C;border-radius:13px;padding:11px 17px;text-decoration:none}
 .emp-page{padding-bottom:110px}
+.mr-pay-steps{display:flex;align-items:center;gap:10px;margin-top:20px;font-size:13px;font-weight:700;color:#66736C}
+.mr-pay-steps span{display:inline-flex;align-items:center;gap:6px}
+.mr-pay-steps b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#EFF2F0;color:#55605B}
+.mr-pay-steps span.is-now{color:#0B4A38}
+.mr-pay-steps span.is-now b{background:#0E6B4F;color:#fff}
+.mr-pay-steps i{flex:1;height:2px;background:#E4E9E5}
+html[data-theme=dark] .mr-pay-steps{color:#A8B4AF}
+html[data-theme=dark] .mr-pay-steps span.is-now{color:#7FC3AC}
+.mr-method-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.mr-method-tile{font:inherit;background:#fff;border:1px solid #E4E9E5;border-radius:16px;padding:15px 6px;cursor:pointer;color:inherit;text-align:center}
+html[data-theme=dark] .mr-method-tile{background:#151D1A;border-color:#27312D}
+.mr-method-tile strong{display:block;font-size:15px}
+.mr-method-tile small{display:block;font-size:11px;color:#66736C;margin-top:4px}
+.mr-method-tile.is-selected{border-color:#0E6B4F;box-shadow:0 0 0 2px rgba(14,107,79,.2);background:#F2F8F5}
+html[data-theme=dark] .mr-method-tile.is-selected{background:#12241D}
+.mr-pay-fields{padding:18px;margin-top:12px}
+.mr-pay-fields-title{margin:0 0 12px;font-size:17px}
+.mr-pay-label{font-weight:800;margin:14px 0 8px}
+.mr-copy-row{display:flex;gap:9px;align-items:center}
+.mr-copy-row b{flex:1;min-width:0;text-align:center;border:1px solid #E4E9E5;border-radius:12px;padding:13px;font-size:17px;letter-spacing:.5px}
+html[data-theme=dark] .mr-copy-row b{border-color:#27312D}
+.mr-copy-row button,.mr-copy-btns button{font:inherit;font-weight:800;border:1px solid #0E6B4F;background:#fff;color:#0E6B4F;border-radius:12px;padding:12px 16px;cursor:pointer}
+html[data-theme=dark] .mr-copy-row button,html[data-theme=dark] .mr-copy-btns button{background:#151D1A;color:#7FC3AC}
+.mr-copy-btns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+.mr-pay-warn{background:#FCF0D9;color:#6B4A12;border-radius:14px;padding:13px 15px;line-height:1.9;font-size:14px;margin:14px 0 0}
+.mr-pay-note{color:#55605B;line-height:1.9;font-size:14px;margin:12px 0 0}
+html[data-theme=dark] .mr-pay-note{color:#A8B4AF}
+.mr-pay-field{display:block;font-weight:800;margin-top:15px}
+.mr-pay-field input{width:100%;box-sizing:border-box;margin-top:8px;padding:13px;border:1px solid #D8E0DA;border-radius:12px;font:inherit;background:inherit;color:inherit}
+html[data-theme=dark] .mr-pay-field input{border-color:#2C3833}
+.mr-receipt{display:block;border:1.5px dashed #C9D4CD;border-radius:14px;padding:14px;margin-top:8px;font-weight:400}
+.mr-receipt small{display:block;color:#66736C;margin-top:7px}
+.mr-pay-marks{margin-top:14px}
+.mr-mark.is-cash{color:#0E6B4F}
+@media(max-width:700px){.mr-method-tile strong{font-size:13px}.mr-method-tile{padding:13px 3px}}

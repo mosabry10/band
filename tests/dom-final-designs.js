@@ -154,7 +154,7 @@ async function waitFor(fn, label, timeout = 5000) {
   await clickNav("more"); await clickText("الباقات والاشتراك");
   for(const t of ["الباقة الحالية","اشترك الآن"])assert.ok(text().includes(t),"subscription "+t);
   await clickText("اشترك الآن");
-  for(const t of ["الدفع","VISA","fawry","InstaPay","vodafone"])assert.ok(text().toLowerCase().includes(t.toLowerCase()),"payment "+t);
+  for(const t of ["الدفع","VISA","فوري","InstaPay","محفظة كاش"])assert.ok(text().toLowerCase().includes(t.toLowerCase()),"payment "+t);
   await clickNav("more");
   const gear=[...window.document.querySelectorAll("button")].find(b=>(b.getAttribute("aria-label")||"").includes("إعدادات"));
   assert.ok(gear,"settings gear");gear.click();await sleep(250);

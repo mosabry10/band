@@ -578,7 +578,7 @@
     "تمت الموافقة وتفعيل الاشتراك.": "Approved and subscription activated.",
     "تم رفض طلب الاشتراك.": "Subscription request rejected.",
     "الدفع يدوي في نسخة التجربة: المستخدم يختار الباقة ويرسل رقم العملية، وانت توافق أو ترفض من طلبات الاشتراك. لا توجد بوابة دفع بعد.": "Payment is manual in the experiment: the user chooses a plan and sends the transaction reference, and you approve or reject it in subscription requests. There is no payment gateway yet.",
-    "مثال: حوّل على فودافون كاش أو إنستاباي ثم اكتب رقم العملية": "Example: Pay by Vodafone Cash or InstaPay, then enter the transaction reference",
+    "مثال: حوّل على محفظة كاش أو إنستاباي ثم اكتب رقم العملية": "Example: Pay by cash wallet or InstaPay, then enter the transaction reference",
 
   };
 

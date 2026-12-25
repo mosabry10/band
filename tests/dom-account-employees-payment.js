@@ -174,20 +174,31 @@ async function waitFor(fn,label){
   await click("[data-mr-row='plans']","plans");
   const subscribe=[...window.document.querySelectorAll("[data-mr-subscribe]")].find(b=>b.dataset.mrSubscribe==="pro");
   await click(subscribe,"subscribe pro");
-  for(const t of ["الدفع","بطاقة بنكية","فوري","InstaPay","Vodafone Cash","كود خصم","اسحب للدفع"])
+  for(const t of ["الدفع","بطاقة","فوري","InstaPay","محفظة كاش","كود خصم","اسحب لفتح صفحة الدفع الآمنة"])
     assert.ok(text().includes(t),"payment "+t);
+  assert.ok(text().includes("بيانات الفيزا لا تُكتب هنا"),"card gateway note, no card fields here");
+  await click("[data-mr-method='fawry']","fawry method");
+  assert.ok(text().includes("رقم موبايلك لوصول التأكيد")&&text().includes("غير مفعّل بعد"),"fawry fields expand, honestly inactive");
+  await click("[data-mr-method='cash']","cash wallet method");
+  assert.ok(text().includes("01007654321")&&text().includes("اتصالات")&&text().includes("أورانج"),"generic cash wallet destination and wallets");
+  assert.ok(!text().includes("Vodafone"),"no Vodafone branding on payment page");
   await click("[data-mr-method='instapay']","instapay method");
   assert.ok(text().includes("01001234567"),"owner instapay destination shown");
+  assert.ok(text().includes("ملاحظة التحويل")&&text().includes("BND-"),"order code for transfer note");
+  $("mrPayReference").value="987654321";$("mrPayReference").dispatchEvent(new window.Event("input",{bubbles:true}));
+  $("mrPaySender").value="01001112222";$("mrPaySender").dispatchEvent(new window.Event("input",{bubbles:true}));
   assert.ok(text().includes("لا يُفعَّل الاشتراك إلا بعد"),"activation after owner verifies receipt");
   $("mrPromoCode").value="TEST50";
   await click("#mrPromoApply","promo");
   const swipe=$("mrSwipe");
   swipe.dispatchEvent(new window.KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true,cancelable:true}));
   await sleep(120);
-  assert.strictEqual($("mrSwipeLabel").textContent,"تم الدفع ✓","swipe done inside bar");
+  assert.strictEqual($("mrSwipeLabel").textContent,"تم السحب ✓","swipe done inside bar");
   await sleep(800);
   assert.ok(text().includes("رقم العملية"),"checkout after swipe");
   assert.ok(text().includes("01001234567"),"checkout destination shown");
   assert.ok(text().includes("كتابة أي رقم لوحدها لا تفعّل الاشتراك"),"operation number explanation");
+  assert.strictEqual($("subscriptionPaymentReference").value,"987654321","reference prefilled from payment fields");
+  assert.ok($("subscriptionNote").value.includes("BND-"),"order code carried into request note");
   console.log("dom-account-employees-payment ok");process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});
