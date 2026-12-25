@@ -16,7 +16,7 @@ function catChips(p,invValue){
 function cardHtml(p,shared){
   const locked=A.personLocked(p.id)&&!A.personUnlocked(p.id);
   const t=A.personTotals?A.personTotals(p.id):A.computeTotals(A.personTxs(p.id));
-  const st=A.homeStatusOf(t,p.id);
+  const st0=A.homeStatusOf(t,p.id); const st=st0.key==="open"?{...st0,label:"مفتوحة"}:st0;
   const used=t.received>0?Math.min(100,Math.round(t.expenses/t.received*100)):0;
   const rawPct=t.received>0?Math.round(t.expenses/t.received*100):0;
   const last=lastTx(p.id);
@@ -24,11 +24,11 @@ function cardHtml(p,shared){
   const searchKey=A.normalizeSearchText([p.name,last?last.description:""].join(" "));
   const invValue=(A.state.inventoryItems||[]).filter(i=>!i.is_archived&&i.person_id===p.id).reduce((sum,i)=>sum+(A.inventoryItemValueMinor?A.inventoryItemValueMinor(i):0),0);
   const money=locked?`<div class="pl-money"><b>مغلق</b></div><div class="pl-use">افتح الحساب بكلمة السر لعرض الأرقام</div>`
-    :`<div class="pl-money"><b class="num ${t.balance<0?"is-over":""}" dir="ltr">${A.mvMoney(t.balance)}</b><small>ج.م · الباقي النقدي</small></div>
+    :`<div class="pl-money"><small title="الباقي النقدي">ج.م</small><b class="num ${t.balance<0?"is-over":""}" dir="ltr">${A.mvMoney(t.balance)}</b></div>
       <div class="pl-pct"><span class="num" dir="ltr">${rawPct}%</span> مستخدم</div>
       <span class="pl-bar" aria-hidden="true"><i class="${barCls}" style="width:${used}%"></i></span>
       ${catChips(p,invValue)}
-      <div class="pl-foot"><span>نقدي: استلمت منه <b class="num" dir="ltr">${A.mvMoney(t.received)}</b> · صرفت <b class="num" dir="ltr">${A.mvMoney(t.expenses)}</b></span><span class="pl-open">افتح <i aria-hidden="true">‹</i></span></div>`;
+      <div class="pl-foot"><span>استلمت منه <b class="num" dir="ltr">${A.mvMoney(t.received)}</b> · صرفت <b class="num" dir="ltr">${A.mvMoney(t.expenses)}</b></span><span class="pl-open"><i aria-hidden="true">‹</i> افتح</span></div>`;
   return `<article class="pl-card" data-work-row data-person="${p.id}" data-search="${A.esc(searchKey)}" tabindex="0" role="button" aria-label="فتح حساب ${A.esc(p.name)}">
     <div class="pl-top">
       <span class="pl-avatar" aria-hidden="true">${A.mvIco("people")}</span>
