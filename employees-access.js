@@ -433,10 +433,10 @@ function renderDetail(){
   const c=e.controls,gs=grantsOf(e.id),acts=e.activity||[];
   const cred=credentials&&credentials.employeeId===e.id?credentials:null;
   const accountHtml=`<section class="emp-group emp-account-card"><h3>${e.username?"حساب الدخول":"إنشاء حساب الدخول للموظف"}</h3>
-      <p class="emp-hint">${e.username?"اسم المستخدم وكلمة المرور اللذان يدخل بهما الموظف.":"هنا مكان اسم المستخدم وكلمة المرور: اكتبهما أنت هنا، ثم اضغط إنشاء الحساب، وبعدهما اختر صلاحياته من تبويب الصلاحيات."} يدخل باسم المستخدم من صفحة الدخول، من غير بريد إلكتروني.</p>
+      <p class="emp-hint">${e.username?"اسم المستخدم وكلمة المرور اللذان يدخل بهما الموظف.":"هنا مكان اسم المستخدم وكلمة المرور: اكتب كلمة مرور من عندك (٨ رموز على الأقل) أو اضغط توليد لو عايز، ثم اضغط إنشاء الحساب، وبعدهما اختر صلاحياته من تبويب الصلاحيات."} يدخل باسم المستخدم من صفحة الدخول، من غير بريد إلكتروني.</p>
       <form id="empAccountForm">
         <label>اسم المستخدم<input id="empUsername" dir="ltr" data-no-translate required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" value="${esc(e.username||"")}" placeholder="employee.name"></label>
-        <label>${e.username?"كلمة مرور جديدة عند إعادة التعيين":"كلمة المرور"}<input id="empPassword" dir="ltr" data-no-translate type="text" minlength="8" maxlength="128" placeholder="٨ رموز على الأقل"></label>
+        <label>${e.username?"كلمة مرور جديدة عند إعادة التعيين":"كلمة المرور"}<input id="empPassword" dir="ltr" data-no-translate type="text" minlength="8" maxlength="128" placeholder="اكتب كلمة مرور من عندك، ٨ رموز على الأقل"></label>
         <div class="emp-actions">
           <button type="button" id="empGenPass">توليد كلمة مرور</button>
           <button type="submit" class="primary">${e.username?"حفظ اسم المستخدم / إعادة تعيين كلمة المرور":"إنشاء الحساب"}</button>
@@ -603,15 +603,16 @@ function bindDetail(){
     wizard={employee:e,step:2,itemType:"person",itemId:d.person_id,sectionKey:"ledger",perms:d};
     await saveWizard(false);permDraft=null;
   };
-  const gen=A.$("empGenPass");if(gen)gen.onclick=()=>{A.$("empPassword").value=generatePassword();};
+  const gen=A.$("empGenPass");if(gen)gen.onclick=()=>{A.$("empPassword").value=generatePassword();const m=A.$("empAccountMsg");if(m)m.textContent="";};
+  ["empUsername","empPassword"].forEach(id=>{const el=A.$(id);if(el)el.oninput=()=>{const m=A.$("empAccountMsg");if(m)m.textContent="";};});
   const acctForm=A.$("empAccountForm");if(acctForm)acctForm.onsubmit=async ev=>{
     ev.preventDefault();
     const username=A.$("empUsername").value.trim().toLowerCase();
     const password=A.$("empPassword").value;
     const msg=A.$("empAccountMsg");
     if(!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)){msg.textContent="اسم المستخدم حروف إنجليزية وأرقام ونقطة أو شرطة، من 3 إلى 40.";return;}
-    if(!e.username&&password.length<8){msg.textContent="كلمة المرور ٨ رموز على الأقل، أو اضغط توليد كلمة مرور.";return;}
-    if(password&&(/^(0123456789|123456789|12345678|password|qwerty)/i.test(password)||/^(.)\1+$/.test(password))){msg.textContent="كلمة المرور دي معروفة والخادم هيرفضها؛ اضغط «توليد كلمة مرور» وبعدين إنشاء الحساب.";return;}
+    if(!e.username&&password.length<8){msg.textContent="اكتب كلمة مرور من عندك ٨ رموز على الأقل، أو اضغط توليد كلمة مرور لو عايز.";return;}
+    if(password&&(/^(0123456789|123456789|12345678|password|qwerty)/i.test(password)||/^(.)\1+$/.test(password))){msg.textContent="كلمة المرور دي معروفة وسهلة التخمين؛ اختر كلمة أخرى من عندك (٨ رموز على الأقل) أو اضغط «توليد كلمة مرور»، وبعدين إنشاء الحساب.";return;}
     if(e.username&&password&&password.length<8){msg.textContent="كلمة المرور الجديدة ٨ رموز على الأقل.";return;}
     const btn=acctForm.querySelector("button[type=submit]");if(btn)btn.disabled=true;
     msg.textContent="جارٍ التأكد أن الموظف في حسابك الحالي…";
@@ -635,10 +636,10 @@ function bindDetail(){
         /password_invalid/.test(m)?"كلمة المرور ٨ رموز على الأقل.":
         /session_required/.test(m)?"جلستك انتهت وحاولت أجددها تلقائيًا وما نفعش؛ سجّل الخروج وادخل تاني، ثم ارجع للموظف وأنشئ حسابه.":
         /not_owner/.test(m)?"الموظف موجود في حسابك، لكن دالة الخادم رفضته؛ دي نسخة دالة قديمة على التجربة ولازم تتحدث من ملف الريبو، وبعدها جرّب تاني.":
-        /password_weak/.test(m)?"كلمة المرور دي مرفوضة من الخادم لأنها ضعيفة أو معروفة؛ اضغط «توليد كلمة مرور» وجرّب تاني.":
+        /password_weak/.test(m)?"كلمة المرور دي مرفوضة من الخادم لأنها ضعيفة أو معروفة؛ اختر كلمة أخرى من عندك أو اضغط «توليد كلمة مرور» وجرّب تاني.":
         /employee_lookup_failed/.test(m)?"الخادم ما قدرش يقرأ بيانات الموظف دلوقتي؛ جرّب تاني بعد شوية.":
         /server_not_configured/.test(m)?"دالة الخادم ناقصها مفتاح الخادم على نسخة التجربة؛ دي محتاجة تظبيط من لوحة Supabase.":
-        /account_create_failed/.test(m)?"الخادم رفض إنشاء حساب الدخول نفسه ("+m.replace(/.*account_create_failed:?/,"").slice(0,40)+")؛ جرّب كلمة مرور مولّدة، ولو استمرت ابعت صورة الرسالة دي.":
+        /account_create_failed/.test(m)?"الخادم رفض إنشاء حساب الدخول نفسه ("+m.replace(/.*account_create_failed:?/,"").slice(0,40)+")؛ جرّب كلمة مرور أخرى من عندك أو مولّدة، ولو استمرت ابعت صورة الرسالة دي.":
         /account_save_failed/.test(m)?"اتعمل حساب الدخول لكن حفظه على الموظف فشل؛ جرّب تاني وهيكمل من مكانه.":
         /server_error/.test(m)?"حصل خطأ في الخادم أثناء إنشاء الحساب؛ جرّب تاني بعد شوية، ولو استمرت ابعت صورة الرسالة دي.":
         /origin_not_allowed/.test(m)?"رابط النسخة دي غير مسموح له بإنشاء حسابات الموظفين.":
