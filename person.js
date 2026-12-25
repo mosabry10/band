@@ -386,13 +386,8 @@ function enhanceInventory(){
     if(top)top.insertAdjacentHTML("beforeend",`<span class="bp-status-pill ${status.cls}">${status.label}</span>`);
     const unit=UNIT_LABEL[item.unit]||item.unit||"";
     const pct=remainingPct(item);
-    const money=itemMoney(item);
     const parts=[`الباقي ${pct}٪`];
     if(Number(item.min_quantity||0)>0)parts.push(`حد الإنذار ${qtyText(item.min_quantity)} ${unit}`);
-    if(!readOnly){
-      parts.push(`قيمة الباقي ${A.mvMoney(money.value)} جنيه`);
-      parts.push(`الربح المتوقع ${A.mvMoney(money.profit)} جنيه`);
-    }
     const sub=card.querySelector(".inv-item-sub");
     const details=`<p class="bp-inv-details">${A.esc(parts.join(" · "))}</p><span class="bp-inv-bar ${status.cls}" aria-hidden="true"><i style="width:${pct}%"></i></span>`;
     if(sub)sub.insertAdjacentHTML("afterend",details);

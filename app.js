@@ -3147,8 +3147,6 @@ function inventoryItemCardHtml(i,readOnly){
         <span>البيع<small>جنيه / ${unit}</small></span>
       </div>
       ${rows}
-      <div class="inv-batch-total"><span>الإجمالي</span>
-        <b class="num" dir="ltr">${esc(inventoryQtyText(i.quantity,i.unit))}</b></div>
     </div>
     ${readOnly?"":`<div class="inv-batch-cards">
       <div><span>قيمة الباقي بسعر الشراء</span>
