@@ -392,6 +392,19 @@ function enhanceInventory(){
     const details=`<p class="bp-inv-details">${A.esc(parts.join(" · "))}</p><span class="bp-inv-bar ${status.cls}" aria-hidden="true"><i style="width:${pct}%"></i></span>`;
     if(sub)sub.insertAdjacentHTML("afterend",details);
     else if(top)top.insertAdjacentHTML("afterend",details);
+    if(card.querySelector(".inv-batch-table")&&!card.querySelector(".bp-inv-toggle")){
+      const toggle=document.createElement("button");
+      toggle.type="button";
+      toggle.className="bp-inv-toggle";
+      toggle.textContent="التفاصيل والدفعات";
+      toggle.setAttribute("aria-expanded","false");
+      toggle.onclick=()=>{
+        const open=card.classList.toggle("is-open");
+        toggle.textContent=open?"إخفاء التفاصيل":"التفاصيل والدفعات";
+        toggle.setAttribute("aria-expanded",String(open));
+      };
+      card.appendChild(toggle);
+    }
   });
   const list=box.querySelector(".inv-items");
   if(list&&list.querySelector(".inv-item")&&!box.querySelector(".bp-inv-tabs")){
