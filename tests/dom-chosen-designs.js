@@ -40,7 +40,7 @@ window.supabase = { createClient() {
   function builder(table) {
     const b = {
       select(){return b;}, eq(){return b;}, neq(){return b;}, order(){return b;},
-      range(){return b;}, abortSignal(){return b;}, upsert(){return b;},
+      range(){return b;},limit(){return b;},gte(){return b;},gt(){return b;},lte(){return b;},lt(){return b;},in(){return b;},is(){return b;},not(){return b;},or(){return b;},match(){return b;},contains(){return b;},ilike(){return b;},like(){return b;}, abortSignal(){return b;}, upsert(){return b;},
       insert(){return b;}, update(){return b;}, delete(){return b;},
       maybeSingle(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null});},
       single(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null});},

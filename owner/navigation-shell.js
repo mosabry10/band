@@ -110,13 +110,7 @@ function mvMoney(minor){
   if(state.settings.numerals==="arab")s=s.replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]).replace(/,/g,"٬").replace(/\./g,"٫");
   return s;
 }
-function mvCountLabel(n){
-  if(n===1)return "حركة واحدة";
-  if(n===2)return "حركتان";
-  if(n>=3&&n<=10)return n+" حركات";
-  return n+" حركة";
-}
-function render(){if(state.role==="employee")return;if(!state.view||state.view.name!=="inventory")invFocusDoneFor="";recordPageUse();updateBandHeader();crumbs();document.body.dataset.page=(state.view&&state.view.name)||"home";
+function render(){if(state.role==="employee"||typeof document==="undefined"||!document.body||!$("content")||!$("crumbs"))return;if(!state.view||state.view.name!=="inventory")invFocusDoneFor="";recordPageUse();updateBandHeader();crumbs();document.body.dataset.page=(state.view&&state.view.name)||"home";
   document.body.classList.remove("page-warm");
   document.body.classList.add("mv-page");
   const v=state.view;
@@ -194,34 +188,9 @@ function renderAppSidebar(){
   const logout=box.querySelector("[data-mv-logout]");
   if(logout)logout.onclick=()=>{const b=$("logoutBtn");if(b)b.click();};
 }
-function personLastTx(pid){
-  return [...personTxs(pid)].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null;
-}
 function remainingPct(t){
   if(!t.received)return t.balance<0?0:100;
   return Math.max(0,Math.min(100,Math.round(t.balance/t.received*100)));
-}
-function dashboardActivityHtml(sourceTxs){
-  const txs=[...(sourceTxs||ownTxs())].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
-  if(!txs.length)return "";
-  const months=[];const now=new Date();
-  for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);
-    const inM=txs.filter(t=>{const x=new Date(t.occurred_at);return x.getFullYear()===d.getFullYear()&&x.getMonth()===d.getMonth();});
-    months.push({label:d.toLocaleDateString(window.BandI18n&&window.BandI18n.lang==="en"?"en-GB":"ar-EG",{month:"short"}),
-      inc:inM.filter(t=>t.tx_type==="cash_in").reduce((a,t)=>a+Number(t.amount_minor),0),
-      out:inM.filter(t=>t.tx_type==="expense").reduce((a,t)=>a+Number(t.amount_minor),0)});}
-  const max=Math.max(1,...months.flatMap(m=>[m.inc,m.out]));
-  return `<div class="grid" style="margin-top:14px">
-    <div class="card"><h3>نشاط الأشهر الستة الأخيرة</h3><div class="chart" role="img" aria-label="مخطط المستلم والمصروفات في الأشهر الستة الأخيرة">
-      ${months.map(m=>`<div class="chart-col"><div class="chart-bars">
-        <div class="chart-bar in" style="height:${Math.max(3,m.inc/max*88)}px" title="المستلم ${fmt(m.inc)}"></div>
-        <div class="chart-bar out" style="height:${Math.max(3,m.out/max*88)}px" title="مصروفات ${fmt(m.out)}"></div></div>
-        <small class="muted">${esc(m.label)}</small></div>`).join("")}</div>
-      <p class="muted small"><span class="income">■</span> المستلم · <span class="expense">■</span> مصروفات</p></div>
-    <div class="card"><h3>أحدث الحركات</h3>${txs.slice(0,5).map(t=>`<div class="row spread share-row">
-      <span><span data-no-translate>${esc(t.description)}</span><br><small class="muted"><span data-no-translate>${esc(personById(t.person_id)?personById(t.person_id).name:"")}</span> · ${fmtDate(t.occurred_at)}</small></span>
-      <b class="num ${t.tx_type==="cash_in"?"income":"expense"}">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</b></div>`).join("")}</div>
-  </div>`;
 }
 
 const bandPageReported={};
@@ -559,22 +528,6 @@ function timelineHtml(sourceTxs,limit){
         <p class="muted small"><span data-no-translate>${esc(p?p.name:"")}</span>${c?` · <span data-no-translate>${esc(c.name)}</span>`:""} · ${fmtDate(t.occurred_at)}</p></div>
         <b class="num ${t.tx_type==="cash_in"?"income":"expense"}">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</b></article>`;}).join("")}
   </div></section>`;
-}
-function monthCategoriesHtml(){
-  const now=new Date(),groups=new Map();let total=0;
-  ownTxs().filter(t=>{const d=new Date(t.occurred_at);return t.tx_type==="expense"&&d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth();})
-    .forEach(t=>{const c=t.category_id?catById(t.category_id):null,name=c?c.name:"بدون بند";
-      groups.set(name,(groups.get(name)||0)+Number(t.amount_minor));total+=Number(t.amount_minor);});
-  const rows=[...groups.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6);
-  return `<section class="card" data-design="7" aria-label="البنود والميزانية">
-    <div class="row spread"><h3>البنود والميزانية</h3><span class="muted small">مصروف الشهر حسب البند</span></div>
-    <div class="month-total num">${fmt(total)}</div>
-    ${rows.length?rows.map(([name,value])=>{const pct=total?Math.round(value/total*100):0;
-      return `<article class="budget-row"><div class="row spread"><strong data-no-translate>${esc(name)}</strong><span class="num"><b>${fmt(value)}</b></span></div>
-      <div class="bar"><i class="${pct>=50?"bar-gold":""}" style="width:${pct}%"></i></div>
-      <p class="muted small">${pct}% من مصروف الشهر</p></article>`;}).join("")
-    :`<p class="muted">لا توجد مصروفات في الشهر الحالي بعد.</p>`}
-  </section>`;
 }
 
 function subscriptionReadOnlyBannerHtml(){

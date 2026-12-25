@@ -89,7 +89,7 @@ function renderInventoryHub(){
 
 function inventoryItemCardHtml(i,readOnly,targetId){
   const batches=inventoryItemBatches(i);
-  const unit=INVENTORY_UNITS[i.unit].label;
+  const unit=(INVENTORY_UNITS[i.unit]||{label:i.unit||"وحدة"}).label;
   const isLow=Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity);
   const batchWord=batches.length===1?"دفعة واحدة":batches.length===2?"دفعتين":batches.length+" دفعات";
   const rows=batches.map((b,idx)=>{

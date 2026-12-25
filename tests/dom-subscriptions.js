@@ -38,7 +38,7 @@ window.supabase = { createClient() {
     let inserted = null;
     const b = {
       select(){return b;}, eq(){return b;}, neq(){return b;}, order(){return b;},
-      range(){return b;}, abortSignal(){return b;}, upsert(){return b;},
+      range(){return b;},limit(){return b;},gte(){return b;},gt(){return b;},lte(){return b;},lt(){return b;},in(){return b;},is(){return b;},not(){return b;},or(){return b;},match(){return b;},contains(){return b;},ilike(){return b;},like(){return b;}, abortSignal(){return b;}, upsert(){return b;},
       insert(row){ inserted = row; return b; }, update(){return b;}, delete(){return b;},
       maybeSingle(){return Promise.resolve({data:(window.__rows[table]||[])[0]||null,error:null});},
       single(){
@@ -135,9 +135,8 @@ window.supabase = { createClient() {
   document.querySelector("[data-more-row='plans']").click();
   await waitFor(() => document.body.textContent.includes("Plans and subscription") && document.body.textContent.includes("Start") && document.body.textContent.includes("free trial"), "English plans and trial");
   assert.ok(document.body.textContent.includes("Pro") && document.body.textContent.includes("Subscribe now"));
-  document.querySelector("[data-subscribe-plan='pro']").click();
-  await waitFor(() => document.body.textContent.includes("Payment") && document.body.textContent.includes("VISA"), "payment page");
-  document.getElementById("mrPayConfirm").click(); await sleep(200);
+  document.querySelector("[data-mr-subscribe='pro']").click();
+  await waitFor(() => document.body.textContent.includes("VISA") && document.querySelector("[data-mr-method='instapay']"), "payment page");
   assert.ok(document.body.textContent.includes("Price set by admin") || document.body.textContent.includes("يحدده المسؤول"), "no invented price on payment");
   document.getElementById("moreBtn").click();
   await waitFor(() => document.querySelector("[data-more-row='plans']"), "more page again");
@@ -164,8 +163,8 @@ window.supabase = { createClient() {
   d2.getElementById("authEmail").value = "owner@example.com";
   d2.getElementById("authPassword").value = "123456";
   d2.getElementById("authForm").dispatchEvent(new w2.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => d2.body.textContent.includes("انتهت فترتك التجريبية أو اشتراكك"), "expired banner");
-  assert.ok(d2.body.textContent.includes("شخص تجريبي"), "own data still visible when expired");
+  await waitFor(() => d2.body.textContent.includes("انتهت فترتك التجريبية أو اشتراكك") && d2.body.textContent.includes("حساب أتابعه"), "expired banner and data");
+  assert.ok(d2.body.textContent.includes("الباقي من عهدتك"), "own custody still visible when expired");
   assert.ok(d2.body.textContent.includes("حساب أتابعه"), "followed account still visible when expired");
   assert.ok(d2.querySelector("[data-subscription-banner-plans]"), "plans button in banner");
   d2.querySelector("[data-subscription-banner-plans]").click();

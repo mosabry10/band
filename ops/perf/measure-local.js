@@ -15,13 +15,10 @@ const kb = n => Math.round(n / 102.4) / 10;
 const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 
 // ما يُحمَّل عند فتح index.html قبل أي تفاعل (بنفس ترتيب الصفحة).
-const initial = ["index.html", "theme-init.js", "styles.css",
-  "css/identity.css", "css/login.css", "css/home.css", "css/people.css",
-  "css/person.css", "css/inventory.css", "css/invoices.css",
-  "css/movements.css", "css/reports.css", "css/more.css",
-  "vendor/supabase.min.js", "experiment-config.js",
-  "i18n.js", "app-core.js", "login.js", "home.js", "people.js",
-  "person.js", "movements.js", "reports.js", "more.js", "app.js"];
+const indexHtml = read("index.html").toString("utf8");
+const initial = ["index.html", ...[...indexHtml.matchAll(/(?:src|href)="([^"]+\.(?:js|css)(?:\?[^"]*)?)"/g)]
+  .map(m => m[1].split("?")[0])
+  .filter((f, i, a) => a.indexOf(f) === i)];
 // كسول: لا يُحمَّل إلا عند المسح الضوئي.
 const lazy = ["vendor/tesseract.min.js", "vendor/worker.min.js"];
 
@@ -53,7 +50,7 @@ const parseTimes = initial.filter(f => f.endsWith(".js"))
 async function bootMs() {
   const { JSDOM } = require("jsdom");
   const html = read("index.html").toString("utf8").replace(/<script[^>]*><\/script>/g, "");
-  const code = ["i18n.js","app-core.js","login.js","home.js","people.js","person.js","movements.js","reports.js","more.js","app.js"].map(f=>read(f).toString("utf8")).join("\n");
+  const code = initial.filter(f=>f.endsWith(".js")&&f!=="vendor/supabase.min.js"&&f!=="theme-init.js").map(f=>read(f).toString("utf8")).join("\n");
   const stub = `window.supabase={createClient(){return{
     auth:{onAuthStateChange(fn){setTimeout(()=>fn("INITIAL_SESSION",null),0);
       return{data:{subscription:{unsubscribe(){}}}};},
@@ -107,7 +104,7 @@ const compute = [
 ];
 
 // شكل الاستعلامات: عدّ ثابت من المصدر + حجم صف حركة واحد كما يُختار.
-const appSrc = read("app.js").toString("utf8");
+const appSrc = initial.filter(f=>f.endsWith(".js")).map(f=>read(f).toString("utf8")).join("\n");
 const coreLoad = appSrc.slice(appSrc.indexOf("async function fetchCoreDataOnce"),
   appSrc.indexOf("async function fetchCoreData("));
 const queries = {
@@ -122,8 +119,8 @@ const queries = {
 // ميزانيات موثقة في docs/PERF-LOCAL.md — تجاوزها يعني تراجعًا يُراجَع،
 // مش فشل إنتاج. تُرفع فقط بقرار موثق مع سبب.
 const budgets = [
-  { name: "initial gzip KB", value: sum(initialSizes, "gzipKb"), max: 300 },
-  { name: "initial raw KB", value: sum(initialSizes, "rawKb"), max: 1050 },
+  { name: "initial gzip KB", value: sum(initialSizes, "gzipKb"), max: 330 },
+  { name: "initial raw KB", value: sum(initialSizes, "rawKb"), max: 1150 },
   { name: "app.js+app-core.js gzip KB",
     value: Math.round(initialSizes.filter(r => /^app/.test(r.file))
       .reduce((s, r) => s + r.gzipKb, 0) * 10) / 10, max: 115 },

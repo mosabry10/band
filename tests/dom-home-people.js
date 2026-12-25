@@ -47,7 +47,7 @@ window.supabase = { createClient() {
     user_settings: [{numerals:"latn",theme:"light"}], scan_drafts: [] };
   function builder(table) {
     const b = { select(){return b;}, eq(){return b;}, neq(){return b;}, order(){return b;},
-      range(){return b;}, abortSignal(){return b;}, upsert(){return b;},
+      range(){return b;},limit(){return b;},gte(){return b;},gt(){return b;},lte(){return b;},lt(){return b;},in(){return b;},is(){return b;},not(){return b;},or(){return b;},match(){return b;},contains(){return b;},ilike(){return b;},like(){return b;}, abortSignal(){return b;}, upsert(){return b;},
       insert(){return b;}, update(){return b;}, delete(){return b;},
       maybeSingle(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null});},
       single(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null});},
@@ -93,6 +93,7 @@ async function waitFor(fn, label, timeout = 5000) {
   $("authPassword").value = "12345678";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => window.document.querySelector(".hm-hero"), "approved home");
+  await waitFor(() => text().includes("فواتير تحتاج مراجعة"), "invoice alert after background load");
   for (const t of ["الباقي من عهدتك","93,000","استلمت من الأشخاص","200,000","صرفت","107,000","التنبيهات","فواتير تحتاج مراجعة","بنود تحتاج مراجعة","صنف مخزون ناقص"])
     assert.ok(text().includes(t), "home shows " + t);
   assert.ok(!text().includes("الباقي مع الموظفين"), "no employees box on home");

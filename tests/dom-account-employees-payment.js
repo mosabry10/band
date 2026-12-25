@@ -22,7 +22,7 @@ window.supabase={createClient(){
   user_settings:[{numerals:"latn",theme:"light",low_stock_alert:true,low_stock_threshold:7}]
  };
  function builder(table){
-  const b={select(){return b;},eq(){return b;},neq(){return b;},order(){return b;},range(){return b;},
+  const b={select(){return b;},eq(){return b;},neq(){return b;},order(){return b;},range(){return b;},limit(){return b;},gte(){return b;},gt(){return b;},lte(){return b;},lt(){return b;},in(){return b;},is(){return b;},not(){return b;},or(){return b;},match(){return b;},contains(){return b;},ilike(){return b;},like(){return b;},
    abortSignal(){return b;},upsert(){return Promise.resolve({data:null,error:null});},
    insert(){return b;},update(){return b;},delete(){return b;},
    maybeSingle(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null});},

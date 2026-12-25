@@ -133,6 +133,11 @@ function ensureCatalog(rerender){
   }).catch(()=>{catalogLoading=false;});
 }
 function subState(){return catalog().state||A.state.subscription||{};}
+function currentPlan(){
+  const st=subState();
+  const plans=catalog().plans||[];
+  return plans.find(p=>p.code===(st.plan_code||st.trial_plan_code))||plans.find(p=>p.code==="free")||null;
+}
 function daysLeft(end){
   if(!end)return null;
   const d=Math.ceil((new Date(end)-new Date())/864e5);
@@ -148,6 +153,36 @@ function subProgress(){
   const total=Number(st.trial_days)||30;
   if(left==null)return null;
   return pctOf(left,total);
+}
+function limitText(v){return v==null?"بلا حد":Number(v).toLocaleString("en-GB");}
+function usageRow(label,used,limit,unit){
+  const pct=limit==null||Number(limit)<=0?null:pctOf(used,limit);
+  const warn=pct!=null&&pct>=80;
+  return `<div class="mr-usage-row"><div class="mr-usage-top"><span>${label}</span><b class="${warn?"is-warn":""}"><span class="num" dir="ltr">${Number(used||0).toLocaleString("en-GB")}</span>${unit?" "+unit:""} / ${limitText(limit)}${limit!=null&&unit?" "+unit:""}</b></div>${pct!=null?`<span class="mr-usage-bar" aria-hidden="true"><i class="${warn?"is-gold":""}" style="width:${pct}%"></i></span>`:""}</div>`;
+}
+function planPrice(p){return p&&p.price_minor?Number(p.price_minor):null;}
+function priceText(p){
+  const price=planPrice(p);
+  if(price!=null)return (price/100).toLocaleString("en-GB")+" جنيه";
+  return p&&p.is_paid?"السعر يحدده المسؤول":"مجاني";
+}
+function planCard(p,featured){
+  const en=window.BandI18n&&window.BandI18n.lang==="en";
+  const st=subState();
+  const current=st.plan_code===p.code&&st.access_allowed!==false;
+  const price=p.price_minor?`<span class="num" dir="ltr">${(Number(p.price_minor)/100).toLocaleString("en-GB")}</span> ${en?"EGP":"جنيه"}`:(p.is_paid?(en?"Price set by admin":"السعر يحدده المسؤول"):(en?"Free":"مجاني"));
+  return `<article class="mr-plan${featured?" is-featured":""}">
+    ${featured?`<span class="mr-plan-tag">الأكثر اختيارًا</span>`:""}
+    <h3 data-no-translate>${A.esc(en&&p.name_en?p.name_en:(p.name||p.code))}</h3>
+    <p class="mr-plan-price">${price}${p.billing_period_days?` <small>/ ${p.billing_period_days} يومًا</small>`:""}</p>
+    ${(en&&p.description_en||p.description)?`<p data-no-translate>${A.esc(en&&p.description_en?p.description_en:p.description)}</p>`:""}
+    <ul>
+      <li>${ico("check")}الحسابات: ${limitText(p.accounts_limit)}</li>
+      <li>${ico("check")}الفواتير: ${limitText(p.invoices_limit)}</li>
+      <li>${ico("check")}مساحة الملفات: ${limitText(p.storage_mb_limit)}${p.storage_mb_limit!=null?" ميجا":""}</li>
+    </ul>
+    ${current?`<button type="button" class="mr-plan-btn is-current" disabled>${en?"Current plan":"باقتك الحالية"}</button>`:`<button type="button" class="mr-plan-btn" data-mr-subscribe="${A.esc(p.code)}">${p.is_paid?(en?"Subscribe now":"اشترك الآن"):(en?"Choose free plan":"اختر المجانية")}</button>`}
+  </article>`;
 }
 function rowHtml(o){
   const search=norm([o.title,o.sub,o.badge||""].join(" "));

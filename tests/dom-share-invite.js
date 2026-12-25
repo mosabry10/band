@@ -57,7 +57,7 @@ window.supabase = { createClient() {
     let inserted = null, deleteId = null;
     const b = {
       select(){return b;}, eq(col,val){ if(col==="id"){deleteId=val; const m=window.__mutations.find(x=>x.table===table&&x.op==="delete"&&x.id==null); if(m)m.id=val;} return b;}, neq(){ if(table==="persons")window.__personsNeqCalls++; return b;}, order(){return b;},
-      range(){return b;}, abortSignal(){return b;},
+      range(){return b;},limit(){return b;},gte(){return b;},gt(){return b;},lte(){return b;},lt(){return b;},in(){return b;},is(){return b;},not(){return b;},or(){return b;},match(){return b;},contains(){return b;},ilike(){return b;},like(){return b;}, abortSignal(){return b;},
       upsert(row){ window.__mutations.push({table,op:"upsert",row}); return b; },
       insert(row){ inserted = row; window.__mutations.push({table,op:"insert",row}); return b; },
       update(row){ window.__mutations.push({table,op:"update",row}); return b; },
@@ -78,7 +78,7 @@ window.supabase = { createClient() {
         const denied = ${mode === "viewer" && !opts.ownPersons ? "true" : "false"} && table === "persons";
         const result = denied
           ? {data:null,error:{code:"42501",message:"permission denied for table persons"}}
-          : {data:window.__rows[table]||[],error:null};
+          : {data:(window.__rows[table]||[]).slice(),error:null};
         return Promise.resolve(result).then(res,rej);
       }
     };
@@ -429,7 +429,9 @@ function openApp(url, mode, opts) {
   o2$("authForm").dispatchEvent(new ow2.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => od2.body.textContent.includes("دفتر الحركات") && od2.body.textContent.includes("متابعة فقط"), "existing viewer lands on shared account");
   od2.querySelector("[data-nav='home']").click();
-  await waitFor(() => od2.body.textContent.includes("حسابي الخاص") && od2.querySelector("[data-following-section]"), "own and followed accounts both on home");
+  await waitFor(() => od2.body.textContent.includes("الباقي من عهدتك") && od2.querySelector("[data-following-section]"), "own custody and followed accounts both on home");
+  od2.querySelector("[data-bottom-nav='persons']").click(); await sleep(200);
+  assert.ok(od2.body.textContent.includes("حسابي الخاص"), "own account remains in people");
   ownDom.window.close();
 
   // Expired token: clear notice + refresh, no shared account invented.

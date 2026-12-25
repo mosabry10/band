@@ -29,7 +29,7 @@ window.supabase={createClient(){
   let session=null,cb=null;
   function builder(table){
     let pending=null;
-    const b={select(){return b;},eq(){return b;},neq(){return b;},order(){return b;},range(){return b;},abortSignal(){return b;},
+    const b={select(){return b;},eq(){return b;},neq(){return b;},order(){return b;},range(){return b;},limit(){return b;},gte(){return b;},gt(){return b;},lte(){return b;},lt(){return b;},in(){return b;},is(){return b;},not(){return b;},or(){return b;},match(){return b;},contains(){return b;},ilike(){return b;},like(){return b;},abortSignal(){return b;},
       upsert(row){pending={table,op:"upsert",row};window.__mutations.push(pending);return b;},
       insert(row){pending={table,op:"insert",row};window.__mutations.push(pending);return b;},
       update(row){pending={table,op:"update",row};window.__mutations.push(pending);return b;},
@@ -109,7 +109,7 @@ function setFile(window,input,file){
   od.querySelector("[data-work-row][data-person='p1']").click();
   await waitFor(()=>o$("invoicesBtn"),"invoices button");
   o$("invoicesBtn").click();
-  await waitFor(()=>o$("addInvoice"),"add invoice");
+  await waitFor(()=>o$("addInvoice")&&od.body.textContent.includes("INV-9"),"invoices loaded");
   assert.ok(od.body.textContent.includes("بدون مبلغ"),"photo-only invoice shows no amount");
   assert.ok(od.body.textContent.includes("INV-9"),"full invoice listed");
   assert.ok(od.body.textContent.includes("500.00"),"invoice totals ignore photo-only amount");

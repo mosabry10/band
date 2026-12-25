@@ -91,10 +91,19 @@ function employeeDeviceKey(){
     return key;
   }catch(e){return "";}
 }
+function loadEmployeeStyles(){
+  if(document.querySelector('link[data-employee-css]'))return Promise.resolve(true);
+  return new Promise((resolve,reject)=>{
+    const link=document.createElement("link");
+    link.rel="stylesheet";link.href="css/employee.css?v="+EMPLOYEE_MODULE_VERSION;link.dataset.employeeCss="1";
+    link.onload=()=>resolve(true);link.onerror=()=>reject(new Error("employee styles failed"));
+    document.head.appendChild(link);
+  });
+}
 function loadEmployeeScripts(){
-  if(window.BandEmployeeInterface)return Promise.resolve(true);
+  if(window.BandEmployeeInterface)return loadEmployeeStyles().then(()=>true);
   if(employeeScriptsPromise)return employeeScriptsPromise;
-  employeeScriptsPromise=Promise.all(EMPLOYEE_INITIAL_MODULES.map(loadEmployeeModule)).then(()=>!!window.BandEmployeeInterface).catch(error=>{employeeScriptsPromise=null;throw error;});
+  employeeScriptsPromise=Promise.all([loadEmployeeStyles(),...EMPLOYEE_INITIAL_MODULES.map(loadEmployeeModule)]).then(()=>!!window.BandEmployeeInterface).catch(error=>{employeeScriptsPromise=null;throw error;});
   return employeeScriptsPromise;
 }
 async function employeeLogout(){

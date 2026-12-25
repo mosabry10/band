@@ -19,7 +19,7 @@
 //   BAND_WEBAUTHN_ORIGINS=https://raw.githack.com,https://mosabry10.github.io
 // SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 // Never put the service-role key in the frontend or in chat.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,

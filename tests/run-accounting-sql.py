@@ -21,6 +21,7 @@ def staged_bin():
             shutil.copy2(BIN / name, stage / "bin" / name)
         for lib in (BIN.parent / "lib").glob("*.so*"):
             shutil.copy2(lib, stage / "lib" / lib.name, follow_symlinks=False)
+        shutil.copytree(BIN.parent / "lib/postgresql", stage / "lib/postgresql", dirs_exist_ok=True)
         shutil.copytree(BIN.parent / "share/postgresql", stage / "share/postgresql", dirs_exist_ok=True)
         subprocess.run(["chmod", "-R", "a+rX", str(stage)], check=False)
     return stage / "bin"

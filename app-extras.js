@@ -10,6 +10,7 @@ function notify(title,body){
 }
 window.BandExtras={notify};
 function showOnboarding(){
+  if(typeof document==="undefined"||!document.body)return;
   try{if(localStorage.getItem("band-onboarding-v1")==="done")return;}catch(e){return;}
   const main=document.getElementById("mainView");
   if(!main||main.classList.contains("hidden")||document.getElementById("bandOnboarding"))return;
@@ -44,6 +45,7 @@ async function shareApp(btn){
   }
 }
 function injectMore(){
+  if(typeof document==="undefined"||!document.body)return;
   const content=document.getElementById("content");
   if(!content||content.querySelector(".band-extras")||!content.querySelector(".mr-title"))return;
   if(content.querySelector(".mr-title").textContent.trim()!=="المزيد")return;

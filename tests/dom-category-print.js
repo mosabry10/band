@@ -35,7 +35,7 @@ window.supabase={createClient(){
   const user=${mode==="owner"?`{id:"owner1",email:"owner@example.com"}`:`{id:"viewer1",email:"viewer@example.com"}`};
   let session=null,cb=null;
   function builder(table){
-    const b={select(){return b;},eq(){return b;},neq(){return b;},order(){return b;},range(){return b;},abortSignal(){return b;},
+    const b={select(){return b;},eq(){return b;},neq(){return b;},order(){return b;},range(){return b;},limit(){return b;},gte(){return b;},gt(){return b;},lte(){return b;},lt(){return b;},in(){return b;},is(){return b;},not(){return b;},or(){return b;},match(){return b;},contains(){return b;},ilike(){return b;},like(){return b;},abortSignal(){return b;},
       upsert(row){window.__mutations.push({table,op:"upsert",row});return b;},
       insert(row){window.__mutations.push({table,op:"insert",row});return b;},
       update(row){window.__mutations.push({table,op:"update",row});return b;},

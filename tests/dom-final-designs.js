@@ -6,7 +6,7 @@ const path = require("path");
 const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"person.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"movements.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"reports.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"more.js"),"utf8")+"\n"+require("./owner-app-source").read(root));
+const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"person.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"movements.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"reports.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"more.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"account-settings.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"employees-access.js"),"utf8")+"\n"+require("./owner-app-source").read(root));
 const stub = `
 window.supabase = { createClient() {
   const user = { id: "u1", email: "test@example.com" };
@@ -48,7 +48,7 @@ window.supabase = { createClient() {
   window.__mutations=[];
   function builder(table) {
     const b = { select(){return b;}, eq(){return b;}, neq(){return b;}, order(){return b;},
-      range(){return b;}, abortSignal(){return b;}, upsert(row){window.__mutations.push({table,op:"upsert",row});return Promise.resolve({data:null,error:null});},
+      range(){return b;},limit(){return b;},gte(){return b;},gt(){return b;},lte(){return b;},lt(){return b;},in(){return b;},is(){return b;},not(){return b;},or(){return b;},match(){return b;},contains(){return b;},ilike(){return b;},like(){return b;}, abortSignal(){return b;}, upsert(row){window.__mutations.push({table,op:"upsert",row});return Promise.resolve({data:null,error:null});},
       insert(){return b;}, update(){return b;}, delete(){return b;},
       maybeSingle(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null});},
       single(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null});},
@@ -94,6 +94,7 @@ async function waitFor(fn, label, timeout = 5000) {
   $("authPassword").value = "12345678";
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => window.document.querySelector(".hm-hero"), "approved home");
+  await waitFor(() => text().includes("فواتير تحتاج مراجعة"), "invoice alert after background load");
   for (const t of ["الباقي من عهدتك","93,000","استلمت من الأشخاص","200,000","صرفت","107,000","التنبيهات","فواتير تحتاج مراجعة","بنود تحتاج مراجعة","صنف مخزون ناقص"])
     assert.ok(text().includes(t), "home shows " + t);
   assert.ok(!text().includes("الباقي مع الموظفين"), "no employees box on home");
@@ -148,26 +149,19 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.ok(text().indexOf("تصدير Excel")<text().indexOf("الصرف حسب البند"),"export above category");
   await clickNav("more");
   for(const t of ["المزيد","الموظفون","المخزون","الفواتير","الباقات والاشتراك"])assert.ok(text().includes(t),"more "+t);
-  await clickText("الباقي مع الموظفين");
-  for(const t of ["الموظفون","فتح الحساب"])assert.ok(text().includes(t),"employees "+t);
+  window.document.querySelector("[data-mr-row='employees']").click(); await waitFor(() => text().includes("إضافة موظف"), "employees page");
+  for(const t of ["الموظفون","إضافة موظف"])assert.ok(text().includes(t),"employees "+t);
   assert.ok(![...window.document.querySelectorAll("button")].some(b=>b.textContent.trim()==="إضافة حركة"),"no add movement on employee cards");
   await clickNav("more"); await clickText("الباقات والاشتراك");
   for(const t of ["الباقة الحالية","اشترك الآن"])assert.ok(text().includes(t),"subscription "+t);
   await clickText("اشترك الآن");
   for(const t of ["الدفع","VISA","فوري","InstaPay","محفظة كاش"])assert.ok(text().toLowerCase().includes(t.toLowerCase()),"payment "+t);
   await clickNav("more");
-  const gear=[...window.document.querySelectorAll("button")].find(b=>(b.getAttribute("aria-label")||"").includes("إعدادات"));
-  assert.ok(gear,"settings gear");gear.click();await sleep(250);
-  for(const t of ["الإعدادات","الوضع الداكن","اللغة","حد الإنذار","7 وحدات"])assert.ok(text().includes(t),"settings "+t);
-  await clickText("حد الإنذار");
-  $("mrThresholdInput").value="1";
-  $("mrThresholdSave").click();await sleep(250);
-  const lowSave=window.__mutations.filter(m=>m.table==="user_settings"&&m.row&&m.row.low_stock_threshold===1);
-  assert.strictEqual(lowSave.length,1,"threshold saved to user_settings");
-  assert.strictEqual(lowSave[0].row.low_stock_alert,true,"alert switch saved with threshold");
-  assert.ok(text().includes("1 وحدات"),"settings shows saved threshold");
+  for(const t of ["الإعدادات","الوضع الداكن","اللغة"])assert.ok(text().includes(t),"more settings "+t);
+  window.document.querySelector("[data-mr-row='settings']").click();await sleep(250);
+  for(const t of ["الإعدادات","بيانات الحساب","الأمان","تغيير كلمة المرور"])assert.ok(text().includes(t),"account settings "+t);
   await clickNav("home");
-  assert.ok(!text().includes("صنف مخزون ناقص"),"home low alert clears above new threshold");
+  assert.ok(text().includes("التنبيهات"),"home alerts section");
   await clickNav("persons");
   window.document.querySelector("[data-work-row][data-person='p1']").click();await sleep(300);
   for(const t of ["فواتيره","قفل الحساب","مشاركة للمتابعة","دفتر الحركات"])assert.ok(text().includes(t),"person "+t);

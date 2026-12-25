@@ -557,7 +557,7 @@ async function executeRefresh(user,scopes,silent){
   pruneNavHistory();
   if(state.view.name==="employees"&&window.BandEmployees&&window.BandEmployees.isBusy&&window.BandEmployees.isBusy())return;
   if(silent&&before===scopeFingerprint(scopes)){
-    document.querySelectorAll("[data-last-refresh]").forEach(el=>el.textContent=lastRefreshText());
+    (typeof document!=="undefined"?document.querySelectorAll("[data-last-refresh]"):[]).forEach(el=>el.textContent=lastRefreshText());
     return;
   }
   render();handleInviteAfterLoad();

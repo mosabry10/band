@@ -199,7 +199,7 @@ function computeTotals(txs){
   if(!Number.isSafeInteger(out.received)||!Number.isSafeInteger(out.expenses)||!Number.isSafeInteger(out.balance))throw new Error("TOTAL_TOO_LARGE");
   return out;
 }
-const INVENTORY_UNITS={kg:{label:"كيلو",factor:1000,family:"weight"},g:{label:"جرام",factor:1,family:"weight"},ton:{label:"طن",factor:1000000,family:"weight"},l:{label:"لتر",factor:1000,family:"volume"},ml:{label:"مل",factor:1,family:"volume"},piece:{label:"قطعة",factor:1,family:"piece"},box:{label:"علبة",factor:1,family:"box"},carton:{label:"كرتونة",factor:1,family:"carton"},strip:{label:"شريط",factor:1,family:"strip"}};
+const INVENTORY_UNITS={kg:{label:"كيلو",factor:1000,family:"weight"},g:{label:"جرام",factor:1,family:"weight"},ton:{label:"طن",factor:1000000,family:"weight"},l:{label:"لتر",factor:1000,family:"volume"},ml:{label:"مل",factor:1,family:"volume"},piece:{label:"قطعة",factor:1,family:"piece"},box:{label:"علبة",factor:1,family:"box"},carton:{label:"كرتونة",factor:1,family:"carton"},strip:{label:"شريط",factor:1,family:"strip"},bag:{label:"كيس",factor:1,family:"bag"},"كيس":{label:"كيس",factor:1,family:"bag"}};
 function inventoryConvertQty(qty,fromUnit,toUnit){
   const from=INVENTORY_UNITS[fromUnit],to=INVENTORY_UNITS[toUnit];
   if(!from||!to||from.family!==to.family)return null;
