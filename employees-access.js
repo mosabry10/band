@@ -15,6 +15,7 @@ let detailTab="permissions";
 let permDraft=null;
 let personFilterId=null;
 function init(deps){A=deps;}
+function scrollEmployeeTop(){window.scrollTo({top:0,left:0,behavior:"auto"});requestAnimationFrame(()=>window.scrollTo({top:0,left:0,behavior:"auto"}));}
 function currentUserId(){return A&&A.state&&A.state.user?A.state.user.id:null;}
 function reset(){data=null;dataOwnerId=null;sqlMissing=false;wizard=null;detailId=null;credentials=null;permDraft=null;personFilterId=null;filter="all";query="";}
 function esc(s){return A.esc(s==null?"":String(s));}
@@ -306,7 +307,7 @@ function openEmployee(id,fallback){
   const e=currentEmployee();
   detailTab=e&&e.username?"permissions":"account";
   if(e&&personFilterId){permDraft=draftFromGrant(e,personFilterId);permDraft.employee_id=e.id;}
-  renderDetail();
+  renderDetail();scrollEmployeeTop();
 }
 function currentEmployee(){return employees().find(e=>e.id===detailId);}
 function generatePassword(){
@@ -576,10 +577,10 @@ async function saveControls(extra){
 }
 function bindDetail(){
   const e=currentEmployee();
-  A.$("empDetailBack").onclick=()=>{detailId=null;credentials=null;permDraft=null;render();};
-  document.querySelectorAll("[data-emp-tab]").forEach(b=>b.onclick=()=>{detailTab=b.dataset.empTab;renderDetail();});
-  const goAccount=A.$("empGoAccount");if(goAccount)goAccount.onclick=()=>{detailTab="account";renderDetail();};
-  const goPerms=A.$("empGoPerms");if(goPerms)goPerms.onclick=()=>{detailTab="permissions";renderDetail();};
+  A.$("empDetailBack").onclick=()=>{detailId=null;credentials=null;permDraft=null;render();scrollEmployeeTop();};
+  document.querySelectorAll("[data-emp-tab]").forEach(b=>b.onclick=()=>{detailTab=b.dataset.empTab;renderDetail();scrollEmployeeTop();});
+  const goAccount=A.$("empGoAccount");if(goAccount)goAccount.onclick=()=>{detailTab="account";renderDetail();scrollEmployeeTop();};
+  const goPerms=A.$("empGoPerms");if(goPerms)goPerms.onclick=()=>{detailTab="permissions";renderDetail();scrollEmployeeTop();};
   const collectDraft=()=>{const d=ensureDraft(e);
     const daily=A.$("empCtlDaily");if(daily)d.daily_limit_minor=daily.value===""?null:Math.round(Number(daily.value)*100);
     const bal=A.$("empCtlBalance");if(bal)d.balance_amount_minor=bal.value===""?null:Math.round(Number(bal.value)*100);
@@ -692,7 +693,7 @@ function startWizard(employeeId,fallback){
   if(!emp){A.toast("الموظف غير موجود");return;}
   detailId=emp.id;
   wizard={employee:emp,step:0,itemType:"person",itemId:"",sectionKey:"ledger",perms:defaults()};
-  renderWizard();
+  renderWizard();scrollEmployeeTop();
 }
 function itemsOf(type){
   if(type==="person")return A.ownPersons().filter(p=>!p.is_archived).map(p=>({id:p.id,label:p.name,sub:"سجل شخص"}));
