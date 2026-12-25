@@ -795,7 +795,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   const accountingSrc=read("accounting.js");
   assert.ok(accountingSrc.includes("storage_path:path")&&accountingSrc.includes("original_filename:file.name")&&accountingSrc.includes("size_bytes:file.size"),"accounting upload uses DB column names");
   assert.ok(!accountingSrc.includes("file_path")&&!accountingSrc.includes("file_name")&&!accountingSrc.includes("file_size"),"old accounting column names gone");
-  assert.ok(src.includes("لا يرسل بريدًا")&&!src.includes("جارٍ إرسال الدعوة"),"email invite honestly says no email is sent");
+  assert.ok(src.includes("إرسال الدعوة بالبريد")&&fs.readFileSync("notifications.js","utf8").includes("band_queue_invite_email"),"email invite can queue and send through configured provider");
   assert.ok(read("docs/SQL-MIGRATION-REGISTRY.md").includes("band-edge-cases-item8"),"edge migration registered");
   console.log("EDGE_CASES_ITEM8_OK");
   // Item 9: one ordered run checklist for the six pending experiment
@@ -873,7 +873,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(js.includes("BAND_LOGO_SRC")&&!js.includes('class="mv-logo" src="assets/logo.png"'),"sidebar logo embedded too");
   assert.ok((html.match(/class="brand-logo" src="data:image\/png;base64,/g)||[]).length>=2,"login and recovery embed actual logo so raw.githack cannot break it");
   for(const f of ["home.js","people.js","movements.js","reports.js","more.js","account-settings.js","employees-access.js","employee/emp-core.js"])assert.ok(fs.readFileSync(f,"utf8").includes("BAND_LOGO_SRC"),f+" shows embedded actual Band logo inside");
-  assert.ok(fs.readFileSync("sw.js","utf8").includes("band-shell-v7")&&fs.readFileSync("sw.js","utf8").includes("assets/logo.png?v=20261226-logo1"),"service worker precaches versioned logo");
+  assert.ok(fs.readFileSync("sw.js","utf8").includes("band-shell-v8")&&fs.readFileSync("sw.js","utf8").includes("assets/logo.png?v=20261226-logo1"),"service worker precaches versioned logo");
   assert.ok(html.includes("rel=\"preconnect\"")&&html.includes("<script defer src=\"app.js"),"perf: preconnect and deferred scripts");
   assert.ok(js.includes('EMPLOYEE_INITIAL_MODULES=["employee/emp-core.js","employee/emp-home.js","employee/emp-waiting.js"]')&&js.includes("Promise.all([loadEmployeeStyles(),...EMPLOYEE_INITIAL_MODULES.map(loadEmployeeModule)])")&&js.includes('rpcWithTimeout("band_emp_home"'),"perf: employee login loads only initial modules in parallel and starts home RPC with scripts");
   assert.ok(fs.readFileSync("login.js","utf8").includes("A.preloadEmployee()"),"perf: employee modules preload during username authentication");
@@ -962,7 +962,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(!empSrc.includes("owner_user_id")&&!empSrc.includes("المزيد")&&!empSrc.includes("الاشتراك"),"employee interface never reads owner id or owner sections");
   assert.ok(empSrc.includes("band_emp_submit_expense")&&empSrc.includes("p_client_request_id"),"employee expense sends an idempotency key");
   assert.ok(!ownerEmployees.includes("data-emp-perms")&&!ownerEmployees.includes("تنبيهات توصلك أنت")&&!ownerEmployees.includes("empShareCred")&&ownerEmployees.includes("can_fingerprint"),"owner employee controls keep only designed useful controls, no duplicates or dead notifications");
-  assert.ok(!empSrc.includes("تنبيهات طلباتي")&&!empSrc.includes("data-emp-pref=\"language\"")&&!empSrc.includes("numerals"),"employee my-account has no dead language, numerals, or notification controls");
+  assert.ok(!empSrc.includes("تنبيهات طلباتي")&&!empSrc.includes("data-emp-pref=\"language\"")&&!empSrc.includes("numerals")&&empSrc.includes("data-emp-notifications"),"employee my-account has real notifications and no dead language or numerals controls");
   console.log("EMPLOYEE_INTERFACE_OK");
 }
 {
@@ -985,4 +985,19 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(sql.includes("band_walkthrough_fixes_ready")&&sql.includes("from public.band_emp42_invoices(v_employee))"),"employee invoice month summary is independent of search");
   assert.ok(more.includes("البنود داخل حساب كل شخص")&&more.includes("لوحة اختبار الحمل ليست داخل البرنامج"),"More search guides to categories and load dashboard without duplicate rows");
   console.log("WALKTHROUGH_FIXES_OK");
+}
+
+{
+  const fs=require("fs");
+  const sql=fs.readFileSync("sql/band-notifications-email.sql","utf8");
+  assert.strictEqual(sql,fs.readFileSync("sql/band-notifications-email.txt","utf8"),"step48 sql/txt match");
+  for(const marker of ["band_notifications_email_ready","band_notifications_state","band_notification_preferences_save","band_push_subscription_save","band_queue_invite_email","band_email_outbox","band_notify_spend_request","band_notify_invoice","band_notify_low_stock"])
+    assert.ok(sql.includes(marker),"step48 marker "+marker);
+  assert.ok(!/grant[^;]*to anon/i.test(sql),"step48 never grants anon");
+  const ui=fs.readFileSync("notifications.js","utf8"),edge=fs.readFileSync("supabase/functions/band-notifications/index.ts","utf8"),sw=fs.readFileSync("sw.js","utf8");
+  assert.ok(ui.includes("pushManager.subscribe")&&ui.includes("band_notifications_state")&&ui.includes("queueInviteEmail"),"notifications UI wires inbox push and invite email");
+  assert.ok(edge.includes("api.resend.com/emails")&&edge.includes("SMTPClient")&&edge.includes("webpush.sendNotification")&&edge.includes("emailConfigured"),"edge supports Resend SMTP and Web Push only when configured");
+  assert.ok(sw.includes('addEventListener("push"')&&sw.includes('addEventListener("notificationclick"'),"service worker receives push and opens Band");
+  assert.ok(fs.readFileSync("more.js","utf8").includes('key:"notifications"')&&!fs.readFileSync("app-extras.js","utf8").includes('data-extra="notifications"'),"notifications have one place in More, no duplicate device row");
+  console.log("NOTIFICATIONS_EMAIL_OK");
 }

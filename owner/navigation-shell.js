@@ -3,7 +3,7 @@ function isValidView(v){
   if(!v||v.name==="home")return true;
   if(v.personId&&v.personId!=="all"&&!personById(v.personId))return false;
   if(v.name==="category"&&(!v.categoryId||!catById(v.categoryId)))return false;
-  return ["person","category","reports","invoices","persons","invoicesHub","movements","invoice","more","inventory","inventoryHub","employees","followers","settings","subscription","payment"].includes(v.name);
+  return ["person","category","reports","invoices","persons","invoicesHub","movements","invoice","more","inventory","inventoryHub","employees","followers","settings","subscription","payment","notifications"].includes(v.name);
 }
 function currentNav(){return{stack:state.navStack,index:state.navIndex};}
 function applyNav(nav){
@@ -127,6 +127,7 @@ function render(){if(state.role==="employee"||typeof document==="undefined"||!do
   else if(v.name==="employees")window.BandMore.renderEmployees();
   else if(v.name==="followers")window.BandMore.renderFollowers();
   else if(v.name==="settings")window.BandMore.renderSettings();
+  else if(v.name==="notifications"&&window.BandNotifications)window.BandNotifications.render();
   else if(v.name==="subscription")window.BandMore.renderSubscription();
   else if(v.name==="payment")window.BandMore.renderPayment(v.planCode);
   else if(v.name==="inventory")renderInventory(v.personId,v.itemId);
@@ -145,7 +146,7 @@ function renderAppSidebar(){
   if(!state.user){box.innerHTML="";return;}
   const v=state.view||{name:"home"};
   const person=sidebarContextPerson();
-  const activeMap={home:"home",movements:"movements",person:"persons",persons:"persons",invoices:"invoices",invoicesHub:"invoices",invoice:"invoices",reports:"reports",category:"persons",more:"more",employees:"employees",subscription:"more",payment:"more",settings:"more",followers:"more",inventory:"inventoryHub",inventoryHub:"inventoryHub"};
+  const activeMap={home:"home",movements:"movements",person:"persons",persons:"persons",invoices:"invoices",invoicesHub:"invoices",invoice:"invoices",reports:"reports",category:"persons",more:"more",employees:"employees",subscription:"more",payment:"more",settings:"more",followers:"more",notifications:"more",inventory:"inventoryHub",inventoryHub:"inventoryHub"};
   const active=activeMap[v.name]||"";
   const invCount=(state.invoices||[]).filter(i=>i.owner_user_id===state.user.id&&(i.amount_minor==null||!i.transaction_id)).length;
   const lowThreshold=Number(state.settings&&state.settings.lowStockThreshold!=null?state.settings.lowStockThreshold:10);
@@ -636,7 +637,7 @@ function renderBottomNav(){
     +item("persons","c2","people","الأشخاص",v==="persons"||v==="person"||v==="category")
     +item("movements","c3","menu","الحركات",v==="movements")
     +item("reports","c4","chart","التقارير",v==="reports")
-    +`<button type="button" class="bottom-nav-item c5 ${["more","employees","followers","settings","subscription","payment","inventoryHub","invoicesHub"].includes(v)?"active":""}" id="moreBtn" data-bottom-nav="more" ${["more","employees","followers","settings","subscription","payment","inventoryHub","invoicesHub"].includes(v)?'aria-current="page"':""}>${bandIcon("more")}<span>المزيد</span></button>`;
+    +`<button type="button" class="bottom-nav-item c5 ${["more","employees","followers","settings","subscription","payment","notifications","inventoryHub","invoicesHub"].includes(v)?"active":""}" id="moreBtn" data-bottom-nav="more" ${["more","employees","followers","settings","subscription","payment","notifications","inventoryHub","invoicesHub"].includes(v)?'aria-current="page"':""}>${bandIcon("more")}<span>المزيد</span></button>`;
   nav.querySelectorAll("[data-bottom-nav]").forEach(b=>b.onclick=()=>{
     const key=b.dataset.bottomNav;
     if(key==="home")navigate({name:"home"});

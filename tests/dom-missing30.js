@@ -27,7 +27,7 @@ setTimeout(()=>{
   assert.ok(dom.window.document.getElementById("bandOnboarding"),"onboarding shows first time");
   assert.ok(dom.window.document.querySelector(".band-extras"),"more extras injected");
   assert.match(dom.window.document.querySelector(".band-extras").textContent,/مشاركة البرنامج/);
-  assert.match(dom.window.document.querySelector(".band-extras").textContent,/إشعارات هذا الجهاز/);
+  assert.doesNotMatch(dom.window.document.querySelector(".band-extras").textContent,/إشعارات هذا الجهاز/);
   dom.window.document.querySelector("[data-onboarding-done]").click();
   assert.equal(dom.window.localStorage.getItem("band-onboarding-v1"),"done");
   console.log("missing30 ok");

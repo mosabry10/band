@@ -51,11 +51,9 @@ function injectMore(){
   if(content.querySelector(".mr-title").textContent.trim()!=="المزيد")return;
   const sec=document.createElement("section");
   sec.className="mr-sec band-extras";
-  const notifOn=(()=>{try{return localStorage.getItem("band-notifications")==="1";}catch(e){return false;}})();
   sec.innerHTML=`<h2>البرنامج والمساعدة</h2><div class="mr-card">
     <button type="button" class="mr-row" data-extra="share"><span class="mr-row-txt"><strong>مشاركة البرنامج</strong><small>إرسال الرابط أو نسخه</small></span><span class="mr-chev" aria-hidden="true">‹</span></button>
     <button type="button" class="mr-row" data-extra="install"><span class="mr-row-txt"><strong>تثبيت على شاشة الجوال</strong><small>${installPrompt?"تثبيت بند باسمه وأيقونته":"من قائمة المتصفح اختر إضافة إلى الشاشة الرئيسية"}</small></span><span class="mr-chev" aria-hidden="true">‹</span></button>
-    <button type="button" class="mr-row" data-extra="notifications" aria-pressed="${notifOn}"><span class="mr-row-txt"><strong>إشعارات هذا الجهاز</strong><small>${notifOn?"مفعّلة على هذا الجهاز":"تنبيهات داخل هذا الجهاز فقط"}</small></span><span class="mr-switch ${notifOn?"on":""}" aria-hidden="true"><i></i></span></button>
     <a class="mr-row band-extra-link" href="faq.html"><span class="mr-row-txt"><strong>الأسئلة الشائعة</strong><small>إجابات قصيرة عن الاستخدام</small></span><span class="mr-chev" aria-hidden="true">‹</span></a>
     <a class="mr-row band-extra-link" href="privacy.html"><span class="mr-row-txt"><strong>سياسة الخصوصية</strong><small>مسودة للمراجعة قبل الإطلاق</small></span><span class="mr-chev" aria-hidden="true">‹</span></a>
     <a class="mr-row band-extra-link" href="terms.html"><span class="mr-row-txt"><strong>شروط الاستخدام</strong><small>مسودة للمراجعة قبل الإطلاق</small></span><span class="mr-chev" aria-hidden="true">‹</span></a>
@@ -64,18 +62,6 @@ function injectMore(){
   sec.querySelector('[data-extra="share"]').onclick=e=>shareApp(e.currentTarget.querySelector("strong"));
   sec.querySelector('[data-extra="install"]').onclick=async()=>{
     if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;injectMore();}
-  };
-  sec.querySelector('[data-extra="notifications"]').onclick=async e=>{
-    const btn=e.currentTarget;
-    let on=false;
-    try{on=localStorage.getItem("band-notifications")==="1";}catch(err){}
-    if(!on&&"Notification" in window&&Notification.permission==="default")await Notification.requestPermission();
-    const next=!on&&(!("Notification" in window)||Notification.permission==="granted");
-    try{localStorage.setItem("band-notifications",next?"1":"0");}catch(err){}
-    btn.setAttribute("aria-pressed",String(next));
-    btn.querySelector(".mr-switch").classList.toggle("on",next);
-    btn.querySelector("small").textContent=next?"مفعّلة على هذا الجهاز":"تنبيهات داخل هذا الجهاز فقط";
-    if(next)notify("بند Band","إشعارات هذا الجهاز مفعّلة.");
   };
 }
 function registerServiceWorker(){

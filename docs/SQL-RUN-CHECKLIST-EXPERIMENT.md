@@ -561,3 +561,13 @@ https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-write
   زي ما هي.
 - النتيجة المتوقعة: `band_load_optimization_ready = true`
 - إعادة التشغيل آمنة، وعلى «التجربه» فقط، وممنوع على الأساسي.
+
+## خطوة ٤٨ — الإشعارات والبريد (تجربة فقط)
+
+- الملف: `sql/band-notifications-email.txt`
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-notifications-email.txt
+- شرطها: خطوات الموظفين والفواتير والمخزون والمشاركة تكون اتشغلت قبلها على «التجربه».
+- بيعمل إيه: صندوق إشعارات داخل بند، تفضيلات الوصول والأنواع، اشتراكات Web Push لكل جهاز، قائمة انتظار بريد للدعوات والإشعارات، وإنشاء تلقائي لطلبات الصرف وقراراتها ومراجعة الفواتير ونقص المخزون وتفعيل المتابع وقرار الاشتراك.
+- النتيجة المتوقعة: `band_notifications_email_ready = true`
+- لازم كمان نشر دالة `band-notifications` على «التجربه» فقط. الإرسال الحقيقي للبريد وPush يفضل واقف لحد ضبط مزوّد البريد والنطاق ومفاتيح VAPID على الخادم؛ التفاصيل في `docs/NOTIFICATIONS-EMAIL.md`.
+- إعادة التشغيل آمنة، وعلى «التجربه» فقط، وممنوع على الأساسي.

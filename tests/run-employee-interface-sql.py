@@ -44,6 +44,7 @@ EXTRA_ORDER = [
     "sql/band-employee-interface.sql",
     "sql/band-employee-delete.sql",
     "sql/band-employee-photo.sql",
+    "sql/band-notifications-email.sql",
 ]
 
 def run_file(cur, rel):
@@ -93,6 +94,8 @@ def main():
         rows = run_file(cur, "sql/band-employee-delete.sql")
         assert rows and rows[0][0] is True, rows
         rows = run_file(cur, "sql/band-employee-photo.sql")
+        assert rows and rows[0][0] is True, rows
+        rows = run_file(cur, "sql/band-notifications-email.sql")
         assert rows and rows[0][0] is True, rows
 
         cur.execute("reset role")
@@ -156,6 +159,27 @@ def main():
         claims(cur, EMP, "emp@example.invalid")
         cur.execute("select public.band_emp_invoices(null,'reupload',null,20)")
         assert cur.fetchone()[0]["items"][0]["review_reason"] == "blurry"
+        cur.execute("select public.band_notifications_state(50)")
+        emp_notes = cur.fetchone()[0]
+        assert any(n["kind"] == "invoice_decision" for n in emp_notes["items"]), emp_notes
+        claims(cur, OWNER, "owner@example.invalid")
+        cur.execute("select public.band_notifications_state(50)")
+        owner_notes = cur.fetchone()[0]
+        assert any(n["kind"] == "invoice_review" for n in owner_notes["items"]), owner_notes
+        cur.execute("reset role")
+        share_id = "99999999-9999-9999-9999-999999999948"
+        cur.execute("insert into public.person_shares(id,person_id,owner_user_id,viewer_email,status) values (%s,%s,%s,'viewer@example.com','pending')", (share_id, PERSON, OWNER))
+        claims(cur, OWNER, "owner@example.invalid")
+        cur.execute("select public.band_queue_invite_email(%s,%s)", (share_id, "https://example.test/band/?invite=1&share=" + share_id))
+        queued = cur.fetchone()[0]
+        assert queued["queued"] is True and queued["recipient_email"] == "viewer@example.com", queued
+        cur.execute("select public.band_queue_invite_email(%s,%s)", (share_id, "https://example.test/band/?invite=1&share=" + share_id))
+        assert cur.fetchone()[0]["outbox_id"] == queued["outbox_id"]
+        cur.execute("select public.band_push_subscription_save('https://push.example.test/sub/1','p256dh-test-value-1234567890','auth-test-value','test')")
+        assert cur.fetchone()[0]["devices"] == 1
+        cur.execute("select public.band_notifications_mark_read(null)")
+        assert cur.fetchone()[0] >= 1
+        print("NOTIFICATIONS_EMAIL_SQL_OK")
 
         claims(cur, EMP, "emp@example.invalid")
         cur.execute("select public.band_emp_photo_target()")

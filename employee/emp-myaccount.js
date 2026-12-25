@@ -16,6 +16,7 @@ ctx.content.innerHTML=core.pageHead("حسابي","")
 +(data.can_change_password?'<button type="button" class="emp-row" data-emp-password><span class="emp-row-ico is-green">'+core.icon("key")+'</span><span class="emp-row-main"><strong>تغيير كلمة المرور</strong><small>مسموح لك من صاحب الحساب</small></span>'+core.icon("chevron","emp-chevron")+"</button>":"")
 +(data.can_fingerprint?'<div class="emp-row"><span class="emp-row-ico is-teal">'+core.icon("fingerprint")+'</span><span class="emp-row-main"><strong>قفل بالبصمة على هذا الجهاز</strong><small>يطلب بصمة هذا الجهاز قبل عرض بياناتك هنا</small></span>'+toggle(core,"fingerprint",fpOn,"قفل بالبصمة على هذا الجهاز")+"</div>":"")
 +'<button type="button" class="emp-row" data-emp-devices><span class="emp-row-ico is-blue">'+core.icon("device")+'</span><span class="emp-row-main"><strong>الأجهزة المسجلة</strong><small>'+core.esc(otherDevices.length?"هذا الجهاز و"+core.digits(otherDevices.length)+" جهاز آخر":"هذا الجهاز فقط")+"</small></span>"+core.icon("chevron","emp-chevron")+"</button></section>"
++'<h2 class="emp-group-title">الإشعارات</h2><div data-emp-notifications></div>'
 +'<h2 class="emp-group-title">التفضيلات والمساعدة</h2><section class="emp-card emp-rows">'
 +'<div class="emp-row"><span class="emp-row-ico is-purple">'+core.icon("moon")+'</span><span class="emp-row-main"><strong>المظهر</strong></span>'+segmented(core,"theme",[{value:"light",label:"فاتح"},{value:"dark",label:"داكن"}],prefs.theme||"light")+"</div>"
 +'<button type="button" class="emp-row" data-emp-help><span class="emp-row-ico is-pink">'+core.icon("help")+'</span><span class="emp-row-main"><strong>المساعدة والدعم</strong><small>أسئلة شائعة أو إبلاغ عن مشكلة</small></span>'+core.icon("chevron","emp-chevron")+"</button></section>"
@@ -32,6 +33,7 @@ localStorage.setItem(core.fingerprintKey(),JSON.stringify({enabled:true,credenti
 fpToggle.classList.add("is-on");fpToggle.setAttribute("aria-checked","true");core.toast("فُعّل قفل البصمة على هذا الجهاز.");
 }catch(err){core.toast("تعذر تفعيل البصمة على هذا الجهاز. تأكد أن الجهاز يدعم البصمة أو قفل الشاشة ثم حاول مرة أخرى.","error");}
 finally{fpToggle.disabled=false;}});
+const ntBox=ctx.content.querySelector("[data-emp-notifications]");if(ntBox&&window.BandNotifications)window.BandNotifications.renderInto(ntBox,{sb:ctx.sb,toast:core.toast,employee:true,onAction:view=>ctx.navigate(view==="invoices"?"invoices":view==="movements"?"movements":"home")});
 core.hydratePhotos(ctx.content);bindPhoto(ctx,data,()=>renderMyAccount(ctx));const passwordBtn=ctx.content.querySelector("[data-emp-password]");if(passwordBtn)passwordBtn.addEventListener("click",()=>openPassword(ctx));
 ctx.content.querySelector("[data-emp-devices]").addEventListener("click",()=>openDevices(ctx,devices,()=>renderMyAccount(ctx)));
 ctx.content.querySelector("[data-emp-help]").addEventListener("click",()=>openHelp(ctx));
