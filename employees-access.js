@@ -294,12 +294,33 @@ function generatePassword(){
   const bytes=new Uint8Array(14);crypto.getRandomValues(bytes);
   return [...bytes].map(b=>chars[b%chars.length]).join("");
 }
-async function invokeEmployeeAuth(body){
+async function freshAccessToken(forceRefresh){
+  try{
+    if(!A.sb.auth||!A.sb.auth.getSession)return "";
+    const {data}=await A.sb.auth.getSession();
+    let session=data&&data.session;
+    const expiresAt=session&&session.expires_at?session.expires_at*1000:0;
+    if((forceRefresh||!session||(expiresAt&&expiresAt-Date.now()<120000))&&A.sb.auth.refreshSession){
+      const refreshed=await A.sb.auth.refreshSession();
+      if(refreshed&&refreshed.data&&refreshed.data.session)session=refreshed.data.session;
+      else if(forceRefresh)session=null;
+    }
+    return session&&session.access_token||"";
+  }catch(err){return "";}
+}
+async function invokeEmployeeAuth(body,retried){
   if(!A.sb.functions||!A.sb.functions.invoke)throw new Error("function_missing");
-  const {data:d,error}=await A.sb.functions.invoke("band-employee-auth",{body});
+  const token=await freshAccessToken(false);
+  const opts={body};
+  if(token)opts.headers={Authorization:`Bearer ${token}`};
+  const {data:d,error}=await A.sb.functions.invoke("band-employee-auth",opts);
   if(error){
     let code="";
     try{const j=await error.context.clone().json();code=j&&j.error||"";}catch(err){}
+    if(code==="session_required"&&!retried){
+      const renewed=await freshAccessToken(true);
+      if(renewed&&renewed!==token)return invokeEmployeeAuth(body,true);
+    }
     throw new Error(code||error.message||"function_error");
   }
   if(d&&d.error)throw new Error(d.error);
@@ -577,7 +598,9 @@ function bindDetail(){
       msg.textContent=/username_taken/.test(m)?"اسم المستخدم مستخدم من قبل، اختر غيره.":
         /username_invalid/.test(m)?"اسم المستخدم حروف إنجليزية وأرقام ونقطة أو شرطة، من 3 إلى 40.":
         /password_invalid/.test(m)?"كلمة المرور ٨ رموز على الأقل.":
-        /session_required|not_owner/.test(m)?"جلستك انتهت أو الموظف ليس في حسابك؛ سجّل الخروج وادخل تاني ثم جرّب.":
+        /session_required/.test(m)?"جلستك انتهت وحاولت أجددها تلقائيًا وما نفعش؛ سجّل الخروج وادخل تاني، ثم ارجع للموظف وأنشئ حسابه.":
+        /not_owner/.test(m)?"الموظف ده مش ظاهر في حسابك الحالي؛ ارجع لقائمة الموظفين وافتحه من هناك، ولو مش موجود أضفه من جديد.":
+        /employee_lookup_failed|account_create_failed|account_save_failed|server_error/.test(m)?"الخادم ما قدرش يكمل إنشاء الحساب دلوقتي؛ جرّب تاني بعد شوية، ولو استمرت ابعت صورة الرسالة دي.":
         /origin_not_allowed/.test(m)?"رابط النسخة دي غير مسموح له بإنشاء حسابات الموظفين.":
         "تعذر إنشاء الحساب الآن؛ جرّب تاني، ولو استمرت المشكلة ابعت صورة الرسالة دي.";
       return;

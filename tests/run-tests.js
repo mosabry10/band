@@ -101,6 +101,10 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual((fn.match(/\{/g)||[]).length,(fn.match(/\}/g)||[]).length,"employee auth function braces balanced");
   assert.ok(!fn.includes("}} const owner"),"no duplicated closing braces before owner check");
   assert.ok(fn.includes("const owner = await ownerFromRequest(req);"),"employee auth owner check present");
+  assert.ok(emp.includes("freshAccessToken(true)")&&emp.includes("Authorization:`Bearer ${token}`"),"employee create renews an expired session and retries once with a fresh token");
+  assert.ok(emp.includes("/session_required/")&&emp.includes("/not_owner/"),"employee create separates expired session from employee not in account");
+  assert.ok(fn.includes("employee_lookup_failed")&&fn.includes("SUPABASE_SECRET_KEYS"),"employee auth lookup errors are not disguised as not_owner and new secret keys are read");
+  {const identity=fs.readFileSync("css/identity.css","utf8");assert.ok(identity.includes(".band-header-search{flex:1 1 auto;min-width:0;max-width:none;height:38px"),"mobile header search is a full-width bar, not a small circle");}
   console.log("EMPLOYEE_USERNAME_LOGIN_OK");
 }
 console.log("LOGIN_LOAD_REGRESSIONS_OK");
@@ -852,7 +856,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(html.includes("rel=\"preconnect\"")&&html.includes("<script defer src=\"app.js"),"perf: preconnect and deferred scripts");
   assert.ok(js.includes("starts.map(fetchPage)")&&js.includes("function txIndex()")&&js.includes("function scopeFingerprint"),"perf: parallel paging, tx index, fingerprint refresh");
   assert.ok(!js.includes('from("inventory_items").select("*")'),"perf: inventory explicit columns");
-  assert.ok(html.includes("account-settings.js?v=20261225-acct1")&&html.includes("employees-access.js?v=20261225-empfix1")&&html.includes("login.js?v=20261225-eye1"),"account and employees modules loaded");
+  assert.ok(html.includes("account-settings.js?v=20261225-acct1")&&html.includes("employees-access.js?v=20261225-empcreate1")&&html.includes("login.js?v=20261225-eye1"),"account and employees modules loaded");
   assert.ok(js.includes('<details class="ledger-row-menu"><summary aria-label="إجراءات الحركة"')&&js.includes('data-mv-del="')&&js.includes('confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا.")'),"movement delete inside menu with confirmation");
   console.log("HEADER_SINGLE_BAR_OK");
 }
@@ -871,7 +875,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(js.includes('document.body.dataset.page='),"current page marked for header rules");
   assert.ok(!html.includes("headerAddPersonBtn")&&!identity.includes("band-header-add-person")&&identity.includes('body[data-page="persons"] .band-header-search'),"no duplicate header add person anywhere, search hidden on people");
   assert.ok(identity.includes('body[data-page="home"] .band-header,body[data-page="persons"] .band-header,body[data-page="movements"] .band-header,body[data-page="reports"] .band-header,body[data-page="more"] .band-header{display:none}'),"no duplicate add person search or logo header on mobile main pages");
-  assert.ok(html.includes("css/identity.css?v=20261225-noheadadd1"),"mobile header fix busts cached identity stylesheet");
+  assert.ok(html.includes("css/identity.css?v=20261225-searchbar1"),"mobile header fix busts cached identity stylesheet");
   assert.ok(identity.includes("scroll-padding-bottom")&&identity.includes("env(safe-area-inset-bottom) + 36px"),"content clears fixed bottom bar");
   assert.ok(!home.includes("⌕")&&!people.includes("⌕")&&home.includes("hm-search-ico")&&people.includes("pl-search-ico"),"drawn search icons, no clipped glyph");
   assert.ok(identity.includes("body.has-bottom-nav .wrap{padding-bottom:calc(58px"),"content padded above bottom bar");

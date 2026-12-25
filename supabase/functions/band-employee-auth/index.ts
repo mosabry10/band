@@ -8,8 +8,21 @@ const configured = (Deno.env.get("BAND_EMPLOYEE_ORIGINS") || "")
   .split(",").map((s) => s.trim()).filter(Boolean);
 const ORIGINS = configured.length ? configured : DEFAULT_ORIGINS;
 const url = Deno.env.get("SUPABASE_URL")!;
-const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+function firstKeyFromJsonEnv(name: string) {
+  try {
+    const parsed = JSON.parse(Deno.env.get(name) || "{}");
+    const values = Object.values(parsed).filter((v) =>
+      typeof v === "string" && v
+    );
+    return String(values[0] || "");
+  } catch {
+    return "";
+  }
+}
+const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ||
+  firstKeyFromJsonEnv("SUPABASE_SECRET_KEYS");
+const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ||
+  firstKeyFromJsonEnv("SUPABASE_PUBLISHABLE_KEYS");
 const admin = createClient(url, serviceKey, {
   auth: { persistSession: false },
 });
@@ -54,13 +67,18 @@ async function ownerFromRequest(req: Request) {
     "",
   );
   if (!token) return null;
-  const { data, error } = await admin.auth.getUser(token);
+  const verifier = anonKey
+    ? createClient(url, anonKey, { auth: { persistSession: false } })
+    : admin;
+  const { data, error } = await verifier.auth.getUser(token);
+  if (error) console.error("band-employee-auth owner check", error.message);
   return error || !data.user ? null : data.user;
 }
 async function employeeForOwner(ownerId: string, employeeId: string) {
   const { data, error } = await admin.from("band_employees").select("*")
     .eq("id", employeeId).eq("owner_user_id", ownerId).maybeSingle();
-  return error ? null : data;
+  if (error) console.error("band-employee-auth employee lookup", error.message);
+  return { data, error };
 }
 async function log(
   employee: any,
@@ -261,7 +279,11 @@ Deno.serve(async (req) => {
     if (!/^[0-9a-f-]{36}$/i.test(employeeId)) {
       return fail(origin, "bad_request");
     }
-    const employee = await employeeForOwner(owner.id, employeeId);
+    const { data: employee, error: employeeError } = await employeeForOwner(
+      owner.id,
+      employeeId,
+    );
+    if (employeeError) return fail(origin, "employee_lookup_failed", 500);
     if (!employee) return fail(origin, "not_owner", 403);
 
     if (
