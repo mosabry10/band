@@ -1047,7 +1047,7 @@ const denyReadOnly=()=>{toast("هذا حساب للمتابعة فقط، ولا 
 
 function isValidView(v){
   if(!v||v.name==="home")return true;
-  if(v.personId&&!personById(v.personId))return false;
+  if(v.personId&&v.personId!=="all"&&!personById(v.personId))return false;
   if(v.name==="category"&&(!v.categoryId||!catById(v.categoryId)))return false;
   return ["person","category","reports","invoices","persons","invoicesHub","movements","invoice","more","inventory","inventoryHub","employees","settings","subscription","payment"].includes(v.name);
 }
@@ -1563,7 +1563,7 @@ function renderAppSidebar(){
     const key=b.dataset.mvNav;
     const pid=(person&&person.id)||null;
     if(key==="home")navigate({name:"home"});
-    else if(key==="movements")navigate({name:"movements",personId:pid});
+    else if(key==="movements")navigate({name:"movements",personId:"all"});
     else if(key==="persons")navigate({name:"persons"});
     else if(key==="invoices")navigate({name:"invoicesHub"});
     else if(key==="reports")navigate({name:"reports",personId:pid});
@@ -2581,15 +2581,16 @@ function bindShareSection(p){
     if(state.lastInvite&&state.lastInvite.personId===p.id)state.lastInvite=null;
     toast("أُلغيت المشاركة");await loadAllKeepView({scopes:["shares"]});});
 }
-function personHeroHtml(tot,txs){
+function personHeroHtml(tot,txs,pid){
   const over=tot.balance<0;
   const last=[...txs].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null;
   return `<section class="ps-hero" aria-label="ملخص العهدة">
-    <span class="ps-hero-label">المتبقي في العهدة</span>
+    <span class="ps-hero-label">الباقي النقدي في العهدة</span>
     <div class="ps-hero-money num" dir="ltr">${over?"−":""}${mvMoney(Math.abs(tot.balance))}<small>ج.م</small></div>
     <div class="ps-hero-stats">
-      <div><span>استلمت</span><strong class="num" dir="ltr">${mvMoney(tot.received)}</strong></div>
+      <div><span>استلمت نقدًا</span><strong class="num" dir="ltr">${mvMoney(tot.received)}</strong></div>
       <div><span>صرفت</span><strong class="num" dir="ltr">${mvMoney(tot.expenses)}</strong></div>
+      <div><span>قيمة المخزون لوحدها</span><strong class="num" dir="ltr">${mvMoney((state.inventoryItems||[]).filter(i=>!i.is_archived&&i.person_id===pid).reduce((sum,i)=>sum+inventoryItemValueMinor(i),0))}</strong></div>
       <div><span>آخر حركة</span><strong>${last?fmtDate(last.occurred_at):"—"}</strong></div>
     </div>
   </section>`;
@@ -2965,7 +2966,7 @@ function renderPerson(pid){
       <button class="primary" id="addExpense">+ مصروف</button>`}</div></div>
     ${readOnly?`<div class="card shared-note">👁 متابعة فقط · <span data-last-refresh>${lastRefreshText()}</span></div>`:""}
     ${p.note&&!readOnly?`<p class="muted" data-no-translate>${esc(p.note)}</p>`:""}
-    ${personHeroHtml(tot,txs)}
+    ${personHeroHtml(tot,txs,pid)}
     <div class="row spread"><h2>دفتر الحركات</h2>
       <div class="row"><button id="csvBtn">تصدير Excel</button>
       <button id="printBtn">كشف للطباعة / PDF</button>

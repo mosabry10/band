@@ -83,3 +83,6 @@ html[data-theme=dark] .mvx-view-all{background:#16241F;border-color:#27312D;colo
   .mvx-person-filter select{max-width:100%}
 }
 @media(prefers-reduced-motion:reduce){.mvx-hero,.mvx-add,.mvx-list{animation:none}}
+
+.mvx-row-person{display:inline-block;margin-top:4px;padding:2px 10px;border-radius:999px;background:#EAF3EF;color:#0B4F3A;font-size:13px;font-weight:800}
+html[data-theme=dark] .mvx-row-person{background:#1E2A26;color:#7FC3AC}

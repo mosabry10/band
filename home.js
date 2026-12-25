@@ -42,8 +42,8 @@ function heroHtml(tot){
     <div class="hm-hero-big"><span class="num" dir="ltr">${A.mvMoney(tot.balance)}</span><i>جنيه</i></div>
     <div class="hm-hero-sub">الفلوس اللي معاك من اللي استلمته</div>
     <div class="hm-hero-row">
-      <div><span>استلمت من الأشخاص</span><b class="num" dir="ltr">${A.mvMoney(tot.received)}</b></div>
-      <div><span>صرفت</span><b class="num" dir="ltr">${A.mvMoney(tot.expenses)}</b></div>
+      <div><span>استلمت من الأشخاص</span><b class="num" dir="ltr">${A.mvMoney(tot.received)}</b><span>جنيه</span></div>
+      <div><span>صرفت</span><b class="num" dir="ltr">${A.mvMoney(tot.expenses)}</b><span>جنيه</span></div>
     </div>
   </section>`;
 }
@@ -97,9 +97,9 @@ function desktopHeroHtml(allTot){
     </div>
     <div class="hm-hero-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
     <div class="hm-hero-row hm-hero-row-desktop">
-      <div><span>المتبقي</span><b class="num" dir="ltr">${pct}%</b></div>
-      <div><span>استلمت من الأشخاص</span><b class="num" dir="ltr">${A.mvMoney(tot.received)}</b></div>
-      <div><span>صرفت</span><b class="num" dir="ltr">${A.mvMoney(tot.expenses)}</b></div>
+      <div><span>المتبقي من المستلم</span><b class="num" dir="ltr">${pct}%</b></div>
+      <div><span>استلمت من الأشخاص</span><b class="num" dir="ltr">${A.mvMoney(tot.received)}</b><span>جنيه</span></div>
+      <div><span>صرفت</span><b class="num" dir="ltr">${A.mvMoney(tot.expenses)}</b><span>جنيه</span></div>
     </div>
   </section>`;
 }
@@ -178,11 +178,11 @@ function desktopChartsHtml(week){
     </section>
     <section class="hm-dcard" aria-label="أعلى بنود الصرف هذا الأسبوع">
       <div class="hm-dcard-head"><h2>أعلى بنود الصرف هذا الأسبوع</h2><p>نسب فقط، والتقرير الكامل في صفحته</p></div>
-      ${topCats.length?topCats.map(c=>`<div class="hm-topcat">
+      <div class="hm-topcats-card">${topCats.length?`<div class="hm-stack" aria-hidden="true">${topCats.map((c,i)=>`<i style="width:${c.pct}%;background:${["#12805C","#2F5D8A","#E07B2A","#7B4FA6"][i%4]}"></i>`).join("")}</div>`:""}${topCats.length?topCats.map(c=>`<div class="hm-topcat">
         <b data-no-translate>${A.esc(c.name)}</b>
         <span class="hm-topcat-bar" aria-hidden="true"><i style="width:${Math.round(c.amount/maxCat*100)}%"></i></span>
         <span class="hm-topcat-num"><span class="num" dir="ltr">${A.mvMoney(c.amount)}</span> جنيه · <span class="num" dir="ltr">${c.pct}%</span></span>
-      </div>`).join(""):`<div class="hm-alerts-empty">لا صرف هذا الأسبوع بعد.</div>`}
+      </div>`).join(""):`<div class="hm-alerts-empty">لا صرف هذا الأسبوع بعد.</div>`}</div>
     </section>
   </div>`;
 }

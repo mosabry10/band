@@ -2,7 +2,7 @@
 (function(){
 let A=null;
 const MONTHS=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
-const view={month:null,type:"all",personId:"all"};
+const view={month:null,type:"all",personId:"all",showAll:false};
 function init(deps){A=deps;}
 function personOf(id){
   if(A.personById)return A.personById(id);
@@ -90,11 +90,12 @@ function rowHtml(t){
   const c=categoryOf(t.category_id);
   const expense=t.tx_type==="expense";
   const title=String(t.description||"").trim()||(c?c.name:(expense?"مصروف":"استلام عهدة"));
-  const meta=[p?p.name:"",c?c.name:(expense?"بدون بند":"نقدي")].filter(Boolean).join(" · ");
+  const meta=c?c.name:(expense?"بدون بند":"نقدي");
   return `<button type="button" class="mvx-row" data-mvx-person="${A.esc(t.person_id)}" aria-label="فتح حساب ${A.esc(p?p.name:"")}">
     <span class="mvx-row-ico ${expense?"is-out":"is-in"}" aria-hidden="true">${A.mvIco(expense?"down":"up")}</span>
     <span class="mvx-row-main">
       <strong data-no-translate>${A.esc(title)}</strong>
+      <span class="mvx-row-person" data-no-translate>${A.esc(p?p.name:"")}</span>
       <small data-no-translate>${A.esc(meta)}</small>
     </span>
     <span class="mvx-row-side">
@@ -106,7 +107,8 @@ function rowHtml(t){
 function renderMovements(personId){
   document.body.classList.add("page-warm");
   document.body.dataset.role="owner";
-  if(personId&&personOf(personId))view.personId=personId;
+  if(personId==="all")view.personId="all";
+  else if(personId&&personOf(personId))view.personId=personId;
   if(view.personId!=="all"&&!personOf(view.personId))view.personId="all";
   if(!view.month){
     const now=new Date();
@@ -125,7 +127,7 @@ function renderMovements(personId){
     expense:monthAll.filter(t=>t.tx_type==="expense").length
   };
   const filtered=sortDesc(monthAll.filter(t=>view.type==="all"||t.tx_type===view.type));
-  const lastFive=filtered.slice(0,5);
+  const lastFive=view.showAll?filtered:filtered.slice(0,5);
   const selectedLocked=view.personId!=="all"&&isHidden(view.personId);
   const ledgerTarget=view.personId!=="all"?view.personId:((persons.find(p=>!isHidden(p.id))||{}).id||null);
   const chips=[["all","الكل",counts.all],["cash_in","استلام",counts.cash_in],["expense","صرف",counts.expense]];
@@ -157,26 +159,26 @@ function renderMovements(personId){
         :lastFive.length?lastFive.map(rowHtml).join("")
         :`<div class="mvx-empty">لا حركات في ${MONTHS[m]} ${y}${view.type==="cash_in"?" من نوع الاستلام":view.type==="expense"?" من نوع الصرف":""} بعد.</div>`}
     </section>
-    ${filtered.length?`<p class="mvx-count">يعرض أحدث ${countLabel(lastFive.length)} من ${countLabel(filtered.length)} في هذا الشهر</p>`:""}
-    ${ledgerTarget&&!selectedLocked?`<button type="button" class="mvx-view-all" id="mvxViewAll">عرض كل الحركات <i aria-hidden="true">‹</i></button>`:""}
+    ${filtered.length?`<p class="mvx-count">يعرض ${countLabel(lastFive.length)} من ${countLabel(filtered.length)} في هذا الشهر</p>`:""}
+    ${filtered.length>5&&!selectedLocked?`<button type="button" class="mvx-view-all" id="mvxViewAll" aria-expanded="${view.showAll}">${view.showAll?"عرض أقل":"عرض كل الحركات"} <i aria-hidden="true">${view.showAll?"›":"‹"}</i></button>`:""}
   </div>`;
   A.bindSubscriptionReadOnlyBanner(A.$("content"));
   document.querySelectorAll("[data-mvx-month]").forEach(b=>b.onclick=()=>{
     const d=new Date(view.month.y,view.month.m+Number(b.dataset.mvxMonth),1);
-    view.month={y:d.getFullYear(),m:d.getMonth()};
+    view.month={y:d.getFullYear(),m:d.getMonth()};view.showAll=false;
     renderMovements();
   });
   document.querySelectorAll("[data-mvx-type]").forEach(b=>b.onclick=()=>{
-    view.type=b.dataset.mvxType;
+    view.type=b.dataset.mvxType;view.showAll=false;
     renderMovements();
   });
   const sel=A.$("mvxPerson");
-  if(sel)sel.onchange=()=>{view.personId=sel.value;renderMovements();};
+  if(sel)sel.onchange=()=>{view.personId=sel.value;view.showAll=false;renderMovements();};
   const add=A.$("mvxAdd");
   if(add)add.onclick=()=>A.addMovementModal();
   document.querySelectorAll("[data-mvx-person]").forEach(b=>b.onclick=()=>A.navigate({name:"person",personId:b.dataset.mvxPerson}));
   const viewAll=A.$("mvxViewAll");
-  if(viewAll)viewAll.onclick=()=>A.navigate({name:"person",personId:ledgerTarget});
+  if(viewAll)viewAll.onclick=()=>{view.showAll=!view.showAll;renderMovements();};
 }
 window.BandMovements={init,renderMovements};
 })();

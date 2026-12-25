@@ -21,12 +21,14 @@ function cardHtml(p,shared){
   const last=lastTx(p.id);
   const barCls=t.balance<0?"is-red":used>=90?"is-gold":"is-green";
   const searchKey=A.normalizeSearchText([p.name,last?last.description:""].join(" "));
+  const invValue=(A.state.inventoryItems||[]).filter(i=>!i.is_archived&&i.person_id===p.id).reduce((sum,i)=>sum+(A.inventoryItemValueMinor?A.inventoryItemValueMinor(i):0),0);
   const money=locked?`<div class="pl-money"><b>مغلق</b></div><div class="pl-use">افتح الحساب بكلمة السر لعرض الأرقام</div>`
-    :`<div class="pl-money"><b class="num ${t.balance<0?"is-over":""}" dir="ltr">${A.mvMoney(t.balance)}</b><small>ج.م · الباقي</small>
+    :`<div class="pl-money"><b class="num ${t.balance<0?"is-over":""}" dir="ltr">${A.mvMoney(t.balance)}</b><small>جنيه · الباقي النقدي</small>
         <span class="pl-pct"><span class="num" dir="ltr">${rawPct}%</span> مستخدم</span></div>
       <span class="pl-bar" aria-hidden="true"><i class="${barCls}" style="width:${used}%"></i></span>
       ${catChips(p)}
-      <div class="pl-foot"><span>استلمت منه <b class="num" dir="ltr">${A.mvMoney(t.received)}</b> · صرفت <b class="num" dir="ltr">${A.mvMoney(t.expenses)}</b></span></div>`;
+      <div class="pl-foot"><span>نقدي: استلمت منه <b class="num" dir="ltr">${A.mvMoney(t.received)}</b> · صرفت <b class="num" dir="ltr">${A.mvMoney(t.expenses)}</b></span></div>
+      ${invValue?`<div class="pl-foot pl-inv-value"><span>قيمة المخزون لوحدها <b class="num" dir="ltr">${A.mvMoney(invValue)}</b> جنيه</span></div>`:""}`;
   return `<article class="pl-card" data-work-row data-person="${p.id}" data-search="${A.esc(searchKey)}" tabindex="0" role="button" aria-label="فتح حساب ${A.esc(p.name)}">
     <div class="pl-top">
       <span class="pl-avatar" aria-hidden="true">${A.mvIco("people")}</span>
