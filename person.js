@@ -314,6 +314,7 @@ function enhanceInventory(){
   const box=content();
   if(!box)return false;
   const view=A.state.view||{};
+  if(view.itemId)invTab="all";
   const hub=!!box.querySelector(".inv-hub-grid");
   const personId=view.name==="inventory"?view.personId:null;
   const person=personId?A.personById(personId):null;
@@ -396,8 +397,9 @@ function enhanceInventory(){
       const toggle=document.createElement("button");
       toggle.type="button";
       toggle.className="bp-inv-toggle";
-      toggle.textContent="التفاصيل والدفعات";
-      toggle.setAttribute("aria-expanded","false");
+      const alreadyOpen=card.classList.contains("is-open");
+      toggle.textContent=alreadyOpen?"إخفاء التفاصيل":"التفاصيل والدفعات";
+      toggle.setAttribute("aria-expanded",String(alreadyOpen));
       toggle.onclick=()=>{
         const open=card.classList.toggle("is-open");
         toggle.textContent=open?"إخفاء التفاصيل":"التفاصيل والدفعات";

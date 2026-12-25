@@ -221,8 +221,14 @@ function renderHome(){
   const invItems=(A.state.inventoryReady?A.state.inventoryItems:[])
     .filter(i=>!i.is_archived&&A.state.user&&i.owner_user_id===A.state.user.id&&!(A.personLocked(i.person_id)&&!A.personUnlocked(i.person_id)));
   const lowThreshold=Number(A.state.settings&&A.state.settings.lowStockThreshold!=null?A.state.settings.lowStockThreshold:10);
-  const lowCount=(!A.state.settings||A.state.settings.lowStockAlert!==false)
-    ?invItems.filter(i=>Number(i.quantity)<=(Number(i.min_quantity)>0?Number(i.min_quantity):lowThreshold)).length:0;
+  const lowItems=(!A.state.settings||A.state.settings.lowStockAlert!==false)
+    ?invItems.filter(i=>Number(i.quantity)<=(Number(i.min_quantity)>0?Number(i.min_quantity):lowThreshold))
+      .sort((x,y)=>{
+        const tx=Number(x.min_quantity)>0?Number(x.min_quantity):lowThreshold;
+        const ty=Number(y.min_quantity)>0?Number(y.min_quantity):lowThreshold;
+        return (Number(x.quantity)/Math.max(tx,1))-(Number(y.quantity)/Math.max(ty,1));
+      }):[];
+  const lowCount=lowItems.length;
   const invCount=(A.state.invoices||[]).filter(i=>A.state.user&&i.owner_user_id===A.state.user.id&&(i.amount_minor==null||!i.transaction_id)).length;
   const ownIds=new Set(mine.map(p=>p.id));
   const catCount=A.uncategorizedCount?A.uncategorizedCount():A.ownTxs().filter(t=>t.tx_type==="expense"&&!t.category_id&&ownIds.has(t.person_id)&&!(A.personLocked(t.person_id)&&!A.personUnlocked(t.person_id))).length;
@@ -245,7 +251,7 @@ function renderHome(){
         </div>
         ${desktopChartsHtml(week)}
       </div>`;
-    bindHome(items);
+    bindHome(items,lowItems[0]);
     ensureDesktopHomeData();
     return;
   }
@@ -258,7 +264,7 @@ function renderHome(){
     ${alertsHtml({invCount,catCount,lowCount,reviewCount:items.length})}
     ${followingHtml}
   `;
-  bindHome(items);
+  bindHome(items,lowItems[0]);
 }
 function reviewModal(items){
   const rows=items.length?items.map(it=>`<article class="ht-row ${it.urgent?"urgent":""}" data-review-item="${A.esc(it.key)}">
@@ -294,7 +300,7 @@ function bindSearch(){
   input.addEventListener("keydown",e=>{if(e.key==="Escape"){close();input.blur();}});
   if(!window.__bandHomeSearchDocBound){window.__bandHomeSearchDocBound=true;document.addEventListener("click",e=>{if(!e.target.closest(".hm-search")){const b=document.getElementById("homeSearchResults");if(b)b.classList.add("hidden");}});}
 }
-function bindHome(items){
+function bindHome(items,lowItem){
   A.bindSubscriptionReadOnlyBanner(A.$("content"));
   bindSearch();
   const ap=A.$("addPersonBtn");
@@ -306,7 +312,7 @@ function bindHome(items){
   document.querySelectorAll("[data-home-alert]").forEach(b=>b.onclick=()=>{
     const key=b.dataset.homeAlert;
     if(key==="invoices")A.navigate({name:"invoicesHub"});
-    else if(key==="low")A.navigate({name:"inventoryHub"});
+    else if(key==="low")A.navigate(lowItem?{name:"inventory",personId:lowItem.person_id,itemId:lowItem.id}:{name:"inventoryHub"});
     else if(key==="categories")A.navigate({name:"persons"});
     else if(key==="spendRequests")A.navigate({name:"employees"});
     else reviewModal(items);

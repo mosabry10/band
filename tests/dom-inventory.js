@@ -68,9 +68,11 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   $("authPassword").value="12345678";
   $("authForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));
   await waitFor(()=>text().includes("الباقي من عهدتك"),"home");
-  assert.ok(window.document.querySelector("[data-home-alert='low']"),"low stock alert on home");
+  await waitFor(()=>window.document.querySelector("[data-home-alert='low']"),"low stock alert on home");
   window.document.querySelector("[data-home-alert='low']").click();
-  await waitFor(()=>window.document.querySelector(".inv-group"),"low stock alert opens inventory hub");
+  await waitFor(()=>window.document.querySelector("[data-inv-item='i2'].is-target"),"low stock alert opens the missing item directly");
+  assert.ok(window.document.querySelector("[data-inv-item='i2']").classList.contains("is-open"),"missing item card expanded");
+  assert.ok(!window.document.querySelector(".inv-group"),"low stock alert skips inventory hub");
 
   const moreBtn=window.document.querySelector("[data-bottom-nav='more']");
   assert.ok(moreBtn,"more in bottom nav");moreBtn.click();

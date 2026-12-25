@@ -1499,7 +1499,7 @@ function bindMovements(person,readOnly){
   if(printBtn)printBtn.onclick=()=>printStatement(person.id,mvRows(person).rows);
   bindMvBody(person,readOnly);
 }
-function render(){recordPageUse();updateBandHeader();crumbs();document.body.dataset.page=(state.view&&state.view.name)||"home";
+function render(){if(!state.view||state.view.name!=="inventory")invFocusDoneFor="";recordPageUse();updateBandHeader();crumbs();document.body.dataset.page=(state.view&&state.view.name)||"home";
   document.body.classList.remove("page-warm");
   document.body.classList.add("mv-page");
   const v=state.view;
@@ -1517,7 +1517,7 @@ function render(){recordPageUse();updateBandHeader();crumbs();document.body.data
   else if(v.name==="settings")window.BandMore.renderSettings();
   else if(v.name==="subscription")window.BandMore.renderSubscription();
   else if(v.name==="payment")window.BandMore.renderPayment(v.planCode);
-  else if(v.name==="inventory")renderInventory(v.personId);
+  else if(v.name==="inventory")renderInventory(v.personId,v.itemId);
   else if(v.name==="inventoryHub")renderInventoryHub();
   renderBottomNav();
   renderAppSidebar();
@@ -3112,7 +3112,7 @@ function renderInventoryHub(){
   const nb=$("invHubNew");if(nb)nb.onclick=()=>personModal(null,{fromInventory:true});
 }
 
-function inventoryItemCardHtml(i,readOnly){
+function inventoryItemCardHtml(i,readOnly,targetId){
   const batches=inventoryItemBatches(i);
   const unit=INVENTORY_UNITS[i.unit].label;
   const isLow=Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity);
@@ -3135,7 +3135,7 @@ function inventoryItemCardHtml(i,readOnly){
         ${b.id?`<button type="button" class="inv-batch-edit" data-inv-batch-margin="${b.id}" data-inv-id="${i.id}">تعديل الهامش</button>`:""}</div>`}
       <div class="inv-batch-sale"><span class="num" dir="ltr">${mvMoney(sale)}</span></div>
     </div>`;}).join("");
-  return `<article class="inv-item" data-inv-item="${i.id}">
+  return `<article class="inv-item${targetId===i.id?" is-open is-target":""}" data-inv-item="${i.id}"${targetId===i.id?' tabindex="-1" aria-label="الصنف الناقص"':""}>
     <div class="inv-item-top"><strong data-no-translate>${esc(i.name)}</strong>
       ${isLow?`<span class="inv-low-badge">قرب يخلص</span>`:""}</div>
     <p class="inv-item-sub">إجمالي الباقي <b class="num" dir="ltr">${esc(inventoryQtyText(i.quantity,i.unit))}</b>${batches.length?` · ${batchWord}، كل دفعة بسعرها`:""}</p>
@@ -3175,7 +3175,8 @@ function inventoryMoveAllocText(m){
       +" × "+mvMoney(a.sale_price_minor);
   }).join(" + ");
 }
-function renderInventory(pid){
+let invFocusDoneFor="";
+function renderInventory(pid,itemId){
   const p=personById(pid);if(!p){replaceView({name:"home"});return;}
   if(personLocked(pid)&&!personUnlocked(pid)){renderPersonGate(pid);return;}
   const readOnly=isSharedPerson(p);
@@ -3192,7 +3193,7 @@ function renderInventory(pid){
   const items=personInventoryItems(pid);
   const archived=state.inventoryItems.filter(i=>i.person_id===pid&&i.is_archived);
   const q=normalizeSearchText(state.invSearch||"");
-  const shown=q?items.filter(i=>normalizeSearchText(i.name).includes(q)):items;
+  const shown=q&&!itemId?items.filter(i=>normalizeSearchText(i.name).includes(q)):items;
   const totalValue=readOnly?0:items.reduce((s,i)=>s+inventoryItemValueMinor(i),0);
   const low=items.filter(i=>Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity));
   const allMoves=state.inventoryMovements.filter(m=>m.person_id===pid);
@@ -3217,7 +3218,7 @@ function renderInventory(pid){
     </section>
     <label class="inv-search">${mvIco("search")}<input id="invSearch" type="search" data-no-translate value="${esc(state.invSearch||"")}" placeholder="ابحث عن صنف..." aria-label="بحث في المخزون"></label>
     <div class="inv-items">
-    ${shown.length?shown.map(i=>inventoryItemCardHtml(i,readOnly)).join("")
+    ${shown.length?shown.map(i=>inventoryItemCardHtml(i,readOnly,itemId)).join("")
     :`<p class="inv-none">${items.length?"مفيش صنف بالاسم ده.":"مفيش أصناف لسه. ضيف أول صنف بتكلفة شراه وهامش ربحه."}</p>`}
     </div>
     ${archived.length?`<section class="inv-moves"><h2>أصناف مؤرشفة (${archived.length})</h2>
@@ -3301,6 +3302,13 @@ function renderInventory(pid){
     const item=state.inventoryItems.find(i=>i.id===b.dataset.invId);
     const batch=state.inventoryBatches.find(x=>x.id===b.dataset.invBatchMargin);
     if(item&&batch)inventoryBatchMarginModal(item,batch);});
+  if(itemId&&invFocusDoneFor!==pid+":"+itemId){
+    invFocusDoneFor=pid+":"+itemId;
+    setTimeout(()=>{
+      const card=document.querySelector('[data-inv-item="'+itemId+'"]');
+      if(card){if(card.scrollIntoView)card.scrollIntoView({block:"center",behavior:"smooth"});try{card.focus({preventScroll:true});}catch(e){}}
+    },60);
+  }
 }
 function inventoryReturnModal(m){
   const item=state.inventoryItems.find(x=>x.id===m.item_id);

@@ -126,7 +126,7 @@ function bootFailureAction({knownUserId=null,loadingUserId=null,generation=0,boo
   return "show-auth";
 }
 function sameView(a,b){
-  return !!a&&!!b&&a.name===b.name&&(a.personId||null)===(b.personId||null)&&(a.categoryId||null)===(b.categoryId||null);
+  return !!a&&!!b&&a.name===b.name&&(a.personId||null)===(b.personId||null)&&(a.categoryId||null)===(b.categoryId||null)&&(a.itemId||null)===(b.itemId||null);
 }
 function createNavState(view={name:"home"}){
   return{stack:[{...view}],index:0};
