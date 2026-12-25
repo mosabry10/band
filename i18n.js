@@ -104,7 +104,7 @@ const EN={
 "نقدية مستلمة":"Cash received","مصروف":"Expense","الأحدث أولًا":"Newest first","الأقدم أولًا":"Oldest first",
 "المبلغ الأكبر":"Largest amount","ترتيب الحركات":"Sort transactions","لا توجد حركات في هذه الفترة.":"No transactions in this period.",
 "التاريخ":"Date","النوع":"Type","البند":"Category","الوصف":"Description","المبلغ":"Amount","الرصيد بعد الحركة":"Balance after transaction",
-"تعديل":"Edit","حذف":"Delete","عرض المزيد":"Show more","حركة":"transaction","من":"of","عرض":"Showing",
+"تعديل":"Edit","حذف":"Delete","حركة":"transaction","من":"of","عرض":"Showing",
 "هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا.":"Delete this transaction? The balance will update immediately.","حُذفت":"Deleted",
 "البنود":"Categories","+ بند جديد":"+ New category","بدون بند":"No category","من المصروفات":"of expenses",
 "لا توجد بنود بعد.":"No categories yet.","أضف بندًا مثل «مواد بناء» أو «نقل» أو «أجور».":"Add a category such as “Building materials”, “Transport” or “Wages”.",

@@ -157,7 +157,7 @@ function empCard(e){
     </div>
     <div class="emp-grants">${gs.length?gs.map(g=>`<span data-no-translate>${esc(itemLabel(g))}</span>`).join(""):`<span>لا صلاحيات مضافة بعد</span>`}</div>
     <div class="emp-actions">
-      <button type="button" class="primary" data-emp-open="${esc(e.id)}">فتح الموظف</button>
+      <button type="button" class="primary" data-emp-open="${esc(e.id)}">إدارة الموظف</button>
       <button type="button" data-emp-perms="${esc(e.id)}">الصلاحيات</button>
       ${e.status==="active"?`<button type="button" data-emp-id="${esc(e.id)}" data-emp-status="suspended">إيقاف مؤقت</button>`:""}
       ${e.status==="suspended"?`<button type="button" data-emp-id="${esc(e.id)}" data-emp-status="active">إعادة تفعيل</button>`:""}
@@ -241,12 +241,12 @@ async function setStatus(id,status,stayDetail){
 }
 function inviteModal(){
   A.modal(`<h3>إضافة موظف</h3>
-    <p>اكتب اسمه فقط. بعد الحفظ سيفتح الموظف نفسه، ومن داخله تنشئ اسم المستخدم وكلمة المرور وتختار صلاحياته.</p>
+    <p>اكتب اسمه فقط. بعد الحفظ سيإدارة الموظف نفسه، ومن داخله تنشئ اسم المستخدم وكلمة المرور وتختار صلاحياته.</p>
     <form id="empAddForm">
       <label>اسم الموظف<input id="empAddName" data-no-translate required maxlength="120"></label>
       <label>ملحوظة اختيارية<input id="empAddNote" data-no-translate maxlength="500"></label>
       <p class="msg" id="empAddMsg" role="status"></p>
-      <button type="submit" class="primary big">حفظ وفتح الموظف</button>
+      <button type="submit" class="primary big">حفظ وإدارة الموظف</button>
     </form>
     <button type="button" data-close-modal>إلغاء</button>`);
   A.$("empAddForm").onsubmit=async e=>{
