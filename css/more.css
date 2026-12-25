@@ -445,3 +445,10 @@ html[data-theme=dark] .emp-ctl-input{background:#151D1A;border-color:#27312D}
 @media(min-width:900px){.emp-tabs{grid-template-columns:repeat(6,1fr)}.emp-ctl-choices{max-width:640px}}
 .emp-select-row select,.emp-ctl-box select{appearance:none;-webkit-appearance:none}
 .emp-ctl-box select{font-size:15px;white-space:normal}
+.emp-account-banner{background:#FCF0D9;border:1px solid #E8CF9A;border-radius:19px;padding:16px 17px;margin-top:13px;color:#4A3808}
+html[data-theme=dark] .emp-account-banner{background:#2A2418;border-color:#4A3E22;color:#EDD9A8}
+.emp-account-banner strong{font-size:16px}
+.emp-account-banner p{margin:6px 0 12px;line-height:1.7}
+.emp-account-banner button{font:inherit;font-weight:800;border:0;border-radius:13px;background:#0E6B4F;color:#fff;padding:12px 16px;cursor:pointer}
+.emp-account-card{border-color:#BFD8CC}
+.emp-account-card .emp-actions button[disabled]{opacity:.55}

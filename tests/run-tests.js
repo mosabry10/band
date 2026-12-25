@@ -91,6 +91,8 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(login.includes('functions.invoke("band-employee-auth"')&&login.includes("auth.setSession"),"username login via server intermediary");
   assert.ok(emp.includes("band_owner_create_employee_profile")&&emp.includes("إدارة الموظف")&&emp.includes("لا شيء محدد مسبقًا"),"employee v5 flow");
   assert.ok(!emp.includes('id="empInviteEmail"'),"no employee email in add flow");
+  assert.ok(emp.includes('detailTab=e&&e.username?"permissions":"account"'),"pending employee opens on account creation, username/password first");
+  assert.ok(emp.includes("إنشاء اسم المستخدم وكلمة المرور")&&emp.includes("حفظ الصلاحيات لوحده لا ينشئ الحساب"),"pending employee banner points to username/password place");
   const fn=fs.readFileSync("supabase/functions/band-employee-auth/index.ts","utf8");
   assert.strictEqual((fn.match(/\{/g)||[]).length,(fn.match(/\}/g)||[]).length,"employee auth function braces balanced");
   assert.ok(!fn.includes("}} const owner"),"no duplicated closing braces before owner check");
@@ -846,7 +848,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(html.includes("rel=\"preconnect\"")&&html.includes("<script defer src=\"app.js"),"perf: preconnect and deferred scripts");
   assert.ok(js.includes("starts.map(fetchPage)")&&js.includes("function txIndex()")&&js.includes("function scopeFingerprint"),"perf: parallel paging, tx index, fingerprint refresh");
   assert.ok(!js.includes('from("inventory_items").select("*")'),"perf: inventory explicit columns");
-  assert.ok(html.includes("account-settings.js?v=20261225-acct1")&&html.includes("employees-access.js?v=20261225-empctl1")&&html.includes("login.js?v=20261225-eye1"),"account and employees modules loaded");
+  assert.ok(html.includes("account-settings.js?v=20261225-acct1")&&html.includes("employees-access.js?v=20261225-empacct1")&&html.includes("login.js?v=20261225-eye1"),"account and employees modules loaded");
   assert.ok(js.includes('<details class="ledger-row-menu"><summary aria-label="إجراءات الحركة"')&&js.includes('data-mv-del="')&&js.includes('confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا.")'),"movement delete inside menu with confirmation");
   console.log("HEADER_SINGLE_BAR_OK");
 }

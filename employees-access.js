@@ -243,7 +243,7 @@ async function setStatus(id,status,stayDetail){
 }
 function inviteModal(){
   A.modal(`<h3>إضافة موظف</h3>
-    <p>اكتب اسمه فقط. بعد الحفظ سيإدارة الموظف نفسه، ومن داخله تنشئ اسم المستخدم وكلمة المرور وتختار صلاحياته.</p>
+    <p>اكتب اسمه فقط. بعد الحفظ تفتح صفحة الموظف على حساب الدخول، ومنها تنشئ اسم المستخدم وكلمة المرور ثم تختار صلاحياته.</p>
     <form id="empAddForm">
       <label>اسم الموظف<input id="empAddName" data-no-translate required maxlength="120"></label>
       <label>ملحوظة اختيارية<input id="empAddNote" data-no-translate maxlength="500"></label>
@@ -267,11 +267,13 @@ function inviteModal(){
   };
 }
 function openEmployee(id,fallback){
-  detailId=id;wizard=null;detailTab="permissions";permDraft=null;
+  detailId=id;wizard=null;permDraft=null;
   if(fallback&&!employees().some(e=>e.id===id)&&data){
     data.employees.push({...fallback,id:fallback.employee_id||id,status:fallback.status||"pending_account",
       controls:{...defaultControls(),...(fallback.controls||{})},activity:fallback.activity||[]});
   }
+  const e=currentEmployee();
+  detailTab=e&&e.username?"permissions":"account";
   renderDetail();
 }
 function currentEmployee(){return employees().find(e=>e.id===detailId);}
@@ -283,7 +285,11 @@ function generatePassword(){
 async function invokeEmployeeAuth(body){
   if(!A.sb.functions||!A.sb.functions.invoke)throw new Error("function_missing");
   const {data:d,error}=await A.sb.functions.invoke("band-employee-auth",{body});
-  if(error)throw error;
+  if(error){
+    let code="";
+    try{const j=await error.context.clone().json();code=j&&j.error||"";}catch(err){}
+    throw new Error(code||error.message||"function_error");
+  }
   if(d&&d.error)throw new Error(d.error);
   return d;
 }
@@ -368,8 +374,8 @@ function renderDetail(){
   e.controls={...defaultControls(),...(e.controls||{})};
   const c=e.controls,gs=grantsOf(e.id),acts=e.activity||[];
   const cred=credentials&&credentials.employeeId===e.id?credentials:null;
-  const accountHtml=`<section class="emp-group"><h3>حساب الدخول</h3>
-      <p class="emp-hint">أنت تنشئ اسم المستخدم وكلمة المرور وتبعتهما للموظف. يدخل باسم المستخدم من صفحة الدخول، من غير بريد إلكتروني.</p>
+  const accountHtml=`<section class="emp-group emp-account-card"><h3>${e.username?"حساب الدخول":"إنشاء حساب الدخول للموظف"}</h3>
+      <p class="emp-hint">${e.username?"اسم المستخدم وكلمة المرور اللذان يدخل بهما الموظف.":"هنا مكان اسم المستخدم وكلمة المرور: اكتبهما أنت هنا، ثم اضغط إنشاء الحساب، وبعدهما اختر صلاحياته من تبويب الصلاحيات."} يدخل باسم المستخدم من صفحة الدخول، من غير بريد إلكتروني.</p>
       <form id="empAccountForm">
         <label>اسم المستخدم<input id="empUsername" dir="ltr" data-no-translate required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" value="${esc(e.username||"")}" placeholder="employee.name"></label>
         <label>${e.username?"كلمة مرور جديدة عند إعادة التعيين":"كلمة المرور"}<input id="empPassword" dir="ltr" data-no-translate type="text" minlength="8" maxlength="128" placeholder="٨ رموز على الأقل"></label>
@@ -387,6 +393,7 @@ function renderDetail(){
           <button type="button" class="primary" id="empCopyCred">نسخ البيانات</button>
           <a class="emp-link-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(cred.text)}">إرسال واتساب</a>
           <button type="button" id="empShareCred">مشاركة</button>
+          <button type="button" id="empGoPerms">اختيار صلاحياته</button>
         </div></div>`:""}
       <div class="emp-actions">
         ${e.status==="active"?`<button type="button" data-detail-status="suspended">إيقاف مؤقت</button>`:""}
@@ -438,7 +445,12 @@ function renderDetail(){
       ${acts.length?acts.slice(0,20).map(a=>`<p class="emp-grant-line"><span>${esc(activityText(a.action))}</span><small>${A.fmtDate(a.created_at)}</small></p>`).join(""):`<p class="emp-hint">لا نشاط مسجل بعد.</p>`}
       <div class="emp-actions"><button type="button" id="empExportActivity">تصدير السجل</button></div>
     </section>`;
-  const tabs=[["account","الحساب"],["permissions","الصلاحيات"],["people","الأشخاص"],["movements","الحركات"],["inventory","المخزون"],["invoices","الفواتير"]];
+  const tabs=[["account","حساب الدخول"],["permissions","الصلاحيات"],["people","الأشخاص"],["movements","الحركات"],["inventory","المخزون"],["invoices","الفواتير"]];
+  const accountBanner=!e.username&&detailTab!=="account"?`<section class="emp-account-banner">
+      <strong>لسه ما عملتش حساب دخول للموظف</strong>
+      <p>اسم المستخدم وكلمة المرور يتعملوا من تبويب حساب الدخول، وحفظ الصلاحيات لوحده لا ينشئ الحساب.</p>
+      <button type="button" class="primary" id="empGoAccount">إنشاء اسم المستخدم وكلمة المرور</button>
+    </section>`:"";
   const tabHtml=detailTab==="account"?accountHtml+controlsHtml
     :detailTab==="permissions"?permissionsHtml(e)
     :detailTab==="people"?grantsHtml(e,["person","category"],"الأشخاص والبنود المسموحة")
@@ -451,6 +463,7 @@ function renderDetail(){
     <p class="mr-sub">التحكم في الموظف وصلاحياته</p>
     <p class="emp-status-chip">${statusText(e.status)}${e.username?` · <b dir="ltr" data-no-translate>@${esc(e.username)}</b>`:""}</p>
     <nav class="emp-tabs" aria-label="أقسام التحكم في الموظف">${tabs.map(([k,l])=>`<button type="button" data-emp-tab="${k}" class="${detailTab===k?"active":""}" aria-pressed="${detailTab===k}">${l}</button>`).join("")}</nav>
+    ${accountBanner}
     ${tabHtml}
   </div>`;
   bindDetail();
@@ -487,6 +500,8 @@ function bindDetail(){
   const e=currentEmployee();
   A.$("empDetailBack").onclick=()=>{detailId=null;credentials=null;permDraft=null;render();};
   document.querySelectorAll("[data-emp-tab]").forEach(b=>b.onclick=()=>{detailTab=b.dataset.empTab;renderDetail();});
+  const goAccount=A.$("empGoAccount");if(goAccount)goAccount.onclick=()=>{detailTab="account";renderDetail();};
+  const goPerms=A.$("empGoPerms");if(goPerms)goPerms.onclick=()=>{detailTab="permissions";renderDetail();};
   const collectDraft=()=>{const d=ensureDraft(e);
     const daily=A.$("empCtlDaily");if(daily)d.daily_limit_minor=daily.value===""?null:Math.round(Number(daily.value)*100);
     const bal=A.$("empCtlBalance");if(bal)d.balance_amount_minor=bal.value===""?null:Math.round(Number(bal.value)*100);
@@ -520,13 +535,19 @@ function bindDetail(){
     if(!e.username&&password.length<8){msg.textContent="كلمة المرور ٨ رموز على الأقل، أو اضغط توليد كلمة مرور.";return;}
     if(e.username&&password&&password.length<8){msg.textContent="كلمة المرور الجديدة ٨ رموز على الأقل.";return;}
     const action=!e.username?"create-account":password?"reset-password":"change-username";
-    msg.textContent="جارٍ الحفظ…";
+    const btn=acctForm.querySelector("button[type=submit]");if(btn)btn.disabled=true;
+    msg.textContent="جارٍ إنشاء الحساب…";
     try{
       await invokeEmployeeAuth({action,employeeId:e.id,username,password});
     }catch(err){
+      if(btn)btn.disabled=false;
       const m=String(err&&err.message||err);
       msg.textContent=/username_taken/.test(m)?"اسم المستخدم مستخدم من قبل، اختر غيره.":
-        "تعذر إنشاء الحساب؛ دالة حسابات الموظفين لم تُنشر بعد على نسخة التجربة أو خطوة 39 لم تُشغَّل.";
+        /username_invalid/.test(m)?"اسم المستخدم حروف إنجليزية وأرقام ونقطة أو شرطة، من 3 إلى 40.":
+        /password_invalid/.test(m)?"كلمة المرور ٨ رموز على الأقل.":
+        /session_required|not_owner/.test(m)?"جلستك انتهت أو الموظف ليس في حسابك؛ سجّل الخروج وادخل تاني ثم جرّب.":
+        /origin_not_allowed/.test(m)?"رابط النسخة دي غير مسموح له بإنشاء حسابات الموظفين.":
+        "تعذر إنشاء الحساب الآن؛ جرّب تاني، ولو استمرت المشكلة ابعت صورة الرسالة دي.";
       return;
     }
     e.username=username;e.status="active";
