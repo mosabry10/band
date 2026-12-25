@@ -347,6 +347,10 @@ async function invokeEmployeeAuth(body,retried){
       const renewed=await freshAccessToken(true);
       if(renewed&&renewed!==token)return invokeEmployeeAuth(body,true);
     }
+    if(/^employee_lookup_failed/.test(code)&&!retried){
+      await new Promise(r=>setTimeout(r,800));
+      return invokeEmployeeAuth(body,true);
+    }
     throw new Error(code||error.message||"function_error");
   }
   if(d&&d.error)throw new Error(d.error);
@@ -638,7 +642,7 @@ function bindDetail(){
         /session_required/.test(m)?"جلستك انتهت وحاولت أجددها تلقائيًا وما نفعش؛ سجّل الخروج وادخل تاني، ثم ارجع للموظف وأنشئ حسابه.":
         /not_owner/.test(m)?"الموظف موجود في حسابك، لكن دالة الخادم رفضته؛ دي نسخة دالة قديمة على التجربة ولازم تتحدث من ملف الريبو، وبعدها جرّب تاني.":
         /password_weak/.test(m)?"كلمة المرور دي مرفوضة من الخادم لأنها ضعيفة أو معروفة؛ اختر كلمة أخرى من عندك أو اضغط «توليد كلمة مرور» وجرّب تاني.":
-        /employee_lookup_failed/.test(m)?"الخادم ما قدرش يقرأ بيانات الموظف دلوقتي؛ جرّب تاني بعد شوية.":
+        /employee_lookup_failed/.test(m)?"الخادم ما قدرش يقرأ بيانات الموظف ("+m.replace(/.*employee_lookup_failed:?/,"").slice(0,40)+")؛ جرّب تاني، ولو استمرت ابعت صورة الرسالة دي.":
         /server_not_configured/.test(m)?"دالة الخادم ناقصها مفتاح الخادم على نسخة التجربة؛ دي محتاجة تظبيط من لوحة Supabase.":
         /account_create_failed/.test(m)?"الخادم رفض إنشاء حساب الدخول نفسه ("+m.replace(/.*account_create_failed:?/,"").slice(0,40)+")؛ جرّب كلمة مرور أخرى من عندك أو مولّدة، ولو استمرت ابعت صورة الرسالة دي.":
         /account_save_failed/.test(m)?"اتعمل حساب الدخول لكن حفظه على الموظف فشل؛ جرّب تاني وهيكمل من مكانه.":

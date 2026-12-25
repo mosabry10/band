@@ -8,25 +8,56 @@ const configured = (Deno.env.get("BAND_EMPLOYEE_ORIGINS") || "")
   .split(",").map((s) => s.trim()).filter(Boolean);
 const ORIGINS = configured.length ? configured : DEFAULT_ORIGINS;
 const url = Deno.env.get("SUPABASE_URL")!;
-function firstKeyFromJsonEnv(name: string) {
+function keysFromJsonEnv(name: string) {
   try {
     const parsed = JSON.parse(Deno.env.get(name) || "{}");
-    const values = Object.values(parsed).filter((v) =>
-      typeof v === "string" && v
+    return Object.values(parsed).filter((v): v is string =>
+      typeof v === "string" && !!v
     );
-    return String(values[0] || "");
   } catch {
-    return "";
+    return [];
   }
 }
-const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ||
-  firstKeyFromJsonEnv("SUPABASE_SECRET_KEYS");
-const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ||
-  firstKeyFromJsonEnv("SUPABASE_PUBLISHABLE_KEYS");
-const FUNCTION_VERSION = "2026-12-25-employee-owner-4";
-const admin = createClient(url, serviceKey, {
+const serviceKeys = [...new Set([
+  ...keysFromJsonEnv("SUPABASE_SECRET_KEYS"),
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
+].filter(Boolean))];
+const anonKeys = [...new Set([
+  ...keysFromJsonEnv("SUPABASE_PUBLISHABLE_KEYS"),
+  Deno.env.get("SUPABASE_ANON_KEY") || "",
+].filter(Boolean))];
+const serviceKey = serviceKeys[0] || "";
+const anonKey = anonKeys[0] || "";
+const FUNCTION_VERSION = "2026-12-25-employee-owner-5";
+let admin = createClient(url, serviceKey, {
   auth: { persistSession: false },
 });
+let adminReadyUntil = 0;
+let adminErrorCode = "";
+async function ensureAdmin() {
+  if (Date.now() < adminReadyUntil) return true;
+  if (!serviceKeys.length) {
+    adminErrorCode = "server_not_configured";
+    return false;
+  }
+  for (const key of serviceKeys) {
+    const candidate = createClient(url, key, {
+      auth: { persistSession: false },
+    });
+    const { error } = await candidate.from("band_employees").select("id")
+      .limit(1);
+    if (!error) {
+      admin = candidate;
+      adminReadyUntil = Date.now() + 5 * 60000;
+      adminErrorCode = "";
+      return true;
+    }
+    adminErrorCode = String(error.code || error.message || "lookup_error")
+      .replace(/[^a-z0-9_]/gi, "").slice(0, 40);
+    console.error("band-employee-auth server key rejected", adminErrorCode);
+  }
+  return false;
+}
 
 function cors(origin: string | null, echo = false) {
   return {
@@ -70,20 +101,38 @@ async function ownerFromRequest(req: Request) {
     "",
   );
   if (!token) return null;
-  const verifier = anonKey
-    ? createClient(url, anonKey, { auth: { persistSession: false } })
-    : admin;
-  const { data, error } = await verifier.auth.getUser(token);
-  if (error) console.error("band-employee-auth owner check", error.message);
-  return error || !data.user ? null : data.user;
+  for (const key of anonKeys.length ? anonKeys : [serviceKey]) {
+    const verifier = createClient(url, key, {
+      auth: { persistSession: false },
+    });
+    const { data, error } = await verifier.auth.getUser(token);
+    if (!error && data.user) return data.user;
+    if (error) console.error("band-employee-auth owner check", error.message);
+  }
+  return null;
 }
 async function employeeForOwner(ownerId: string, employeeId: string) {
-  if (!serviceKey) {
-    console.error("band-employee-auth missing server key");
-    return { data: null, error: new Error("server_not_configured") };
+  if (!(await ensureAdmin())) {
+    console.error("band-employee-auth no working server key", adminErrorCode);
+    return {
+      data: null,
+      error: new Error(
+        adminErrorCode === "server_not_configured"
+          ? "server_not_configured"
+          : "employee_lookup_failed:" + adminErrorCode,
+      ),
+    };
   }
-  const { data, error } = await admin.from("band_employees").select("*")
+  let result = await admin.from("band_employees").select("*")
     .eq("id", employeeId).eq("owner_user_id", ownerId).maybeSingle();
+  if (result.error) {
+    adminReadyUntil = 0;
+    if (await ensureAdmin()) {
+      result = await admin.from("band_employees").select("*")
+        .eq("id", employeeId).eq("owner_user_id", ownerId).maybeSingle();
+    }
+  }
+  const { data, error } = result;
   if (error) console.error("band-employee-auth employee lookup", error.message);
   if (!error && !data) {
     const probe = await admin.from("band_employees").select("id,owner_user_id")
@@ -180,6 +229,7 @@ Deno.serve(async (req) => {
   const action = String(body.action || "");
 
   try {
+    await ensureAdmin();
     if (action === "login") {
       const username = usernameOf(body.username);
       const password = String(body.password || "");
@@ -302,7 +352,16 @@ Deno.serve(async (req) => {
       owner.id,
       employeeId,
     );
-    if (employeeError) return fail(origin, employeeError.message === "server_not_configured" ? "server_not_configured" : "employee_lookup_failed", 500);
+    if (employeeError) {
+      const code = employeeError.message === "server_not_configured"
+        ? "server_not_configured"
+        : employeeError.message.startsWith("employee_lookup_failed:")
+        ? employeeError.message
+        : "employee_lookup_failed:" +
+          String((employeeError as any).code || "lookup_error")
+            .replace(/[^a-z0-9_]/gi, "").slice(0, 40);
+      return fail(origin, code, 500);
+    }
     if (!employee) return fail(origin, "not_owner", 403);
 
     if (
