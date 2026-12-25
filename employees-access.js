@@ -9,6 +9,8 @@ let query="";
 let wizard=null;
 let detailId=null;
 let credentials=null;
+let detailTab="permissions";
+let permDraft=null;
 function init(deps){A=deps;}
 function esc(s){return A.esc(s==null?"":String(s));}
 function defaults(){
@@ -265,7 +267,7 @@ function inviteModal(){
   };
 }
 function openEmployee(id,fallback){
-  detailId=id;wizard=null;
+  detailId=id;wizard=null;detailTab="permissions";permDraft=null;
   if(fallback&&!employees().some(e=>e.id===id)&&data){
     data.employees.push({...fallback,id:fallback.employee_id||id,status:fallback.status||"pending_account",
       controls:{...defaultControls(),...(fallback.controls||{})},activity:fallback.activity||[]});
@@ -290,6 +292,75 @@ function controlCheck(name,label,sub){
   return `<button type="button" class="emp-check ${on?"active":""}" data-control-check="${name}" aria-pressed="${on}">
     <span class="emp-box">${on?"✓":""}</span><span><strong>${label}</strong>${sub?`<small>${sub}</small>`:""}</span></button>`;
 }
+
+function draftFromGrant(e,personId){
+  const g=grantsOf(e.id).find(x=>x.item_type==="person"&&x.item_id===personId);
+  const q=(g&&g.permissions)||{};
+  const d={...defaults(),person_id:personId||"",category_id:"",edit_choice:"none",invoice_choice:"none"};
+  if(g){
+    d.balance_mode=q.balance_mode||"hidden";d.balance_amount_minor=q.balance_amount_minor??null;
+    d.balance_category_id=q.balance_category_id||"";d.tx_scope=q.tx_scope||"none";
+    d.spend_mode=q.can_direct_spend?"direct_limit":q.can_request_spend?"approval":"none";
+    d.edit_choice=q.can_edit_own_tx?"approval":"none";d.edit_own=q.can_edit_own_tx?"window":"none";
+    d.invoice_choice=q.show_invoices?(q.can_attach_invoice?"view_upload":"upload"):"none";
+    d.show_invoices=!!q.show_invoices;d.invoice_mode=q.invoice_mode||"none";
+    d.daily_limit_minor=q.daily_spend_limit_minor??null;
+    d.validity_mode=q.validity_mode||"none";d.validity_days=q.validity_days??null;
+    d.valid_until_date=q.valid_until?String(q.valid_until).slice(0,10):"";
+    const cg=grantsOf(e.id).find(x=>x.item_type==="category"&&x.permissions&&(x.permissions.can_spend||x.permissions.can_request_spend));
+    if(cg)d.category_id=cg.item_id;
+  }
+  return d;
+}
+function ensureDraft(e){
+  const persons=A.ownPersons().filter(x=>!x.is_archived);
+  if(!permDraft||permDraft.employee_id!==e.id){
+    permDraft=draftFromGrant(e,persons[0]?persons[0].id:"");permDraft.employee_id=e.id;
+  }
+  return permDraft;
+}
+function ctlChoice(name,value,label,current,cls){
+  return `<button type="button" class="emp-ctl-choice ${cls||""} ${current===value?"active":""}" data-empctl="${name}" data-empctl-value="${value}" aria-pressed="${current===value}">${label}</button>`;
+}
+function permissionsHtml(e){
+  const d=ensureDraft(e);
+  const persons=A.ownPersons().filter(x=>!x.is_archived);
+  const cats=A.state.categories.filter(c=>A.state.user&&c.owner_user_id===A.state.user.id&&(!c.person_id||c.person_id===d.person_id));
+  const sel=(id,label,opts,val)=>`<label class="emp-select-row"><span><small>${label}</small><select id="${id}">${opts}</select></span><i aria-hidden="true">‹</i></label>`;
+  return `<h2 class="emp-ctl-h">اختر ما تتحكم فيه</h2>
+  <p class="mr-sub">اختر الشخص والبند أولًا، ثم حدد صلاحياته فيهما فقط. ما لم تختره لا يظهر له.</p>
+  <section class="emp-select-card">
+    ${sel("empCtlPerson","الشخص / الحساب",persons.length?persons.map(x=>`<option value="${esc(x.id)}" ${d.person_id===x.id?"selected":""} data-no-translate>${esc(x.name)}</option>`).join(""):`<option value="">لا أشخاص بعد</option>`,d.person_id)}
+    ${sel("empCtlCategory","البند",`<option value="">كل البنود المسموحة</option>`+cats.map(c=>`<option value="${esc(c.id)}" ${d.category_id===c.id?"selected":""} data-no-translate>${esc(c.name)}</option>`).join(""),d.category_id)}
+    ${sel("empCtlVisible","البيانات التي تظهر له",[["hidden","لا يرى أي رصيد"],["specified","الرصيد الذي تحدده أنت"],["category","رصيد بند معيّن"],["remaining","الباقي فقط"],["full","الرصيد كله"]].map(([k,l])=>`<option value="${k}" ${d.balance_mode===k?"selected":""}>${l}</option>`).join(""),d.balance_mode)}
+    ${d.balance_mode==="specified"?`<label class="emp-ctl-input">المبلغ الذي يراه بالجنيه<input id="empCtlBalance" type="number" min="0" step="1" value="${d.balance_amount_minor==null?"":Math.round(d.balance_amount_minor/100)}" placeholder="اكتب الرقم بنفسك"></label>`:""}
+  </section>
+  <h2 class="emp-ctl-h">صلاحياته في هذا الاختيار</h2>
+  <section class="emp-ctl-card"><h3>مشاهدة الحركات</h3><div class="emp-ctl-choices two">
+    ${ctlChoice("tx_scope","none","لا تظهر",d.tx_scope)}${ctlChoice("tx_scope","all","مشاهدة فقط",d.tx_scope)}</div></section>
+  <section class="emp-ctl-card"><h3>إضافة مصروف</h3><div class="emp-ctl-choices">
+    ${ctlChoice("spend_mode","none","ممنوع",d.spend_mode)}${ctlChoice("spend_mode","approval","بموافقتك",d.spend_mode,"is-warn")}${ctlChoice("spend_mode","direct_limit","مباشرة",d.spend_mode)}</div></section>
+  <section class="emp-ctl-card"><h3>تعديل الحركة أو حذفها</h3><div class="emp-ctl-choices two">
+    ${ctlChoice("edit_choice","none","ممنوع",d.edit_choice)}${ctlChoice("edit_choice","approval","بموافقتك",d.edit_choice)}</div>
+    <p class="emp-hint">الحذف ممنوع دائمًا، والتعديل لا يتم إلا بعد موافقتك.</p></section>
+  <section class="emp-ctl-card"><h3>الفواتير</h3><div class="emp-ctl-choices">
+    ${ctlChoice("invoice_choice","none","لا تظهر",d.invoice_choice)}${ctlChoice("invoice_choice","upload","رفع فقط",d.invoice_choice)}${ctlChoice("invoice_choice","view_upload","مشاهدة ورفع",d.invoice_choice)}</div></section>
+  <div class="emp-ctl-pair">
+    <label class="emp-ctl-box">حد الصرف الذي تكتبه<input id="empCtlDaily" type="number" min="0" step="1" value="${d.daily_limit_minor==null?"":Math.round(d.daily_limit_minor/100)}" placeholder="جنيه في اليوم"></label>
+    <label class="emp-ctl-box">مدة الصلاحية<select id="empCtlValidity">
+      ${[["none","حتى توقفها أنت بنفسك"],["manual","إيقاف يدوي فقط مني"],["days","تنتهي بعد أيام أكتبها"],["date","تنتهي في تاريخ أختاره"]].map(([k,l])=>`<option value="${k}" ${d.validity_mode===k?"selected":""}>${l}</option>`).join("")}
+    </select></label>
+  </div>
+  ${d.validity_mode==="days"?`<label class="emp-ctl-input">عدد الأيام<input id="empCtlDays" type="number" min="1" step="1" value="${d.validity_days==null?"":esc(d.validity_days)}"></label>`:""}
+  ${d.validity_mode==="date"?`<label class="emp-ctl-input">تاريخ الانتهاء<input id="empCtlUntil" type="date" value="${esc(d.valid_until_date||"")}"></label>`:""}
+  <button type="button" class="emp-save-sticky" id="empCtlSave">حفظ الصلاحيات</button>`;
+}
+function grantsHtml(e,types,title){
+  const gs=grantsOf(e.id).filter(g=>types.includes(g.item_type));
+  return `<section class="emp-group"><h3>${title}</h3>
+    ${gs.length?gs.map(g=>`<p class="emp-grant-line"><span data-no-translate>${esc(itemLabel(g))}</span><button type="button" data-detail-grant-remove="${esc(g.id)}">إزالة</button></p>`).join(""):`<p class="emp-hint">لا صلاحيات مضافة هنا بعد. ما لا تضيفه بنفسك لا يظهر له أصلًا.</p>`}
+    <div class="emp-actions"><button type="button" class="primary" id="empDetailPerms">إضافة عنصر وصلاحياته</button></div></section>`;
+}
 function renderDetail(){
   if(!data){load();A.$("content").innerHTML=`<div class="mr-page emp-page"><p class="mr-none">جارٍ تحميل الموظف…</p></div>`;return;}
   const e=currentEmployee();
@@ -297,12 +368,7 @@ function renderDetail(){
   e.controls={...defaultControls(),...(e.controls||{})};
   const c=e.controls,gs=grantsOf(e.id),acts=e.activity||[];
   const cred=credentials&&credentials.employeeId===e.id?credentials:null;
-  A.$("content").innerHTML=`<div class="mr-page emp-page">
-    <button type="button" class="mr-back-link" id="empDetailBack">رجوع للموظفين <span aria-hidden="true">→</span></button>
-    <h1 class="mr-title" data-no-translate>${esc(e.display_name||"موظف")}</h1>
-    <p class="mr-sub">${statusText(e.status)}${e.username?` · اسم المستخدم <b dir="ltr" data-no-translate>@${esc(e.username)}</b>`:" · لا حساب دخول بعد"}${e.note?` · <span data-no-translate>${esc(e.note)}</span>`:""}</p>
-
-    <section class="emp-group"><h3>حساب الدخول</h3>
+  const accountHtml=`<section class="emp-group"><h3>حساب الدخول</h3>
       <p class="emp-hint">أنت تنشئ اسم المستخدم وكلمة المرور وتبعتهما للموظف. يدخل باسم المستخدم من صفحة الدخول، من غير بريد إلكتروني.</p>
       <form id="empAccountForm">
         <label>اسم المستخدم<input id="empUsername" dir="ltr" data-no-translate required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" value="${esc(e.username||"")}" placeholder="employee.name"></label>
@@ -329,7 +395,8 @@ function renderDetail(){
       </div>
     </section>
 
-    <section class="emp-group"><h3>تحكمك في حسابه</h3>
+    </section>`;
+  const controlsHtml=`<section class="emp-group"><h3>تحكمك في حسابه</h3>
       ${controlCheck("can_change_password","يقدر يغيّر كلمة مروره بنفسه","لو مقفولة، التغيير من عندك فقط")}
       ${controlCheck("one_device","جهاز واحد فقط","أي جهاز آخر يُرفض حتى تعيد ضبط الجهاز من هنا")}
       ${controlCheck("login_alert","تنبيه عند كل دخول وخروج","يظهر في سجل نشاطه عندك")}
@@ -366,15 +433,25 @@ function renderDetail(){
       </div>
     </section>
 
-    <section class="emp-group"><h3>صلاحياته على العناصر</h3>
-      ${gs.length?gs.map(g=>`<p class="emp-grant-line"><span data-no-translate>${esc(itemLabel(g))}</span><button type="button" data-detail-grant-remove="${esc(g.id)}">إزالة</button></p>`).join(""):`<p class="emp-hint">لا صلاحيات بعد. ما لا تضيفه بنفسك لا يظهر له أصلًا.</p>`}
-      <div class="emp-actions"><button type="button" class="primary" id="empDetailPerms">إضافة عنصر وصلاحياته</button></div>
-    </section>
-
-    <section class="emp-group"><h3>سجل نشاطه عندك</h3>
+    </section>`;
+  const activityHtml=`<section class="emp-group"><h3>سجل نشاطه عندك</h3>
       ${acts.length?acts.slice(0,20).map(a=>`<p class="emp-grant-line"><span>${esc(activityText(a.action))}</span><small>${A.fmtDate(a.created_at)}</small></p>`).join(""):`<p class="emp-hint">لا نشاط مسجل بعد.</p>`}
       <div class="emp-actions"><button type="button" id="empExportActivity">تصدير السجل</button></div>
-    </section>
+    </section>`;
+  const tabs=[["account","الحساب"],["permissions","الصلاحيات"],["people","الأشخاص"],["movements","الحركات"],["inventory","المخزون"],["invoices","الفواتير"]];
+  const tabHtml=detailTab==="account"?accountHtml+controlsHtml
+    :detailTab==="permissions"?permissionsHtml(e)
+    :detailTab==="people"?grantsHtml(e,["person","category"],"الأشخاص والبنود المسموحة")
+    :detailTab==="movements"?grantsHtml(e,["section"],"الحركات المسموحة")+activityHtml
+    :detailTab==="inventory"?grantsHtml(e,["inventory_item"],"أصناف المخزون المسموحة")
+    :grantsHtml(e,["invoice"],"الفواتير المسموحة");
+  A.$("content").innerHTML=`<div class="mr-page emp-page emp-control-page">
+    <button type="button" class="mr-back-link" id="empDetailBack">رجوع للموظفين <span aria-hidden="true">←</span></button>
+    <h1 class="mr-title" data-no-translate>${esc(e.display_name||"موظف")}</h1>
+    <p class="mr-sub">التحكم في الموظف وصلاحياته</p>
+    <p class="emp-status-chip">${statusText(e.status)}${e.username?` · <b dir="ltr" data-no-translate>@${esc(e.username)}</b>`:""}</p>
+    <nav class="emp-tabs" aria-label="أقسام التحكم في الموظف">${tabs.map(([k,l])=>`<button type="button" data-emp-tab="${k}" class="${detailTab===k?"active":""}" aria-pressed="${detailTab===k}">${l}</button>`).join("")}</nav>
+    ${tabHtml}
   </div>`;
   bindDetail();
 }
@@ -408,9 +485,33 @@ async function saveControls(extra){
 }
 function bindDetail(){
   const e=currentEmployee();
-  A.$("empDetailBack").onclick=()=>{detailId=null;credentials=null;render();};
-  A.$("empGenPass").onclick=()=>{A.$("empPassword").value=generatePassword();};
-  A.$("empAccountForm").onsubmit=async ev=>{
+  A.$("empDetailBack").onclick=()=>{detailId=null;credentials=null;permDraft=null;render();};
+  document.querySelectorAll("[data-emp-tab]").forEach(b=>b.onclick=()=>{detailTab=b.dataset.empTab;renderDetail();});
+  const collectDraft=()=>{const d=ensureDraft(e);
+    const daily=A.$("empCtlDaily");if(daily)d.daily_limit_minor=daily.value===""?null:Math.round(Number(daily.value)*100);
+    const bal=A.$("empCtlBalance");if(bal)d.balance_amount_minor=bal.value===""?null:Math.round(Number(bal.value)*100);
+    const days=A.$("empCtlDays");if(days)d.validity_days=days.value===""?null:Math.floor(Number(days.value));
+    const until=A.$("empCtlUntil");if(until)d.valid_until_date=until.value;
+    return d;};
+  document.querySelectorAll("[data-empctl]").forEach(b=>b.onclick=()=>{const d=collectDraft();d[b.dataset.empctl]=b.dataset.empctlValue;renderDetail();});
+  const ctlPerson=A.$("empCtlPerson");if(ctlPerson)ctlPerson.onchange=()=>{permDraft=draftFromGrant(e,ctlPerson.value);permDraft.employee_id=e.id;renderDetail();};
+  const ctlCat=A.$("empCtlCategory");if(ctlCat)ctlCat.onchange=()=>{collectDraft().category_id=ctlCat.value;};
+  const ctlVis=A.$("empCtlVisible");if(ctlVis)ctlVis.onchange=()=>{collectDraft().balance_mode=ctlVis.value;renderDetail();};
+  const ctlVal=A.$("empCtlValidity");if(ctlVal)ctlVal.onchange=()=>{collectDraft().validity_mode=ctlVal.value;renderDetail();};
+  const ctlSave=A.$("empCtlSave");if(ctlSave)ctlSave.onclick=async()=>{
+    const d=collectDraft();
+    if(!d.person_id){A.toast("اختر الشخص أولًا");return;}
+    d.show_names=true;d.name_mode="real";d.show_categories=!!d.category_id;
+    d.category_ids=d.category_id?[d.category_id]:[];d.spend_category_ids=d.category_id?[d.category_id]:[];
+    d.balance_category_id=d.balance_mode==="category"?d.category_id:"";
+    d.edit_own=d.edit_choice==="approval"?"window":"none";
+    d.show_invoices=d.invoice_choice!=="none";d.invoice_mode=d.invoice_choice==="view_upload"?"full":"images";
+    d.sections=["ledger",...(d.invoice_choice!=="none"?["invoices"]:[])];
+    wizard={employee:e,step:2,itemType:"person",itemId:d.person_id,sectionKey:"ledger",perms:d};
+    await saveWizard(false);permDraft=null;
+  };
+  const gen=A.$("empGenPass");if(gen)gen.onclick=()=>{A.$("empPassword").value=generatePassword();};
+  const acctForm=A.$("empAccountForm");if(acctForm)acctForm.onsubmit=async ev=>{
     ev.preventDefault();
     const username=A.$("empUsername").value.trim().toLowerCase();
     const password=A.$("empPassword").value;
@@ -451,10 +552,10 @@ function bindDetail(){
   document.querySelectorAll("[data-control-validity]").forEach(b=>b.onclick=()=>{
     e.controls=collectControls();e.controls.validity_mode=b.dataset.controlValidity;renderDetail();
   });
-  A.$("empSaveControls").onclick=()=>saveControls();
-  A.$("empUnlockLogin").onclick=()=>saveControls({unlock_login:true});
-  A.$("empResetDevice").onclick=()=>saveControls({reset_device:true});
-  A.$("empDetailPerms").onclick=()=>startWizard(e.id);
+  const sc=A.$("empSaveControls");if(sc)sc.onclick=()=>saveControls();
+  const ul=A.$("empUnlockLogin");if(ul)ul.onclick=()=>saveControls({unlock_login:true});
+  const rd=A.$("empResetDevice");if(rd)rd.onclick=()=>saveControls({reset_device:true});
+  const dp=A.$("empDetailPerms");if(dp)dp.onclick=()=>startWizard(e.id);
   document.querySelectorAll("[data-detail-grant-remove]").forEach(b=>b.onclick=async()=>{
     const g=grants().find(x=>x.id===b.dataset.detailGrantRemove);
     const {error}=await A.sb.rpc("band_owner_save_employee_grant",{
@@ -463,7 +564,7 @@ function bindDetail(){
     if(error){A.toast("تعذر إزالة الصلاحية الآن");return;}
     A.toast("أُزيلت الصلاحية فورًا");await load(true);detailId=e.id;renderDetail();
   });
-  A.$("empExportActivity").onclick=()=>{
+  const ea=A.$("empExportActivity");if(ea)ea.onclick=()=>{
     const rows=[["action","created_at"],...(e.activity||[]).map(a=>[activityText(a.action),a.created_at])];
     const csv=rows.map(r=>r.map(x=>`"${String(x||"").replace(/"/g,'""')}"`).join(",")).join("\n");
     if(A.download)A.download("employee-activity.csv","\ufeff"+csv,"text/csv;charset=utf-8");

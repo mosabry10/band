@@ -846,7 +846,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(html.includes("rel=\"preconnect\"")&&html.includes("<script defer src=\"app.js"),"perf: preconnect and deferred scripts");
   assert.ok(js.includes("starts.map(fetchPage)")&&js.includes("function txIndex()")&&js.includes("function scopeFingerprint"),"perf: parallel paging, tx index, fingerprint refresh");
   assert.ok(!js.includes('from("inventory_items").select("*")'),"perf: inventory explicit columns");
-  assert.ok(html.includes("account-settings.js?v=20261225-acct1")&&html.includes("employees-access.js?v=20261225-empv5")&&html.includes("login.js?v=20261225-eye1"),"account and employees modules loaded");
+  assert.ok(html.includes("account-settings.js?v=20261225-acct1")&&html.includes("employees-access.js?v=20261225-empctl1")&&html.includes("login.js?v=20261225-eye1"),"account and employees modules loaded");
   assert.ok(js.includes('<details class="ledger-row-menu"><summary aria-label="إجراءات الحركة"')&&js.includes('data-mv-del="')&&js.includes('confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا.")'),"movement delete inside menu with confirmation");
   console.log("HEADER_SINGLE_BAR_OK");
 }

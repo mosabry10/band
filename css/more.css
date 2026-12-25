@@ -407,3 +407,41 @@ html[data-theme=dark] .mr-pay-field input{border-color:#2C3833}
 .mr-pay-marks{margin-top:14px}
 .mr-mark.is-cash{color:#0E6B4F}
 @media(max-width:700px){.mr-method-tile strong{font-size:13px}.mr-method-tile{padding:13px 3px}}
+.emp-control-page .mr-title{margin-bottom:2px}
+.emp-status-chip{display:inline-block;background:#FCF0D9;color:#6B4A12;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;margin:8px 0 4px}
+html[data-theme=dark] .emp-status-chip{background:#2A2418;color:#D9BE85}
+.emp-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:16px 0 6px}
+.emp-tabs button{font:inherit;font-weight:700;border:1px solid #D8E0DA;background:#fff;color:#17211C;border-radius:999px;padding:12px 6px;cursor:pointer}
+html[data-theme=dark] .emp-tabs button{background:#151D1A;color:#EDF3F0;border-color:#2C3833}
+.emp-tabs button.active{background:#0E6B4F;border-color:#0E6B4F;color:#fff}
+.emp-ctl-h{font-size:20px;margin:22px 0 8px}
+.emp-select-card,.emp-ctl-card{background:#fff;border:1px solid #E4E9E5;border-radius:19px;padding:6px 17px;margin-top:13px}
+html[data-theme=dark] .emp-select-card,html[data-theme=dark] .emp-ctl-card{background:#151D1A;border-color:#27312D}
+.emp-select-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid #EEF1EF;cursor:pointer}
+.emp-select-row:first-child{border-top:0}
+.emp-select-row>span{flex:1;min-width:0}
+.emp-select-row small{display:block;color:#66736C;font-size:13px}
+.emp-select-row select{width:100%;border:0;background:none;font:inherit;font-weight:800;color:inherit;padding:3px 0;cursor:pointer}
+.emp-select-row i{flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:#E4F1EA;color:#0B4A38;display:grid;place-items:center;font-style:normal;font-weight:900}
+html[data-theme=dark] .emp-select-row i{background:#1B2A23;color:#8FD8BE}
+.emp-ctl-card{padding:16px 17px}
+.emp-ctl-card h3{margin:0 0 4px;font-size:17px}
+.emp-ctl-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:11px}
+.emp-ctl-choices.two{grid-template-columns:repeat(2,1fr)}
+.emp-ctl-choice{font:inherit;font-weight:700;border:1px solid #D8E0DA;background:#fff;color:#17211C;border-radius:13px;padding:12px 6px;cursor:pointer}
+html[data-theme=dark] .emp-ctl-choice{background:#151D1A;color:#EDF3F0;border-color:#2C3833}
+.emp-ctl-choice.active{background:#E4F1EA;border-color:#0E6B4F;color:#0B4A38}
+.emp-ctl-choice.is-warn.active{background:#FCF0D9;border-color:#D9A62E;color:#6B4A12}
+html[data-theme=dark] .emp-ctl-choice.active{background:#16241F;color:#8FD8BE}
+.emp-ctl-pair{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:13px}
+.emp-ctl-box{background:#fff;border:1px solid #E4E9E5;border-radius:19px;padding:16px;font-weight:700;color:#55605B;font-size:14px}
+html[data-theme=dark] .emp-ctl-box{background:#151D1A;border-color:#27312D;color:#A8B4AF}
+.emp-ctl-box input,.emp-ctl-box select{display:block;width:100%;box-sizing:border-box;border:0;background:none;font:inherit;font-weight:800;color:#17211C;margin-top:8px;padding:2px 0}
+html[data-theme=dark] .emp-ctl-box input,html[data-theme=dark] .emp-ctl-box select{color:#EDF3F0}
+.emp-ctl-input{display:block;background:#fff;border:1px solid #E4E9E5;border-radius:16px;padding:14px 16px;margin-top:11px;font-weight:700}
+html[data-theme=dark] .emp-ctl-input{background:#151D1A;border-color:#27312D}
+.emp-ctl-input input{display:block;width:100%;box-sizing:border-box;border:0;background:none;font:inherit;font-weight:800;color:inherit;margin-top:6px}
+.emp-save-sticky{position:sticky;bottom:92px;display:block;width:100%;margin-top:22px;border:0;border-radius:16px;background:linear-gradient(135deg,#0B4A38,#12805C);color:#fff;font:inherit;font-size:17px;font-weight:800;padding:16px;cursor:pointer;box-shadow:0 10px 24px rgba(11,74,56,.25);z-index:5}
+@media(min-width:900px){.emp-tabs{grid-template-columns:repeat(6,1fr)}.emp-ctl-choices{max-width:640px}}
+.emp-select-row select,.emp-ctl-box select{appearance:none;-webkit-appearance:none}
+.emp-ctl-box select{font-size:15px;white-space:normal}
