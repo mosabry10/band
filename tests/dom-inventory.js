@@ -20,7 +20,7 @@ window.supabase={createClient(){
       {id:"i3",owner_user_id:"u1",person_id:"p2",name:"فيتامين",unit:"piece",quantity:10,min_quantity:2,purchase_price_minor:5000,margin_type:"percent",margin_percent:20,margin_amount_minor:0,is_archived:false,created_at:"2026-12-01"},
       {id:"i2",owner_user_id:"u1",person_id:"p1",name:"شاي",unit:"kg",quantity:2,min_quantity:5,purchase_price_minor:20000,margin_type:"percent",margin_percent:50,margin_amount_minor:0,is_archived:false,created_at:"2026-12-01"}
     ],
-    inventory_movements:[],
+    inventory_movements:[{id:"m1",owner_user_id:"u1",person_id:"p1",item_id:"i1",kind:"sale",qty_delta:-10,qty_entered:10,unit_entered:"kg",qty_after:110,total_minor:1500000,paid_minor:1500000,profit_minor:500000,occurred_on:"2026-12-23",created_at:"2026-12-23"}],
     inventory_batches:[
       {id:"b1",owner_user_id:"u1",person_id:"p1",item_id:"i1",batch_date:"2026-12-20",qty_initial:100,qty_remaining:20,purchase_price_minor:100000,margin_type:"percent",margin_percent:50,margin_amount_minor:0,supplier:"",created_at:"2026-12-20"},
       {id:"b2",owner_user_id:"u1",person_id:"p1",item_id:"i1",batch_date:"2026-12-22",qty_initial:100,qty_remaining:100,purchase_price_minor:110000,margin_type:"percent",margin_percent:50,margin_amount_minor:0,supplier:"",created_at:"2026-12-22"}
@@ -107,6 +107,17 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   assert.ok(text().includes("1,500")&&text().includes("1,650"),"per-batch sale prices");
   assert.ok(text().includes("130,000")&&text().includes("65,000"),"remaining value + expected profit cards");
   assert.ok(text().includes("قيمة المخزون"),"inventory value summary");
+
+  window.document.querySelector("[data-inv-page-tab='summary']").click();
+  await waitFor(()=>window.document.querySelector(".inv-sum-page"),"inventory summary page");
+  assert.ok(text().includes("ملخص المخزون")&&text().includes("المكسب في الفترة")&&text().includes("5,000"),"summary profit hero");
+  assert.ok(text().includes("تفاصيل الأصناف")&&text().includes("المباع")&&text().includes("10 كيلو"),"summary item sold qty");
+  assert.ok(!window.document.querySelector(".inv-items"),"summary is its own page, items hidden");
+  window.document.querySelector("[data-inv-page-tab='moves']").click();
+  await waitFor(()=>window.document.querySelector(".inv-moves"),"inventory moves tab");
+  assert.ok(text().includes("حركات المخزون")&&!window.document.querySelector(".inv-sum-page"),"moves separate from summary");
+  window.document.querySelector("[data-inv-page-tab='items']").click();
+  await waitFor(()=>window.document.querySelector(".inv-items"),"back to inventory items");
 
   const saleBtn=window.document.querySelector("[data-inv-move='sale'][data-inv-id='i1']");
   assert.ok(saleBtn,"sale button");

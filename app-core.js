@@ -247,7 +247,7 @@ function inventoryProfitReport(movements,items,from,to){
     const total=Number(m.total_minor||0),paid=m.paid_minor==null?total:Number(m.paid_minor);
     if(m.kind==="sale"){r.salesMinor+=total;r.profitMinor+=Number(m.profit_minor||0);r.qtySold+=Math.abs(Number(m.qty_delta||0));sales+=total;profit+=Number(m.profit_minor||0);creditDue+=Math.max(0,total-paid);}
     else if(m.kind==="purchase"){r.purchasesMinor+=total;purchases+=total;creditDue+=Math.max(0,total-paid);}
-    else if(m.kind==="return_sale"){r.returnsMinor+=total;r.salesMinor-=total;r.profitMinor-=Number(m.profit_minor||0);returns+=total;sales-=total;profit-=Number(m.profit_minor||0);}
+    else if(m.kind==="return_sale"){r.returnsMinor+=total;r.salesMinor-=total;r.profitMinor-=Number(m.profit_minor||0);r.qtySold-=Math.abs(Number(m.qty_delta||0));returns+=total;sales-=total;profit-=Number(m.profit_minor||0);}
     else if(m.kind==="return_purchase"){r.returnsMinor+=total;r.purchasesMinor-=total;returns+=total;purchases-=total;}
     rows.set(m.item_id,r);
   }
