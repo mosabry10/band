@@ -67,7 +67,7 @@ function renderPersons(){
   const chips=[["all","الكل"],["custody","لهم رصيد"],["closed","مقفولة"]];
   A.$("content").innerHTML=`
     <div class="pl-head">
-      <div class="pl-brand" aria-hidden="true"><b>بند</b><small data-no-translate>BAND</small></div>
+      <div class="pl-brand"><img class="band-page-logo" src="assets/logo.png?v=20261226-logo1" alt="بند Band"></div>
       <button type="button" class="pl-add" id="addPersonBtn">+ إضافة شخص</button>
     </div>
     <h1 class="pl-title">الأشخاص</h1>

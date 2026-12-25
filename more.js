@@ -27,7 +27,7 @@ function isDark(){return document.documentElement.dataset.theme==="dark";}
 function langLabel(){return window.BandI18n&&window.BandI18n.lang==="en"?"English":"العربية";}
 function numeralsLabel(){return A.state.settings&&A.state.settings.numerals==="arab"?"١٢٣ عربية":"123 إنجليزية";}
 function brandHtml(){
-  return `<div class="mr-brand" aria-hidden="true"><b>بند</b><small data-no-translate>BAND</small></div>`;
+  return `<div class="mr-brand"><img class="band-page-logo" src="assets/logo.png?v=20261226-logo1" alt="بند Band"></div>`;
 }
 function searchHtml(id,placeholder,label){
   return `<label class="mr-search">${ico("search")}<input id="${id}" type="search" data-no-translate placeholder="${placeholder}" aria-label="${label}"></label>`;

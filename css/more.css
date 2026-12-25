@@ -3,7 +3,7 @@ html[data-theme=dark] .mr-page{background:transparent;color:#ECF1EE}
 .mr-page *{box-sizing:border-box}
 .mr-hidden{display:none!important}
 .mr-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.mr-brand{display:flex;flex-direction:column;line-height:1.05}
+.mr-brand{display:flex;flex-direction:row;align-items:center;line-height:1.05}
 .mr-brand b{font-size:22px;color:#0B4A38}
 html[data-theme=dark] .mr-brand b{color:#ECF1EE}
 .mr-brand small{font-size:9px;letter-spacing:3px;color:#96631B;font-weight:700}

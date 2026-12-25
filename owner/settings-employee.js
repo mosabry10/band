@@ -52,7 +52,7 @@ function flushPendingSettings(){
 }
 
 let employeeScriptsPromise=null;
-const EMPLOYEE_MODULE_VERSION="20261226-empphoto1";
+const EMPLOYEE_MODULE_VERSION="20261226-logo1";
 const EMPLOYEE_INITIAL_MODULES=["employee/emp-core.js","employee/emp-home.js","employee/emp-waiting.js"];
 const EMPLOYEE_PAGE_MODULES={accounts:"employee/emp-accounts.js",account:"employee/emp-account.js",movements:"employee/emp-movements.js",invoices:"employee/emp-invoices.js",expense:"employee/emp-expense.js",inventory:"employee/emp-inventory.js",myaccount:"employee/emp-myaccount.js"};
 const employeeModulePromises=new Map();

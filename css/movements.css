@@ -1,6 +1,6 @@
 .mvx-page{max-width:820px;margin-inline:auto;background:#FFFFFF;color:#17211D;padding:4px 2px calc(96px + env(safe-area-inset-bottom));box-sizing:border-box}
 html[data-theme=dark] .mvx-page{background:transparent;color:#ECF1EE}
-.mvx-brand{display:flex;flex-direction:column;line-height:1.05;margin:0 0 10px}
+.mvx-brand{display:flex;flex-direction:row;align-items:center;line-height:1.05;margin:0 0 10px}
 .mvx-brand b{font-size:22px;color:#113B2F}
 html[data-theme=dark] .mvx-brand b{color:#ECF1EE}
 .mvx-brand small{font-size:9px;letter-spacing:3px;color:#96631B;font-weight:700}

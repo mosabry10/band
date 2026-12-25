@@ -151,7 +151,7 @@ function render(){
     return !q||((e.display_name||"")+" "+(e.username||"")+" "+(e.email||"")).includes(q);
   });
   A.$("content").innerHTML=`<div class="mr-page emp-page">
-    <div class="mr-head"><div class="mr-brand" aria-hidden="true"><b>بند</b><small data-no-translate>BAND</small></div>
+    <div class="mr-head"><div class="mr-brand"><img class="band-page-logo" src="assets/logo.png?v=20261226-logo1" alt="بند Band"></div>
       <button type="button" class="mr-add-btn" id="empAddBtn">+ إضافة موظف</button></div>
     <h1 class="mr-title">${scopedPerson?`موظفو حساب <span data-no-translate>${esc(scopedPerson.name)}</span>`:"الموظفون والصلاحيات"}</h1>
     <p class="mr-sub">${scopedPerson?"هؤلاء الموظفون لهم صلاحيات على هذا الحساب. عيّن موظفًا جديدًا من هنا وستكون صلاحياته على هذا الحساب.":"الموظف لا يملك عهدة، ويشتغل فقط على ما تضيفه له بنفسك."}</p>

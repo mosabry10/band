@@ -1,4 +1,4 @@
-.hm-brand{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05;margin:0 0 10px}
+.hm-brand{display:flex;flex-direction:row;align-items:center;align-items:flex-start;line-height:1.05;margin:0 0 10px}
 .hm-brand b{font-size:22px;color:#113B2F}
 html[data-theme=dark] .hm-brand b{color:#ECF1EE}
 .hm-brand small{font-size:9px;letter-spacing:3px;color:#96631B;font-weight:700}

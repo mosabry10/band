@@ -256,7 +256,7 @@ function renderHome(){
     return;
   }
   A.$("content").innerHTML=`${A.subscriptionReadOnlyBannerHtml()}
-    <div class="hm-brand" aria-hidden="true"><b>بند</b><small data-no-translate>BAND</small></div>
+    <div class="hm-brand"><img class="band-page-logo" src="assets/logo.png?v=20261226-logo1" alt="بند Band"></div>
     ${searchHtml()}
     ${inviteNoticeHtml}
     ${heroHtml(tot)}
