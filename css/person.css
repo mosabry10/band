@@ -69,7 +69,9 @@ html[data-theme=dark] body,html[data-theme=dark] body.page-warm{background:#0D13
 .bp-home-add-text strong{display:block;font-size:17px}
 .bp-home-add-text small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
 .bp-home-add-plus{flex:0 0 42px;width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#0B4F3A,#12805C);color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:700}
-.bp-card-foot{margin-top:16px}
+.bp-card-foot{margin-top:16px;display:flex;gap:10px}
+.bp-add-btn{flex:1;min-height:50px;border:0;border-radius:14px;background:#0B4F3A;color:#FFFFFF;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+.bp-card-foot .bp-open-btn{flex:1;width:auto}
 .bp-open-btn{width:100%;min-height:50px;border:1.5px solid #12805C;border-radius:14px;background:#FFFFFF;color:#0B4F3A;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
 .bp-open-btn:hover{background:#E7F5EE}
 html[data-theme=dark] .bp-action{background:#151D1A;border-color:#27312D}

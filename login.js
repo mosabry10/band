@@ -3,7 +3,7 @@
 let A=null;
 function init(deps){A=deps;document.querySelectorAll("[data-auth-tab]").forEach(b=>b.onclick=()=>{setAuthTab(b.dataset.authTab);A.$("authMsg").textContent="";});
   const eye=A.$("authEye");
-  if(eye)eye.onclick=()=>{const pw=A.$("authPassword"),show=pw.type==="password";pw.type=show?"text":"password";eye.setAttribute("aria-pressed",String(show));eye.setAttribute("aria-label",show?"إخفاء كلمة المرور":"إظهار كلمة المرور");pw.focus();};
+  if(eye)eye.onclick=()=>{const pw=A.$("authPassword"),show=pw.type==="password";pw.type=show?"text":"password";eye.setAttribute("aria-pressed",String(show));eye.setAttribute("aria-label",show?"إخفاء كلمة المرور":"إظهار كلمة المرور");eye.textContent=show?"إخفاء":"إظهار";pw.focus();};
   bindAuthForm();}
 function setAuthTab(tab){
   A.state.authTab=tab;

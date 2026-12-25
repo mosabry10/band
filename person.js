@@ -204,7 +204,7 @@ function enhancePerson(personId){
 function enhanceHome(){
   if(!A)return false;
   const box=content();
-  if(!box)return false;
+  if(!box||box.querySelector(".hm-desktop"))return false;
   box.querySelectorAll("h1,h2,p,small,span,div").forEach(el=>{
     if(el.children.length||el.closest("button"))return;
     const text=el.textContent.trim();
@@ -243,7 +243,9 @@ function enhancePeople(){
     card.dataset.bpOpen="1";
     const old=card.querySelector(".pl-open");
     if(old)old.remove();
-    card.insertAdjacentHTML("beforeend",`<div class="bp-card-foot"><button type="button" class="bp-open-btn">فتح الحساب</button></div>`);
+    card.insertAdjacentHTML("beforeend",`<div class="bp-card-foot"><button type="button" class="bp-add-btn">إضافة حركة</button><button type="button" class="bp-open-btn">فتح الحساب</button></div>`);
+    const addBtn=card.querySelector(".bp-add-btn");
+    if(addBtn)addBtn.onclick=e=>{e.stopPropagation();if(A.txModal)A.txModal(card.dataset.person,"expense");};
     const btn=card.querySelector(".bp-open-btn");
     if(btn)btn.onclick=e=>{
       e.stopPropagation();

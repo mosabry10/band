@@ -20,3 +20,19 @@
 @media(min-width:1100px) and (max-width:1280px){
  .pp-list,.emp-list,.inv-hub-grid,.mr-grid,.more-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+@media(min-width:1100px){
+ .band-header{display:none!important}
+ .wrap{padding-top:24px}
+ .mv-side{top:24px!important;height:calc(100vh - 48px)!important;max-height:calc(100vh - 48px)!important}
+ .pl-brand,.mr-brand,.hm-brand{display:none!important}
+ .pl-head,.pl-title,.pl-sub,.pl-search,.pl-chips,.pl-list{max-width:none}
+ .pl-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+ .bp-card-foot{display:flex;gap:10px}
+ .bp-card-foot button{flex:1}
+ .mr-page{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+ .mr-page>.mr-head,.mr-page>.mr-title,.mr-page>.mr-search,.mr-page>.mr-hero,.mr-page>.mr-none,.mr-page>.mr-version{grid-column:1/-1}
+ .mr-sec{margin-top:0}
+ .auth-shell.entry{background:#fff}
+ html[data-theme=dark] .auth-shell.entry{background:#0D1311}
+}
+@media(min-width:1100px) and (max-width:1280px){.pl-list{grid-template-columns:repeat(2,minmax(0,1fr))}}

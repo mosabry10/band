@@ -7,15 +7,14 @@ html[data-theme=dark] .entry-dots i{opacity:.35}
 .entry-wrap{position:relative;width:100%;display:flex;flex-direction:column;align-items:center;padding:64px 20px 40px}
 .brand-block{display:flex;flex-direction:column;align-items:center;margin:0}
 .brand-dash{width:40px;height:2px;background:#C9A75E;border-radius:2px;margin-bottom:18px;opacity:.9}
-.brand-logo{width:56px;height:56px;border-radius:15px;background:#113B2F;color:#F3E7C9;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;box-shadow:0 8px 20px rgba(17,59,47,.22)}
-html[data-theme=dark] .brand-logo{background:#1F7A5F;color:#EAF3EF;box-shadow:none}
+.brand-logo{width:96px;height:96px;object-fit:contain;display:block}
 .brand-name{margin:6px 0 0;font-size:20px;font-weight:700;color:#14181B;line-height:1.2}
 html[data-theme=dark] .brand-name{color:#ECF1EE}
 .brand-latin{margin-top:2px;font-size:10px;letter-spacing:3.5px;color:#8A6B2E;font-weight:700}
 html[data-theme=dark] .brand-latin{color:#D3B36A}
 .brand-tag{margin:7px 0 0;font-size:11.5px;color:#55605B}
 html[data-theme=dark] .brand-tag{color:#B9C4BF}
-.entry-card{width:375px;max-width:100%;box-sizing:border-box;margin-top:17px;background:#FFFFFF;border-radius:14px;padding:22px 24px 20px;box-shadow:0 10px 30px rgba(20,40,33,.06);text-align:start;animation:v43-in 220ms cubic-bezier(.22,.8,.28,1) both}
+.entry-card{border:1px solid #E7E4DD;width:375px;max-width:100%;box-sizing:border-box;margin-top:17px;background:#FFFFFF;border-radius:14px;padding:22px 24px 20px;box-shadow:0 10px 30px rgba(20,40,33,.06);text-align:start;animation:v43-in 220ms cubic-bezier(.22,.8,.28,1) both}
 html[data-theme=dark] .entry-card{background:#151D1A;border:1px solid #27312D;box-shadow:none}
 .lg-h1{font-size:19px;font-weight:700;color:#14181B;text-align:center;margin:0 0 14px}
 html[data-theme=dark] .lg-h1{color:#ECF1EE}
@@ -56,13 +55,13 @@ html[data-theme=dark] .auth-note{color:#96A29D}
 @media(max-width:700px){
   .entry-wrap{padding:28px 16px 32px}
   .brand-dash{margin-bottom:14px}
-  .brand-logo{width:48px;height:48px;border-radius:13px;font-size:21px}
+  .brand-logo{width:64px;height:64px}
   .entry-card{width:100%;margin-top:14px;padding:20px 18px 16px}
 }
 @media(max-height:760px){
   .entry-wrap{padding-top:18px;padding-bottom:20px}
   .brand-dash{margin-bottom:10px}
-  .brand-logo{width:44px;height:44px;border-radius:12px;font-size:19px}
+  .brand-logo{width:56px;height:56px}
   .brand-name{font-size:18px}
   .entry-card{margin-top:12px;padding-top:18px;padding-bottom:14px}
   .lg-h1{margin-bottom:10px}
