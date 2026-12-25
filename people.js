@@ -5,12 +5,13 @@ function init(deps){A=deps;}
 function lastTx(pid){
   return A.lastTxOf?A.lastTxOf(pid):([...A.personTxs(pid)].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null);
 }
-function catChips(p){
+function catChips(p,invValue){
   const sums=A.categoryTotalsOf?A.categoryTotalsOf(p.id):new Map();
   const cats=A.personCats(p.id).filter(c=>sums.has(c.id)).sort((a,b)=>sums.get(b.id)-sums.get(a.id)).slice(0,4);
-  if(!cats.length)return "";
+  if(!cats.length&&!invValue)return "";
   const tones=["is-green","is-gold","is-blue","is-rose"];
-  return `<div class="pl-cats">${cats.map((c,i)=>`<span class="pl-cat ${tones[i%tones.length]}"><span data-no-translate>${A.esc(c.name)}</span> <b class="num" dir="ltr">${A.mvMoney(sums.get(c.id))}</b></span>`).join("")}</div>`;
+  const inv=invValue?`<span class="pl-cat is-inv"><span>قيمة المخزون لوحدها</span> <b class="num" dir="ltr">${A.mvMoney(invValue)}</b></span>`:"";
+  return `<div class="pl-cats">${cats.map((c,i)=>`<span class="pl-cat ${tones[i%tones.length]}"><span data-no-translate>${A.esc(c.name)}</span> <b class="num" dir="ltr">${A.mvMoney(sums.get(c.id))}</b></span>`).join("")}${inv}</div>`;
 }
 function cardHtml(p,shared){
   const locked=A.personLocked(p.id)&&!A.personUnlocked(p.id);
@@ -23,12 +24,11 @@ function cardHtml(p,shared){
   const searchKey=A.normalizeSearchText([p.name,last?last.description:""].join(" "));
   const invValue=(A.state.inventoryItems||[]).filter(i=>!i.is_archived&&i.person_id===p.id).reduce((sum,i)=>sum+(A.inventoryItemValueMinor?A.inventoryItemValueMinor(i):0),0);
   const money=locked?`<div class="pl-money"><b>مغلق</b></div><div class="pl-use">افتح الحساب بكلمة السر لعرض الأرقام</div>`
-    :`<div class="pl-money"><b class="num ${t.balance<0?"is-over":""}" dir="ltr">${A.mvMoney(t.balance)}</b><small>جنيه · الباقي النقدي</small>
-        <span class="pl-pct"><span class="num" dir="ltr">${rawPct}%</span> مستخدم</span></div>
+    :`<div class="pl-money"><b class="num ${t.balance<0?"is-over":""}" dir="ltr">${A.mvMoney(t.balance)}</b><small>ج.م · الباقي النقدي</small></div>
+      <div class="pl-pct"><span class="num" dir="ltr">${rawPct}%</span> مستخدم</div>
       <span class="pl-bar" aria-hidden="true"><i class="${barCls}" style="width:${used}%"></i></span>
-      ${catChips(p)}
-      <div class="pl-foot"><span>نقدي: استلمت منه <b class="num" dir="ltr">${A.mvMoney(t.received)}</b> · صرفت <b class="num" dir="ltr">${A.mvMoney(t.expenses)}</b></span></div>
-      ${invValue?`<div class="pl-foot pl-inv-value"><span>قيمة المخزون لوحدها <b class="num" dir="ltr">${A.mvMoney(invValue)}</b> جنيه</span></div>`:""}`;
+      ${catChips(p,invValue)}
+      <div class="pl-foot"><span>نقدي: استلمت منه <b class="num" dir="ltr">${A.mvMoney(t.received)}</b> · صرفت <b class="num" dir="ltr">${A.mvMoney(t.expenses)}</b></span><span class="pl-open">افتح <i aria-hidden="true">‹</i></span></div>`;
   return `<article class="pl-card" data-work-row data-person="${p.id}" data-search="${A.esc(searchKey)}" tabindex="0" role="button" aria-label="فتح حساب ${A.esc(p.name)}">
     <div class="pl-top">
       <span class="pl-avatar" aria-hidden="true">${A.mvIco("people")}</span>
@@ -37,7 +37,7 @@ function cardHtml(p,shared){
       <span class="pl-chip ${st.cls}">${st.label}</span>
     </div>
     ${money}
-    <div class="pl-open">${locked?"مغلق":"افتح"} <i aria-hidden="true">‹</i></div>
+    ${locked?`<div class="pl-open">مغلق <i aria-hidden="true">‹</i></div>`:""}
   </article>`;
 }
 function renderPersons(){

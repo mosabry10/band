@@ -87,7 +87,8 @@
 }
 @media(min-width:1100px){
  .pl-title,.rpx-title,.mvx-title,.mr-title,.inv-title{font-size:28px!important}
- .pl-card,.pp-card,.emp-card,.mr-emp-card,.inv-card,.bp-inv-card{padding:15px!important;border-radius:15px!important}
+ .pp-card,.emp-card,.mr-emp-card,.inv-card,.bp-inv-card{padding:15px!important;border-radius:15px!important}
+ .pl-card{padding:18px!important;border-radius:20px!important}
  .pl-card button,.pp-card button,.emp-card button{min-height:36px!important}
  .pl-money b,.pp-money b{font-size:27px!important}
  .bp-hero,.rpx-hero,.mvx-hero,.inv-hero,.mr-hero{padding:20px 24px!important;border-radius:18px!important}
