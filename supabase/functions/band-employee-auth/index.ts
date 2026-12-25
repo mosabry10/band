@@ -147,8 +147,26 @@ Deno.serve(async (req) => {
       const username = usernameOf(body.username);
       const password = String(body.password || "");
       const deviceId = String(body.deviceId || "").slice(0, 200);
-      if (!validUsername(username) || !password) {
+      if ((!validUsername(username) && !/^\+?[0-9 ()-]{7,20}$/.test(username)) || !password) {
         return fail(origin, "invalid_credentials", 401);
+      }
+      const phoneDigits = username.replace(/\D/g, "");
+      if (/^\+?[0-9 ()-]+$/.test(username) && phoneDigits.length >= 7) {
+        const local = phoneDigits.startsWith("20") ? "0" + phoneDigits.slice(2) : phoneDigits;
+        const intl = local.startsWith("0") ? "20" + local.slice(1) : phoneDigits;
+        const variants = [...new Set([username, phoneDigits, local, intl, "+" + intl])];
+        const { data: profiles } = await admin.from("band_user_profiles")
+          .select("user_id,phone").in("phone", variants).limit(2);
+        if (!profiles || profiles.length !== 1) {
+          return fail(origin, "invalid_credentials", 401);
+        }
+        const { data: authUser } = await admin.auth.admin.getUserById(profiles[0].user_id);
+        const email = authUser?.user?.email;
+        if (!email) return fail(origin, "invalid_credentials", 401);
+        const client = createClient(url, anonKey, { auth: { persistSession: false } });
+        const { data, error: signError } = await client.auth.signInWithPassword({ email, password });
+        if (signError || !data.session) return fail(origin, "invalid_credentials", 401);
+        return json(origin, { session: { access_token: data.session.access_token, refresh_token: data.session.refresh_token } });
       }
       const { data: employee, error } = await admin.from("band_employees")
         .select("*")

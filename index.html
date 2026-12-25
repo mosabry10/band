@@ -33,6 +33,7 @@
 <link rel="stylesheet" href="css/reports.css?v=20261225-acct1">
 <link rel="stylesheet" href="css/more.css?v=20261225-payv2">
 <link rel="stylesheet" href="css/app-extras.css?v=20261225-missing30">
+<link rel="stylesheet" href="css/desktop.css?v=20261225-desktop1">
 <link rel="preconnect" href="https://xiftdvnqpasdclnvnkmh.supabase.co" crossorigin>
 <script defer src="vendor/supabase.min.js"></script>
 </head>
@@ -75,8 +76,8 @@
     <div class="auth-box entry-card">
       <h2 id="authTitle" class="auth-title lg-h1">تسجيل الدخول</h2>
       <form id="authForm" novalidate>
-        <label class="auth-label lgf"><span>اسم المستخدم أو البريد الإلكتروني أو رقم الموبايل</span><span class="lgin"><input id="authEmail" class="lginp" type="text" required maxlength="254" autocomplete="username" dir="ltr" placeholder="name@example.com" aria-describedby="authIdentifierHint authMsg"></span></label>
-        <p id="authIdentifierHint" class="auth-hint">الدخول باسم المستخدم أو رقم الموبايل غير مفعّل بعد، سجّل الدخول بالبريد الإلكتروني الآن.</p>
+        <label class="auth-label lgf"><span>اسم المستخدم أو البريد الإلكتروني أو رقم الموبايل</span><span class="lgin"><input id="authEmail" class="lginp" type="text" required maxlength="254" autocomplete="username" dir="ltr" placeholder="name@example.com / 0100…" aria-describedby="authIdentifierHint authMsg"></span></label>
+        <p id="authIdentifierHint" class="auth-hint">اكتب البريد الإلكتروني أو رقم الموبايل أو اسم المستخدم، ثم كلمة المرور.</p>
         <label id="passwordLabel" class="auth-label lgf"><span>كلمة المرور</span><span class="lgin"><input id="authPassword" class="lginp" type="password" maxlength="128" autocomplete="current-password" placeholder="••••••••" aria-describedby="authMsg"><button type="button" id="authEye" class="lgeye" aria-label="إظهار كلمة المرور" aria-pressed="false">◉</button></span></label>
         <div class="lg-forgot"><button type="button" data-auth-tab="reset" class="auth-link" id="authForgot">نسيت كلمة المرور؟</button></div>
         <p id="authMsg" class="msg" role="status" aria-live="polite"></p>

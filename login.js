@@ -32,8 +32,8 @@ function authLockMessage(g){return "محاولات تسجيل دخول فاشل�
 function validateAuthInput(tab,email,password){
   if(!email)return{field:"authEmail",message:tab==="login"?"اكتب البريد الإلكتروني أو اسم المستخدم أو رقم الموبايل.":"اكتب البريد الإلكتروني."};
   if(email.length>254||!A.isValidInviteEmail(email)){
-    if(tab==="login"&&/^[a-z0-9][a-z0-9._-]{2,39}$/i.test(email))return null;
-    return{field:"authEmail",message:"اكتب البريد الإلكتروني بصورة صحيحة، مثل name@example.com."};
+    if(tab==="login"&&(/^[a-z0-9][a-z0-9._-]{2,39}$/i.test(email)||/^\+?[0-9 ()-]{7,20}$/.test(email)))return null;
+    return{field:"authEmail",message:tab==="login"?"اكتب البريد الإلكتروني أو رقم الموبايل أو اسم المستخدم بصورة صحيحة.":"اكتب البريد الإلكتروني بصورة صحيحة، مثل name@example.com."};
   }
   if(tab==="reset")return null;
   if(!password)return{field:"authPassword",message:"اكتب كلمة المرور."};

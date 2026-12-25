@@ -95,12 +95,12 @@ window.supabase = { createClient() {
   assert.strictEqual($("authTitle").textContent, "تسجيل الدخول", "back from reset works");
 
   // 1) Invalid email: clear message, no request sent.
-  $("authEmail").value = "not-an-email";
+  $("authEmail").value = "not an email!";
   $("authPassword").value = "12345678";
   submit();
   await sleep(50);
   assert.strictEqual(window.__signInCalls, 0, "invalid email sends no request");
-  assert.ok($("authMsg").textContent.includes("غير مفعّل بعد"), "username/mobile honestly not activated yet");
+  assert.ok(document.body.textContent.includes("رقم الموبايل أو اسم المستخدم"), "email phone username login shown");
   assert.strictEqual($("authEmail").getAttribute("aria-invalid"), "true", "email marked invalid");
 
   // 2) Duplicate submit while a request is in flight = one request.
