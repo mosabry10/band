@@ -42,6 +42,7 @@ EXTRA_ORDER = [
     "sql/band-employee-username-accounts.sql",
     "sql/band-employee-service-grants.sql",
     "sql/band-employee-interface.sql",
+    "sql/band-employee-delete.sql",
 ]
 
 def run_file(cur, rel):
@@ -54,6 +55,7 @@ def claims(cur, uid, email):
 
 def main():
     assert (ROOT / "sql/band-employee-interface.sql").read_bytes() == (ROOT / "sql/band-employee-interface.txt").read_bytes()
+    assert (ROOT / "sql/band-employee-delete.sql").read_bytes() == (ROOT / "sql/band-employee-delete.txt").read_bytes()
     runner = phase1.PgRunner(phase1.find_pg_bin())
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="band-emp42-"))
     tmp.chmod(0o777)
@@ -85,6 +87,8 @@ def main():
             print(rel, flush=True)
             run_file(cur, rel)
         rows = run_file(cur, "sql/band-employee-interface.sql")
+        assert rows and rows[0][0] is True, rows
+        rows = run_file(cur, "sql/band-employee-delete.sql")
         assert rows and rows[0][0] is True, rows
 
         cur.execute("reset role")
@@ -170,6 +174,31 @@ def main():
             raise AssertionError("suspended employee reached home RPC")
         except Exception as error:
             assert "EMPLOYEE" in str(error) or "suspended" in str(error), error
+        cur.execute("reset role")
+        cur.execute("insert into public.band_employee_spend_requests(employee_id,owner_user_id,person_id,category_id,amount_minor,description,status,requested_by) values (%s,%s,%s,%s,100000,'old request','rejected',%s)", (employee_id, OWNER, PERSON, CAT, EMP))
+        claims(cur, OWNER, "owner@example.invalid")
+        try:
+            cur.execute("select public.band_owner_delete_employee(%s,'Wrong')", (employee_id,))
+            raise AssertionError("delete accepted wrong confirmation name")
+        except Exception as error:
+            assert "EMPLOYEE_DELETE_CONFIRM_MISMATCH" in str(error), error
+        cur.execute("select public.band_owner_delete_employee(%s,'Emp')", (employee_id,))
+        assert cur.fetchone()[0]["deleted"] is True
+        cur.execute("reset role")
+        cur.execute("select count(*) from public.band_employees where id=%s", (employee_id,))
+        assert cur.fetchone()[0] == 0
+        cur.execute("select count(*) from public.band_employee_grants where employee_id=%s", (employee_id,))
+        assert cur.fetchone()[0] == 0
+        cur.execute("select count(*) from public.transactions where owner_user_id=%s and created_by_name='Emp'", (OWNER,))
+        assert cur.fetchone()[0] >= 2
+        cur.execute("select uploaded_by_name from public.invoices where id=%s", (INV,))
+        assert cur.fetchone()[0] == "Emp"
+        cur.execute("select count(*) from public.inventory_movements where owner_user_id=%s and employee_name='Emp'", (OWNER,))
+        assert cur.fetchone()[0] >= 1
+        cur.execute("select employee_id,employee_name from public.band_employee_spend_requests where owner_user_id=%s and description='old request'", (OWNER,))
+        assert cur.fetchone() == (None, "Emp")
+        cur.execute("select count(*) from public.band_employee_activity_log where owner_user_id=%s and action='employee_deleted' and details->>'employee_name'='Emp'", (OWNER,))
+        assert cur.fetchone()[0] == 1
         print("EMPLOYEE_INTERFACE_SQL_OK")
     finally:
         if started:

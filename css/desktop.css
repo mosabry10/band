@@ -21,7 +21,7 @@
  body[data-page=settings] .mv-side-plan,body[data-page=settings] .mv-side-logout{display:none}
  .pl-brand,.mr-brand,.hm-brand,.mvx-brand,.rpx-brand{display:none!important}
  .hm-search,.hm-hero,.hm-alerts,.hm-empty,.hm-following,.pl-head,.pl-title,.pl-sub,.pl-search,.pl-chips,.pl-list,.pl-sec,.pp-head,.pp-search,.pp-chips,.pp-list,.pp-sec,.rep-head,.rep-seg,.rep-card,.rep-hint,.rpx-page,.mvx-page,.mr-page,.more-page,.inv-page,.inv-head,.inv-search,.inv-late,.inv-sum,.inv-chiprow,.inv-list,.bp-inv-hero,.bp-inv-tabs,.bp-inv-empty,.bp-camera-btn,.bp-actions,.bp-moves,.bp-home-head,.bp-home-add{max-width:none}
- .pl-list,.pp-list,.emp-list,.mr-emp-list,.inv-hub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+ .pl-list,.pp-list,.own-emp-list,.mr-emp-list,.inv-hub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
  .inv-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
  .mr-page{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
  .mr-page>*{grid-column:1/-1}
@@ -76,7 +76,7 @@
  .hm-topcat b{font-size:13px}
 }
 @media(min-width:1100px) and (max-width:1280px){
- .pl-list,.pp-list,.emp-list,.mr-emp-list,.inv-hub-grid,.mr-page{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pl-list,.pp-list,.own-emp-list,.mr-emp-list,.inv-hub-grid,.mr-page{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 @media(min-width:1100px){
@@ -87,9 +87,9 @@
 }
 @media(min-width:1100px){
  .pl-title,.rpx-title,.mvx-title,.mr-title,.inv-title{font-size:28px!important}
- .pp-card,.emp-card,.mr-emp-card,.inv-card,.bp-inv-card{padding:15px!important;border-radius:15px!important}
+ .pp-card,.own-emp-card,.mr-emp-card,.inv-card,.bp-inv-card{padding:15px!important;border-radius:15px!important}
  .pl-card{padding:18px!important;border-radius:20px!important}
- .pl-card button,.pp-card button,.emp-card button{min-height:36px!important}
+ .pl-card button,.pp-card button,.own-emp-card button{min-height:36px!important}
  .pl-money b,.pp-money b{font-size:27px!important}
  .bp-hero,.rpx-hero,.mvx-hero,.inv-hero,.mr-hero{padding:20px 24px!important;border-radius:18px!important}
  .bp-hero-big,.rpx-hero-big,.mvx-hero-big{font-size:40px!important}

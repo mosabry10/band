@@ -121,11 +121,11 @@ function render(){
       <button type="button" class="mr-add-btn" id="empAddBtn">+ إضافة موظف</button></div>
     <h1 class="mr-title">${scopedPerson?`موظفو حساب <span data-no-translate>${esc(scopedPerson.name)}</span>`:"الموظفون والصلاحيات"}</h1>
     <p class="mr-sub">${scopedPerson?"هؤلاء الموظفون لهم صلاحيات على هذا الحساب. عيّن موظفًا جديدًا من هنا وستكون صلاحياته على هذا الحساب.":"الموظف لا يملك عهدة، ويشتغل فقط على ما تضيفه له بنفسك."}</p>
-    ${scopedPerson?`<div class="emp-actions"><button type="button" id="empBackPerson">رجوع لحساب <span data-no-translate>${esc(scopedPerson.name)}</span></button><button type="button" id="empShowAll">كل الموظفين</button></div>`:""}
-    <section class="emp-hero">
+    ${scopedPerson?`<div class="own-emp-actions"><button type="button" id="empBackPerson">رجوع لحساب <span data-no-translate>${esc(scopedPerson.name)}</span></button><button type="button" id="empShowAll">كل الموظفين</button></div>`:""}
+    <section class="own-emp-hero">
       <strong>التحكم كله في يدك</strong>
       <p>لا صلاحيات جاهزة مفروضة. اختر الموظف ثم العنصر بعينه، وأضف له ما تريد فقط. وما لم تضفه لا يظهر له أصلًا.</p>
-      <div class="emp-counts">
+      <div class="own-emp-counts">
         <span><b>${list.length}</b><small>موظفون</small></span>
         <span><b>${active}</b><small>نشطون</small></span>
         <span><b>${pending}</b><small>بانتظار الحساب</small></span>
@@ -139,7 +139,7 @@ function render(){
         <small>يطلب صرف <b class="num" dir="ltr">${money(r.amount_minor)}</b> جنيه من <span data-no-translate>${esc(r.person_name||"")}</span>${r.category_name?` · بند <span data-no-translate>${esc(r.category_name)}</span>`:""}</small>
         ${r.description?`<small data-no-translate>${esc(r.description)}</small>`:""}
         <small>لا يُخصم أي مبلغ إلا بعد اعتمادك، والرفض لا يغيّر شيئًا.</small></div>
-        <div class="emp-actions">
+        <div class="own-emp-actions">
           <button type="button" class="primary" data-req-approve="${esc(r.id)}">اعتماد الصرف</button>
           ${r.invoice_id?`<button type="button" data-req-invoice="${esc(r.invoice_id)}">عرض الفاتورة</button>`:""}
           <button type="button" class="is-danger" data-req-reject="${esc(r.id)}">رفض</button>
@@ -149,10 +149,10 @@ function render(){
     <div class="mr-chips" role="group" aria-label="تصفية الموظفين">
       ${[["all","الكل"],["active","نشطون"],["pending","بانتظار الحساب"],["suspended","موقوفون"]].map(([k,l])=>`<button type="button" data-emp-filter="${k}" class="${filter===k?"active":""}" aria-pressed="${filter===k}">${l}</button>`).join("")}
     </div>
-    <div class="emp-list">
+    <div class="own-emp-list">
       ${visible.length?visible.map(empCard).join(""):`<p class="mr-none">${scopedPerson?"لا موظف على هذا الحساب بعد، عيّن موظفًا من هنا وحدد صلاحياته على هذا الحساب.":list.length?"لا موظف مطابق لهذه التصفية.":"لا يوجد موظفون بعد، عيّن أول موظف وحدد صلاحياته بنفسك."}</p>`}
     </div>
-    <p class="acct-note">اسم الموظف يظهر بجانب كل حركة يسجلها. إلغاء الوصول أو إيقافه يوقف دخوله فورًا وتبقى حركاته المسجلة كما هي.</p>
+    <p class="acct-note">اسم الموظف يظهر بجانب كل حركة يسجلها. الحذف النهائي متاح بعد الإيقاف أو الإلغاء، ويزيل حساب الدخول والصلاحيات فقط؛ الحركات والفواتير وسجل النشاط تبقى باسمه.</p>
   </div>`;
   A.$("empAddBtn").onclick=inviteModal;
   const backPerson=A.$("empBackPerson");if(backPerson)backPerson.onclick=()=>A.navigate({name:"person",personId:personFilterId});
@@ -162,14 +162,15 @@ function render(){
   document.querySelectorAll("[data-emp-open]").forEach(b=>b.onclick=()=>openEmployee(b.dataset.empOpen));
   document.querySelectorAll("[data-emp-perms]").forEach(b=>b.onclick=()=>startWizard(b.dataset.empPerms));
   document.querySelectorAll("[data-emp-status]").forEach(b=>b.onclick=()=>setStatus(b.dataset.empId,b.dataset.empStatus));
+  document.querySelectorAll("[data-emp-delete]").forEach(b=>b.onclick=()=>deleteEmployee(b.dataset.empDelete));
   document.querySelectorAll("[data-req-approve]").forEach(b=>b.onclick=()=>decide(b.dataset.reqApprove,true));
   document.querySelectorAll("[data-req-reject]").forEach(b=>b.onclick=()=>decide(b.dataset.reqReject,false));
   document.querySelectorAll("[data-req-invoice]").forEach(b=>b.onclick=()=>A.navigate({name:"invoicesHub"}));
 }
 function empCard(e){
   const gs=grantsOf(e.id);
-  return `<article class="emp-card">
-    <div class="emp-card-top">
+  return `<article class="own-emp-card">
+    <div class="own-emp-card-top">
       <span class="mr-row-ico is-green">${A.mvIco("people")}</span>
       <span class="emp-id"><strong data-no-translate>${esc(e.display_name||e.email)}</strong>
       <small dir="ltr" data-no-translate>${esc(e.username?"@"+e.username:(e.email||"لا حساب بعد"))}</small>${e.note?`<small data-no-translate>${esc(e.note)}</small>`:""}
@@ -177,14 +178,47 @@ function empCard(e){
       <span class="mr-emp-chip ${e.status==="active"?"is-active":(e.status==="pending"||e.status==="pending_account")?"is-low":"is-locked"}">${statusText(e.status)}</span>
     </div>
     <div class="emp-grants">${gs.length?gs.map(g=>`<span data-no-translate>${esc(itemLabel(g))}</span>`).join(""):`<span>لا صلاحيات مضافة بعد</span>`}</div>
-    <div class="emp-actions">
+    <div class="own-emp-actions">
       <button type="button" class="primary" data-emp-open="${esc(e.id)}">إدارة الموظف</button>
       <button type="button" data-emp-perms="${esc(e.id)}">الصلاحيات</button>
       ${e.status==="active"?`<button type="button" data-emp-id="${esc(e.id)}" data-emp-status="suspended">إيقاف مؤقت</button>`:""}
       ${e.status==="suspended"?`<button type="button" data-emp-id="${esc(e.id)}" data-emp-status="active">إعادة تفعيل</button>`:""}
       ${e.status!=="revoked"?`<button type="button" class="is-danger" data-emp-id="${esc(e.id)}" data-emp-status="revoked">إلغاء الوصول</button>`:""}
+      ${e.status==="suspended"||e.status==="revoked"?`<button type="button" class="is-danger" data-emp-delete="${esc(e.id)}">حذف نهائي</button>`:""}
     </div>
   </article>`;
+}
+function deleteEmployee(id){
+  const e=employees().find(x=>x.id===id);
+  if(!e)return;
+  const name=(e.display_name||"").trim()||e.username||e.email||"موظف";
+  A.modal(`<h3>حذف الموظف نهائيًا؟</h3>
+    <p>سيُحذف <strong data-no-translate>${esc(name)}</strong> من قائمة الموظفين، ويُلغى حساب دخوله وكل صلاحياته وأجهزته. لا يمكن التراجع.</p>
+    <p>حركاته وفواتيره وحركات المخزون وطلبات الصرف وسجل نشاطه تبقى كما هي وباسمه.</p>
+    <label>اكتب اسم الموظف للتأكيد: <strong data-no-translate>${esc(name)}</strong>
+      <input id="empDeleteConfirmName" data-no-translate autocomplete="off" placeholder="اكتب الاسم هنا"></label>
+    <div class="mr-modal-actions">
+      <button type="button" class="is-danger" id="empDeleteConfirm" disabled>حذف نهائي</button>
+      <button type="button" data-close-modal>إلغاء</button>
+    </div>`);
+  const input=A.$("empDeleteConfirmName"),btn=A.$("empDeleteConfirm");
+  input.oninput=()=>{btn.disabled=input.value.trim()!==name;};
+  input.focus();
+  btn.onclick=async()=>{
+    if(btn.disabled)return;
+    btn.disabled=true;btn.textContent="جارٍ الحذف...";
+    try{
+      await invokeEmployeeAuth({action:"delete-employee",employeeId:id,confirmName:input.value.trim()});
+    }catch(err){
+      btn.disabled=false;btn.textContent="حذف نهائي";
+      A.toast(String(err&&err.message||"").includes("delete_not_allowed")?"أوقف الموظف أو ألغِ وصوله أولًا":"تعذر حذف الموظف الآن؛ تأكد من تشغيل خطوة 43 وإعادة نشر دالة الموظفين على التجربة");
+      return;
+    }
+    A.closeModal();
+    A.toast("حُذف الموظف نهائيًا وبقيت حركاته باسمه");
+    detailId=null;
+    await load(true);render();
+  };
 }
 async function decide(id,approve){
   const {error}=await A.sb.rpc("band_owner_decide_spend_request",{p_request_id:id,p_approve:approve});
@@ -366,7 +400,7 @@ function grantsHtml(e,types,title){
   const gs=grantsOf(e.id).filter(g=>types.includes(g.item_type));
   return `<section class="emp-group"><h3>${title}</h3>
     ${gs.length?gs.map(g=>`<p class="emp-grant-line"><span data-no-translate>${esc(itemLabel(g))}</span><button type="button" data-detail-grant-remove="${esc(g.id)}">إزالة</button></p>`).join(""):`<p class="emp-hint">لا صلاحيات مضافة هنا بعد. ما لا تضيفه بنفسك لا يظهر له أصلًا.</p>`}
-    <div class="emp-actions"><button type="button" class="primary" id="empDetailPerms">إضافة عنصر وصلاحياته</button></div></section>`;
+    <div class="own-emp-actions"><button type="button" class="primary" id="empDetailPerms">إضافة عنصر وصلاحياته</button></div></section>`;
 }
 function renderDetail(){
   if(!data){load();A.$("content").innerHTML=`<div class="mr-page emp-page"><p class="mr-none">جارٍ تحميل الموظف…</p></div>`;return;}
@@ -375,12 +409,12 @@ function renderDetail(){
   e.controls={...defaultControls(),...(e.controls||{})};
   const c=e.controls,gs=grantsOf(e.id),acts=e.activity||[];
   const cred=credentials&&credentials.employeeId===e.id?credentials:null;
-  const accountHtml=`<section class="emp-group emp-account-card"><h3>${e.username?"حساب الدخول":"إنشاء حساب الدخول للموظف"}</h3>
+  const accountHtml=`<section class="emp-group own-emp-account-card"><h3>${e.username?"حساب الدخول":"إنشاء حساب الدخول للموظف"}</h3>
       <p class="emp-hint">${e.username?"اسم المستخدم وكلمة المرور اللذان يدخل بهما الموظف.":"هنا مكان اسم المستخدم وكلمة المرور: اكتب كلمة مرور من عندك (٨ رموز على الأقل) أو اضغط توليد لو عايز، ثم اضغط إنشاء الحساب، وبعدهما اختر صلاحياته من تبويب الصلاحيات."} يدخل باسم المستخدم من صفحة الدخول، من غير بريد إلكتروني.</p>
       <form id="empAccountForm">
         <label>اسم المستخدم<input id="empUsername" dir="ltr" data-no-translate required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" value="${esc(e.username||"")}" placeholder="employee.name"></label>
         <label>${e.username?"كلمة مرور جديدة عند إعادة التعيين":"كلمة المرور"}<input id="empPassword" dir="ltr" data-no-translate type="text" minlength="8" maxlength="128" placeholder="اكتب كلمة مرور من عندك، ٨ رموز على الأقل"></label>
-        <div class="emp-actions">
+        <div class="own-emp-actions">
           <button type="button" id="empGenPass">توليد كلمة مرور</button>
           <button type="submit" class="primary">${e.username?"حفظ اسم المستخدم / إعادة تعيين كلمة المرور":"إنشاء الحساب"}</button>
         </div>
@@ -390,13 +424,13 @@ function renderDetail(){
         <p>اسم المستخدم: <b dir="ltr" data-no-translate>${esc(cred.username)}</b></p>
         <p>كلمة المرور: <b dir="ltr" data-no-translate>${esc(cred.password)}</b></p>
         <p class="emp-hint">تظهر الآن فقط ولا تُحفظ عندنا كنص. انسخها أو ابعتها للموظف.</p>
-        <div class="emp-actions">
+        <div class="own-emp-actions">
           <button type="button" class="primary" id="empCopyCred">نسخ البيانات</button>
           <a class="emp-link-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(cred.text)}">إرسال واتساب</a>
           <button type="button" id="empShareCred">مشاركة</button>
           <button type="button" id="empGoPerms">اختيار صلاحياته</button>
         </div></div>`:""}
-      <div class="emp-actions">
+      <div class="own-emp-actions">
         ${e.status==="active"?`<button type="button" data-detail-status="suspended">إيقاف مؤقت</button>`:""}
         ${e.status==="suspended"?`<button type="button" data-detail-status="active">إعادة تفعيل</button>`:""}
         ${e.status!=="revoked"?`<button type="button" class="is-danger" data-detail-status="revoked">إلغاء نهائي</button>`:""}
@@ -434,7 +468,7 @@ function renderDetail(){
         <label>تاريخ الانتهاء<input id="ctlValidUntil" type="date" value="${c.valid_until?esc(String(c.valid_until).slice(0,10)):""}"></label>
       </div>
       <p class="emp-hint">تقدر تغيّرها أو تلغيها في أي وقت. لا شيء مفروض عليك.</p>
-      <div class="emp-actions">
+      <div class="own-emp-actions">
         <button type="button" class="primary" id="empSaveControls">حفظ تحكم الحساب</button>
         <button type="button" id="empUnlockLogin">فتح قفل المحاولات</button>
         <button type="button" id="empResetDevice">إعادة ضبط الجهاز</button>
@@ -444,7 +478,7 @@ function renderDetail(){
     </section>`;
   const activityHtml=`<section class="emp-group"><h3>سجل نشاطه عندك</h3>
       ${acts.length?acts.slice(0,20).map(a=>`<p class="emp-grant-line"><span>${esc(activityText(a.action))}</span><small>${A.fmtDate(a.created_at)}</small></p>`).join(""):`<p class="emp-hint">لا نشاط مسجل بعد.</p>`}
-      <div class="emp-actions"><button type="button" id="empExportActivity">تصدير السجل</button></div>
+      <div class="own-emp-actions"><button type="button" id="empExportActivity">تصدير السجل</button></div>
     </section>`;
   const tabs=[["account","حساب الدخول"],["permissions","الصلاحيات"],["people","الأشخاص"],["movements","الحركات"],["inventory","المخزون"],["invoices","الفواتير"]];
   const accountBanner=!e.username&&detailTab!=="account"?`<section class="emp-account-banner">
@@ -463,7 +497,7 @@ function renderDetail(){
     <h1 class="mr-title" data-no-translate>${esc(e.display_name||"موظف")}</h1>
     <p class="mr-sub">التحكم في الموظف وصلاحياته</p>
     <p class="emp-status-chip">${statusText(e.status)}${e.username?` · <b dir="ltr" data-no-translate>@${esc(e.username)}</b>`:""}</p>
-    <nav class="emp-tabs" aria-label="أقسام التحكم في الموظف">${tabs.map(([k,l])=>`<button type="button" data-emp-tab="${k}" class="${detailTab===k?"active":""}" aria-pressed="${detailTab===k}">${l}</button>`).join("")}</nav>
+    <nav class="own-emp-tabs" aria-label="أقسام التحكم في الموظف">${tabs.map(([k,l])=>`<button type="button" data-emp-tab="${k}" class="${detailTab===k?"active":""}" aria-pressed="${detailTab===k}">${l}</button>`).join("")}</nav>
     ${accountBanner}
     ${tabHtml}
   </div>`;
@@ -660,7 +694,7 @@ function group(title,body){
 }
 function stepsHtml(){
   const labels=["العنصر","يشوف ويعمل إيه بالضبط","الصرف والمتابعة"];
-  return `<div class="emp-steps">${labels.map((l,i)=>`<button type="button" data-wiz-step="${i}" class="${wizard.step===i?"active":""}">${i+1} — ${l}</button>`).join("")}</div>`;
+  return `<div class="own-emp-steps">${labels.map((l,i)=>`<button type="button" data-wiz-step="${i}" class="${wizard.step===i?"active":""}">${i+1} — ${l}</button>`).join("")}</div>`;
 }
 function renderWizard(){
   const w=wizard;

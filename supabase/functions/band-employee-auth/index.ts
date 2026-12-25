@@ -28,7 +28,7 @@ const anonKeys = [...new Set([
 ].filter(Boolean))];
 const serviceKey = serviceKeys[0] || "";
 const anonKey = anonKeys[0] || "";
-const FUNCTION_VERSION = "2026-12-25-employee-owner-5";
+const FUNCTION_VERSION = "2026-12-25-employee-owner-6";
 let admin = createClient(url, serviceKey, {
   auth: { persistSession: false },
 });
@@ -452,6 +452,72 @@ Deno.serve(async (req) => {
         { username },
       );
       return json(origin, { ok: true, username, status: updated.status });
+    }
+
+    if (action === "delete-employee") {
+      if (employee.status !== "suspended" && employee.status !== "revoked") {
+        return fail(origin, "delete_not_allowed", 409);
+      }
+      const confirmName = String(body.confirmName || "").trim();
+      const expectedName = String(employee.display_name || "").trim() ||
+        employee.username || employee.email || "موظف";
+      if (confirmName !== expectedName) {
+        return fail(origin, "delete_confirm_mismatch", 422);
+      }
+      const employeeUserId = employee.employee_user_id;
+      if (employeeUserId) {
+        const { error: banError } = await admin.auth.admin.updateUserById(
+          employeeUserId,
+          { ban_duration: "876000h" },
+        );
+        if (banError) {
+          console.error("band-employee-auth delete ban", banError.code, banError.message);
+          return fail(origin, "employee_delete_failed", 500);
+        }
+      }
+      const token = (req.headers.get("Authorization") || "").replace(
+        /^Bearer\s+/i,
+        "",
+      );
+      const ownerClient = createClient(url, anonKey, {
+        auth: { persistSession: false },
+        global: { headers: { Authorization: `Bearer ${token}` } },
+      });
+      const { data: deleted, error: deleteError } = await ownerClient.rpc(
+        "band_owner_delete_employee",
+        { p_employee_id: employee.id, p_confirm_name: confirmName },
+      );
+      if (deleteError || !deleted?.deleted) {
+        console.error(
+          "band-employee-auth delete rpc",
+          deleteError?.code,
+          deleteError?.message,
+        );
+        return fail(origin, "employee_delete_failed", 500);
+      }
+      if (employeeUserId) {
+        const { error: authDeleteError } = await admin.auth.admin.deleteUser(
+          employeeUserId,
+        );
+        if (authDeleteError) {
+          console.error(
+            "band-employee-auth delete auth user",
+            authDeleteError.code,
+            authDeleteError.message,
+          );
+          return json(origin, {
+            ok: true,
+            deleted: true,
+            auth_user_deleted: false,
+            auth_user_banned: true,
+          });
+        }
+      }
+      return json(origin, {
+        ok: true,
+        deleted: true,
+        auth_user_deleted: !!employeeUserId,
+      });
     }
 
     if (action === "sync-status") {
