@@ -1,36 +1,58 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const DEFAULT_ORIGINS = ["https://raw.githack.com", "https://mosabry10.github.io"];
+const DEFAULT_ORIGINS = [
+  "https://raw.githack.com",
+  "https://mosabry10.github.io",
+];
 const configured = (Deno.env.get("BAND_EMPLOYEE_ORIGINS") || "")
   .split(",").map((s) => s.trim()).filter(Boolean);
 const ORIGINS = configured.length ? configured : DEFAULT_ORIGINS;
 const url = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+const admin = createClient(url, serviceKey, {
+  auth: { persistSession: false },
+});
 
 function cors(origin: string | null, echo = false) {
   return {
-    "Access-Control-Allow-Origin": origin && (echo || ORIGINS.includes(origin)) ? origin : ORIGINS[0],
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Origin": origin && (echo || ORIGINS.includes(origin))
+      ? origin
+      : ORIGINS[0],
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
   };
 }
-function json(origin: string | null, body: unknown, status = 200, echo = false) {
+function json(
+  origin: string | null,
+  body: unknown,
+  status = 200,
+  echo = false,
+) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...cors(origin, echo), "Content-Type": "application/json" },
   });
 }
-const fail = (origin: string | null, code: string, status = 400, echo = false) =>
-  json(origin, { error: code }, status, echo);
+const fail = (
+  origin: string | null,
+  code: string,
+  status = 400,
+  echo = false,
+) => json(origin, { error: code }, status, echo);
 const usernameOf = (value: unknown) => String(value || "").trim().toLowerCase();
-const validUsername = (value: string) => /^[a-z0-9][a-z0-9._-]{2,39}$/.test(value);
-const validPassword = (value: string) => value.length >= 8 && value.length <= 128;
+const validUsername = (value: string) =>
+  /^[a-z0-9][a-z0-9._-]{2,39}$/.test(value);
+const validPassword = (value: string) =>
+  value.length >= 8 && value.length <= 128;
 
 async function ownerFromRequest(req: Request) {
-  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  const token = (req.headers.get("Authorization") || "").replace(
+    /^Bearer\s+/i,
+    "",
+  );
   if (!token) return null;
   const { data, error } = await admin.auth.getUser(token);
   return error || !data.user ? null : data.user;
@@ -40,7 +62,11 @@ async function employeeForOwner(ownerId: string, employeeId: string) {
     .eq("id", employeeId).eq("owner_user_id", ownerId).maybeSingle();
   return error ? null : data;
 }
-async function log(employee: any, action: string, details: Record<string, unknown> = {}) {
+async function log(
+  employee: any,
+  action: string,
+  details: Record<string, unknown> = {},
+) {
   await admin.from("band_employee_activity_log").insert({
     owner_user_id: employee.owner_user_id,
     employee_id: employee.id,
@@ -52,7 +78,9 @@ async function log(employee: any, action: string, details: Record<string, unknow
   });
 }
 function controls(employee: any) {
-  return employee.controls && typeof employee.controls === "object" ? employee.controls : {};
+  return employee.controls && typeof employee.controls === "object"
+    ? employee.controls
+    : {};
 }
 function validityExpired(employee: any) {
   const c = controls(employee);
@@ -60,7 +88,8 @@ function validityExpired(employee: any) {
     return new Date(c.valid_until).getTime() <= Date.now();
   }
   if (c.validity_mode === "days" && Number(c.validity_days) > 0) {
-    const start = new Date(employee.claimed_at || employee.created_at).getTime();
+    const start = new Date(employee.claimed_at || employee.created_at)
+      .getTime();
     return start + Number(c.validity_days) * 86400000 <= Date.now();
   }
   return false;
@@ -69,10 +98,15 @@ function loginWindowClosed(employee: any) {
   const c = controls(employee);
   const days = Array.isArray(c.login_days) ? c.login_days.map(Number) : [];
   const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Africa/Cairo", weekday: "short", hour: "2-digit", hour12: false,
+    timeZone: "Africa/Cairo",
+    weekday: "short",
+    hour: "2-digit",
+    hour12: false,
   }).formatToParts(new Date());
   const weekday = parts.find((p) => p.type === "weekday")?.value || "";
-  const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(weekday);
+  const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(
+    weekday,
+  );
   const hour = Number(parts.find((p) => p.type === "hour")?.value || 0);
   if (days.length && !days.includes(day)) return true;
   const from = c.login_from_hour == null ? null : Number(c.login_from_hour);
@@ -83,17 +117,29 @@ function loginWindowClosed(employee: any) {
   return false;
 }
 async function sha256(text: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text),
+  );
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("Origin");
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin, true) });
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: cors(origin, true) });
+  }
   if (req.method !== "POST") return fail(origin, "method_not_allowed", 405);
-  if (!origin || !ORIGINS.includes(origin)) return fail(origin, "origin_not_allowed", 403, true);
+  if (!origin || !ORIGINS.includes(origin)) {
+    return fail(origin, "origin_not_allowed", 403, true);
+  }
   let body: Record<string, unknown>;
-  try { body = await req.json(); } catch { return fail(origin, "bad_request"); }
+  try {
+    body = await req.json();
+  } catch {
+    return fail(origin, "bad_request");
+  }
   const action = String(body.action || "");
 
   try {
@@ -101,19 +147,33 @@ Deno.serve(async (req) => {
       const username = usernameOf(body.username);
       const password = String(body.password || "");
       const deviceId = String(body.deviceId || "").slice(0, 200);
-      if (!validUsername(username) || !password) return fail(origin, "invalid_credentials", 401);
-      const { data: employee, error } = await admin.from("band_employees").select("*")
-        .ilike("username", username).maybeSingle();
-      if (error || !employee || !employee.employee_user_id) return fail(origin, "invalid_credentials", 401);
-      const c = controls(employee);
-      if (employee.status !== "active" || validityExpired(employee) || loginWindowClosed(employee)) {
+      if (!validUsername(username) || !password) {
         return fail(origin, "invalid_credentials", 401);
       }
-      if (employee.login_locked_until && new Date(employee.login_locked_until).getTime() > Date.now()) {
+      const { data: employee, error } = await admin.from("band_employees")
+        .select("*")
+        .ilike("username", username).maybeSingle();
+      if (error || !employee || !employee.employee_user_id) {
+        return fail(origin, "invalid_credentials", 401);
+      }
+      const c = controls(employee);
+      if (
+        employee.status !== "active" || validityExpired(employee) ||
+        loginWindowClosed(employee)
+      ) {
+        return fail(origin, "invalid_credentials", 401);
+      }
+      if (
+        employee.login_locked_until &&
+        new Date(employee.login_locked_until).getTime() > Date.now()
+      ) {
         return fail(origin, "login_locked", 423);
       }
       const deviceHash = deviceId ? await sha256(deviceId) : "";
-      if (c.one_device && employee.device_hash && deviceHash && employee.device_hash !== deviceHash) {
+      if (
+        c.one_device && employee.device_hash && deviceHash &&
+        employee.device_hash !== deviceHash
+      ) {
         await log(employee, "employee_new_device_blocked");
         return fail(origin, "invalid_credentials", 401);
       }
@@ -121,70 +181,116 @@ Deno.serve(async (req) => {
         .getUserById(employee.employee_user_id);
       const email = authUser?.user?.email;
       if (authError || !email) return fail(origin, "invalid_credentials", 401);
-      const client = createClient(url, anonKey, { auth: { persistSession: false } });
-      const { data, error: signError } = await client.auth.signInWithPassword({ email, password });
+      const client = createClient(url, anonKey, {
+        auth: { persistSession: false },
+      });
+      const { data, error: signError } = await client.auth.signInWithPassword({
+        email,
+        password,
+      });
       if (signError || !data.session) {
         const failures = Number(employee.login_failed_count || 0) + 1;
         const max = Number(c.max_failed_attempts || 5);
         const locked = max > 0 && failures >= max;
         await admin.from("band_employees").update({
           login_failed_count: locked ? 0 : failures,
-          login_locked_until: locked ? new Date(Date.now() + 15 * 60000).toISOString() : null,
+          login_locked_until: locked
+            ? new Date(Date.now() + 15 * 60000).toISOString()
+            : null,
           updated_at: new Date().toISOString(),
         }).eq("id", employee.id);
-        await log(employee, locked ? "employee_login_locked" : "employee_login_failed");
-        return fail(origin, locked ? "login_locked" : "invalid_credentials", locked ? 423 : 401);
+        await log(
+          employee,
+          locked ? "employee_login_locked" : "employee_login_failed",
+        );
+        return fail(
+          origin,
+          locked ? "login_locked" : "invalid_credentials",
+          locked ? 423 : 401,
+        );
       }
-      const newDevice = !!deviceHash && !!employee.device_hash && employee.device_hash !== deviceHash;
+      const newDevice = !!deviceHash && !!employee.device_hash &&
+        employee.device_hash !== deviceHash;
       await admin.from("band_employees").update({
         login_failed_count: 0,
         login_locked_until: null,
         last_login_at: new Date().toISOString(),
-        device_hash: c.one_device && !employee.device_hash ? deviceHash : employee.device_hash,
+        device_hash: c.one_device && !employee.device_hash
+          ? deviceHash
+          : employee.device_hash,
         updated_at: new Date().toISOString(),
       }).eq("id", employee.id);
-      await log(employee, newDevice ? "employee_login_new_device" : "employee_login");
+      await log(
+        employee,
+        newDevice ? "employee_login_new_device" : "employee_login",
+      );
       return json(origin, {
         session: {
           access_token: data.session.access_token,
           refresh_token: data.session.refresh_token,
         },
-        employee: { id: employee.id, username: employee.username, display_name: employee.display_name },
+        employee: {
+          id: employee.id,
+          username: employee.username,
+          display_name: employee.display_name,
+        },
       });
     }
 
     const owner = await ownerFromRequest(req);
     if (!owner) return fail(origin, "session_required", 403);
     const employeeId = String(body.employeeId || "");
-    if (!/^[0-9a-f-]{36}$/i.test(employeeId)) return fail(origin, "bad_request");
+    if (!/^[0-9a-f-]{36}$/i.test(employeeId)) {
+      return fail(origin, "bad_request");
+    }
     const employee = await employeeForOwner(owner.id, employeeId);
     if (!employee) return fail(origin, "not_owner", 403);
 
-    if (action === "create-account" || action === "reset-password" || action === "change-username") {
-      const username = action === "reset-password" ? employee.username : usernameOf(body.username);
+    if (
+      action === "create-account" || action === "reset-password" ||
+      action === "change-username"
+    ) {
+      const username = action === "reset-password"
+        ? employee.username
+        : usernameOf(body.username);
       const password = String(body.password || "");
-      if (!username || !validUsername(username)) return fail(origin, "username_invalid");
-      if (action !== "change-username" && !validPassword(password)) return fail(origin, "password_invalid");
+      if (!username || !validUsername(username)) {
+        return fail(origin, "username_invalid");
+      }
+      if (action !== "change-username" && !validPassword(password)) {
+        return fail(origin, "password_invalid");
+      }
       const { data: taken } = await admin.from("band_employees").select("id")
         .ilike("username", username).neq("id", employee.id).maybeSingle();
       if (taken) return fail(origin, "username_taken", 409);
       let userId = employee.employee_user_id;
       if (!userId) {
-        if (action !== "create-account") return fail(origin, "account_missing", 409);
+        if (action !== "create-account") {
+          return fail(origin, "account_missing", 409);
+        }
         const internalEmail = `employee-${employee.id}@employees.band.invalid`;
         const { data, error } = await admin.auth.admin.createUser({
           email: internalEmail,
           password,
           email_confirm: true,
-          user_metadata: { band_employee_id: employee.id, band_username: username },
+          user_metadata: {
+            band_employee_id: employee.id,
+            band_username: username,
+          },
         });
-        if (error || !data.user) return fail(origin, "account_create_failed", 500);
+        if (error || !data.user) {
+          return fail(origin, "account_create_failed", 500);
+        }
         userId = data.user.id;
       } else if (action !== "change-username") {
-        const { error } = await admin.auth.admin.updateUserById(userId, { password });
+        const { error } = await admin.auth.admin.updateUserById(userId, {
+          password,
+        });
         if (error) return fail(origin, "password_reset_failed", 500);
       }
-      const { data: updated, error: updateError } = await admin.from("band_employees").update({
+      const { data: updated, error: updateError } = await admin.from(
+        "band_employees",
+      ).update({
         username,
         employee_user_id: userId,
         status: employee.status === "revoked" ? "revoked" : "active",
@@ -192,11 +298,20 @@ Deno.serve(async (req) => {
         login_failed_count: 0,
         login_locked_until: null,
         updated_at: new Date().toISOString(),
-      }).eq("id", employee.id).eq("owner_user_id", owner.id).select("*").single();
-      if (updateError || !updated) return fail(origin, "account_save_failed", 500);
-      await log(updated, action === "create-account" ? "employee_account_created" :
-        action === "reset-password" ? "employee_password_reset" : "employee_username_changed",
-        { username });
+      }).eq("id", employee.id).eq("owner_user_id", owner.id).select("*")
+        .single();
+      if (updateError || !updated) {
+        return fail(origin, "account_save_failed", 500);
+      }
+      await log(
+        updated,
+        action === "create-account"
+          ? "employee_account_created"
+          : action === "reset-password"
+          ? "employee_password_reset"
+          : "employee_username_changed",
+        { username },
+      );
       return json(origin, { ok: true, username, status: updated.status });
     }
 

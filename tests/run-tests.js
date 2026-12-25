@@ -91,6 +91,10 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(login.includes('functions.invoke("band-employee-auth"')&&login.includes("auth.setSession"),"username login via server intermediary");
   assert.ok(emp.includes("band_owner_create_employee_profile")&&emp.includes("فتح الموظف")&&emp.includes("لا شيء محدد مسبقًا"),"employee v5 flow");
   assert.ok(!emp.includes('id="empInviteEmail"'),"no employee email in add flow");
+  const fn=fs.readFileSync("supabase/functions/band-employee-auth/index.ts","utf8");
+  assert.strictEqual((fn.match(/\{/g)||[]).length,(fn.match(/\}/g)||[]).length,"employee auth function braces balanced");
+  assert.ok(!fn.includes("}} const owner"),"no duplicated closing braces before owner check");
+  assert.ok(fn.includes("const owner = await ownerFromRequest(req);"),"employee auth owner check present");
   console.log("EMPLOYEE_USERNAME_LOGIN_OK");
 }
 console.log("LOGIN_LOAD_REGRESSIONS_OK");
