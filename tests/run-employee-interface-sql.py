@@ -43,6 +43,7 @@ EXTRA_ORDER = [
     "sql/band-employee-service-grants.sql",
     "sql/band-employee-interface.sql",
     "sql/band-employee-delete.sql",
+    "sql/band-employee-photo.sql",
 ]
 
 def run_file(cur, rel):
@@ -56,6 +57,7 @@ def claims(cur, uid, email):
 def main():
     assert (ROOT / "sql/band-employee-interface.sql").read_bytes() == (ROOT / "sql/band-employee-interface.txt").read_bytes()
     assert (ROOT / "sql/band-employee-delete.sql").read_bytes() == (ROOT / "sql/band-employee-delete.txt").read_bytes()
+    assert (ROOT / "sql/band-employee-photo.sql").read_bytes() == (ROOT / "sql/band-employee-photo.txt").read_bytes()
     runner = phase1.PgRunner(phase1.find_pg_bin())
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="band-emp42-"))
     tmp.chmod(0o777)
@@ -89,6 +91,8 @@ def main():
         rows = run_file(cur, "sql/band-employee-interface.sql")
         assert rows and rows[0][0] is True, rows
         rows = run_file(cur, "sql/band-employee-delete.sql")
+        assert rows and rows[0][0] is True, rows
+        rows = run_file(cur, "sql/band-employee-photo.sql")
         assert rows and rows[0][0] is True, rows
 
         cur.execute("reset role")
@@ -152,6 +156,30 @@ def main():
         claims(cur, EMP, "emp@example.invalid")
         cur.execute("select public.band_emp_invoices(null,'reupload',null,20)")
         assert cur.fetchone()[0]["items"][0]["review_reason"] == "blurry"
+
+        claims(cur, EMP, "emp@example.invalid")
+        cur.execute("select public.band_emp_photo_target()")
+        photo_target = cur.fetchone()[0]
+        assert photo_target["path"] == f"{EMP}/{employee_id}/avatar.jpg", photo_target
+        cur.execute("reset role")
+        cur.execute("insert into storage.objects(bucket_id,name,owner,metadata) values ('band-employee-photos',%s,%s,%s::jsonb)", (photo_target["path"], EMP, json.dumps({"mimetype": "image/jpeg", "size": 12345})))
+        claims(cur, EMP, "emp@example.invalid")
+        cur.execute("select public.band_emp_set_photo(%s)", (photo_target["path"],))
+        assert cur.fetchone()[0]["photo_path"] == photo_target["path"]
+        cur.execute("select public.band_emp44_photo_read_allowed(%s), public.band_emp44_photo_write_allowed(%s)", (photo_target["path"], photo_target["path"]))
+        assert cur.fetchone() == (True, True)
+        claims(cur, OWNER, "owner@example.invalid")
+        cur.execute("select public.band_emp44_photo_read_allowed(%s), public.band_emp44_photo_write_allowed(%s)", (photo_target["path"], photo_target["path"]))
+        assert cur.fetchone() == (True, False)
+        cur.execute("select public.band_owner_list_employees()")
+        assert cur.fetchone()[0][0]["photo_path"] == photo_target["path"]
+        claims(cur, EMP, "emp@example.invalid")
+        cur.execute("select public.band_emp_my_account()")
+        assert cur.fetchone()[0]["photo_path"] == photo_target["path"]
+        cur.execute("select public.band_emp_remove_photo()")
+        assert cur.fetchone()[0]["old_path"] == photo_target["path"]
+        cur.execute("select public.band_emp44_photo_read_allowed(%s)", (photo_target["path"],))
+        assert cur.fetchone()[0] is False
 
         cur.execute("select public.band_emp_inventory(null,'all',null,20,'summary')")
         inventory = cur.fetchone()[0]

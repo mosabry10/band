@@ -11,7 +11,7 @@ const devices=data.devices||[];const otherDevices=devices.filter(d=>!d.current&&
 const fpState=core.fingerprintState();const fpOn=!!(fpState&&fpState.enabled);
 const status=data.status||"active";
 ctx.content.innerHTML=core.pageHead("حسابي","")
-+'<section class="emp-hero emp-identity"><div class="emp-identity-top"><div><strong class="emp-identity-name">'+core.esc(data.display_name||core.displayName())+'</strong><small>موظف</small></div>'+core.statusBadge(status)+'</div><div class="emp-identity-grid"><div><small>اسم المستخدم</small><strong dir="ltr">'+core.esc(data.username||"—")+'</strong></div><div><small>حالة الحساب</small><strong>'+core.esc(core.statusLabel(status))+'</strong></div><div><small>آخر دخول</small><strong>'+core.esc(data.last_login_at?core.relDate(data.last_login_at):"—")+"</strong></div></div></section>"
++'<section class="emp-hero emp-identity"><div class="emp-identity-top"><div class="emp-identity-person">'+core.avatarHtml("emp-avatar-large",data.photo_path||"",data.photo_updated_at||"")+'<div><strong class="emp-identity-name">'+core.esc(data.display_name||core.displayName())+'</strong><small>موظف</small><div class="emp-photo-actions"><label class="emp-photo-btn">'+core.icon("camera")+(data.photo_path?"تغيير الصورة":"إضافة صورة")+'<input type="file" accept="image/jpeg,image/png,image/webp" data-emp-photo-input hidden></label>'+(data.photo_path?'<button type="button" class="emp-photo-remove" data-emp-photo-remove>حذف الصورة</button>':"")+'</div></div></div>'+core.statusBadge(status)+'</div><div class="emp-identity-grid"><div><small>اسم المستخدم</small><strong dir="ltr">'+core.esc(data.username||"—")+'</strong></div><div><small>حالة الحساب</small><strong>'+core.esc(core.statusLabel(status))+'</strong></div><div><small>آخر دخول</small><strong>'+core.esc(data.last_login_at?core.relDate(data.last_login_at):"—")+"</strong></div></div></section>"
 +'<h2 class="emp-group-title">الدخول والأمان</h2><section class="emp-card emp-rows">'
 +(data.can_change_password?'<button type="button" class="emp-row" data-emp-password><span class="emp-row-ico is-green">'+core.icon("key")+'</span><span class="emp-row-main"><strong>تغيير كلمة المرور</strong><small>مسموح لك من صاحب الحساب</small></span>'+core.icon("chevron","emp-chevron")+"</button>":"")
 +(data.can_fingerprint?'<div class="emp-row"><span class="emp-row-ico is-teal">'+core.icon("fingerprint")+'</span><span class="emp-row-main"><strong>قفل بالبصمة على هذا الجهاز</strong><small>يطلب بصمة هذا الجهاز قبل عرض بياناتك هنا</small></span>'+toggle(core,"fingerprint",fpOn,"قفل بالبصمة على هذا الجهاز")+"</div>":"")
@@ -32,10 +32,58 @@ localStorage.setItem(core.fingerprintKey(),JSON.stringify({enabled:true,credenti
 fpToggle.classList.add("is-on");fpToggle.setAttribute("aria-checked","true");core.toast("فُعّل قفل البصمة على هذا الجهاز.");
 }catch(err){core.toast("تعذر تفعيل البصمة على هذا الجهاز. تأكد أن الجهاز يدعم البصمة أو قفل الشاشة ثم حاول مرة أخرى.","error");}
 finally{fpToggle.disabled=false;}});
-const passwordBtn=ctx.content.querySelector("[data-emp-password]");if(passwordBtn)passwordBtn.addEventListener("click",()=>openPassword(ctx));
+core.hydratePhotos(ctx.content);bindPhoto(ctx,data,()=>renderMyAccount(ctx));const passwordBtn=ctx.content.querySelector("[data-emp-password]");if(passwordBtn)passwordBtn.addEventListener("click",()=>openPassword(ctx));
 ctx.content.querySelector("[data-emp-devices]").addEventListener("click",()=>openDevices(ctx,devices,()=>renderMyAccount(ctx)));
 ctx.content.querySelector("[data-emp-help]").addEventListener("click",()=>openHelp(ctx));
 ctx.content.querySelector("[data-emp-logout]").addEventListener("click",()=>ctx.logout());}
+
+async function compressPhoto(file){
+ if(!file)throw new Error("اختر صورة أولًا.");
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("اختر صورة JPG أو PNG أو WebP.");
+ if(file.size>10*1024*1024)throw new Error("الصورة أكبر من عشرة ميغابايت. اختر صورة أصغر.");
+ let bitmap=null,url="";
+ try{
+  if(window.createImageBitmap)bitmap=await createImageBitmap(file);
+  else{url=URL.createObjectURL(file);bitmap=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url;});}
+  const w=bitmap.width,h=bitmap.height;if(!w||!h)throw new Error("bad image");
+  const side=Math.min(w,h),canvas=document.createElement("canvas");canvas.width=512;canvas.height=512;
+  const g=canvas.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,512,512);
+  g.drawImage(bitmap,(w-side)/2,(h-side)/2,side,side,0,0,512,512);
+  for(const q of [0.82,0.68,0.55]){
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",q));
+   if(blob&&blob.size<=450*1024)return blob;
+  }
+  throw new Error("تعذر تصغير الصورة. جرّب صورة أخرى.");
+ }catch(e){
+  if(e&&/اختر|أكبر|تصغير/.test(e.message||""))throw e;
+  throw new Error("تعذر قراءة هذه الصورة. جرّب صورة JPG أو PNG أخرى.");
+ }finally{if(bitmap&&bitmap.close)bitmap.close();if(url)URL.revokeObjectURL(url);}
+}
+function bindPhoto(ctx,data,rerender){
+ const core=C(),input=ctx.content.querySelector("[data-emp-photo-input]"),remove=ctx.content.querySelector("[data-emp-photo-remove]");
+ if(input)input.addEventListener("change",async()=>{
+  const file=input.files&&input.files[0];input.value="";if(!file)return;
+  const label=input.closest("label");if(label)label.classList.add("is-busy");
+  try{
+   const blob=await compressPhoto(file);
+   const target=await core.rpc("band_emp_photo_target",{});
+   const up=await ctx.sb.storage.from(target.bucket||"band-employee-photos").upload(target.path,blob,{contentType:"image/jpeg",upsert:true,cacheControl:"300"});
+   if(up.error)throw up.error;
+   const saved=await core.rpc("band_emp_set_photo",{p_path:target.path});
+   core.setPhoto(saved.photo_path,saved.photo_updated_at);
+   core.toast("حُفظت صورتك، وستظهر عند صاحب الحساب.");
+   ctx.navigate("myaccount");
+  }catch(err){core.toast(err.message||"تعذر حفظ الصورة. حاول مرة أخرى.","error");if(label)label.classList.remove("is-busy");}
+ });
+ if(remove)remove.addEventListener("click",async()=>{
+  if(remove.disabled)return;remove.disabled=true;remove.textContent="جارٍ الحذف…";
+  try{
+   const result=await core.rpc("band_emp_remove_photo",{});
+   if(result&&result.old_path)await ctx.sb.storage.from("band-employee-photos").remove([result.old_path]);
+   core.setPhoto(null,null);core.toast("حُذفت صورتك.");ctx.navigate("myaccount");
+  }catch(err){remove.disabled=false;remove.textContent="حذف الصورة";core.toast(err.message,"error");}
+ });
+}
 function openPassword(ctx){const core=C();const state={submitting:false};
 const box=core.openModal('<h2 class="emp-modal-title">تغيير كلمة المرور</h2><p class="emp-modal-sub">اختر كلمة مرور جديدة لا يعرفها غيرك، من ثمانية أحرف على الأقل.</p><form data-emp-password-form novalidate><label class="emp-field"><span class="emp-label">كلمة المرور الجديدة</span><input class="emp-input" type="password" data-emp-new-password autocomplete="new-password" minlength="8" maxlength="128"></label><label class="emp-field"><span class="emp-label">تأكيد كلمة المرور الجديدة</span><input class="emp-input" type="password" data-emp-confirm-password autocomplete="new-password" minlength="8" maxlength="128"></label><p class="emp-form-msg" data-emp-msg role="alert"></p><button type="submit" class="emp-btn emp-btn-primary emp-btn-block" data-emp-submit>حفظ كلمة المرور الجديدة</button></form>',{label:"تغيير كلمة المرور"});
 box.querySelector("[data-emp-password-form]").addEventListener("submit",async e=>{e.preventDefault();if(state.submitting)return;const msg=box.querySelector("[data-emp-msg]");const next=box.querySelector("[data-emp-new-password]").value;const confirm=box.querySelector("[data-emp-confirm-password]").value;

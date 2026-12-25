@@ -502,3 +502,10 @@ html[data-theme=dark] .fl-empty strong{color:#ECF1EE}
 html[data-theme=dark] .emp-section-row{border-color:#27312D}
 html[data-theme=dark] .emp-section-row small{color:#A8B4AF}
 html[data-theme=dark] .emp-section-row>button{background:#12241D;color:#8FD8BE;border-color:#245243}
+
+.own-emp-photo{width:52px;height:52px;border-radius:16px;background:#E3F2EC;color:#0B6B4F;display:grid;place-items:center;overflow:hidden;flex:0 0 auto;border:1px solid #DDE6E1}
+.own-emp-photo svg{width:27px;height:27px}
+.own-emp-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.own-emp-photo.is-large{width:68px;height:68px;border-radius:19px}
+.own-emp-detail-head{display:flex;align-items:center;gap:14px}
+html[data-theme=dark] .own-emp-photo{background:#173A2E;color:#8FD8BE;border-color:#27312D}

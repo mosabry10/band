@@ -25,7 +25,7 @@ async function waitFor(fn,label){for(let i=0;i<200;i++){if(fn())return;await sle
     band_emp_movements:{summary:{month_spent_minor:3000000,pending:1,rejected:0},items:[movement],counts:{all:1,recorded:1,pending:1,approved:0,rejected:0},next_cursor:null},
     band_emp_invoices:{summary:{month_total_minor:200000,pending:1,reupload:0},items:[invoice],counts:{all:1,pending:1,accepted:0,reupload:0},next_cursor:null},
     band_emp_inventory:{summary:{items_count:1,total_value_minor:1000000,low_count:0,out_count:0},items:[{item_id:"it1",person_id:"p1",person_name:"حساب تجريبي",name:"صنف تجريبي",unit:"كيس",qty:10,remaining_qty:10,status:"available",purchase_price_minor:100000,sale_price_minor:120000,margin_minor:20000,value_minor:1000000,profit_minor:0,batches:[{batch_id:"b1",qty:10,remaining_qty:10,purchase_price_minor:100000,received_at:"2026-12-25"}],can_issue:true,can_sell:true,can_stocktake:true}],counts:{all:1,available:1,low:0,out:0},next_cursor:null},
-    band_emp_my_account:{display_name:"موظف تجريبي",username:"emp1",status:"active",last_login_at:"2026-12-25T12:00:00",can_change_password:true,can_fingerprint:true,preferences:{language:"ar",theme:"light",numerals:"latn",notifications:true},devices:[{device_id:"d1",label:"جهاز تجريبي",is_current:true,last_seen_at:"2026-12-25T12:00:00"}]},
+    band_emp_my_account:{display_name:"موظف تجريبي",photo_path:"u-emp/e1/avatar.jpg",photo_updated_at:"2026-12-26T00:00:00",username:"emp1",status:"active",last_login_at:"2026-12-25T12:00:00",can_change_password:true,can_fingerprint:true,preferences:{language:"ar",theme:"light",numerals:"latn",notifications:true},devices:[{device_id:"d1",label:"جهاز تجريبي",is_current:true,last_seen_at:"2026-12-25T12:00:00"}]},
     band_emp_expense_options:{accounts:[account],categories:[{category_id:"c1",person_id:"p1",category_name:"مواد"}]},
     band_emp_submit_expense:{kind:"transaction",id:"t2",status:"recorded",duplicate:false}
   };
@@ -35,20 +35,20 @@ async function waitFor(fn,label){for(let i=0;i<200;i++){if(fn())return;await sle
   const loadPage=async page=>{await sleep(15);loadedPages.push(page);window.eval(fs.readFileSync(path.join(root,"employee",pageFiles[page]),"utf8"));return true;};
   const homeStarted=Date.now();
   const initialHome=sleep(30).then(()=>data.band_emp_home);
-  await window.BandEmployeeInterface.mount({sb,user:{id:"u-emp"},initialHome,loadPage,role:{role:"employee",employee:{display_name:"موظف تجريبي",username:"emp1",status:"active",has_accounts:true,has_inventory:true,has_invoices:true,can_change_password:true,can_fingerprint:true,preferences:{language:"ar",theme:"light",numerals:"latn",notifications:true}}},logout:()=>{}});
+  await window.BandEmployeeInterface.mount({sb,user:{id:"u-emp"},initialHome,loadPage,role:{role:"employee",employee:{display_name:"موظف تجريبي",photo_path:"u-emp/e1/avatar.jpg",photo_updated_at:"2026-12-26T00:00:00",username:"emp1",status:"active",has_accounts:true,has_inventory:true,has_invoices:true,can_change_password:true,can_fingerprint:true,preferences:{language:"ar",theme:"light",numerals:"latn",notifications:true}}},logout:()=>{}});
   const text=()=>window.document.body.textContent;
   await waitFor(()=>text().includes("شغلي")&&text().includes("حساب تجريبي"),"employee home");
   const homeMs=Date.now()-homeStarted;
   assert.ok(homeMs<250,"employee home renders from initial modules and prefetched RPC, took "+homeMs+"ms");
   assert.deepStrictEqual(loadedPages,[],"no secondary employee page loaded before home");
   assert.ok(!calls.some(c=>c[0]==="band_emp_home"),"initial home RPC is not duplicated");
-  assert.ok(!text().includes("المزيد")&&!text().includes("الاشتراك"),"no owner sections");
+  assert.ok(window.document.querySelector(".emp-avatar-header img"),"employee photo in header");assert.ok(!text().includes("المزيد")&&!text().includes("الاشتراك"),"no owner sections");
   assert.strictEqual(window.document.querySelectorAll("[data-emp-nav]").length,6,"six nav items with inventory");
   for(const [key,label] of [["accounts","الحسابات المسموحة"],["movements","حركاتي"],["invoices","فواتيري"],["inventory","المخزون"],["myaccount","حسابي"]]){
     window.document.querySelector(`[data-emp-nav="${key}"]`).click();
     await waitFor(()=>text().includes(label),key);await sleep(80);
   }
-  window.document.querySelector('[data-emp-nav="accounts"]').click();
+  assert.ok(window.document.querySelector("[data-emp-photo-input]")&&window.document.querySelector("[data-emp-photo-remove]"),"photo change/remove controls");window.document.querySelector('[data-emp-nav="accounts"]').click();
   await waitFor(()=>text().includes("حساب تجريبي"),"accounts again");
   const open=window.document.querySelector("[data-emp-open-account]");
   assert.ok(open,"account opener exists");

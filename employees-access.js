@@ -118,6 +118,9 @@ function summary(){
 function grants(){return (data&&data.grants)||[];}
 function requests(){return ((data&&data.requests)||[]).filter(r=>r.status==="pending");}
 function grantsOf(id){return grants().filter(g=>g.employee_id===id);}
+function empPhotoHtml(e,cls){return e.photo_path?`<span class="own-emp-photo ${cls||""}" data-owner-emp-photo="${esc(e.photo_path)}" data-owner-emp-photo-updated="${esc(e.photo_updated_at||"")}" aria-hidden="true">${A.mvIco("people")}</span>`:`<span class="own-emp-photo ${cls||""}" aria-hidden="true">${A.mvIco("people")}</span>`;}
+const ownerPhotoCache=new Map();
+function hydrateOwnerPhotos(root){(root||document).querySelectorAll("[data-owner-emp-photo]:not([data-owner-photo-bound])").forEach(el=>{el.dataset.ownerPhotoBound="1";const path=el.dataset.ownerEmpPhoto,key=path+"|"+(el.dataset.ownerEmpPhotoUpdated||"");const show=url=>{el.innerHTML=`<img src="${esc(url)}" alt="">`;};const cached=ownerPhotoCache.get(key);if(cached&&cached.expires>Date.now()){show(cached.url);return;}A.sb.storage.from("band-employee-photos").createSignedUrl(path,300).then(res=>{if(res.error||!res.data||!res.data.signedUrl)return;ownerPhotoCache.set(key,{url:res.data.signedUrl,expires:Date.now()+270000});show(res.data.signedUrl);}).catch(()=>{});});}
 function statusText(s){return {active:"نشط",pending:"دعوة معلقة",pending_account:"بانتظار إنشاء الحساب",suspended:"موقوف مؤقتًا",revoked:"ملغي"}[s]||s;}
 function itemLabel(g){
   if(g.item_type==="section")return "قسم: "+({home:"الرئيسية",ledger:"السجلات",categories:"البنود",reports:"التقارير",invoices:"الفواتير",inventory:"المخزون",spend_requests:"طلبات الصرف",activity:"سجل النشاط"}[g.section_key]||g.section_key);
@@ -192,13 +195,13 @@ function render(){
   document.querySelectorAll("[data-emp-open]").forEach(b=>b.onclick=()=>openEmployee(b.dataset.empOpen));
   document.querySelectorAll("[data-emp-delete]").forEach(b=>b.onclick=()=>deleteEmployee(b.dataset.empDelete));
   document.querySelectorAll("[data-req-approve]").forEach(b=>b.onclick=()=>decide(b.dataset.reqApprove,true));
-  document.querySelectorAll("[data-req-reject]").forEach(b=>b.onclick=()=>decide(b.dataset.reqReject,false));
+  document.querySelectorAll("[data-req-reject]").forEach(b=>b.onclick=()=>decide(b.dataset.reqReject,false));hydrateOwnerPhotos(A.$("content"));
 }
 function empCard(e){
   const gs=grantsOf(e.id);
   return `<article class="own-emp-card">
     <div class="own-emp-card-top">
-      <span class="mr-row-ico is-green">${A.mvIco("people")}</span>
+      ${empPhotoHtml(e)}
       <span class="emp-id"><strong data-no-translate>${esc(e.display_name||e.email)}</strong>
       <small dir="ltr" data-no-translate>${esc(e.username?"@"+e.username:(e.email||"لا حساب بعد"))}</small>${e.note?`<small data-no-translate>${esc(e.note)}</small>`:""}
       <small>${e.last_activity_at?"آخر نشاط: "+A.fmtDate(e.last_activity_at):"لا نشاط بعد"}${e.invite_expires_at&&e.status==="pending"?" · الدعوة تنتهي "+A.fmtDate(e.invite_expires_at):""}</small></span>
@@ -568,14 +571,14 @@ function renderDetail(){
     :invoicesHtml(e);
   A.$("content").innerHTML=`<div class="mr-page emp-page emp-control-page">
     <button type="button" class="mr-back-link" id="empDetailBack">رجوع للموظفين <span aria-hidden="true">←</span></button>
-    <h1 class="mr-title" data-no-translate>${esc(e.display_name||"موظف")}</h1>
+    <div class="own-emp-detail-head">${empPhotoHtml(e,"is-large")}<h1 class="mr-title" data-no-translate>${esc(e.display_name||"موظف")}</h1></div>
     <p class="mr-sub">التحكم في الموظف وصلاحياته</p>
     <p class="emp-status-chip">${statusText(e.status)}${e.username?` · <b dir="ltr" data-no-translate>@${esc(e.username)}</b>`:""}</p>
     <nav class="own-emp-tabs" aria-label="أقسام التحكم في الموظف">${tabs.map(([k,l])=>`<button type="button" data-emp-tab="${k}" class="${detailTab===k?"active":""}" aria-pressed="${detailTab===k}">${l}</button>`).join("")}</nav>
     ${accountBanner}
     ${tabHtml}
   </div>`;
-  bindDetail();
+  bindDetail();hydrateOwnerPhotos(A.$("content"));
 }
 function activityText(action){
   return {employee_created:"أُضيف الموظف",employee_account_created:"أُنشئ حساب الدخول",
