@@ -62,7 +62,7 @@ function filterTxs(txs){
     return true;});
 }
 function categorySearchHtml(value){
-  return `<div class="search-box category-search no-print"><span aria-hidden="true">🔍</span><input id="catQ" data-no-translate type="search" value="${esc(value)}" placeholder="ابحث عن مصروف في هذا البند بالوصف أو المبلغ أو التاريخ" aria-label="بحث عن مصروف في هذا البند"><button type="button" id="catQClear" aria-label="مسح البحث" title="مسح البحث">✕</button></div>`;
+  return `<div class="search-box category-search no-print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="catQ" data-no-translate type="search" value="${esc(value)}" placeholder="ابحث عن مصروف في هذا البند بالوصف أو المبلغ أو التاريخ" aria-label="بحث عن مصروف في هذا البند"><button type="button" id="catQClear" aria-label="مسح البحث" title="مسح البحث">✕</button></div>`;
 }
 function filtersHtml(categorySearch){
   const f=state.filter;const ranges=[["all","الكل"],["today","اليوم"],["yesterday","أمس"],["week","الأسبوع"],["month","الشهر"],["custom","فترة مخصصة"]];

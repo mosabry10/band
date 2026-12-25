@@ -308,3 +308,6 @@ button.emp-row{cursor:pointer}
 .emp-photo-btn.is-busy{opacity:.6;pointer-events:none}
 .emp-photo-remove{background:none;border:0;color:#fff;font:inherit;font-weight:700;font-size:13.5px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:7px 2px}
 @media(min-width:1100px){.emp-avatar-header{width:64px;height:64px;border-radius:19px}.emp-brand-name{display:block}}
+.emp-search{box-sizing:border-box;width:100%;min-height:52px;background:#FFFFFF}
+.emp-search>svg{flex:0 0 20px;width:20px;height:20px}
+.emp-search input{height:50px;min-height:50px;padding:0;font-size:14px}

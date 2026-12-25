@@ -20,3 +20,6 @@
 .ac-item{border:1px solid #e5e7eb;border-radius:12px;padding:14px;margin:10px 0;background:#fff}
 .ac-item-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .ac-badge{display:inline-block;padding:2px 9px;border-radius:99px;background:#eef2f7;font-size:13px;font-weight:700}
+
+.ac-tools input[type=search],.row.filters input[type=search]{box-sizing:border-box;flex:1 1 220px;min-width:180px;height:52px;min-height:52px;border:1px solid #E3E8E4;border-radius:14px;background:#FFFFFF;padding:0 14px;font:inherit;font-size:14px}
+html[data-theme=dark] .ac-tools input[type=search]{background:#151D1A;border-color:#27312D}
