@@ -143,7 +143,9 @@ revoke all on function public.band_guard_created_by()
 -- privileges, otherwise employee lookup fails with 42501.
 do $$
 begin
-  if exists (select 1 from pg_roles where rolname = 'service_role') then
+  if exists (select 1 from pg_roles where rolname = 'service_role')
+     and to_regclass('public.band_employees') is not null
+     and to_regclass('public.band_employee_activity_log') is not null then
     execute 'grant usage on schema public to service_role';
     execute 'grant select, insert, update on table public.band_employees to service_role';
     execute 'grant select, insert on table public.band_employee_activity_log to service_role';

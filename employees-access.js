@@ -48,10 +48,9 @@ async function load(force){
   loading=true;
   loadingPromise=(async()=>{
   try{
-    const [empRes,reqRes,wsRes]=await Promise.all([
+    const [empRes,reqRes]=await Promise.all([
       A.sb.rpc("band_owner_list_employees"),
-      A.sb.rpc("band_owner_list_spend_requests",{p_status:"pending"}),
-      A.sb.rpc("band_employee_workspace",{p_employee_id:null})
+      A.sb.rpc("band_owner_list_spend_requests",{p_status:"pending"})
     ]);
     if(empRes.error)throw empRes.error;
     const emps=Array.isArray(empRes.data)?empRes.data:[];
@@ -62,7 +61,7 @@ async function load(force){
       requests:(Array.isArray(reqRes.data)?reqRes.data:[]).map(r=>({...r,id:r.request_id,
         employee_name:r.employee_display_name})),
       activity:[],
-      workspace:wsRes.error?null:normalizeWorkspace(wsRes.data)
+      workspace:null
     };
     sqlMissing=false;
     dataOwnerId=ownerId;
@@ -74,13 +73,6 @@ async function load(force){
   if(A.state.view&&A.state.view.name==="employees"&&!wizard&&!detailId&&document.getElementById("modal")&&document.getElementById("modal").classList.contains("hidden"))render();
   })();
   return loadingPromise;
-}
-function normalizeWorkspace(ws){
-  if(!ws||!ws.persons)return null;
-  return {...ws,persons:ws.persons.map(p=>({id:p.person_id,owner_user_id:ws.owner_user_id,
-    name:p.display_name,is_archived:p.is_archived,balance_minor:p.balance_minor,
-    categories:p.categories,transactions:p.transactions,invoices:p.invoices,
-    inventory_items:p.inventory_items,permissions:p.permissions}))};
 }
 function employees(){return (data&&data.employees)||[];}
 function summary(){
@@ -124,7 +116,6 @@ function render(){
     const q=query.trim();
     return !q||((e.display_name||"")+" "+(e.username||"")+" "+(e.email||"")).includes(q);
   });
-  const ws=data&&data.workspace;
   A.$("content").innerHTML=`<div class="mr-page emp-page">
     <div class="mr-head"><div class="mr-brand" aria-hidden="true"><b>بند</b><small data-no-translate>BAND</small></div>
       <button type="button" class="mr-add-btn" id="empAddBtn">+ إضافة موظف</button></div>
@@ -161,7 +152,6 @@ function render(){
     <div class="emp-list">
       ${visible.length?visible.map(empCard).join(""):`<p class="mr-none">${scopedPerson?"لا موظف على هذا الحساب بعد، عيّن موظفًا من هنا وحدد صلاحياته على هذا الحساب.":list.length?"لا موظف مطابق لهذه التصفية.":"لا يوجد موظفون بعد، عيّن أول موظف وحدد صلاحياته بنفسك."}</p>`}
     </div>
-    ${ws&&ws.persons&&ws.persons.length?workspaceHtml(ws):""}
     <p class="acct-note">اسم الموظف يظهر بجانب كل حركة يسجلها. إلغاء الوصول أو إيقافه يوقف دخوله فورًا وتبقى حركاته المسجلة كما هي.</p>
   </div>`;
   A.$("empAddBtn").onclick=inviteModal;
@@ -175,7 +165,6 @@ function render(){
   document.querySelectorAll("[data-req-approve]").forEach(b=>b.onclick=()=>decide(b.dataset.reqApprove,true));
   document.querySelectorAll("[data-req-reject]").forEach(b=>b.onclick=()=>decide(b.dataset.reqReject,false));
   document.querySelectorAll("[data-req-invoice]").forEach(b=>b.onclick=()=>A.navigate({name:"invoicesHub"}));
-  bindWorkspace();
 }
 function empCard(e){
   const gs=grantsOf(e.id);
@@ -196,57 +185,6 @@ function empCard(e){
       ${e.status!=="revoked"?`<button type="button" class="is-danger" data-emp-id="${esc(e.id)}" data-emp-status="revoked">إلغاء الوصول</button>`:""}
     </div>
   </article>`;
-}
-function workspaceHtml(ws){
-  return `<section class="mr-sec"><h2>عملي كموظف</h2>
-    <p class="mr-sub">هذه فقط الحسابات التي أضافها لك صاحب الحساب.</p>
-    ${ws.persons.map(p=>`<article class="emp-card">
-      <div class="emp-card-top"><span class="mr-row-ico is-green">${A.mvIco("people")}</span>
-      <span class="emp-id"><strong data-no-translate>${esc(p.name)}</strong>
-      <small>${p.balance_minor==null?"الرصيد غير ظاهر لك":"الباقي: "+money(p.balance_minor)+" جنيه"}</small></span></div>
-      <div class="emp-actions">
-        <button type="button" data-ws-open="${esc(p.id)}">فتح السجل</button>
-        <button type="button" data-ws-add="${esc(p.id)}">إضافة حركة أو طلب صرف</button>
-      </div></article>`).join("")}
-  </section>`;
-}
-function bindWorkspace(){
-  document.querySelectorAll("[data-ws-open]").forEach(b=>b.onclick=()=>A.navigate({name:"person",personId:b.dataset.wsOpen}));
-  document.querySelectorAll("[data-ws-add]").forEach(b=>b.onclick=()=>employeeTxModal(b.dataset.wsAdd));
-}
-function employeeTxModal(personId){
-  const cats=A.state.categories.filter(c=>c.person_id===personId);
-  A.modal(`<h3>حركة كموظف</h3>
-    <form id="empTxForm">
-      <label>النوع<select id="empTxType">
-        <option value="cash_in">استلام</option>
-        <option value="spend_request">طلب صرف بإذن صاحب الحساب</option>
-        <option value="expense">صرف مباشر إن كانت صلاحيتك تسمح</option>
-      </select></label>
-      <label>المبلغ بالجنيه<input id="empTxAmount" type="number" min="0.01" step="0.01" required inputmode="decimal"></label>
-      <label>البند<select id="empTxCat"><option value="">بدون بند</option>
-        ${cats.map(c=>`<option value="${esc(c.id)}" data-no-translate>${esc(c.name)}</option>`).join("")}</select></label>
-      <label>الوصف<input id="empTxDesc" data-no-translate maxlength="500"></label>
-      <p class="msg" id="empTxMsg" role="status"></p>
-      <button type="submit" class="primary big">إرسال</button>
-    </form>
-    <button type="button" data-close-modal>إلغاء</button>`);
-  A.$("empTxForm").onsubmit=async e=>{
-    e.preventDefault();
-    const type=A.$("empTxType").value;
-    const amount=Math.round(Number(A.$("empTxAmount").value)*100);
-    const ws=data&&data.workspace;
-    const args={p_employee_id:ws?ws.employee_id:null,p_person_id:personId,
-      p_amount_minor:amount,p_description:A.$("empTxDesc").value.trim()||"حركة موظف"};
-    let rpc="band_employee_add_cash_in";
-    if(type==="spend_request"){rpc="band_employee_request_spend";args.p_category_id=A.$("empTxCat").value||null;args.p_invoice_id=null;}
-    if(type==="expense"){rpc="band_employee_direct_spend";args.p_category_id=A.$("empTxCat").value||null;args.p_invoice_id=null;}
-    const {error}=await A.sb.rpc(rpc,args);
-    if(error){A.$("empTxMsg").textContent="لم تُقبل الحركة؛ صلاحيتك الحالية لا تسمح بها أو تجاوزت حدك.";return;}
-    A.closeModal();
-    A.toast(type==="spend_request"?"أُرسل طلب الصرف إلى صاحب الحساب":"سُجلت الحركة باسمك");
-    if(A.loadAllKeepView)A.loadAllKeepView();
-  };
 }
 async function decide(id,approve){
   const {error}=await A.sb.rpc("band_owner_decide_spend_request",{p_request_id:id,p_approve:approve});
@@ -944,7 +882,7 @@ function sqlPerms(){
     can_edit_own_cash_in:p.edit_own!=="none",
     can_edit_own_spend:p.edit_own!=="none",
     edit_window_hours:p.edit_own==="always"?87600:Math.max(1,p.edit_window_hours||1),
-    can_attach_invoice:!!p.show_invoices,
+    can_attach_invoice:!!p.show_invoices,inventory_mode:p.inventory_mode||"none",price_mode:p.price_mode||"none",can_sell_inventory:!!p.can_sell_inventory,
     can_view_quantity:p.show_inventory&&p.inventory_mode!=="none",
     can_export:!!p.can_export,can_print:!!p.can_print,
     invoice_required:!!p.require_invoice,
@@ -1006,49 +944,9 @@ async function saveWizard(another){
   if(another){w.step=0;w.itemId="";w.perms=defaults();renderWizard();}
   else{const id=w.employee.id;wizard=null;openEmployee(id);}
 }
-async function claimAndMerge(){
-  const params=new URLSearchParams(location.search);
-  const token=params.get("employee")||localStorage.getItem("band-employee-token")||"";
-  if(token){
-    try{localStorage.setItem("band-employee-token",token);}catch(e){}
-    const {error}=await A.sb.rpc("band_claim_employee_invite",{p_token:token});
-    if(!error){
-      try{localStorage.removeItem("band-employee-token");}catch(e){}
-      try{history.replaceState(null,"",location.pathname);}catch(e){}
-      A.toast("فُعّلت دعوتك كموظف، وسترى فقط ما أضافه لك صاحب الحساب");
-    }
-  }
-  try{
-    const {data:ws,error}=await A.sb.rpc("band_employee_workspace",{p_employee_id:null});
-    if(error||!ws)return null;
-    const work=normalizeWorkspace(ws);
-    if(!work||!work.persons||!work.persons.length)return work;
-    const merge=(key,rows)=>{
-      const ids=new Set((A.state[key]||[]).map(r=>r.id));
-      A.state[key]=[...(A.state[key]||[]),...(rows||[]).filter(r=>!ids.has(r.id))];
-    };
-    merge("persons",work.persons.map(p=>({...p,note:"",phone:p.phone||null})));
-    merge("categories",work.persons.flatMap(p=>(p.categories||[]).map(c=>({id:c.category_id,owner_user_id:work.owner_user_id,person_id:c.person_id,name:c.name,color:c.color,sort_order:c.sort_order}))));
-    merge("transactions",work.persons.flatMap(p=>(p.transactions||[]).map(t=>({id:t.transaction_id,owner_user_id:work.owner_user_id,person_id:t.person_id,category_id:t.category_id,tx_type:t.tx_type,amount_minor:t.amount_minor,description:t.description,notes:t.notes,occurred_at:t.occurred_at,source:t.source}))));
-    merge("invoices",work.persons.flatMap(p=>(p.invoices||[]).map(i=>({id:i.invoice_id,owner_user_id:work.owner_user_id,person_id:i.person_id,category_id:i.category_id,transaction_id:i.transaction_id,invoice_number:i.invoice_number,supplier:i.supplier,description:i.description,amount_minor:i.amount_minor,issued_at:i.issued_at,due_at:i.due_at,status:i.status,file_path:null,file_name:i.file_name||""}))));
-    merge("inventoryItems",work.persons.flatMap(p=>(p.inventory_items||[]).map(i=>({id:i.inventory_item_id,owner_user_id:work.owner_user_id,person_id:i.person_id,name:i.name,unit:i.unit,quantity:i.quantity,min_quantity:i.min_quantity,is_archived:i.is_archived,purchase_price_minor:i.purchase_price_minor,avg_cost_minor:i.avg_cost_minor}))));
-    if(data)data.workspace=work;
-    else data={employees:[],grants:[],requests:[],activity:[],workspace:work};
-    A.state.employeePersonPermissions={};
-    work.persons.forEach(p=>{A.state.employeePersonPermissions[p.id]=p.permissions||{};});
-    const idle=Number(work.controls&&work.controls.idle_minutes||0);
-    if(idle>0&&!window.__bandEmployeeIdleTimer){
-      const arm=()=>{clearTimeout(window.__bandEmployeeIdleTimer);
-        window.__bandEmployeeIdleTimer=setTimeout(()=>{A.toast("سُجل خروجك بعد الخمول");A.logout();},idle*60000);};
-      ["pointerdown","keydown","touchstart"].forEach(ev=>document.addEventListener(ev,arm,{passive:true}));
-      arm();
-    }
-    return work;
-  }catch(e){return null;}
-}
 function openForPerson(personId){
   detailId=null;wizard=null;permDraft=null;filter="all";query="";
   A.navigate({name:"employees",personId});
 }
-window.BandEmployees={init,render,claimAndMerge,load,reset,openForPerson,summary,isBusy:()=>!!wizard||!!detailId};
+window.BandEmployees={init,render,load,reset,openForPerson,summary,isBusy:()=>!!wizard||!!detailId};
 })();

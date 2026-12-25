@@ -106,7 +106,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(emp.includes("/session_required/")&&emp.includes("/not_owner/"),"employee create separates expired session from employee not in account");
   assert.ok(fn.includes("employee_lookup_failed")&&fn.includes("SUPABASE_SECRET_KEYS"),"employee auth lookup errors are not disguised as not_owner and new secret keys are read");
   assert.ok(fn.indexOf("keysFromJsonEnv(\"SUPABASE_SECRET_KEYS\")")<fn.indexOf("SUPABASE_SERVICE_ROLE_KEY")&&fn.includes("async function ensureAdmin()")&&fn.includes("employee-owner-5"),"employee auth prefers new secret keys and falls back to a working server key instead of failing lookup on a revoked legacy key");
-  assert.ok(emp.includes("dataOwnerId")&&emp.includes("window.BandEmployees={init,render,claimAndMerge,load,reset"),"employee data resets when the signed-in account changes");
+  assert.ok(emp.includes("dataOwnerId")&&emp.includes("window.BandEmployees={init,render,load,reset")&&!emp.includes("claimAndMerge")&&!emp.includes("band_employee_workspace"),"employee data resets when the signed-in account changes");
   assert.ok(emp.includes("جارٍ التأكد أن الموظف في حسابك الحالي")&&emp.includes("employees().find(x=>x.id===e.id)"),"employee account creation re-checks the employee in the current account before invoking the server");
   {const grants=fs.readFileSync("sql/band-employee-service-grants.txt","utf8");
    assert.ok(grants.includes("grant select, insert, update on table public.band_employees to service_role")&&grants.includes("band_employee_service_grants_ready")&&!grants.includes("to anon")&&!grants.includes("to authenticated"),"step 41 grants employee tables to the server role only, fixing 42501 without opening them to clients");}
@@ -929,4 +929,25 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   const accounting=fs.readFileSync("accounting.js","utf8");
   assert.ok(accounting.includes("writeErrorText")&&accounting.includes("BAND_SUBSCRIPTION_REQUIRED"),"accounting maps write guard errors");
   console.log("WRITE_ACCESS_GUARD_OK");
+}
+
+
+{
+  const fs=require("fs"),path=require("path");
+  const app=fs.readFileSync("app.js","utf8"),index=fs.readFileSync("index.html","utf8");
+  assert.ok(index.includes('id="employeeView"')&&index.includes("css/employee.css"),"employee interface has its own view and stylesheet");
+  assert.ok(app.includes('rpcWithTimeout("band_my_role"')&&app.slice(app.indexOf("function startLoad(user)")).indexOf("const role=await resolveBandRole(user)")<app.slice(app.indexOf("function startLoad(user)")).indexOf("const accessPromise=checkBandAccess(user)"),"role is resolved before owner data or access loads");
+  assert.ok(app.includes('if(state.role==="employee")return;'),"owner render and settings are blocked for employees");
+  assert.ok(app.includes("employee/emp-core.js")&&app.includes("BandEmployeeInterface.mount"),"employee modules load lazily only for employees");
+  const sql=fs.readFileSync("sql/band-employee-interface.txt","utf8");
+  for(const fn of ["band_my_role","band_emp_home","band_emp_accounts","band_emp_account","band_emp_movements","band_emp_invoices","band_emp_invoice_file","band_emp_expense_options","band_emp_submit_expense","band_emp_create_invoice","band_emp_replace_invoice_file","band_emp_resubmit_request","band_emp_edit_movement","band_emp_inventory","band_emp_inventory_move","band_emp_my_account","band_emp_update_preferences","band_emp_revoke_device","band_owner_review_invoice"])
+    assert.ok(sql.includes("function public."+fn),"missing employee RPC "+fn);
+  assert.ok(sql.includes("band_employee_interface_ready"),"step 42 reports readiness");
+  assert.ok(!/grant execute[^;]*to anon/i.test(sql),"employee RPCs are never granted to anon");
+  const empFiles=fs.readdirSync("employee").filter(f=>f.endsWith(".js"));
+  assert.ok(empFiles.length>=10,"employee pages are split by responsibility");
+  const empSrc=empFiles.map(f=>fs.readFileSync(path.join("employee",f),"utf8")).join("\n");
+  assert.ok(!empSrc.includes("owner_user_id")&&!empSrc.includes("المزيد")&&!empSrc.includes("الاشتراك"),"employee interface never reads owner id or owner sections");
+  assert.ok(empSrc.includes("band_emp_submit_expense")&&empSrc.includes("p_client_request_id"),"employee expense sends an idempotency key");
+  console.log("EMPLOYEE_INTERFACE_OK");
 }
