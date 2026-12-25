@@ -1,0 +1,9 @@
+body.admin-page{background:#fff;color:#17202a}
+body.admin-page .topbar{background:#fff;border-bottom:1px solid #e5e7eb}
+body.admin-page .card,body.admin-page .auth-card{background:#fff;border:1px solid #e5e7eb;box-shadow:0 1px 3px rgba(16,24,40,.05);border-radius:14px}
+body.admin-page input,body.admin-page select,body.admin-page textarea{background:#fff;color:#17202a;border:1px solid #d1d5db;border-radius:10px;padding:9px 11px}
+body.admin-page button{border-radius:10px}
+.admin-tabs{display:flex;gap:8px;flex-wrap:wrap;position:sticky;top:8px;z-index:20;padding:10px}
+.admin-tabs button{background:#f8fafc;color:#17202a;border:1px solid #d1d5db;padding:10px 16px;font-weight:700;cursor:pointer}
+.admin-tabs button.active{background:#14532d;color:#fff;border-color:#14532d}
+.admin-tab-hidden{display:none!important}

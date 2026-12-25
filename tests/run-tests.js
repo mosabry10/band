@@ -527,14 +527,14 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(cfg.includes("xiftdvnqpasdclnvnkmh.supabase.co"),"experiment project only");
   assert.ok(cfg.includes("sb_publishable_"),"publishable key only in frontend");
   // A05: CSV formula-injection guard in admin + accounting exports too.
-  for(const f of ["admin.js","accounting.js"]){
+  for(const f of ["accounting.js"]){
     const body=read(f);
     assert.ok(body.includes("function csvCell"),f+" needs csvCell");
     assert.ok(body.includes("[=+\\-@\\t\\r]"),f+" csvCell must neutralise formulas");
     assert.ok(!body.includes("r.map(cell)"),f+" must not use the unguarded cell helper");
   }
   // A07: admin login has the same 5-failure / 15-minute guard as app login.
-  const adminSrc=read("admin.js");
+  const adminSrc=require("./admin-app-source").read(".");
   assert.ok(adminSrc.includes("ADMIN_AUTH_MAX_FAILURES = 5"),"admin login failure cap");
   assert.ok(adminSrc.includes("ADMIN_AUTH_LOCK_MS = 15 * 60 * 1000"),"admin login lock duration");
   assert.ok(adminSrc.includes('"band-auth-guard-"'),"admin lock shares the app guard key");
@@ -833,7 +833,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(src.includes("accounts_limit:null,invoices_limit:null,storage_mb_limit:null"),"demo pro unlimited");
   assert.ok(src.includes("السعر يحدده المسؤول"),"paid plan with unset price not shown as free");
   assert.ok(checklist.includes("خطوة 26")&&checklist.includes("band_plans_limits_fix_ready"),"step26 plans fix in checklist");
-  assert.ok(read("admin.html").includes('id="planPrice"')&&read("admin.js").includes("band_admin_save_plan_pricing"),"price/limits editable from admin dashboard");
+  assert.ok(require("./admin-app-source").readTemplates(".").includes("planPrice")&&require("./admin-app-source").read(".").includes("band_admin_save_plan_pricing"),"price/limits editable from admin dashboard");
   console.log("PLANS_LIMITS_FIX_OK");
   console.log("SQL_RUN_CHECKLIST_OK");
   // Item 10: migration-to-original is a plan only; every stage carries

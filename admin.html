@@ -17,7 +17,10 @@
 <link rel="stylesheet" href="css/invoices-reports-legacy.css?v=20261226-refactor1">
 <link rel="stylesheet" href="css/people-person-legacy.css?v=20261226-refactor1">
 <link rel="stylesheet" href="css/inventory-header-legacy.css?v=20261226-refactor1">
-<link rel="stylesheet" href="css/admin.css?v=20261225-admin-control">
+<link rel="stylesheet" href="css/admin/core.css?v=20261226-adminrefactor1">
+<link rel="stylesheet" href="css/admin/control-shared.css?v=20261226-adminrefactor1">
+<link rel="stylesheet" href="css/admin/features.css?v=20261226-adminrefactor1">
+<link rel="stylesheet" href="css/admin/dark-responsive.css?v=20261226-adminrefactor1">
 <script src="vendor/supabase.min.js"></script>
 <script src="xlsx.js?v=20261221-experiment-subscriptions"></script>
 </head>
@@ -72,414 +75,27 @@
       <button type="button" role="tab" data-admin-tab-btn="more">المزيد</button>
     </nav>
     <div id="adminControlSqlNote" class="ac-note hidden" role="status"></div>
-    <section id="statsSection" data-admin-tab="overview" class="card admin-section">
-      <div class="row spread"><h3>الإحصاءات العامة</h3><button type="button" data-refresh-admin>↻ تحديث الإحصاءات</button></div>
-      <p class="admin-help">دي أرقام سريعة عن عدد المستخدمين ونشاطهم. كل بطاقة تحتها شرحها، وزر التحديث يجيب أحدث أرقام من قاعدة البيانات.</p>
-      <div id="statsCards" class="kpis" data-admin-stats></div>
-      <div id="statsDates" class="grid"></div>
-      <div class="admin-controls">
-        <button type="button" data-admin-jump="usersSection">فتح تحكم المستخدمين</button>
-        <button type="button" data-admin-jump="alertsSection">فتح التنبيهات</button>
-        <button type="button" id="exportStatsCsvBtn">تنزيل الإحصاءات CSV</button>
-      </div>
-    </section>
-    <section id="overviewExtraSection" data-admin-tab="overview" class="card admin-section"><div id="overviewExtra"><p class="muted">جارٍ تجهيز التوزيع والتنبيهات…</p></div></section>
-    <section id="newUsersAlert" data-admin-tab="overview" class="card admin-section admin-alert hidden"></section>
-    <section id="chartSection" data-admin-tab="overview" class="card admin-section">
-      <div class="row spread"><h3>التسجيلات والدخول آخر ٣٠ يومًا</h3><span id="chartNote" class="muted"></span></div>
-      <p class="admin-help">الرسم بيوريك النمو يوم بيوم: الأخضر ناس سجلت، والذهبي ناس دخلت. اختر اللي عاوز تشوفه أو نزّل الأرقام.</p>
-      <div class="admin-controls" role="group" aria-label="التحكم في الرسم">
-        <button type="button" data-chart-mode="both">التسجيلات والدخول</button>
-        <button type="button" data-chart-mode="registrations">التسجيلات فقط</button>
-        <button type="button" data-chart-mode="logins">الدخول فقط</button>
-        <button type="button" id="exportChartCsvBtn">تنزيل بيانات الرسم CSV</button>
-        <button type="button" data-refresh-admin>تحديث الرسم</button>
-      </div>
-      <div id="dailyChart" aria-label="رسم التسجيلات والدخول اليومي"></div>
-      <p id="suiteMsg" class="msg" role="status"></p>
-    </section>
-    <section id="usersSection" data-admin-tab="users" class="card admin-section">
-      <div class="row spread"><h3>المستخدمون المسجلون</h3><span id="usersCount" class="muted"></span></div>
-      <p class="admin-help">هنا تشوف كل مستخدم وعدد حساباته وبنوده وحركاته وفواتيره ومتابعيه، من غير مبالغ أو محتوى. أزرار كل مستخدم للإيقاف أو التفعيل والاشتراك والحدود والحذف.</p>
-      <div class="row filters">
-        <input id="usersSearch" type="search" placeholder="ابحث بالبريد الإلكتروني" aria-label="ابحث بالبريد الإلكتروني">
-        <select id="usersSort" aria-label="ترتيب المستخدمين">
-          <option value="created_desc">الأحدث تسجيلًا</option>
-          <option value="created_asc">الأقدم تسجيلًا</option>
-          <option value="last_sign_in_desc">الأحدث دخولًا</option>
-          <option value="email_asc">البريد من أ إلى ي</option>
-          <option value="confirmed_first">المؤكدون أولًا</option>
-        </select>
-        <select id="usersFilter" aria-label="تصفية المستخدمين">
-          <option value="all">كل المستخدمين</option>
-          <option value="active_today">نشطون اليوم</option>
-          <option value="active_7d">نشطون آخر ٧ أيام</option>
-          <option value="active_30d">نشطون آخر ٣٠ يومًا</option>
-          <option value="inactive">خاملون</option>
-          <option value="confirmed">مؤكدون</option>
-          <option value="unconfirmed">غير مؤكدين</option>
-          <option value="disabled">موقوفون</option>
-        </select>
-        <button id="exportUsersXlsxBtn" type="button">Excel</button>
-        <button id="exportUsersCsvBtn" type="button">CSV</button>
-        <button id="clearUsersFiltersBtn" type="button">مسح البحث والفلاتر</button>
-        <button id="refreshUsersBtn" type="button">تحديث المستخدمين</button>
-      </div>
-      <div id="userChips" class="ac-chips" aria-label="تصفية سريعة للمستخدمين"></div>
-      <div class="table-wrap admin-table-wrap"><table class="admin-users-table">
-        <thead><tr><th>البريد الإلكتروني</th><th>التسجيل</th><th>آخر دخول</th><th>الحالة</th><th>حسابات</th><th>بنود</th><th>حركات</th><th>فواتير</th><th>متابعون</th><th>المحافظة والجهاز</th><th>الباقة والحدود</th><th>مصدر التسجيل</th><th>إجراءات</th></tr></thead>
-        <tbody id="usersRows"></tbody>
-      </table></div>
-      <p class="admin-help">الحسابات يعني عدد الأشخاص اللي المستخدم عاملهم، والبنود يعني التصنيفات، والحركات يعني المصروفات والعُهد المسجلة، والمتابعون يعني اللي بيشوفوا حساباته للمتابعة فقط.</p>
-      <p id="usersMsg" class="msg" role="status"></p>
-    </section>
-    <section id="alertsSection" data-admin-tab="overview" class="card admin-section">
-      <div class="row spread"><h3>تنبيهات المستخدمين</h3><button type="button" data-refresh-admin>تحديث التنبيهات</button></div>
-      <p class="admin-help">دي قائمة اللي محتاجين متابعة: سجل ولسه ما أكدش بريده، أو خامل من ٣٠ يوم. كل مجموعة فيها زر يفلتر جدول المستخدمين عليها.</p>
-      <div id="adminAlerts"></div>
-    </section>
-    <section id="healthSection" data-admin-tab="more" class="card admin-section">
-      <div class="row spread"><h3>حالة البرنامج</h3><button id="downloadBackupBtn" type="button">تنزيل نسخة إدارية فورية</button></div>
-      <p class="admin-help">دي صحة بند من جوه: قاعدة البيانات، مكان ملفات الفواتير الخاص، عدد الملفات وحجمها، وآخر خطأ وآخر فحص. كل بطاقة تحتها شرحها.</p>
-      <div class="admin-controls">
-        <button type="button" data-refresh-admin>إعادة فحص الحالة</button>
-        <button type="button" data-admin-jump="errorsSection">فتح الأخطاء والمشاكل</button>
-        <button type="button" data-admin-jump="backupsSection">فتح النسخ وسلة المهملات</button>
-      </div>
-      <div id="healthStatus"></div>
-      <p class="muted">النسخة الفورية بيانات إدارية وأعداد فقط، بلا كلمات سر أو مبالغ أو محتوى حسابات وفواتير. النسخ المجدول الكامل لقاعدة البيانات لا يمكن تشغيله بأمان من واجهة المتصفح؛ يفعّل من إعدادات Supabase Backup/PITR حسب الخطة، أو مهمة خارجية آمنة خارج المتصفح.</p>
-      <p id="backupMsg" class="msg" role="status"></p>
-    </section>
-    <section id="usageSection" data-admin-tab="more" class="card admin-section">
-      <div class="row spread"><h3>استخدام الأدوات</h3><button type="button" data-refresh-admin>تحديث الاستخدام</button></div>
-      <p class="admin-help">الجدول بيقول كل أداة اتستخدمت كام مرة وإمتى وكام مستخدم استخدمها، من غير ما يوريك محتوى أي حساب.</p>
-      <div class="admin-controls"><button type="button" id="exportToolsCsvBtn">تنزيل استخدام الأدوات CSV</button></div>
-      <div id="toolStats"></div>
-      <h3>المحافظات</h3>
-      <p class="admin-help">دي المحافظات اللي المستخدمون كتبوها بنفسهم في حسابهم، وعدد المستخدمين في كل محافظة. مفيش تتبع مكان.</p>
-      <div class="admin-controls"><button type="button" id="exportGovernoratesCsvBtn">تنزيل المحافظات CSV</button><button type="button" data-admin-jump="usersSection">فتح المستخدمين</button></div>
-      <div id="governorateStats"></div>
-    </section>
-    <section id="plansSection" data-admin-tab="packages" class="card admin-section">
-      <h3>الباقات والحدود</h3>
-      <p class="admin-help">هنا تجهز الباقة المجانية والمدفوعة: سعرها ومدتها وحد الحسابات والفواتير والمساحة. الحفظ هنا لا يقفل على حد طول ما حدود الاشتراكات موقوفة.</p>
-      <form id="planForm"><div class="row filters">
-        <input id="planCode" placeholder="الكود بالإنجليزية" required>
-        <input id="planName" placeholder="اسم الباقة" required>
-        <input id="planAccounts" type="number" min="0" placeholder="حد الحسابات (فارغ = بلا حد)">
-        <input id="planInvoices" type="number" min="0" placeholder="حد الفواتير (فارغ = بلا حد)">
-        <input id="planPrice" type="number" min="0" step="0.01" placeholder="السعر بالجنيه">
-        <input id="planPeriod" type="number" min="1" placeholder="مدة الاشتراك بالأيام">
-        <input id="planStorage" type="number" min="0" placeholder="مساحة MB (فارغ = بلا حد)">
-        <label class="row"><input id="planPaid" type="checkbox"> مدفوعة</label>
-        <label class="row"><input id="planActive" type="checkbox" checked> مفعّلة</label>
-        <input id="planSort" type="number" placeholder="ترتيب الظهور">
-        <input id="planFollowers" type="number" min="0" placeholder="حد المتابعين (فارغ = بلا حد)">
-        <label class="row"><input id="planHidden" type="checkbox"> مخفية عن المستخدمين</label>
-        <label>مزايا الباقة، كل ميزة في سطر<textarea id="planFeatures" rows="3" placeholder="مثال: حسابات أكثر"></textarea></label>
-        <label>ملاحظات التشغيل<textarea id="planOperatingNotes" rows="2" placeholder="ملاحظة داخلية للتشغيل فقط"></textarea></label>
-        <button class="primary" type="submit">حفظ الباقة</button>
-        <button id="clearPlanBtn" type="button">باقة جديدة / مسح الحقول</button>
-      </div><p class="admin-help">الكود اسم قصير بالإنجليزية مثل free أو pro، والحد الفارغ معناه بلا حد. زر تعديل بجانب أي باقة يملأ الحقول دي عشان تغيرها.</p><p id="planMsg" class="msg"></p></form>
-      <div class="ac-note"><b>ملاحظات التشغيل:</b> راجع السعر والمدة والحدود قبل تفعيل أي باقة. إخفاء الباقة يمنع عرضها للمستخدمين الجدد ولا يلغي اشتراكات قائمة. طلبات الدفع اليدوي تظهر في قسم الصيانة والاشتراكات داخل تبويب الباقات، واعتمدها فقط بعد مراجعة رقم العملية.</div>
-      <div id="plansList"></div>
-    </section>
-    <section id="codesSection" data-admin-tab="codes" class="card admin-section">
-      <h3>الأكواد</h3>
-      <p class="admin-help">نفس تحكم العروض بالكامل: إنشاء وتعديل وإيقاف وإعادة تشغيل وتمديد وحذف. الكود الكامل يظهر مرة واحدة بعد الحفظ فقط، وبعد ذلك يظهر مخفيًا.</p>
-      <form id="promoForm_c" data-ac-promo-form="c">
-        <input id="pf_c_id" type="hidden">
-        <div class="ac-form">
-          <label>النوع<select id="pf_c_kind"><option value="discount">خصم</option><option value="trial">تجربة مجانية</option><option value="free_plan">باقة مجانية لأيام</option><option value="features">فتح فيتشرات</option></select></label>
-          <label>الكود<input id="pf_c_code" dir="ltr" placeholder="اكتبه أو أنشئ كودًا عشوائيًا"></label>
-          <label>العنوان<input id="pf_c_title" required placeholder="عنوان واضح للمستخدم"></label>
-          <label>كود الباقة<input id="pf_c_plan" dir="ltr" placeholder="pro"></label>
-          <label>نسبة الخصم %<input id="pf_c_percent" type="number" min="0" max="100"></label>
-          <label>مبلغ الخصم بالجنيه<input id="pf_c_amount" type="number" min="0" step="0.01"></label>
-          <label>الأيام المجانية<input id="pf_c_days" type="number" min="0"></label>
-          <label>أقصى مرات استخدام<input id="pf_c_maxuses" type="number" min="0" placeholder="فارغ = بلا حد"></label>
-          <label>لكل مستخدم<input id="pf_c_peruser" type="number" min="0" placeholder="فارغ = بلا حد"></label>
-          <label>الجمهور<select id="pf_c_audience"><option value="all">كل المستخدمين</option><option value="new">المستخدمون الجدد</option><option value="specific">بريد محدد</option></select></label>
-          <label>بريد محدد<input id="pf_c_email" type="email" dir="ltr"></label>
-          <label>يبدأ في<input id="pf_c_starts" type="datetime-local"></label>
-          <label>ينتهي في<input id="pf_c_ends" type="datetime-local"></label>
-          <label>الحالة<select id="pf_c_status"><option value="active">نشط</option><option value="stopped">موقوف</option></select></label>
-          <label class="ac-check"><input id="pf_c_stackable" type="checkbox"> يقبل الجمع مع عرض آخر</label>
-          <label>فيتشرات تُفتح بالكود<input id="pf_c_featurekeys" dir="ltr" placeholder="inventory,reports"></label>
-          <label class="ac-check"><input id="pf_c_verified" type="checkbox"> يشترط بريدًا مؤكدًا</label>
-          <label class="wide">الوصف<textarea id="pf_c_description" rows="2"></textarea></label>
-          <label class="wide">ملاحظة داخلية<textarea id="pf_c_note" rows="2"></textarea></label>
-        </div>
-        <div id="promoPreview_c" class="ac-preview" role="status"></div>
-        <div class="row">
-          <button class="primary" type="submit">حفظ</button>
-          <button type="button" data-ac-random-code="c">إنشاء كود عشوائي</button>
-          <button type="button" data-ac-clear-promo="c">جديد / مسح الحقول</button>
-        </div>
-        <div id="promoOnce_c" class="ac-once hidden" role="status"></div>
-        <p id="promoMsg_c" class="msg" role="status"></p>
-      </form>
-      <div id="promoCounters_c" class="ac-counters"></div>
-      <div class="ac-tools">
-        <input id="promoSearch_c" type="search" placeholder="ابحث بالعنوان أو النوع أو الباقة">
-        <select id="promoFilter_c" aria-label="تصفية العروض والأكواد"><option value="all">الكل</option><option value="active">نشط</option><option value="stopped">موقوف</option><option value="scheduled">مجدول</option><option value="expired">منتهي</option><option value="exhausted">اكتملت مرات الاستخدام</option><option value="discount">خصم</option><option value="trial">تجربة مجانية</option><option value="free_plan">باقة مجانية لأيام</option><option value="features">فتح فيتشرات</option></select>
-      </div>
-      <div id="promoList_c"></div>
-      <h3>سجل إجراءات العروض والأكواد</h3>
-      <p class="admin-help">كل إنشاء أو تعديل أو إيقاف أو حذف مسجل هنا بوقته وصاحبه.</p>
-      <div class="ac-actions"><button type="button" id="exportCodeAuditBtn">تنزيل السجل CSV</button></div>
-      <div id="codeAuditList"></div>
-    </section>
-    <section id="sourcesSection" data-admin-tab="codes" class="card admin-section">
-      <h3>أكواد وروابط مصدر التسجيل</h3>
-      <p class="admin-help">اعمل رابطًا لكل مكان تنشر فيه بند، مثل فيسبوك أو واتساب، عشان تعرف التسجيلات جت منين. انسخ الرابط وانشره كما هو.</p>
-      <form id="sourceForm"><div class="row filters">
-        <input id="sourceCode" placeholder="الكود مثل facebook" required>
-        <input id="sourceLabel" placeholder="الوصف" required>
-        <label class="row"><input id="sourceActive" type="checkbox" checked> مفعّل</label>
-        <button class="primary" type="submit">حفظ المصدر</button>
-        <button id="clearSourceBtn" type="button">مصدر جديد / مسح الحقول</button>
-      </div><p id="sourceMsg" class="msg"></p></form>
-      <div id="sourcesList"></div>
-    </section>
-    <section id="auditSection" data-admin-tab="more" class="card admin-section">
-      <div class="row spread"><h3>سجل الإجراءات الإدارية</h3><button type="button" data-refresh-admin>تحديث السجل</button></div>
-      <p class="admin-help">ده سجل مين عمل إيه في الإدارة وإمتى، عشان أي تغيير مهم يبقى معروف صاحبه ووقته.</p>
-      <div class="admin-controls"><button type="button" id="exportAuditCsvBtn">تنزيل سجل الإجراءات CSV</button></div>
-      <div id="auditLog"></div>
-    </section>
-    <section id="weeklySection" data-admin-tab="overview" class="card admin-section">
-      <div class="row spread"><h3>التقرير الأسبوعي</h3><button id="downloadWeeklyBtn" type="button">تنزيل التقرير</button></div>
-      <p class="admin-help">ملخص آخر ٧ أيام: مستخدمون جدد ونشاط ودعم وأخطاء وتقييمات واستخدام. كل بطاقة تحتها شرحها.</p>
-      <div class="admin-controls"><button type="button" id="copyWeeklyBtn">نسخ ملخص التقرير</button><button type="button" data-refresh-admin>تحديث التقرير</button></div>
-      <div id="weeklyReport"></div>
-      <p class="muted">التقرير جاهز داخل اللوحة للتنزيل. إرساله مجدولًا بالبريد يحتاج مهمة خارجية آمنة أو خدمة بريد؛ لا يُرسل تلقائيًا من المتصفح.</p>
-    </section>
-    <section id="supportSection" data-admin-tab="more" class="card admin-section">
-      <div class="row spread"><h3>دعم المستخدمين</h3><button type="button" data-refresh-admin>تحديث الدعم</button></div>
-      <p class="admin-help">هنا رسائل المستخدمين اللي طلبوا مساعدة. اكتب الرد واضغط إرسال، وغيّر الحالة لمفتوح أو قيد المعالجة أو مغلق.</p>
-      <div class="admin-controls" role="group" aria-label="تصفية الدعم">
-        <button type="button" data-support-filter="all">كل طلبات الدعم</button>
-        <button type="button" data-support-filter="open">المفتوح فقط</button>
-        <button type="button" data-support-filter="in_progress">قيد المعالجة</button>
-        <button type="button" data-support-filter="closed">المغلق</button>
-      </div>
-      <div id="supportList"></div><p id="supportMsg" class="msg" role="status"></p>
-    </section>
-    <section id="feedbackSection" data-admin-tab="more" class="card admin-section">
-      <div class="row spread"><h3>التقييم والاقتراحات</h3><button type="button" data-refresh-admin>تحديث التقييمات</button></div>
-      <p class="admin-help">النجوم والاقتراحات اللي المستخدمون بعتوها، ومتوسط النجوم. دي آراءهم كما كتبوها، لا تتترجم.</p>
-      <div class="admin-controls"><button type="button" id="exportFeedbackCsvBtn">تنزيل التقييمات CSV</button></div>
-      <div id="feedbackList"></div>
-      <h3>إحصاءات الصفحات</h3>
-      <p class="admin-help">كل صفحة في بند اتفتحت كام مرة وكام مستخدم فتحها، أعداد فقط من غير محتوى الحسابات.</p>
-      <div class="admin-controls"><button type="button" id="exportPagesCsvBtn">تنزيل إحصاءات الصفحات CSV</button></div>
-      <div id="pageStats"></div>
-    </section>
-    <section id="maintenanceSection" data-admin-tab="packages" class="card admin-section">
-      <h3>وضع الصيانة والاشتراكات</h3>
-      <p class="admin-help">الصيانة توقف دخول المستخدمين مؤقتًا برسالة ووقت بداية ونهاية، والمالك والمساعدون والدعم يفضلوا شغالين. حدود الاشتراكات لو اتفعلت تطبق حدود الباقات.</p>
-      <form id="maintenanceForm">
-        <label class="row"><input id="maintenanceEnabled" type="checkbox"> تفعيل الصيانة (المالك والمساعدون يدخلون)</label>
-        <label>رسالة الصيانة بالعربي<textarea id="maintenanceMessage" rows="2" maxlength="500" required></textarea></label>
-        <label><span data-no-translate>Maintenance message in English</span><textarea id="maintenanceMessageEn" rows="2" maxlength="500" required dir="ltr"></textarea></label>
-        <label>تبدأ في<input id="maintenanceStarts" type="datetime-local"></label>
-        <label>تنتهي في<input id="maintenanceEnds" type="datetime-local"></label>
-        <button class="primary" id="startMaintenanceNowBtn" type="button">تفعيل الصيانة الآن</button><button type="submit">حفظ الصيانة المجدولة</button>
-        <button id="stopMaintenanceBtn" type="button">إيقاف الصيانة الآن</button>
-        <p id="maintenanceStatus" class="admin-help" role="status"></p><p id="maintenanceMsg" class="msg"></p>
-      </form>
-      <div class="admin-subscription-settings">
-        <h4>الاشتراك الذاتي والفترة التجريبية</h4>
-        <p class="admin-help">المستخدم يشوف الباقات بنفسه، يبدأ التجربة، ولما تخلص يختار باقة ويرسل طلب اشتراك. انت تتحكم هنا في مدة التجربة وباقتها والأسعار والحدود من قسم الباقات، وتوافق على طلبات الدفع بعد مراجعتها.</p>
-        <div class="row filters">
-          <label>مدة الفترة التجريبية بالأيام<input id="trialDays" type="number" min="0" max="365" value="14"></label>
-          <label>كود باقة التجربة<input id="trialPlanCode" value="pro" dir="ltr"></label>
-          <label class="row"><input id="requireSubscription" type="checkbox"> إلزام الاشتراك بعد انتهاء التجربة</label>
-        </div>
-        <div class="row filters">
-          <label>رقم أو حساب InstaPay لاستلام الفلوس<input id="paymentInstapayDestination" dir="ltr" data-no-translate placeholder="اكتب رقمك أو حسابك هنا"></label>
-          <label>رقم محفظة كاش لاستلام الفلوس (أي محفظة)<input id="paymentVodafoneDestination" dir="ltr" data-no-translate placeholder="اكتب رقم محفظتك هنا"></label>
-        </div>
-        <p class="admin-help">الأرقام دي هي اللي هتظهر للمستخدم في صفحة الدفع عشان يحوّل عليها. لو سيبتها فاضية، الصفحة هتقوله إن رقم الاستلام لسه ما اتضبطش ومش هيقدر يبعت طلب بالطريقة دي. الفلوس توصلك في حسابك أو محفظتك أولًا، ورقم العملية اللي يكتبه المستخدم لوحده مش إثبات دفع؛ راجع وصول المبلغ عندك قبل ما توافق وتفعّل.</p>
-        <label>تعليمات الدفع بالعربي<textarea id="paymentInstructions" rows="3" placeholder="مثال: حوّل على محفظة كاش أو إنستاباي ثم اكتب رقم العملية"></textarea></label>
-        <label>Payment instructions in English<textarea id="paymentInstructionsEn" rows="3" dir="ltr" placeholder="Example: Pay by cash wallet or InstaPay, then enter the transaction reference"></textarea></label>
-        <div class="admin-controls"><button id="saveSubscriptionSettingsBtn" class="primary" type="button">حفظ إعدادات الاشتراك والتجربة</button></div>
-        <p id="subscriptionSettingsMsg" class="msg" role="status"></p>
-        <h4>طلبات الاشتراك بانتظار المراجعة</h4>
-        <p id="subscriptionRequestsLiveMsg" class="admin-help" role="status">الطلبات الجديدة تظهر هنا تلقائيًا من غير تحديث الصفحة.</p>
-        <div id="subscriptionRequestsList"><p class="muted">لا توجد طلبات اشتراك بعد.</p></div>
-      </div>
-      <label class="row"><input id="subscriptionsEnabled" type="checkbox"> تفعيل حدود الاشتراكات مستقبلًا (موقوف افتراضيًا حتى لا يُقفل الحاليون)</label>
-      <div class="admin-controls"><button id="saveSubscriptionsBtn" type="button">حفظ حالة الاشتراكات</button><button type="button" data-admin-jump="plansSection">فتح الباقات والحدود</button><button type="button" data-admin-jump="usersSection">فتح اشتراكات المستخدمين</button></div>
-      <p class="muted">الدفع يدوي في نسخة التجربة: المستخدم يختار الباقة ويرسل رقم العملية، وانت توافق أو ترفض من طلبات الاشتراك. لا توجد بوابة دفع بعد.</p>
-    </section>
-    <section id="assistantsSection" data-admin-tab="more" class="card admin-section">
-      <h3>مساعدو لوحة الإدارة</h3>
-      <p class="admin-help">ادي صلاحية لشخص مسجل في بند: مشاهد إحصاءات فقط، أو مدير مستخدمين، أو مالك كامل. إزالة الصلاحية ترجعه مستخدمًا عاديًا.</p>
-      <form id="assistantForm"><div class="row filters">
-        <input id="assistantEmail" type="email" placeholder="بريد المساعد" required>
-        <select id="assistantRole">
-          <option value="viewer_stats">مشاهد إحصاءات فقط</option>
-          <option value="user_manager">مدير مستخدمين</option>
-          <option value="owner">مالك كامل</option>
-          <option value="">إزالة الصلاحية</option>
-        </select>
-        <button class="primary" type="submit">حفظ الصلاحية</button>
-        <button id="clearAssistantBtn" type="button">مسح الحقول</button>
-      </div><p id="assistantMsg" class="msg"></p></form>
-      <div id="assistantsList"></div>
-    </section>
-    <section id="featuresSection" data-admin-tab="features" class="card admin-section">
-      <h3>المزايا</h3>
-      <p class="admin-help">شغّل كل فيتشر أو أوقفها، وحدد جمهورها وإعداداتها. الحفظ يتم عند تغيير مفتاح التفعيل أو الضغط على حفظ.</p>
-      <div class="ac-note"><b>وضع الصيانة:</b> <span id="maintenanceShortcutStatus">جارٍ التحقق…</span>
-        <button type="button" data-ac-jump="maintenanceSection">فتح إعدادات الصيانة</button></div>
-      <div id="featureCounters" class="ac-counters"></div>
-      <div class="ac-tools">
-        <input id="featureSearch" type="search" placeholder="ابحث باسم الفيتشر أو مجموعتها">
-        <select id="featureFilter" aria-label="تصفية المزايا">
-          <option value="all">كل المجموعات</option><option value="enabled">المفعّلة فقط</option><option value="disabled">الموقوفة فقط</option>
-          <option value="core">الأساسيات</option><option value="money">الفواتير والمال</option><option value="inventory">المخزون</option>
-          <option value="people">الأشخاص والمشاركة</option><option value="reports">التقارير</option><option value="security">الأمان</option>
-          <option value="account">الحساب</option><option value="subscription">الاشتراكات</option><option value="communication">التواصل</option><option value="data">البيانات</option><option value="beta">النسخة التجريبية</option>
-        </select>
-      </div>
-      <p id="featuresMsg" class="msg" role="status"></p>
-      <div id="featuresList"></div>
-    </section>
-    <section id="betaSection" data-admin-tab="features" class="card admin-section">
-      <h3>اختبار نسخة جديدة</h3>
-      <p class="admin-help">البيتا يعني تجربة ميزة جديدة على ناس قليلة قبل الكل. اختر الميزة ونسبة الإطلاق أو المجموعة التجريبية فقط، ثم احفظ.</p>
-      <form id="flagForm"><div class="row filters">
-        <input id="flagKey" placeholder="مفتاح الميزة" value="beta_preview" required>
-        <input id="flagName" placeholder="اسم الميزة" value="معاينة النسخة الجديدة" required>
-        <input id="flagRollout" type="number" min="0" max="100" value="0" aria-label="نسبة الإطلاق">
-        <label class="row"><input id="flagEnabled" type="checkbox" checked> مفعّلة</label>
-        <label class="row"><input id="flagBetaOnly" type="checkbox" checked> للمجموعة التجريبية فقط</label>
-        <button class="primary" type="submit">حفظ الميزة</button>
-        <button id="clearFlagBtn" type="button">ميزة جديدة / مسح الحقول</button>
-      </div><p class="admin-help">نسبة الإطلاق من صفر لمية. لو اخترت للمجموعة التجريبية فقط، الميزة توصل للي تضيفهم تحت أو يدخلوا بكود الرابط. الميزة اللي ليها أثر ظاهر دلوقتي هي beta_preview؛ أي مفتاح جديد يتحفظ للتجهيز ومش هيغير البرنامج لحد ما يتربط بميزة حقيقية.</p><p id="flagMsg" class="msg"></p></form>
-      <div id="flagsList"></div>
-      <form id="betaForm"><div class="row filters">
-        <input id="betaEmail" type="email" placeholder="بريد مستخدم تجريبي" required>
-        <button type="submit" data-beta-enabled="1">إضافة للتجربة</button>
-        <button type="submit" data-beta-enabled="">إزالة من التجربة</button>
-      </div><p class="admin-help">المستخدم التجريبي لازم يكون مسجلًا في بند الأول. زر الإزالة بجانب كل اسم تحت يشيله من التجربة.</p></form>
-      <form id="betaCodeForm"><div class="row filters">
-        <input id="betaJoinCode" placeholder="كود رابط تجريبي جديد">
-        <button type="submit">حفظ كود الرابط</button>
-        <button id="copyBetaLinkBtn" type="button">نسخ رابط التجربة</button>
-        <button id="deleteBetaCodeBtn" type="button" class="danger">حذف كود الرابط</button>
-        <span id="betaLink" class="muted"></span>
-      </div><p id="betaCodeStatus" class="admin-help"></p><p class="admin-help">رابط التجربة ده لدعوة ناس قليلة لتجربة ميزة جديدة قبل الكل: اللي يفتح الرابط وهو مسجل في بند يدخل مجموعة التجربة ويشوف ميزة beta_preview لو مفعّلة للمجموعة. حذف الكود يوقف الرابط فورًا، لكنه ما يشيلش اللي دخلوا المجموعة قبل كده؛ شيلهم من قائمة المستخدمين التجريبيين تحت لو عاوز.</p><p id="betaMsg" class="msg"></p></form>
-      <div id="betaUsersList"></div>
-    </section>
-    <section id="promoSection" data-admin-tab="promos" class="card admin-section">
-      <h3>العروض</h3>
-      <p class="admin-help">أنشئ عرض خصم أو أيامًا مجانية أو ترقية باقة، وحدد الجمهور والمدة ومرات الاستخدام. الكود الكامل يظهر مرة واحدة بعد الحفظ فقط.</p>
-      <form id="promoForm_p" data-ac-promo-form="p">
-        <input id="pf_p_id" type="hidden">
-        <div class="ac-form">
-          <label>النوع<select id="pf_p_kind"><option value="discount">خصم</option><option value="trial">تجربة مجانية</option><option value="free_plan">باقة مجانية لأيام</option><option value="features">فتح فيتشرات</option></select></label>
-          <label>الكود<input id="pf_p_code" dir="ltr" placeholder="اكتبه أو أنشئ كودًا عشوائيًا"></label>
-          <label>العنوان<input id="pf_p_title" required placeholder="عنوان واضح للمستخدم"></label>
-          <label>كود الباقة<input id="pf_p_plan" dir="ltr" placeholder="pro"></label>
-          <label>نسبة الخصم %<input id="pf_p_percent" type="number" min="0" max="100"></label>
-          <label>مبلغ الخصم بالجنيه<input id="pf_p_amount" type="number" min="0" step="0.01"></label>
-          <label>الأيام المجانية<input id="pf_p_days" type="number" min="0"></label>
-          <label>أقصى مرات استخدام<input id="pf_p_maxuses" type="number" min="0" placeholder="فارغ = بلا حد"></label>
-          <label>لكل مستخدم<input id="pf_p_peruser" type="number" min="0" placeholder="فارغ = بلا حد"></label>
-          <label>الجمهور<select id="pf_p_audience"><option value="all">كل المستخدمين</option><option value="new">المستخدمون الجدد</option><option value="specific">بريد محدد</option></select></label>
-          <label>بريد محدد<input id="pf_p_email" type="email" dir="ltr"></label>
-          <label>يبدأ في<input id="pf_p_starts" type="datetime-local"></label>
-          <label>ينتهي في<input id="pf_p_ends" type="datetime-local"></label>
-          <label>الحالة<select id="pf_p_status"><option value="active">نشط</option><option value="stopped">موقوف</option></select></label>
-          <label class="ac-check"><input id="pf_p_stackable" type="checkbox"> يقبل الجمع مع عرض آخر</label>
-          <label>فيتشرات تُفتح بالكود<input id="pf_p_featurekeys" dir="ltr" placeholder="inventory,reports"></label>
-          <label class="ac-check"><input id="pf_p_verified" type="checkbox"> يشترط بريدًا مؤكدًا</label>
-          <label class="wide">الوصف<textarea id="pf_p_description" rows="2"></textarea></label>
-          <label class="wide">ملاحظة داخلية<textarea id="pf_p_note" rows="2"></textarea></label>
-        </div>
-        <div id="promoPreview_p" class="ac-preview" role="status"></div>
-        <div class="row">
-          <button class="primary" type="submit">حفظ</button>
-          <button type="button" data-ac-random-code="p">إنشاء كود عشوائي</button>
-          <button type="button" data-ac-clear-promo="p">جديد / مسح الحقول</button>
-        </div>
-        <div id="promoOnce_p" class="ac-once hidden" role="status"></div>
-        <p id="promoMsg_p" class="msg" role="status"></p>
-      </form>
-      <div id="promoCounters_p" class="ac-counters"></div>
-      <div class="ac-tools">
-        <input id="promoSearch_p" type="search" placeholder="ابحث بالعنوان أو النوع أو الباقة">
-        <select id="promoFilter_p" aria-label="تصفية العروض والأكواد"><option value="all">الكل</option><option value="active">نشط</option><option value="stopped">موقوف</option><option value="scheduled">مجدول</option><option value="expired">منتهي</option><option value="exhausted">اكتملت مرات الاستخدام</option><option value="discount">خصم</option><option value="trial">تجربة مجانية</option><option value="free_plan">باقة مجانية لأيام</option><option value="features">فتح فيتشرات</option></select>
-      </div>
-      <div id="promoList_p"></div>
-    </section>
-    <section id="announcementsSection" data-admin-tab="announcements" class="card admin-section">
-      <h3>إشعار لكل المستخدمين</h3>
-      <p class="admin-help">اكتب إعلانًا يظهر أعلى برنامج بند لكل المستخدمين خلال ثوانٍ من غير ما يعيدوا تسجيل الدخول. سيب وقت البدء فاضي لو عاوزه يظهر فورًا. ده مش إيميل ومش رسالة واتساب.</p>
-      <form id="announcementForm">
-        <input id="announcementId" type="hidden">
-        <label>العنوان بالعربي<input id="announcementTitle" maxlength="120" required></label>
-        <label><span data-no-translate>Title in English</span><input id="announcementTitleEn" maxlength="120" required dir="ltr"></label>
-        <label>النص بالعربي<textarea id="announcementBody" maxlength="2000" rows="3" required></textarea></label>
-        <label><span data-no-translate>Body in English</span><textarea id="announcementBodyEn" maxlength="2000" rows="3" required dir="ltr"></textarea></label>
-        <div class="ac-form">
-          <label>نوع الإعلان<select id="announcementKind"><option value="info">معلومة</option><option value="update">تحديث</option><option value="warning">تنبيه</option><option value="maintenance">صيانة</option><option value="offer">عرض</option></select></label>
-          <label>الجمهور<select id="announcementAudience"><option value="all">كل المستخدمين</option><option value="subscribers">المشتركون</option><option value="trial">في التجربة</option><option value="free">المجانيون</option><option value="beta">المجموعة التجريبية</option><option value="specific">بريد محدد</option></select></label>
-          <label>بريد محدد<input id="announcementEmail" type="email" dir="ltr"></label>
-          <label>مكان الظهور<select id="announcementPlacement"><option value="banner">شريط أعلى البرنامج</option><option value="home">الصفحة الرئيسية</option><option value="login">صفحة الدخول</option><option value="subscription">صفحة الاشتراك</option><option value="modal">نافذة منبثقة</option><option value="more">صفحة المزيد</option></select></label>
-          <label>نص زر الإجراء<input id="announcementActionLabel" maxlength="60"></label>
-          <label>وجهة زر الإجراء<input id="announcementActionUrl" dir="ltr" placeholder="subscription"></label>
-          <label>الحالة<select id="announcementStatus"><option value="active">نشط</option><option value="scheduled">مجدول</option><option value="draft">مسودة</option><option value="stopped">موقوف</option></select></label>
-        </div>
-        <label>يبدأ في (اختياري)<input id="announcementStarts" type="datetime-local"></label>
-        <label>ينتهي في (اختياري)<input id="announcementEnds" type="datetime-local"></label>
-        <label class="row"><input id="announcementActive" type="checkbox" checked> مفعّل</label>
-        <div class="row"><button class="primary" id="sendAnnouncementNowBtn" type="button">إرسال الإشعار الآن</button><button type="submit">حفظ الإشعار المجدول</button><button id="announcementCancelBtn" type="button">إشعار جديد / مسح الحقول</button></div>
-        <p class="admin-help">زر تعديل بجانب إشعار قديم يملأ الحقول دي، وزر إيقاف يخفيه من غير حذف، وحذف يمسحه نهائيًا.</p>
-        <p id="announcementMsg" class="msg" role="status"></p>
-      </form>
-      <div id="announcementPreview" class="ac-preview" role="status"></div>
-      <div id="announcementCounters" class="ac-counters"></div>
-      <div class="ac-tools">
-        <input id="announcementSearch" type="search" placeholder="ابحث في الإعلانات">
-        <select id="announcementFilter" aria-label="تصفية الإعلانات">
-          <option value="all">الكل</option><option value="active">ظاهر الآن</option><option value="scheduled">مجدول</option>
-          <option value="stopped">موقوف</option><option value="expired">منتهي</option>
-          <option value="info">معلومة</option><option value="update">تحديث</option><option value="warning">تنبيه</option>
-          <option value="maintenance">صيانة</option><option value="offer">عرض</option>
-        </select>
-      </div>
-      <div id="announcementsList"></div>
-    </section>
-    <section id="errorsSection" data-admin-tab="more" class="card admin-section">
-      <div class="row spread"><h3>الأخطاء والمشاكل</h3><span id="errorsCount" class="muted"></span></div>
-      <p class="admin-help">دي أخطاء الواجهة اللي حصلت عند المستخدمين. افتح التفاصيل لو محتاجها، وعلّم الخطأ كمحلول بعد إصلاحه أو احذفه من السجل.</p>
-      <div class="admin-controls" role="group" aria-label="تصفية الأخطاء">
-        <button type="button" data-errors-filter="all">كل الأخطاء</button>
-        <button type="button" data-errors-filter="open">المفتوحة فقط</button>
-        <button type="button" data-errors-filter="resolved">المحلولة فقط</button>
-        <button type="button" id="deleteResolvedErrorsBtn">حذف الأخطاء المحلولة</button>
-        <button type="button" data-refresh-admin>تحديث الأخطاء</button>
-      </div>
-      <div id="errorsList"></div>
-      <p id="errorsMsg" class="msg" role="status"></p>
-    </section>
-    <section id="backupsSection" data-admin-tab="more" class="card admin-section">
-      <h3>النسخ الاحتياطي وسلة المهملات</h3>
-      <p class="admin-help">النسخة الإدارية الفورية تنزّل بيانات الإدارة والأعداد فقط. أما نسخ كل مستخدم وسلة مهملاته فهي داخل حسابه في برنامج بند تحت «نسخي والمحذوفات»، ويقدر يسترجع منها بنفسه خلال ٣٠ يومًا.</p>
-      <div class="admin-controls">
-        <button type="button" id="downloadBackupBtn2">تنزيل النسخة الإدارية الفورية</button>
-        <a class="button-link" href="./">فتح برنامج بند لنسخي والمحذوفات</a>
-        <button type="button" data-refresh-admin>تحديث حالة النسخ والتخزين</button>
-        <button type="button" data-admin-jump="healthSection">فتح حالة البرنامج</button>
-      </div>
-      <p class="admin-help">الاستعادة من سلة المهملات ترجع العنصر المحذوف لصاحبه. الحذف النهائي من داخل حساب المستخدم لا يمكن التراجع عنه.</p>
-      <p id="backupMsg2" class="msg" role="status"></p>
-    </section>
+    <div data-admin-template="statsSection"></div>
+    <div data-admin-template="overviewExtraSection"></div>
+    <div data-admin-template="usersSection"></div>
+    <div data-admin-template="alertsSection"></div>
+    <div data-admin-template="healthSection"></div>
+    <div data-admin-template="usageSection"></div>
+    <div data-admin-template="plansSection"></div>
+    <div data-admin-template="codesSection"></div>
+    <div data-admin-template="sourcesSection"></div>
+    <div data-admin-template="auditSection"></div>
+    <div data-admin-template="weeklySection"></div>
+    <div data-admin-template="supportSection"></div>
+    <div data-admin-template="feedbackSection"></div>
+    <div data-admin-template="maintenanceSection"></div>
+    <div data-admin-template="assistantsSection"></div>
+    <div data-admin-template="featuresSection"></div>
+    <div data-admin-template="betaSection"></div>
+    <div data-admin-template="promoSection"></div>
+    <div data-admin-template="announcementsSection"></div>
+    <div data-admin-template="errorsSection"></div>
+    <div data-admin-template="backupsSection"></div>
     <p id="dashboardMsg" class="msg" role="status"></p>
   </section>
 
@@ -487,8 +103,32 @@
 </main>
 
 <script src="experiment-config.js?v=20261221-experiment-db"></script>
-<script src="admin-i18n.js?v=20261225-owner-seed"></script>
-<script src="admin.js?v=20261225-paydest1"></script>
-<script src="admin-control.js?v=20261225-owner-seed"></script>
+<script src="admin/templates/overview.js?v=20261226-adminrefactor1"></script>
+<script src="admin/templates/users.js?v=20261226-adminrefactor1"></script>
+<script src="admin/templates/packages.js?v=20261226-adminrefactor1"></script>
+<script src="admin/templates/promos.js?v=20261226-adminrefactor1"></script>
+<script src="admin/templates/announcements.js?v=20261226-adminrefactor1"></script>
+<script src="admin/templates/features.js?v=20261226-adminrefactor1"></script>
+<script src="admin/templates/codes.js?v=20261226-adminrefactor1"></script>
+<script src="admin/templates/more.js?v=20261226-adminrefactor1"></script>
+<script src="admin-i18n.js?v=20261226-adminrefactor1"></script>
+<script src="admin/core.js?v=20261226-adminrefactor1"></script>
+<script src="admin/overview.js?v=20261226-adminrefactor1"></script>
+<script src="admin/announcements.js?v=20261226-adminrefactor1"></script>
+<script src="admin/more.js?v=20261226-adminrefactor1"></script>
+<script src="admin/packages.js?v=20261226-adminrefactor1"></script>
+<script src="admin/users.js?v=20261226-adminrefactor1"></script>
+<script src="admin/auth-users-events.js?v=20261226-adminrefactor1"></script>
+<script src="admin/announcements-events.js?v=20261226-adminrefactor1"></script>
+<script src="admin/packages-events.js?v=20261226-adminrefactor1"></script>
+<script src="admin/actions.js?v=20261226-adminrefactor1"></script>
+<script src="admin.js?v=20261226-adminrefactor1"></script>
+<script src="admin/control-core.js?v=20261226-adminrefactor1"></script>
+<script src="admin/control-overview-users.js?v=20261226-adminrefactor1"></script>
+<script src="admin/control-packages.js?v=20261226-adminrefactor1"></script>
+<script src="admin/control-promos-codes.js?v=20261226-adminrefactor1"></script>
+<script src="admin/control-more-features.js?v=20261226-adminrefactor1"></script>
+<script src="admin/control-announcements.js?v=20261226-adminrefactor1"></script>
+<script src="admin/control-load-events.js?v=20261226-adminrefactor1"></script>
 </body>
 </html>

@@ -1,0 +1,5 @@
+.ac-badge.on{background:#dcfce7;color:#14532d}
+.ac-badge.off{background:#fee2e2;color:#7f1d1d}
+.ac-badge.warn{background:#fef9c3;color:#713f12}
+.ac-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ac-group{margin:18px 0}

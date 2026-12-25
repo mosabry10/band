@@ -7,14 +7,14 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const rawAdminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8");
 const adminHtml = rawAdminHtml.replace(/<script[^>]*><\/script>/g, "");
-assert.ok(rawAdminHtml.includes('admin.js?v=20261225-owner-seed') && rawAdminHtml.includes('admin-i18n.js?v=20261225-owner-seed'), "bilingual scripts bypass stale cache");
-const adminJs = fs.readFileSync(path.join(root, "admin.js"), "utf8");
+assert.ok(rawAdminHtml.includes('admin.js?v=20261226-adminrefactor1') && rawAdminHtml.includes('admin-i18n.js?v=20261226-adminrefactor1'), "bilingual scripts bypass stale cache");
+const adminJs = require("./admin-app-source").read(root);
 const adminI18nJs = fs.readFileSync(path.join(root, "admin-i18n.js"), "utf8");
 const stylesCss = require("./owner-app-source").readCss(root);
 const mainFiles = ["index.html", "app-core.js", "person.js","movements.js","reports.js","more.js",...require("./owner-app-source").files, "i18n.js"].map(name => fs.readFileSync(path.join(root, name), "utf8")).join("\n");
 assert.ok(!/get_band_admin_stats|لوحة إدارة البرنامج/.test(mainFiles), "main Band app has no admin dashboard");
 assert.ok(/get_my_band_access/.test(mainFiles) && /data-announcement-close/.test(mainFiles), "main Band app checks access and announcements");
-assert.ok(adminHtml.includes('class="admin-page"') && adminHtml.includes('admin-users-table'), "admin readability classes");
+assert.ok(adminHtml.includes('class="admin-page"') && require("./admin-app-source").readTemplates(root).includes('admin-users-table'), "admin readability classes");
 assert.ok(/\.admin-users-table\{min-width:1280px/.test(stylesCss), "users table keeps readable width and scrolls");
 assert.ok(/\.admin-page th\{white-space:nowrap/.test(stylesCss), "admin table headings do not break letter by letter");
 
@@ -117,6 +117,7 @@ function openAdmin(mode, seedLang) {
   dom.window.HTMLElement.prototype.scrollIntoView = function() {};
   dom.window.HTMLAnchorElement.prototype.click = function() {};
   dom.window.eval(stub(mode));
+  dom.window.eval(require("./admin-app-source").readTemplates(root));
   dom.window.eval(adminI18nJs);
   dom.window.eval(adminJs);
   return dom;

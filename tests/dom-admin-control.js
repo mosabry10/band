@@ -20,9 +20,10 @@ const dom=new JSDOM(html,{url:"https://example.test/admin.html",runScripts:"dang
 const w=dom.window,d=w.document,$=id=>d.getElementById(id);
 w.URL.createObjectURL=()=>"blob:test";w.URL.revokeObjectURL=()=>{};w.HTMLElement.prototype.scrollIntoView=function(){};w.HTMLAnchorElement.prototype.click=function(){};
 w.eval(stub);
+w.eval(require("./admin-app-source").readTemplates(root));
 w.eval(fs.readFileSync(path.join(root,"admin-i18n.js"),"utf8"));
-w.eval(fs.readFileSync(path.join(root,"admin.js"),"utf8"));
-w.eval(fs.readFileSync(path.join(root,"admin-control.js"),"utf8"));
+w.eval(require("./admin-app-source").read(root));
+w.eval(require("./admin-app-source").readControl(root));
 await waitFor(()=>!$("loginView").classList.contains("hidden"),"login");
 $("loginEmail").value="admin@example.com";$("loginPassword").value="12345678";
 $("loginForm").dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));

@@ -1,0 +1,94 @@
+"use strict";
+const A = () => window.BandAdmin || {};
+const acEl = id => document.getElementById(id);
+const acEsc = v => A().esc ? A().esc(v) : String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = v => A().statValue ? A().statValue(v) : String(Number(v) || 0);
+const date = v => A().statDate ? A().statDate(v) : (v || "—");
+const can = role => A().canAdmin ? A().canAdmin(role) : false;
+const suite = () => (A().getSuite && A().getSuite()) || {};
+const users = () => (A().getUsers && A().getUsers()) || [];
+let state = null;
+let stateMissing = false;
+let userChip = "all";
+let annSearch = "";
+let annFilter = "all";
+let featureSearch = "";
+let featureFilter = "all";
+const promoUi = { p: { search: "", filter: "all" }, c: { search: "", filter: "all" } };
+const SQL_MSG = "هذا الجزء يحتاج تشغيل خطوة SQL رقم 35 أولًا. بقية اللوحة تعمل كما هي.";
+const FEATURE_SEED = [
+  ["registration","التسجيل الجديد","الدخول والحساب"],["email_login","تسجيل الدخول بالبريد","الدخول والحساب"],["password_reset","استعادة كلمة المرور","الدخول والحساب"],["email_confirmation","تأكيد البريد","الدخول والحساب"],["person_lock","قفل الشخص برقم سري","الدخول والحساب"],["fingerprint_unlock","الفتح بالبصمة أو الوجه","الدخول والحساب"],
+  ["people_accounts","حسابات الأشخاص","الحسابات والحركات"],["categories","البنود","الحسابات والحركات"],["movements","الحركات والعُهد","الحسابات والحركات"],["search","البحث","الحسابات والحركات"],["reports","التقارير","الحسابات والحركات"],
+  ["inventory","المخزون","المخزون والفواتير"],["invoices","الفواتير","المخزون والفواتير"],["scan_ocr","المسح وقراءة الصور","المخزون والفواتير"],["excel_export","تصدير Excel","المخزون والفواتير"],["print","الطباعة","المخزون والفواتير"],
+  ["sharing_invites","دعوات المشاركة","المشاركة والموظفون"],["viewer_access","المتابعة للقراءة فقط","المشاركة والموظفون"],["employees","الموظفون والصلاحيات","المشاركة والموظفون"],["beta_access","النسخة التجريبية","المشاركة والموظفون"],
+  ["subscriptions","الاشتراكات","الاشتراكات والعروض"],["free_trial","الفترة التجريبية","الاشتراكات والعروض"],["manual_payment","الدفع اليدوي","الاشتراكات والعروض"],["promo_codes","أكواد العروض","الاشتراكات والعروض"],
+  ["announcements","الإعلانات","التواصل"],["support","الدعم","التواصل"],["feedback","التقييم والاقتراحات","التواصل"],["maintenance_mode","وضع الصيانة","التشغيل"]
+].map(([key, name, group]) => ({ key, name, group, enabled: key !== "maintenance_mode", audience: "all", settings: {} }));
+const PROMO_KINDS = { discount: "خصم", trial: "تجربة مجانية", free_plan: "باقة مجانية لأيام", features: "فتح فيتشرات" };
+const AUDIENCES = { all: "كل المستخدمين", free: "المجانيون", paid: "المشتركون", subscribers: "المشتركون", trial: "في التجربة", beta: "المجموعة التجريبية", owners: "المالك والمساعدون", specific: "بريد محدد", new_users: "المستخدمون الجدد", new: "المستخدمون الجدد" };
+const FEATURE_AUDIENCES = { all: "كل المستخدمين", subscribers: "المشتركون", trial: "في التجربة", free: "المجانيون", beta: "المجموعة التجريبية" };
+const GROUP_LABELS = { core: "الأساسيات", money: "الفواتير والمال", inventory: "المخزون", people: "الأشخاص والمشاركة", reports: "التقارير", security: "الأمان", account: "الحساب", subscription: "الاشتراكات", communication: "التواصل", data: "البيانات", beta: "النسخة التجريبية" };
+const ANN_KINDS = { info: "معلومة", update: "تحديث", warning: "تنبيه", maintenance: "صيانة", offer: "عرض" };
+const PLACEMENTS = { banner: "شريط أعلى البرنامج", top: "شريط أعلى البرنامج", home: "الصفحة الرئيسية", login: "صفحة الدخول", subscription: "صفحة الاشتراك", modal: "نافذة منبثقة", popup: "نافذة منبثقة", more: "صفحة المزيد" };
+function isMissing(error) {
+  const m = String((error && error.message) || error || "");
+  return String((error && error.code) || "") === "PGRST202" || /schema cache|could not find the function|does not exist/i.test(m);
+}
+function arr() {
+  for (const v of arguments) if (Array.isArray(v)) return v;
+  return [];
+}
+function promos() { return state ? arr(state.promos, state.promo_codes, state.codes, state.offers) : []; }
+function features() {
+  const list = state ? arr(state.features, state.feature_controls, state.feature_flags_control) : [];
+  if (!list.length) return FEATURE_SEED;
+  const byKey = {};
+  list.forEach(f => { byKey[f.key || f.feature_key] = f; });
+  return FEATURE_SEED.map(seed => {
+    const f = byKey[seed.key] || {};
+    return { key: seed.key, name: f.name || f.label || seed.name, group: f.group || f.group_name || seed.group,
+      enabled: f.enabled != null ? !!f.enabled : (f.is_enabled != null ? !!f.is_enabled : seed.enabled),
+      audience: f.audience || "all", settings: f.settings || {} };
+  }).concat(list.filter(f => !FEATURE_SEED.some(s => s.key === (f.key || f.feature_key))).map(f => ({
+    key: f.key || f.feature_key, name: f.name || f.label || f.key || f.feature_key, group: f.group || f.group_name || "أخرى",
+    enabled: f.enabled != null ? !!f.enabled : !!f.is_enabled, audience: f.audience || "all", settings: f.settings || {}
+  })));
+}
+function planControls() { return state ? arr(state.plan_controls, state.plans_control, state.plans) : []; }
+function auditRows() { return state ? arr(state.audit_log, state.audit, state.promo_audit, state.code_audit) : []; }
+function announcements() {
+  const fromState = state ? arr(state.announcements) : [];
+  const fromSuite = arr(suite().announcements);
+  if (!fromState.length) return fromSuite;
+  const byId = {};
+  fromSuite.forEach(a => { byId[a.id] = a; });
+  return fromState.map(a => Object.assign({}, byId[a.id] || {}, a));
+}
+function showTab(tab, scroll) {
+  document.querySelectorAll("[data-admin-tab]").forEach(s => s.classList.toggle("admin-tab-hidden", s.dataset.adminTab !== tab));
+  document.querySelectorAll("[data-admin-tab-btn]").forEach(b => {
+    b.classList.toggle("active", b.dataset.adminTabBtn === tab);
+    b.setAttribute("aria-selected", b.dataset.adminTabBtn === tab ? "true" : "false");
+  });
+  if (scroll !== false) {
+    const nav = acEl("adminTabs");
+    if (nav) nav.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+function jumpTo(id) {
+  const target = acEl(id);
+  if (!target) return;
+  if (target.dataset.adminTab) showTab(target.dataset.adminTab, false);
+  target.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function countBy(list, keyFn) {
+  const out = {};
+  list.forEach(x => { const k = keyFn(x) || "—"; out[k] = (out[k] || 0) + 1; });
+  return Object.entries(out).sort((a, b) => b[1] - a[1]);
+}
+function distBox(title, entries, total) {
+  const rows = entries.length ? entries.map(([label, value]) =>
+    `<div class="ac-row"><span>${acEsc(label)}</span><b class="num">${num(value)}</b></div><div class="ac-bar"><span style="width:${total ? Math.max(2, Math.round(value / total * 100)) : 0}%"></span></div>`).join("")
+    : '<p class="ac-muted">لا توجد بيانات بعد.</p>';
+  return `<div class="ac-box"><h4>${acEsc(title)}</h4>${rows}</div>`;
+}
