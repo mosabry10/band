@@ -1,0 +1,78 @@
+-- Band experiment only, step 38: owner payment destinations.
+-- DO NOT run on production/main. Trial project only.
+begin;
+do $$
+begin
+  if to_regclass('public.band_settings') is null
+     or to_regclass('public.band_user_limits') is null
+     or not exists(select 1 from pg_proc where proname='band_assert_admin' and pronamespace='public'::regnamespace)
+     or not exists(select 1 from pg_proc where proname='band_admin_log' and pronamespace='public'::regnamespace)
+     or not exists(select 1 from pg_proc where proname='band_subscription_write_allowed' and pronamespace='public'::regnamespace) then
+    raise exception 'BAND_STEP38_PREREQ' using errcode='23514';
+  end if;
+end $$;
+alter table public.band_settings
+  add column if not exists payment_instapay_destination text not null default '',
+  add column if not exists payment_vodafone_cash_destination text not null default '';
+
+create or replace function public.band_subscription_state(p_user uuid)
+returns jsonb language sql stable security definer set search_path=public,auth as $$
+ select jsonb_build_object(
+  'enabled',coalesce(s.subscriptions_enabled,false),'require_subscription',coalesce(s.require_subscription,false),
+  'trial_days',coalesce(s.trial_days,14),'trial_plan_code',s.trial_plan_code,
+  'payment_instructions',s.payment_instructions,'payment_instructions_en',s.payment_instructions_en,
+  'payment_instapay_destination',coalesce(s.payment_instapay_destination,''),
+  'payment_vodafone_cash_destination',coalesce(s.payment_vodafone_cash_destination,''),
+  'plan_code',coalesce(l.plan_code,'free'),'status',coalesce(l.subscription_status,'free'),
+  'trial_started_at',l.trial_started_at,'trial_ends_at',l.trial_ends_at,
+  'starts_at',l.subscription_started_at,'ends_at',l.subscription_ends_at,
+  'trial_available',l.trial_started_at is null and coalesce(s.trial_days,0)>0,
+  'write_allowed',public.band_subscription_write_allowed(p_user),
+  'access_allowed',public.band_subscription_write_allowed(p_user))
+ from public.band_settings s left join public.band_user_limits l on l.user_id=p_user where s.id=true;
+$$;
+revoke all on function public.band_subscription_state(uuid) from public,anon,authenticated;
+
+create or replace function public.band_admin_save_subscription_settings(
+  p_trial_days integer,p_trial_plan_code text,p_require_subscription boolean,
+  p_payment_instructions text,p_payment_instructions_en text,
+  p_payment_instapay_destination text,p_payment_vodafone_cash_destination text)
+returns boolean language plpgsql security definer set search_path=public,auth as $$
+declare v_admin uuid:=public.band_assert_admin();
+begin
+ if p_trial_days<0 or p_trial_days>365 then raise exception 'BAND_TRIAL_DAYS_INVALID' using errcode='23514'; end if;
+ if p_trial_plan_code is not null and not exists(select 1 from public.band_plans where code=p_trial_plan_code) then raise exception 'BAND_PLAN_NOT_FOUND' using errcode='23514'; end if;
+ update public.band_settings set
+  trial_days=p_trial_days,trial_plan_code=p_trial_plan_code,
+  require_subscription=coalesce(p_require_subscription,false),
+  payment_instructions=left(coalesce(nullif(trim(p_payment_instructions),''),payment_instructions),1000),
+  payment_instructions_en=left(coalesce(nullif(trim(p_payment_instructions_en),''),payment_instructions_en),1000),
+  payment_instapay_destination=left(trim(coalesce(p_payment_instapay_destination,'')),120),
+  payment_vodafone_cash_destination=left(trim(coalesce(p_payment_vodafone_cash_destination,'')),120),
+  updated_by=v_admin,updated_at=now()
+ where id=true;
+ perform public.band_admin_log(v_admin,'save_subscription_settings',null,null,
+  jsonb_build_object('trial_days',p_trial_days,'trial_plan_code',p_trial_plan_code,
+    'require_subscription',p_require_subscription,
+    'payment_destinations_set',jsonb_build_object(
+      'instapay',trim(coalesce(p_payment_instapay_destination,''))<>'',
+      'vodafone_cash',trim(coalesce(p_payment_vodafone_cash_destination,''))<>'')));
+ return true;
+end; $$;
+revoke all on function public.band_admin_save_subscription_settings(integer,text,boolean,text,text,text,text)
+  from public,anon,authenticated;
+grant execute on function public.band_admin_save_subscription_settings(integer,text,boolean,text,text,text,text)
+  to authenticated;
+commit;
+select
+  exists(select 1 from information_schema.columns
+    where table_schema='public' and table_name='band_settings'
+      and column_name='payment_instapay_destination')
+  and exists(select 1 from information_schema.columns
+    where table_schema='public' and table_name='band_settings'
+      and column_name='payment_vodafone_cash_destination')
+  and exists(select 1 from pg_proc
+    where proname='band_admin_save_subscription_settings'
+      and pronamespace='public'::regnamespace
+      and pg_get_function_identity_arguments(oid) like '%p_payment_instapay_destination%')
+  as band_payment_destinations_ready;

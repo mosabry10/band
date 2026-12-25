@@ -12,7 +12,7 @@ if(name==="get_band_admin_stats")return{data:[{total_users:3,confirmed_users:2,u
 if(name==="get_band_admin_users")return{data:[{user_id:"u1",email:"a@example.com",created_at:new Date().toISOString(),email_confirmed:true,activity_status:"active_today",accounts_count:1,categories_count:1,transactions_count:1,invoices_count:0,followers_count:0,plan_code:"pro",subscription_status:"active"}],error:null};
 if(name==="get_band_admin_suite")return{data:{my_role:"owner",daily:[],latest_users:[],errors:[],open_errors:0,announcements:[{id:"a1",title:"تنبيه",body:"نص",title_en:"Notice",body_en:"Body",is_active:true,status:"active",kind:"info",audience:"all",placement:"home",starts_at:new Date().toISOString()}],alerts:{unconfirmed:[],inactive_30d:[]},health:{database_ok:true,storage_bucket_ready:true},audit_log:[],plans:[{code:"free",name:"مجانية",accounts_limit:3,invoices_limit:20,is_active:true,price_minor:0,is_paid:false},{code:"pro",name:"احترافية",accounts_limit:null,invoices_limit:null,is_active:true,price_minor:0,is_paid:true,billing_period_days:30}],signup_sources:[],tool_stats:[],governorates:[],support:[],feedback:[],feedback_summary:{count:0},page_stats:[],settings:{maintenance_enabled:false,subscriptions_enabled:false,trial_days:14,trial_plan_code:"pro"},assistants:[{email:"admin@example.com",role:"owner"}],feature_flags:[],beta_users:[],beta_join_code_set:false,weekly_report:{},subscription_requests:[{id:"r1",user_email:"a@example.com",plan_code:"pro",status:"pending",payment_method:"InstaPay",payment_reference:"123",created_at:new Date().toISOString()}]},error:null};
 if(name==="band_admin_control_state")return{data:{promos:[{id:"p1",code_masked:"BAND-****-1234",title:"خصم",promo_type:"discount",discount_percent:50,plan_code:"pro",audience:"all",max_uses:10,used_count:1,is_active:true,status:"active",feature_keys:[]}],features:[],announcements:[],plans:[],audit:[{action:"save_promo",admin_email:"admin@example.com",created_at:new Date().toISOString()}]},error:null};
-if(name==="band_admin_subscription_requests")return{data:[{id:"r1",user_email:"a@example.com",plan_code:"pro",status:"pending",payment_method:"InstaPay",payment_reference:"123",created_at:new Date().toISOString()}],error:null};
+if(name==="band_admin_subscription_requests")return{data:window.__subRequests||[{id:"r1",user_email:"a@example.com",plan_code:"pro",status:"pending",payment_method:"InstaPay",payment_reference:"123",created_at:new Date().toISOString()}],error:null};
 if(name==="band_admin_save_promo")return{data:{id:"p2",code:"BAND-TEST-9999",code_masked:"BAND-****-9999"},error:null};
 return{data:true,error:null};}};}};`;
 (async()=>{
@@ -42,5 +42,10 @@ const featureSave=d.querySelector("[data-ac-feature-save]");
 if(featureSave){featureSave.click();await waitFor(()=>w.__calls.some(c=>c.name==="band_admin_save_feature_control"),"feature save");}
 d.querySelector('[data-admin-tab-btn="packages"]').click();
 assert.ok(d.querySelector("[data-subscription-approve]"),"manual payment approve visible");
-console.log("ADMIN_CONTROL_DOM_OK");
+assert.ok($("paymentInstapayDestination")&&$("paymentVodafoneDestination"),"owner payment destination fields");
+assert.ok($("subscriptionRequestsLiveMsg").textContent.includes("تلقائيًا"),"live requests note");
+w.__subRequests=[{id:"r2",user_email:"new@example.com",plan_code:"pro",status:"pending",payment_method:"Vodafone Cash",payment_reference:"987654",created_at:new Date().toISOString()}];
+w.dispatchEvent(new w.Event("focus"));
+await waitFor(()=>$("subscriptionRequestsList").textContent.includes("new@example.com"),"subscription request appears without refresh");
+console.log("ADMIN_CONTROL_DOM_OK");w.close();process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

@@ -1716,7 +1716,7 @@ $("maintenanceSupportBtn").onclick=()=>supportModal();
 function demoSubscriptionCatalog(){
   const trialEnd=localStorage.getItem("band-experiment-trial-ends");
   const pending=JSON.parse(localStorage.getItem("band-experiment-subscription-request")||"null");
-  return {demo:true,state:{enabled:true,require_subscription:true,trial_days:14,trial_plan_code:"pro",plan_code:trialEnd?"pro":"free",status:trialEnd?(new Date(trialEnd)>new Date()?"trial":"expired"):"free",trial_available:!trialEnd,trial_ends_at:trialEnd,access_allowed:!trialEnd||new Date(trialEnd)>new Date(),payment_instructions:"حوّل قيمة الباقة ثم اكتب رقم العملية هنا، وسيتم تفعيل اشتراكك بعد المراجعة.",payment_instructions_en:"Transfer the plan price, enter the transaction reference here, and your subscription will be activated after review."},
+  return {demo:true,state:{enabled:true,require_subscription:true,trial_days:14,trial_plan_code:"pro",plan_code:trialEnd?"pro":"free",status:trialEnd?(new Date(trialEnd)>new Date()?"trial":"expired"):"free",trial_available:!trialEnd,trial_ends_at:trialEnd,access_allowed:!trialEnd||new Date(trialEnd)>new Date(),payment_instructions:"حوّل قيمة الباقة ثم اكتب رقم العملية هنا، وسيتم تفعيل اشتراكك بعد المراجعة.",payment_instructions_en:"Transfer the plan price, enter the transaction reference here, and your subscription will be activated after review.",payment_instapay_destination:"",payment_vodafone_cash_destination:""},
   plans:[
    {code:"free",name:"مجانية",name_en:"Free",description:"البداية الأساسية لإدارة الحسابات.",description_en:"The basics for managing accounts.",price_minor:0,currency:"EGP",billing_period_days:null,accounts_limit:3,invoices_limit:20,storage_mb_limit:50,is_paid:false,is_active:true},
    {code:"pro",name:"احترافية",name_en:"Pro",description:"حسابات وفواتير ومساحة بلا حدود.",description_en:"Unlimited accounts, invoices, and storage.",price_minor:0,currency:"EGP",billing_period_days:30,accounts_limit:null,invoices_limit:null,storage_mb_limit:null,is_paid:true,is_active:true}],
@@ -1787,24 +1787,55 @@ async function subscriptionModal(){
 }
 function subscriptionCheckoutModal(planCode){
   const catalog=state.subscriptionCatalog||demoSubscriptionCatalog(),plan=(catalog.plans||[]).find(p=>p.code===planCode),st=catalog.state||{},en=currentBandLang()==="en";
+  const destinations={"InstaPay":String(st.payment_instapay_destination||"").trim(),"Vodafone Cash":String(st.payment_vodafone_cash_destination||"").trim()};
+  const amount=plan&&plan.price_minor?mvMoney(plan.price_minor)+(en?" EGP":" جنيه"):(en?"the plan price":"قيمة الباقة");
   modal(`<h3>${en?"Subscribe to":"الاشتراك في"} <span data-no-translate>${esc(en&&plan&&plan.name_en?plan.name_en:plan?plan.name:planCode)}</span></h3>
   <p data-no-translate>${esc(en&&st.payment_instructions_en?st.payment_instructions_en:st.payment_instructions||"")}</p>
   <form id="subscriptionCheckoutForm">
     <label>${en?"Payment method":"طريقة الدفع"}<select id="subscriptionPaymentMethod"><option>InstaPay</option><option>Vodafone Cash</option><option>${en?"Cash":"نقدي"}</option><option>${en?"Other":"أخرى"}</option></select></label>
-    <label>${en?"Transaction reference":"رقم العملية"}<input id="subscriptionPaymentReference" data-no-translate required></label>
+    <p id="subscriptionDestination" class="muted" role="status"></p>
+    <label>${en?"Transaction reference":"رقم العملية"}<input id="subscriptionPaymentReference" data-no-translate required autocomplete="off" placeholder="${en?"Example: 123456789":"مثال: 123456789"}">
+    <small class="muted">${en?"This is the reference shown on your transfer receipt after you send the money. Writing any number does not activate the subscription; the owner matches it with the money actually received, then approves.":"ده الرقم اللي بيظهر في إيصال التحويل بعد ما تبعت الفلوس. كتابة أي رقم لوحدها لا تفعّل الاشتراك؛ المسؤول بيطابق الرقم مع الفلوس اللي وصلت عنده فعلًا، وبعدها يوافق ويفعّل."}</small></label>
     <label>${en?"Note (optional)":"ملاحظة اختيارية"}<textarea id="subscriptionNote" data-no-translate rows="3"></textarea></label>
     <button class="primary big" type="submit">${en?"Send subscription request":"إرسال طلب الاشتراك"}</button>
     <p id="subscriptionCheckoutMsg" class="msg" role="status"></p>
   </form><button type="button" id="backToPlansBtn">${en?"Back to plans":"رجوع للباقات"}</button>`);
+  const destinationBox=$("subscriptionDestination"),methodSelect=$("subscriptionPaymentMethod");
+  function showDestination(){
+    const method=methodSelect.value,dest=destinations[method];
+    if(dest){
+      destinationBox.innerHTML=(en
+        ?`First transfer <b>${esc(amount)}</b> via <b data-no-translate>${esc(method)}</b> to: <b dir="ltr" data-no-translate>${esc(dest)}</b>. The money goes to the owner's account or wallet; then enter the receipt reference below.`
+        :`حوّل أولًا <b>${esc(amount)}</b> عبر <b data-no-translate>${esc(method)}</b> إلى: <b dir="ltr" data-no-translate>${esc(dest)}</b>. الفلوس هتوصل لحساب أو محفظة صاحب البرنامج، وبعد التحويل اكتب رقم العملية من الإيصال تحت.`);
+    }else if(method==="InstaPay"||method==="Vodafone Cash"){
+      destinationBox.textContent=en
+        ?`The ${method} receiving number has not been set by the owner yet. Do not transfer to any other number and do not send this request until the number appears here.`
+        :`رقم استلام ${method} لسه ما اتضبطش من صاحب البرنامج. ما تحوّلش لأي رقم تاني وما تبعتش الطلب بالطريقة دي لحد ما الرقم يظهر هنا.`;
+    }else{
+      destinationBox.textContent=en
+        ?"Only send this request after the owner has actually received the money, and write the receipt reference below."
+        :"ما تبعتش الطلب إلا بعد ما الفلوس توصل صاحب البرنامج فعلًا، واكتب رقم العملية من الإيصال تحت.";
+    }
+  }
+  methodSelect.onchange=showDestination;showDestination();
   $("backToPlansBtn").onclick=()=>subscriptionModal();
   $("subscriptionCheckoutForm").onsubmit=async e=>{e.preventDefault();
+    const method=methodSelect.value,reference=$("subscriptionPaymentReference").value.trim();
+    if((method==="InstaPay"||method==="Vodafone Cash")&&!destinations[method]){
+      $("subscriptionCheckoutMsg").textContent=en?"The receiving number is not set yet, so this request cannot be sent by this method.":"رقم الاستلام لسه ما اتضبطش، فمش هينفع تبعت الطلب بالطريقة دي دلوقتي.";
+      return;
+    }
+    if(reference.length<4){
+      $("subscriptionCheckoutMsg").textContent=en?"Enter the full transaction reference from your transfer receipt.":"اكتب رقم العملية كاملًا من إيصال التحويل.";
+      return;
+    }
     try{
       if(catalog.demo){
-        localStorage.setItem("band-experiment-subscription-request",JSON.stringify({id:"demo",plan_code:planCode,status:"pending",payment_method:$("subscriptionPaymentMethod").value,payment_reference:$("subscriptionPaymentReference").value,created_at:new Date().toISOString()}));
+        localStorage.setItem("band-experiment-subscription-request",JSON.stringify({id:"demo",plan_code:planCode,status:"pending",payment_method:method,payment_reference:reference,created_at:new Date().toISOString()}));
       }else{
         let promoCode="";
         try{promoCode=(localStorage.getItem("band-promo-code")||"").trim();}catch(e){}
-        const requestArgs={p_plan_code:planCode,p_payment_method:$("subscriptionPaymentMethod").value,p_payment_reference:$("subscriptionPaymentReference").value,p_note:$("subscriptionNote").value};
+        const requestArgs={p_plan_code:planCode,p_payment_method:method,p_payment_reference:reference,p_note:$("subscriptionNote").value};
         let result=promoCode
           ?await sb.rpc("request_my_band_subscription",{...requestArgs,p_promo_code:promoCode})
           :await sb.rpc("request_my_band_subscription",requestArgs);
@@ -1823,7 +1854,7 @@ function subscriptionCheckoutModal(planCode){
       const wasSubscriptionReadOnly=state.subscriptionReadOnly;
     await loadSubscriptionCatalog();
     if(wasSubscriptionReadOnly&&!state.subscriptionReadOnly)setTimeout(()=>loadAllKeepView(),0);
-      modal(`<h3>تم إرسال طلب الاشتراك</h3><p>طلبك بانتظار مراجعة الدفع، وسيتم تفعيل الباقة بعد الموافقة.</p><button class="primary" type="button" data-close-modal>تمام</button>`);
+      modal(`<h3>تم إرسال طلب الاشتراك</h3><p>طلبك بانتظار مراجعة الدفع، وسيتم تفعيل الباقة بعد ما يتأكد المسؤول إن الفلوس وصلت ويوافق.</p><button class="primary" type="button" data-close-modal>تمام</button>`);
     }catch(err){$("subscriptionCheckoutMsg").textContent="تعذر إرسال طلب الاشتراك؛ ربما عندك طلب قيد المراجعة لنفس الباقة.";}
   };
 }

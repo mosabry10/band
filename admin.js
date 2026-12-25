@@ -383,6 +383,8 @@ function renderAdminExtras(suite) {
   el("trialDays").value = settings.trial_days ?? 14;
   el("trialPlanCode").value = settings.trial_plan_code || "pro";
   el("requireSubscription").checked = !!settings.require_subscription;
+  el("paymentInstapayDestination").value = settings.payment_instapay_destination || "";
+  el("paymentVodafoneDestination").value = settings.payment_vodafone_cash_destination || "";
   el("paymentInstructions").value = settings.payment_instructions || "";
   el("paymentInstructionsEn").value = settings.payment_instructions_en || "";
   renderSubscriptionRequests(suite.subscription_requests || []);
@@ -424,6 +426,39 @@ function renderSubscriptionRequests(requests){
   ${r.note?`<p data-no-translate>${esc(r.note)}</p>`:""}
   ${r.status==="pending"?`<div class="admin-item-actions"><button class="primary" type="button" data-subscription-approve="${esc(r.id)}">موافقة وتفعيل الاشتراك</button><button class="danger" type="button" data-subscription-reject="${esc(r.id)}">رفض الطلب</button></div>`:cardHelp("الطلب ده اتراجع قبل كده.")}
   </div>`).join(""):'<p class="muted">لا توجد طلبات اشتراك بعد.</p>';
+}
+let subscriptionRequestsSignature = "";
+let subscriptionRequestsPolling = null;
+let subscriptionRequestsRefreshing = false;
+async function refreshSubscriptionRequests(announce) {
+  if (!currentUser || subscriptionRequestsRefreshing || document.hidden) return;
+  subscriptionRequestsRefreshing = true;
+  try {
+    const { data, error } = await sb.rpc("band_admin_subscription_requests");
+    if (error) return;
+    const requests = data || [];
+    const signature = JSON.stringify(requests.map(r => [r.id, r.status, r.created_at, r.reviewed_at]));
+    const pending = requests.filter(r => r.status === "pending").length;
+    const previousPending = ((adminSuite && adminSuite.subscription_requests) || []).filter(r => r.status === "pending").length;
+    if (signature !== subscriptionRequestsSignature) {
+      subscriptionRequestsSignature = signature;
+      if (adminSuite) adminSuite.subscription_requests = requests;
+      renderSubscriptionRequests(requests);
+      if (announce && pending > previousPending && el("subscriptionRequestsLiveMsg")) {
+        el("subscriptionRequestsLiveMsg").textContent = "وصل طلب اشتراك جديد وبانتظار مراجعتك. راجع وصول الفلوس عندك أولًا قبل الموافقة والتفعيل.";
+      }
+    }
+  } catch (e) {
+  } finally {
+    subscriptionRequestsRefreshing = false;
+  }
+}
+function startSubscriptionRequestsPolling() {
+  if (subscriptionRequestsPolling) return;
+  subscriptionRequestsSignature = JSON.stringify(((adminSuite && adminSuite.subscription_requests) || []).map(r => [r.id, r.status, r.created_at, r.reviewed_at]));
+  subscriptionRequestsPolling = setInterval(() => refreshSubscriptionRequests(true), 10000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshSubscriptionRequests(true); });
+  window.addEventListener("focus", () => refreshSubscriptionRequests(true));
 }
 async function loadSuite() {
   try {
@@ -481,6 +516,7 @@ async function loadStats() {
     show("dashboardView");
     await loadUsers();
     await loadSuite();
+    startSubscriptionRequestsPolling();
     return true;
   } catch (error) {
     if (isMissingAdminFunction(error)) {
@@ -925,8 +961,14 @@ el("maintenanceForm").onsubmit = async event => {
 el("saveSubscriptionSettingsBtn").onclick = async () => {
   const days=Number(el("trialDays").value);
   if(!Number.isInteger(days)||days<0||days>365){el("subscriptionSettingsMsg").textContent="مدة التجربة لازم تكون من صفر إلى 365 يوم.";return;}
-  const {error}=await sb.rpc("band_admin_save_subscription_settings",{p_trial_days:days,p_trial_plan_code:el("trialPlanCode").value.trim().toLowerCase()||null,p_require_subscription:el("requireSubscription").checked,p_payment_instructions:el("paymentInstructions").value,p_payment_instructions_en:el("paymentInstructionsEn").value});
-  el("subscriptionSettingsMsg").textContent=error?adminError(error,"تعذر حفظ إعدادات الاشتراك والتجربة؛ تأكد أن ملف SQL الخاص بنسخة التجربة اتشغل عند النقل."):"حُفظت إعدادات الاشتراك والتجربة.";
+  const settingsArgs={p_trial_days:days,p_trial_plan_code:el("trialPlanCode").value.trim().toLowerCase()||null,p_require_subscription:el("requireSubscription").checked,p_payment_instructions:el("paymentInstructions").value,p_payment_instructions_en:el("paymentInstructionsEn").value};
+  let {error}=await sb.rpc("band_admin_save_subscription_settings",{...settingsArgs,p_payment_instapay_destination:el("paymentInstapayDestination").value.trim(),p_payment_vodafone_cash_destination:el("paymentVodafoneDestination").value.trim()});
+  let destinationsMissing=false;
+  if(error&&(error.code==="PGRST202"||/could not find the function|schema cache/i.test(error.message||""))){
+    destinationsMissing=true;
+    ({error}=await sb.rpc("band_admin_save_subscription_settings",settingsArgs));
+  }
+  el("subscriptionSettingsMsg").textContent=error?adminError(error,"تعذر حفظ إعدادات الاشتراك والتجربة؛ تأكد أن ملف SQL الخاص بنسخة التجربة اتشغل عند النقل."):destinationsMissing?"حُفظت الإعدادات، لكن أرقام استلام الفلوس لسه محتاجة خطوة SQL 38 على التجربة عشان تتحفظ وتظهر للمستخدم.":"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس.";
   if(!error)await loadSuite();
 };
 document.addEventListener("click",async event=>{
@@ -934,7 +976,7 @@ document.addEventListener("click",async event=>{
   const reject=event.target.closest("[data-subscription-reject]");
   if(!approve&&!reject)return;
   const id=(approve||reject).dataset.subscriptionApprove||(approve||reject).dataset.subscriptionReject;
-  if(approve&&!confirm(tr("تفعيل اشتراك المستخدم بعد مراجعة الدفع؟")))return;
+  if(approve&&!confirm(tr("هل تأكدت أن الفلوس وصلت فعلًا في حسابك أو محفظتك؟ رقم العملية وحده لا يثبت الدفع، والموافقة ستفعّل الاشتراك فورًا.")))return;
   if(reject&&!confirm(tr("رفض طلب الاشتراك؟")))return;
   const {error}=await sb.rpc("band_admin_review_subscription_request",{p_id:id,p_approve:!!approve});
   el("subscriptionSettingsMsg").textContent=error?adminError(error,"تعذر مراجعة طلب الاشتراك."):approve?"تمت الموافقة وتفعيل الاشتراك.":"تم رفض طلب الاشتراك.";

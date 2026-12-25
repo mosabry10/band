@@ -625,15 +625,21 @@ function renderPayment(planCode){
   ensureCatalog(()=>{if(A.state.view&&A.state.view.name==="payment")renderPayment(planCode);});
   const plan=(catalog().plans||[]).find(p=>p.code===planCode)||null;
   const price=planPrice(plan);
+  const payState=(catalog().state||{});
+  const instapayDest=String(payState.payment_instapay_destination||"").trim();
+  const vodafoneDest=String(payState.payment_vodafone_cash_destination||"").trim();
+  const destNote=(label,dest)=>dest
+    ?`حوّل قيمة الباقة أولًا إلى ${label}: <b dir="ltr" data-no-translate>${A.esc(dest)}</b> ثم اكتب رقم العملية الظاهر في إيصال التحويل في الخطوة التالية. لا يُفعَّل الاشتراك إلا بعد ما يراجع المسؤول وصول الفلوس ويوافق.`
+    :`رقم استلام ${label} لم يُضبط بعد من الإدارة، فلا تحوّل إلى أي رقم آخر ولا ترسل طلبًا بهذه الطريقة حتى يظهر الرقم هنا.`;
   const methods=[
-    {key:"card",title:"بطاقة بنكية",sub:"دفع فوري وآمن",
-     note:"بيانات بطاقتك تُدخل في صفحة بوابة الدفع الآمنة، ولا تُحفظ عندنا."},
-    {key:"fawry",title:"فوري",sub:"كود دفع تدفعه من أي منفذ",
-     note:"سيظهر لك كود دفع في الخطوة التالية، ادفعه من أي منفذ فوري ثم اكتب رقم العملية لتفعيل اشتراكك."},
+    {key:"card",title:"بطاقة بنكية",sub:"غير مفعّلة بعد",
+     note:"الدفع بالبطاقة غير مفعّل بعد. اختر InstaPay أو Vodafone Cash، وحوّل إلى الرقم الظاهر عند الطريقة."},
+    {key:"fawry",title:"فوري",sub:"غير مفعّلة بعد",
+     note:"الدفع بفوري غير مفعّل بعد. اختر InstaPay أو Vodafone Cash، وحوّل إلى الرقم الظاهر عند الطريقة."},
     {key:"instapay",title:"InstaPay",sub:"تحويل فوري من حسابك البنكي",
-     note:"حوّل قيمة الباقة من تطبيق InstaPay، ثم اكتب رقم العملية في الخطوة التالية لتفعيل اشتراكك."},
+     note:destNote("InstaPay",instapayDest)},
     {key:"vodafone",title:"Vodafone Cash",sub:"محفظة إلكترونية",
-     note:"حوّل قيمة الباقة من محفظة Vodafone Cash، ثم اكتب رقم العملية في الخطوة التالية لتفعيل اشتراكك."}
+     note:destNote("Vodafone Cash",vodafoneDest)}
   ];
   A.$("content").innerHTML=`<div class="mr-page">
     <button type="button" class="mr-back-link" id="mrPayBack">رجوع للباقات <span aria-hidden="true">→</span></button>

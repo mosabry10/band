@@ -51,7 +51,7 @@ window.supabase={createClient(){
     else if(name==="band_owner_list_spend_requests")data=[{request_id:"r1",employee_display_name:"موظف أول",person_name:"شخص أول",category_name:"خامات",amount_minor:1500000,description:"شراء خامات",status:"pending"}];
     else if(name==="band_owner_create_employee")data={employee_id:"e2",invite_token:"tok123"};
     else if(name==="band_employee_workspace")data={employee_id:"e9",owner_user_id:"u9",persons:[]};
-    else if(name==="get_my_subscription_catalog")data={state:{status:"trial",trial_days:14,trial_ends_at:"2027-01-08",trial_plan_code:"pro",plan_code:"free"},
+    else if(name==="get_my_subscription_catalog")data={state:{status:"trial",trial_days:14,trial_ends_at:"2027-01-08",trial_plan_code:"pro",plan_code:"free",payment_instapay_destination:"01001234567",payment_vodafone_cash_destination:"01007654321"},
       plans:[{code:"free",name:"مجانية",price_minor:0,is_paid:false,is_active:true,accounts_limit:3,invoices_limit:20,storage_mb_limit:50},
              {code:"pro",name:"احترافية",price_minor:10000,is_paid:true,is_active:true,billing_period_days:30,accounts_limit:null,invoices_limit:null,storage_mb_limit:null}],requests:[]};
     return Promise.resolve({data,error:null}).then(res,rej);
@@ -146,6 +146,9 @@ async function waitFor(fn,label){
   await click(subscribe,"subscribe pro");
   for(const t of ["الدفع","بطاقة بنكية","فوري","InstaPay","Vodafone Cash","كود خصم","اسحب للدفع"])
     assert.ok(text().includes(t),"payment "+t);
+  await click("[data-mr-method='instapay']","instapay method");
+  assert.ok(text().includes("01001234567"),"owner instapay destination shown");
+  assert.ok(text().includes("لا يُفعَّل الاشتراك إلا بعد"),"activation after owner verifies receipt");
   $("mrPromoCode").value="TEST50";
   await click("#mrPromoApply","promo");
   const swipe=$("mrSwipe");
@@ -154,5 +157,7 @@ async function waitFor(fn,label){
   assert.strictEqual($("mrSwipeLabel").textContent,"تم الدفع ✓","swipe done inside bar");
   await sleep(800);
   assert.ok(text().includes("رقم العملية"),"checkout after swipe");
+  assert.ok(text().includes("01001234567"),"checkout destination shown");
+  assert.ok(text().includes("كتابة أي رقم لوحدها لا تفعّل الاشتراك"),"operation number explanation");
   console.log("dom-account-employees-payment ok");process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

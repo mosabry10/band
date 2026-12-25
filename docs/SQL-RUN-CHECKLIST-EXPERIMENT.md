@@ -447,3 +447,16 @@ https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-write
 - النتيجة المتوقعة: `band_admin_experiment_owner_ready = true`
   و`band_admin_owner_count = 1`
 - إعادة التشغيل آمنة، وعلى «التجربه» فقط، وممنوع على الأساسي.
+
+## خطوة 38 — أرقام استلام فلوس الاشتراك (تجربة فقط)
+
+- الملف: `sql/band-payment-destinations.txt`
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-payment-destinations.txt
+- بيعمل إيه: يضيف رقمي استلام InstaPay وVodafone Cash لإعدادات
+  اللوحة، ويعرضهما للمستخدم في صفحة الدفع ونافذة إرسال الطلب.
+  الأرقام تبدأ فاضية؛ المالك يكتب أرقامه بنفسه من اللوحة،
+  ولو فاضية الصفحة تمنع إرسال الطلب بالطريقة دي وتقول إن
+  الرقم لسه ما اتضبطش. رقم العملية من إيصال التحويل،
+  والتفعيل لا يتم إلا بعد تأكد المالك من وصول الفلوس وموافقته.
+- النتيجة المتوقعة: `band_payment_destinations_ready = true`
+- إعادة التشغيل آمنة، وعلى «التجربه» فقط، وممنوع على الأساسي.

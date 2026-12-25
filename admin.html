@@ -291,11 +291,17 @@
           <label>كود باقة التجربة<input id="trialPlanCode" value="pro" dir="ltr"></label>
           <label class="row"><input id="requireSubscription" type="checkbox"> إلزام الاشتراك بعد انتهاء التجربة</label>
         </div>
+        <div class="row filters">
+          <label>رقم أو حساب InstaPay لاستلام الفلوس<input id="paymentInstapayDestination" dir="ltr" data-no-translate placeholder="اكتب رقمك أو حسابك هنا"></label>
+          <label>رقم Vodafone Cash لاستلام الفلوس<input id="paymentVodafoneDestination" dir="ltr" data-no-translate placeholder="اكتب رقم محفظتك هنا"></label>
+        </div>
+        <p class="admin-help">الأرقام دي هي اللي هتظهر للمستخدم في صفحة الدفع عشان يحوّل عليها. لو سيبتها فاضية، الصفحة هتقوله إن رقم الاستلام لسه ما اتضبطش ومش هيقدر يبعت طلب بالطريقة دي. الفلوس توصلك في حسابك أو محفظتك أولًا، ورقم العملية اللي يكتبه المستخدم لوحده مش إثبات دفع؛ راجع وصول المبلغ عندك قبل ما توافق وتفعّل.</p>
         <label>تعليمات الدفع بالعربي<textarea id="paymentInstructions" rows="3" placeholder="مثال: حوّل على فودافون كاش أو إنستاباي ثم اكتب رقم العملية"></textarea></label>
         <label>Payment instructions in English<textarea id="paymentInstructionsEn" rows="3" dir="ltr" placeholder="Example: Pay by Vodafone Cash or InstaPay, then enter the transaction reference"></textarea></label>
         <div class="admin-controls"><button id="saveSubscriptionSettingsBtn" class="primary" type="button">حفظ إعدادات الاشتراك والتجربة</button></div>
         <p id="subscriptionSettingsMsg" class="msg" role="status"></p>
         <h4>طلبات الاشتراك بانتظار المراجعة</h4>
+        <p id="subscriptionRequestsLiveMsg" class="admin-help" role="status">الطلبات الجديدة تظهر هنا تلقائيًا من غير تحديث الصفحة.</p>
         <div id="subscriptionRequestsList"><p class="muted">لا توجد طلبات اشتراك بعد.</p></div>
       </div>
       <label class="row"><input id="subscriptionsEnabled" type="checkbox"> تفعيل حدود الاشتراكات مستقبلًا (موقوف افتراضيًا حتى لا يُقفل الحاليون)</label>
@@ -476,7 +482,7 @@
 
 <script src="experiment-config.js?v=20261221-experiment-db"></script>
 <script src="admin-i18n.js?v=20261225-owner-seed"></script>
-<script src="admin.js?v=20261225-owner-seed"></script>
+<script src="admin.js?v=20261225-paydest1"></script>
 <script src="admin-control.js?v=20261225-owner-seed"></script>
 </body>
 </html>
