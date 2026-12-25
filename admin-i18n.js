@@ -12,6 +12,7 @@
     "كلمة المرور": "Password",
     "تسجيل الدخول": "Log in",
     "غير مسموح": "Access denied",
+    "الحساب المسجل دخوله الآن:": "Currently signed in as:",
     "هذا الحساب ليس حساب صاحب البرنامج، ولا يمكنه عرض إحصاءات الإدارة.": "This account is not the program owner's account and cannot view admin statistics.",
     "هذا الحساب ليس حساب صاحب البرنامج، ولا يمكنه عرض قائمة المستخدمين.": "This account is not the program owner's account and cannot view the users list.",
     "تسجيل الخروج وتجربة حساب آخر": "Log out and try another account",

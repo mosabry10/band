@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const rawAdminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8");
 const adminHtml = rawAdminHtml.replace(/<script[^>]*><\/script>/g, "");
-assert.ok(rawAdminHtml.includes('admin.js?v=20261225-admin-control') && rawAdminHtml.includes('admin-i18n.js?v=20261221-experiment-subscriptions'), "bilingual scripts bypass stale cache");
+assert.ok(rawAdminHtml.includes('admin.js?v=20261225-owner-seed') && rawAdminHtml.includes('admin-i18n.js?v=20261225-owner-seed'), "bilingual scripts bypass stale cache");
 const adminJs = fs.readFileSync(path.join(root, "admin.js"), "utf8");
 const adminI18nJs = fs.readFileSync(path.join(root, "admin-i18n.js"), "utf8");
 const stylesCss = fs.readFileSync(path.join(root, "styles.css"), "utf8");
@@ -267,6 +267,7 @@ async function login(dom, email) {
     const x = await login(dom, email);
     await waitFor(() => !x.$("deniedView").classList.contains("hidden"), mode + " denied");
     assert.ok(x.$("dashboardView").classList.contains("hidden"), mode + " dashboard hidden");
+    assert.strictEqual(x.$("deniedAccount").textContent, email, mode + " denied view names signed-in account");
     assert.ok(!x.d.body.textContent.includes("عدد المستخدمين المسجلين"), mode + " sees no user count");
     dom.window.close();
   }

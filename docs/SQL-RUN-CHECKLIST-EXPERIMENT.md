@@ -422,3 +422,16 @@ https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-write
   بالبصمة، و5 محاولات فاشلة تقفل 15 دقيقة.
 - النتيجة المتوقعة: `band_admin_control_ready = true`
 - إعادة التشغيل آمنة، وعلى «التجربه» فقط.
+
+## خطوة 36 — زرع حساب المالك في لوحة الإدارة (تجربة فقط)
+
+- الملف: `sql/band-admin-owner-seed.txt`
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-admin-owner-seed.txt
+- بيعمل إيه: زرع المالك الأصلي اتشغّل قبل ما أي حساب يتسجل في
+  «التجربه» وطلع صفر مالكين، فاللوحة كانت ترفض الكل بـ«غير
+  مسموح». الخطوة دي تعيد الزرع بعد وجود حساب المالك، بنفس بصمة
+  البريد، وتخليه `owner`.
+- النتيجة المتوقعة: `band_admin_owner_ready = true`
+- لو طلعت `false`: حساب التجربة ببريد مختلف عن بريد المالك
+  الأصلي؛ وقف وابعت صورة النتيجة قبل أي منح صلاحية يدوي.
+- إعادة التشغيل آمنة، وعلى «التجربه» فقط.

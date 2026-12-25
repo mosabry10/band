@@ -95,6 +95,7 @@ function show(view) {
   }
   el("loading").classList.add("hidden");
   el("logoutBtn").classList.toggle("hidden", !currentUser);
+  if (el("deniedAccount")) el("deniedAccount").textContent = currentUser && currentUser.email || "";
 }
 
 function statValue(value) {
