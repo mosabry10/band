@@ -91,10 +91,42 @@ function invoiceReviewList(personId){
     return inv.amount_minor==null||!inv.transaction_id;
   });
 }
+function ownShares(){
+  const uid=A.state.user&&A.state.user.id;
+  return (A.state.shares||[]).filter(sh=>!uid||sh.owner_user_id===uid);
+}
+function ownInviteLinks(){
+  const uid=A.state.user&&A.state.user.id;
+  return (A.state.inviteLinks||[]).filter(l=>!uid||l.owner_user_id===uid);
+}
 function followersCount(){
-  const shares=(A.state.shares||[]).length;
-  if(shares)return shares;
-  return (A.state.inviteLinks||[]).filter(l=>!l.revoked_at&&Number(l.used_count)<Number(l.max_uses)).length;
+  const emails=new Set(ownShares().map(sh=>String(sh.viewer_email||"").trim().toLowerCase()).filter(Boolean));
+  if(emails.size)return emails.size;
+  return ownInviteLinks().filter(l=>!l.revoked_at&&Number(l.used_count)<Number(l.max_uses)&&new Date(l.expires_at)>new Date()).length;
+}
+function followerGroups(){
+  const byEmail=new Map();
+  ownShares().forEach(sh=>{
+    const email=String(sh.viewer_email||"").trim();
+    const key=email.toLowerCase()||sh.id;
+    if(!byEmail.has(key))byEmail.set(key,{email,rows:[]});
+    byEmail.get(key).rows.push(sh);
+  });
+  return [...byEmail.values()].map(g=>({
+    email:g.email,
+    active:g.rows.filter(sh=>sh.status==="active"),
+    pending:g.rows.filter(sh=>sh.status!=="active")
+  })).sort((a,b)=>(b.active.length-a.active.length)||a.email.localeCompare(b.email));
+}
+function followerPersonName(personId){
+  const p=A.personById?A.personById(personId):null;
+  return p?p.name:"حساب محذوف";
+}
+function inviteLinkState(link){
+  if(link.revoked_at)return{key:"revoked",label:"أُلغي",valid:false};
+  if(Number(link.used_count)>=Number(link.max_uses))return{key:"used",label:"استُخدم",valid:false};
+  if(new Date(link.expires_at)<=new Date())return{key:"expired",label:"منتهي الصلاحية",valid:false};
+  return{key:"valid",label:"صالح حتى "+A.fmtDate(link.expires_at),valid:true};
 }
 function catalog(){
   if(A.state.subscriptionCatalog)return A.state.subscriptionCatalog;
@@ -171,14 +203,99 @@ function bindRows(handlers){
   });
 }
 function openFollowers(){
-  if(A.followersModal){A.followersModal();return;}
-  const p=A.ownPersons().filter(x=>!x.is_archived)[0];
-  if(!p){A.toast("لا يوجد حساب لعرض متابعيه بعد");return;}
-  A.navigate({name:"person",personId:p.id});
-  setTimeout(()=>{
-    const d=document.querySelector(".ps-tools");
-    if(d){d.open=true;d.scrollIntoView({block:"center"});}
-  },80);
+  A.navigate({name:"followers"});
+}
+function followerAccountRow(sh){
+  const active=sh.status==="active";
+  return `<div class="fl-account" data-follower-account="${A.esc(sh.person_id)}">
+    <span class="fl-account-txt"><small>${active?"يتابع حساب":"دعوة معلقة لحساب"}</small>
+      <strong data-no-translate>${A.esc(followerPersonName(sh.person_id))}</strong></span>
+    <span class="mr-badge ${active?"is-green":"is-gold"}">${active?"يتابع الآن":"في الانتظار"}</span>
+    <button type="button" class="fl-revoke" data-fl-revoke-share="${A.esc(sh.id)}">${active?"إلغاء الوصول":"إلغاء الدعوة"}</button>
+  </div>`;
+}
+function followerCard(g){
+  const search=norm([g.email,...g.active.map(sh=>followerPersonName(sh.person_id)),...g.pending.map(sh=>followerPersonName(sh.person_id))].join(" "));
+  return `<article class="fl-card" data-follower-card data-search="${A.esc(search)}">
+    <div class="fl-card-top"><span class="mr-row-ico is-blue">${ico("eye")}</span>
+      <span class="fl-id"><strong dir="ltr" data-no-translate>${A.esc(g.email)}</strong>
+      <small>${g.active.length?`يتابع ${g.active.length===1?"حسابًا واحدًا":g.active.length+" حسابات"} قراءة فقط`:"لم يفعّل المتابعة بعد"}</small></span>
+    </div>
+    <div class="fl-accounts">${[...g.active,...g.pending].map(followerAccountRow).join("")}</div>
+  </article>`;
+}
+function renderFollowers(){
+  document.body.classList.add("page-warm");
+  const groups=followerGroups();
+  const activeGroups=groups.filter(g=>g.active.length);
+  const pendingOnly=groups.filter(g=>!g.active.length&&g.pending.length);
+  const links=ownInviteLinks();
+  const validLinks=links.filter(l=>inviteLinkState(l).valid);
+  const accountCount=new Set(ownShares().filter(sh=>sh.status==="active").map(sh=>sh.person_id)).size;
+  const linkRows=links.map(link=>{
+    const st=inviteLinkState(link);
+    const search=norm(["رابط دعوة",followerPersonName(link.person_id),st.label].join(" "));
+    return `<div class="fl-link" data-follower-card data-search="${A.esc(search)}" data-fl-link-status="${st.key}">
+      <span class="fl-account-txt"><small>رابط دعوة لحساب</small>
+        <strong data-no-translate>${A.esc(followerPersonName(link.person_id))}</strong>
+        <small>أُنشئ في ${A.fmtDate(link.created_at)}${link.last_used_at?" · آخر استخدام "+A.fmtDate(link.last_used_at):""}</small></span>
+      <span class="mr-badge ${st.valid?"is-green":""}">${A.esc(st.label)}</span>
+      ${st.valid?`<button type="button" class="fl-revoke" data-fl-revoke-link="${A.esc(link.id)}">إلغاء الرابط</button>`:""}
+    </div>`;
+  }).join("");
+  A.$("content").innerHTML=`<div class="mr-page fl-page">
+    <div class="mr-head">${brandHtml()}</div>
+    <button type="button" class="mr-back-link" id="flBack">رجوع للمزيد <span aria-hidden="true">→</span></button>
+    <h1 class="mr-title">المتابعون</h1>
+    <p class="mr-sub">كل متابع والحسابات التي يتابعها قراءة فقط، من هنا من غير الدخول إلى حساب الشخص.</p>
+    <div class="fl-stats">
+      <span><b class="num" dir="ltr">${activeGroups.length}</b><small>متابعون نشطون</small></span>
+      <span><b class="num" dir="ltr">${accountCount}</b><small>حسابات تتم متابعتها</small></span>
+      <span><b class="num" dir="ltr">${pendingOnly.length+validLinks.length}</b><small>دعوات في الانتظار</small></span>
+    </div>
+    ${searchHtml("flSearch","ابحث ببريد المتابع أو اسم الحساب...","بحث في المتابعين")}
+    ${activeGroups.length?`<div class="mr-list-head"><h2>يتابعون الآن</h2><span>${activeGroups.length}</span></div>
+      <div class="fl-list">${activeGroups.map(followerCard).join("")}</div>`:""}
+    ${pendingOnly.length?`<div class="mr-list-head"><h2>دعوات معلقة</h2><span>${pendingOnly.length}</span></div>
+      <div class="fl-list">${pendingOnly.map(followerCard).join("")}</div>`:""}
+    ${links.length?`<div class="mr-list-head"><h2>روابط الدعوة</h2><span>${links.length}</span></div>
+      <div class="fl-card fl-links">${linkRows}</div>`:""}
+    ${!groups.length&&!links.length?`<div class="fl-empty">${ico("eye")}
+      <strong>لا يوجد متابعون بعد</strong>
+      <p>لدعوة متابع، افتح حساب الشخص واختر «مشاركة للمتابعة»، وبعدها سيظهر هنا اسم المتابع والحساب الذي يتابعه.</p></div>`:""}
+    <p class="mr-none mr-hidden" data-mr-none>لا متابع أو حساب بهذا البحث.</p>
+  </div>`;
+  A.$("flBack").onclick=()=>A.navigate({name:"more"});
+  const search=A.$("flSearch");
+  search.oninput=()=>{
+    const q=norm(search.value);
+    let shown=0;
+    document.querySelectorAll("[data-follower-card]").forEach(card=>{
+      const ok=!q||card.dataset.search.includes(q);
+      card.classList.toggle("mr-hidden",!ok);
+      if(ok)shown++;
+    });
+    const none=document.querySelector("[data-mr-none]");
+    if(none)none.classList.toggle("mr-hidden",shown>0||(!groups.length&&!links.length));
+  };
+  document.querySelectorAll("[data-fl-revoke-share]").forEach(b=>b.onclick=async()=>{
+    if(!confirm("هل تريد إلغاء هذه المتابعة؟ لن يتمكن المتابع من رؤية هذا الحساب مرة أخرى."))return;
+    b.disabled=true;
+    const{error}=await A.sb.from("person_shares").delete().eq("id",b.dataset.flRevokeShare);
+    if(error){b.disabled=false;A.toast("تعذر الإلغاء الآن، حاول مرة أخرى.");return;}
+    A.toast("أُلغيت المتابعة");
+    await A.loadAllKeepView({scopes:["shares"]});
+    if(A.state.view&&A.state.view.name==="followers")renderFollowers();
+  });
+  document.querySelectorAll("[data-fl-revoke-link]").forEach(b=>b.onclick=async()=>{
+    if(!confirm("هل تريد إلغاء رابط الدعوة؟ لن يتمكن من يفتحه من المتابعة."))return;
+    b.disabled=true;
+    const{error}=await A.sb.rpc("revoke_person_invite_link",{p_link_id:b.dataset.flRevokeLink});
+    if(error){b.disabled=false;A.toast("تعذر إلغاء الرابط الآن، حاول مرة أخرى.");return;}
+    A.toast("أُلغي رابط الدعوة");
+    await A.loadAllKeepView({scopes:["inviteLinks"]});
+    if(A.state.view&&A.state.view.name==="followers")renderFollowers();
+  });
 }
 function renderMore(){
   document.body.classList.add("page-warm");
@@ -834,5 +951,5 @@ function bindSwipe(plan,price,planCode,pay){
   });
   setPos(0);
 }
-window.BandMore={init,renderMore,renderEmployees,renderSettings,renderSubscription,renderPayment};
+window.BandMore={init,renderMore,renderFollowers,renderEmployees,renderSettings,renderSubscription,renderPayment};
 })();

@@ -31,7 +31,7 @@ window.__rpcCalls = [];
 window.__signUpOptions = null;
 window.__updateUserCalls = [];
 window.__rows = {
-  persons: ${mode === "owner" ? `[{id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",note:"",is_archived:false,created_at:"2026-12-20"}]` : opts.ownPersons ? `[{id:"own1",owner_user_id:"viewer1",name:"حسابي الخاص",note:"",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
+  persons: ${mode === "owner" ? `[{id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",note:"",is_archived:false,created_at:"2026-12-20"},{id:"p2",owner_user_id:"owner1",name:"الحج رمضان",note:"",is_archived:false,created_at:"2026-12-20"}]` : opts.ownPersons ? `[{id:"own1",owner_user_id:"viewer1",name:"حسابي الخاص",note:"",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
   shared_persons: ${mode === "viewer" ? `[{id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",is_archived:false,created_at:"2026-12-20"}]` : `[]`},
   categories: [{id:"c1",owner_user_id:"owner1",person_id:"p1",name:"المصروفات",color:null,sort_order:0,created_at:"2026-12-20"}],
   transactions: [{id:"t1",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:250000,description:"أسمنت",notes:"",occurred_at:"2026-12-20T12:00:00",seq:1,source:"manual"}],
@@ -254,6 +254,16 @@ function openApp(url, mode, opts) {
   await waitFor(() => ow.__copied === link, "copy invite link");
   const wa = [...od.querySelectorAll("a")].find(a => a.textContent.includes("واتساب") && decodeURIComponent(a.href).includes("viewer@example.com"));
   assert.ok(wa && decodeURIComponent(wa.href).includes("viewer@example.com"), "WhatsApp invite link");
+  {const c=od.querySelector("[data-close-modal]");if(c)c.click();await sleep(100);}
+  od.querySelector("[data-bottom-nav='more']").click(); await sleep(150);
+  od.querySelector("[data-mr-row='followers']").click(); await sleep(150);
+  assert.ok(od.querySelector(".fl-page"), "followers opens its own page, not a person account");
+  assert.ok(!o$("addExpense") && !od.body.textContent.includes("الباقي النقدي في العهدة"), "followers page is not the person page");
+  const flText=od.querySelector(".fl-page").textContent;
+  assert.ok(flText.includes("other@example.com") && flText.includes("الحج رمضان"), "follower listed with the account they follow");
+  assert.ok(flText.includes("viewer@example.com") && flText.includes("شخص تجريبي") && flText.includes("دعوة معلقة لحساب"), "pending invite listed with its account");
+  assert.ok(flText.includes("روابط الدعوة"), "invite links listed on followers page");
+  assert.ok(od.querySelector("[data-fl-revoke-share='s-other']"), "revoke follower from followers page");
   ownerDom.window.close();
 
   const viewerDom = openApp(link, "viewer");
