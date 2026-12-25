@@ -555,9 +555,9 @@ function renderSettings(){
     numerals:()=>{A.toggleNumerals();setTimeout(renderSettings,60);},
     "low-stock":async()=>{
       try{
-        await A.saveLowStockSettings({enabled:!lowOn,threshold:Number(threshold)});
-        A.toast(lowOn?"أُوقف إنذار نقص المخزون":"فُعّل إنذار نقص المخزون");
-      }catch(e){A.toast("لم يُحفظ الإعداد في الحساب: "+(e&&e.message||e));}
+        const saved=await A.saveLowStockSettings({enabled:!lowOn,threshold:Number(threshold)});
+        A.toast(saved?(lowOn?"أُوقف إنذار نقص المخزون":"فُعّل إنذار نقص المخزون"):"حُفظ الإعداد على جهازك، وسيُحفظ في حسابك عند عودة الاتصال.");
+      }catch(e){A.toast("حُفظ الإعداد على جهازك، وسيُحفظ في حسابك عند عودة الاتصال.");}
       renderSettings();
     },
     threshold:()=>{
@@ -598,9 +598,9 @@ function renderSettings(){
   A.$("mrThresholdSave").onclick=async()=>{
     const v=Math.min(1000000,Math.max(0,Math.floor(Number(A.$("mrThresholdInput").value)||0)));
     try{
-      await A.saveLowStockSettings({enabled:lowOn,threshold:v});
-      A.toast("حُفظ حد الإنذار في حسابك");
-    }catch(e){A.toast("لم يُحفظ حد الإنذار في الحساب: "+(e&&e.message||e));}
+      const saved=await A.saveLowStockSettings({enabled:lowOn,threshold:v});
+      A.toast(saved?"حُفظ حد الإنذار في حسابك":"حُفظ حد الإنذار على جهازك، وسيُحفظ في حسابك عند عودة الاتصال.");
+    }catch(e){A.toast("حُفظ حد الإنذار على جهازك، وسيُحفظ في حسابك عند عودة الاتصال.");}
     renderSettings();
   };
   A.$("mrGovernorateSave").onclick=()=>{
