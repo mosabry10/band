@@ -731,6 +731,18 @@ begin
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
 end $$;
+-- The band-employee-auth Edge Function uses the server key
+-- directly; service_role bypasses RLS but still needs table
+-- privileges, otherwise employee lookup fails with 42501.
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'grant usage on schema public to service_role';
+    execute 'grant select, insert, update on table public.band_employees to service_role';
+    execute 'grant select, insert on table public.band_employee_activity_log to service_role';
+  end if;
+end $$;
+
 commit;
 notify pgrst, 'reload schema';
 select true as band_employee_username_accounts_ready;

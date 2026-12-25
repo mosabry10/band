@@ -108,6 +108,8 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(fn.indexOf("keysFromJsonEnv(\"SUPABASE_SECRET_KEYS\")")<fn.indexOf("SUPABASE_SERVICE_ROLE_KEY")&&fn.includes("async function ensureAdmin()")&&fn.includes("employee-owner-5"),"employee auth prefers new secret keys and falls back to a working server key instead of failing lookup on a revoked legacy key");
   assert.ok(emp.includes("dataOwnerId")&&emp.includes("window.BandEmployees={init,render,claimAndMerge,load,reset"),"employee data resets when the signed-in account changes");
   assert.ok(emp.includes("جارٍ التأكد أن الموظف في حسابك الحالي")&&emp.includes("employees().find(x=>x.id===e.id)"),"employee account creation re-checks the employee in the current account before invoking the server");
+  {const grants=fs.readFileSync("sql/band-employee-service-grants.txt","utf8");
+   assert.ok(grants.includes("grant select, insert, update on table public.band_employees to service_role")&&grants.includes("band_employee_service_grants_ready")&&!grants.includes("to anon")&&!grants.includes("to authenticated"),"step 41 grants employee tables to the server role only, fixing 42501 without opening them to clients");}
   assert.ok(fn.includes("FUNCTION_VERSION")&&fn.includes("server_not_configured")&&fn.includes("owner_mismatch"),"employee auth function reports its deployed version and separates missing server key from owner mismatch");
   {const identity=fs.readFileSync("css/identity.css","utf8");assert.ok(identity.includes(".band-header-search{flex:1 1 auto;min-width:0;max-width:none;height:38px"),"mobile header search is a full-width bar, not a small circle");}
   {const more=fs.readFileSync("more.js","utf8"),app=fs.readFileSync("app.js","utf8");

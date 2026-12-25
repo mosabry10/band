@@ -138,6 +138,18 @@ $$;
 revoke all on function public.band_guard_created_by()
   from public, anon, authenticated;
 
+-- The band-employee-auth Edge Function uses the server key
+-- directly; service_role bypasses RLS but still needs table
+-- privileges, otherwise employee lookup fails with 42501.
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'grant usage on schema public to service_role';
+    execute 'grant select, insert, update on table public.band_employees to service_role';
+    execute 'grant select, insert on table public.band_employee_activity_log to service_role';
+  end if;
+end $$;
+
 drop trigger if exists band_guard_created_by on public.transactions;
 create trigger band_guard_created_by
   before insert or update of created_by on public.transactions
