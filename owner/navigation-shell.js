@@ -110,6 +110,7 @@ function mvMoney(minor){
   if(state.settings.numerals==="arab")s=s.replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]).replace(/,/g,"٬").replace(/\./g,"٫");
   return s;
 }
+let invFocusDoneFor="";
 function render(){if(state.role==="employee"||typeof document==="undefined"||!document.body||!$("content")||!$("crumbs"))return;if(!state.view||state.view.name!=="inventory")invFocusDoneFor="";recordPageUse();updateBandHeader();crumbs();document.body.dataset.page=(state.view&&state.view.name)||"home";
   document.body.classList.remove("page-warm");
   document.body.classList.add("mv-page");

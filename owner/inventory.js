@@ -143,7 +143,6 @@ function inventoryMoveAllocText(m){
       +" × "+mvMoney(a.sale_price_minor);
   }).join(" + ");
 }
-let invFocusDoneFor="";
 function renderInventory(pid,itemId){
   const p=personById(pid);if(!p){replaceView({name:"home"});return;}
   if(personLocked(pid)&&!personUnlocked(pid)){renderPersonGate(pid);return;}
