@@ -375,7 +375,7 @@ function planLimitText(v,en){return v==null?(en?"Unlimited":"بلا حد"):v;}
 function subscriptionPlansHtml(catalog){
   const en=currentBandLang()==="en",st=catalog.state||{};
   return `<div class="subscription-status"><b>${esc(subscriptionStatusText(st))}</b><br>${en?"Choose a plan yourself. After the trial ends, choose a paid plan to continue.":"اختار باقتك بنفسك. بعد انتهاء التجربة اختار باقة مدفوعة علشان تكمل."}</div>
-  ${st.trial_available?`<button class="primary big" id="startTrialBtn" type="button">${en?"Start":"ابدأ"} ${st.trial_days||14} ${en?"-day free trial":"يوم فترة تجريبية مجانية"}</button>`:""}
+  ${st.trial_available&&st.status!=="active"&&!(st.status==="trial"&&st.trial_ends_at&&new Date(st.trial_ends_at)>new Date())?`<button class="primary big" id="startTrialBtn" type="button">${en?"Start":"ابدأ"} ${st.trial_days||14} ${en?"-day free trial":"يوم فترة تجريبية مجانية"}</button>`:""}
   <div class="subscription-grid">${(catalog.plans||[]).map(plan=>`<article class="plan-card ${plan.is_paid?"featured":""}">
     <h3 data-no-translate>${esc(en&&plan.name_en?plan.name_en:plan.name)}</h3>
     <div class="plan-price">${plan.price_minor?esc((plan.price_minor/100).toLocaleString(en?"en-GB":"ar-EG"))+" "+esc(plan.currency||"EGP"):(plan.is_paid?(en?"Price set by admin":"السعر يحدده المسؤول"):(en?"Free":"مجاني"))}${plan.billing_period_days?`<small> / ${plan.billing_period_days} ${en?"days":"يوم"}</small>`:""}</div>
@@ -465,16 +465,15 @@ function subscriptionCheckoutModal(planCode,prefill){
       }else{
         let promoCode="";
         try{promoCode=(localStorage.getItem("band-promo-code")||"").trim();}catch(e){}
-        const requestArgs={p_plan_code:planCode,p_payment_method:method,p_payment_reference:reference,p_note:$("subscriptionNote").value};
+        const requestArgs={p_plan_code:planCode,p_payment_method:method,p_payment_reference:reference,p_note:$("subscriptionNote").value,p_promo_code:promoCode||null,p_receipt_path:null};
         const receiptFile=$("subscriptionReceipt")&&$("subscriptionReceipt").files[0];
         if(receiptFile){if(receiptFile.size>5242880)throw new Error("receipt-large");const ext=(receiptFile.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");const path=state.user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;const up=await sb.storage.from("band-payment-receipts").upload(path,receiptFile,{contentType:receiptFile.type,upsert:false});if(up.error)throw up.error;requestArgs.p_receipt_path=path;}
-        let result=promoCode
-          ?await sb.rpc("request_my_band_subscription",{...requestArgs,p_promo_code:promoCode})
-          :await sb.rpc("request_my_band_subscription",requestArgs);
-        if(promoCode&&result.error&&(result.error.code==="PGRST202"||/could not find the function|schema cache/i.test(result.error.message||""))){
-          result=await sb.rpc("request_my_band_subscription",requestArgs);
-        }
+        const result=await sb.rpc("request_my_band_subscription",requestArgs);
         if(result.error)throw result.error;
+        if(promoCode&&!(result.data&&result.data.promo)){
+          $("subscriptionCheckoutMsg").textContent="أُرسل الطلب لكن لم يظهر تطبيق كود الخصم؛ لا تدفع مبلغًا آخر وتواصل مع المسؤول قبل الموافقة.";
+          return;
+        }
         if(result.data&&result.data.error){
           $("subscriptionCheckoutMsg").textContent=result.data.promo_error==="locked"
             ?"محاولات كثيرة غير صحيحة على كود الخصم، حاول مرة أخرى بعد 15 دقيقة."

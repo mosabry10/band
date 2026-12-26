@@ -435,7 +435,7 @@ function renderSubscription(){
         <span><b class="num" dir="ltr">${days}</b><i>يومًا</i></span></div>`:""}
       ${progress!=null?`<span class="mr-hero-bar" aria-hidden="true"><i style="width:${progress}%"></i></span>`:""}
     </div>
-    ${st.trial_available?`<button type="button" class="mr-plan-btn" id="startTrialBtn">ابدأ ${st.trial_days||14} يوم فترة تجريبية مجانية</button>`:""}
+    ${st.trial_available&&st.status!=="active"&&!(st.status==="trial"&&st.trial_ends_at&&new Date(st.trial_ends_at)>new Date())?`<button type="button" class="mr-plan-btn" id="startTrialBtn">ابدأ ${st.trial_days||14} يوم فترة تجريبية مجانية</button>`:""}
     <section class="mr-sec"><h2>استخدامك الآن</h2>
       <div class="mr-card mr-usage">
         ${usageRow("الحسابات",accounts,cur?cur.accounts_limit:null,"")}

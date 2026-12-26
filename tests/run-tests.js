@@ -1057,3 +1057,24 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(html.includes('class="brand-logo" src="assets/logo.png?v=20261226-logo2"'),"login logo is the real file");
   console.log("PROGRAM_AUDIT_FIXES_OK");
 }
+
+{ // 2026-12-26 step 52: promo+receipt unified, subscription never shortened
+  const fs=require("fs");
+  const sql=fs.readFileSync("sql/band-promo-receipt-subscription-fix.sql","utf8");
+  assert.strictEqual(sql,fs.readFileSync("sql/band-promo-receipt-subscription-fix.txt","utf8"),"step52 sql/txt match");
+  for(const marker of ["p_promo_code text default null,p_receipt_path text default null",
+    "drop function if exists public.request_my_band_subscription(text,text,text,text,text)",
+    "final_price_minor,receipt_path","BAND_RECEIPT_PATH_INVALID",
+    "never replaces or shortens","BAND_SUBSCRIPTION_ACTIVE",
+    "v_base:=greatest(now(),coalesce(v_entitled_until,now()))",
+    "band_promo_receipt_subscription_fix_ready"])
+    assert.ok(sql.includes(marker),"step52 marker "+marker);
+  assert.ok(!/grant execute[^;]*to anon/i.test(sql),"step52 never grants anon");
+  const owner=require("./owner-app-source").read(".");
+  assert.ok(owner.includes("p_promo_code:promoCode||null,p_receipt_path:null"),"checkout sends promo and receipt in one unified call");
+  assert.ok(!fs.readFileSync("owner/navigation-shell.js","utf8").includes("PGRST202"),"no silent fallback dropping the promo");
+  assert.ok(owner.includes("لم يظهر تطبيق كود الخصم"),"missing promo application is surfaced, not silent");
+  assert.ok(owner.includes('st.trial_available&&st.status!=="active"'),"trial button hidden while paid subscription active");
+  assert.ok(fs.readFileSync("more.js","utf8").includes('st.trial_available&&st.status!=="active"'),"more trial button hidden while paid subscription active");
+  console.log("PROMO_RECEIPT_SUBSCRIPTION_FIX_OK");
+}
