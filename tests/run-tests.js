@@ -868,9 +868,9 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(js.includes("band-settings-pending")&&js.includes("flushPendingSettings")&&js.includes("isSettingsNetworkError")&&!js.includes('toast("لم تُحفظ الإعدادات في الحساب: "+error.message)'),"settings save retries network failures and keeps a pending local copy");
   assert.ok(!js.includes('["settings","gear","الإعدادات",0]')&&js.includes('settings:"more"'),"settings stays inside More, never in the desktop sidebar");
   assert.ok(js.includes("ابحث عن مصروف في هذا البند"),"category page has its own expense search");
-  assert.ok(fs.readFileSync("css/identity.css","utf8").includes(".logo{content:url(\"data:image/webp;base64,")&&html.includes('class="brand-logo" src="assets/logo.png?v=20261226-logo2"'),"header logo embedded once so preview hosts cannot break it");
+  assert.ok(fs.readFileSync("css/identity.css","utf8").includes(".logo{content:url(\"data:image/webp;base64,")&&html.includes('class="brand-logo" src="data:image/webp;base64,'),"header logo embedded once so preview hosts cannot break it");
   assert.ok(js.includes("BAND_LOGO_SRC")&&!js.includes('class="mv-logo" src="assets/logo.png"'),"sidebar logo embedded too");
-  assert.ok((html.match(/class="brand-logo"/g)||[]).length>=2,"login and recovery use the real logo file, not an empty placeholder");
+  assert.ok((html.match(/class="brand-logo"/g)||[]).length>=2,"login and recovery use embedded real logo, not an empty placeholder");
   for(const f of ["home.js","people.js","movements.js","reports.js","more.js","account-settings.js","employees-access.js","employee/emp-core.js"])assert.ok(fs.readFileSync(f,"utf8").includes("BAND_LOGO_SRC"),f+" shows embedded actual Band logo inside");
   assert.ok(fs.readFileSync("sw.js","utf8").includes("band-shell-v9")&&fs.readFileSync("sw.js","utf8").includes("assets/logo.png?v=20261226-logo2"),"service worker precaches versioned logo");
   assert.ok(html.includes("rel=\"preconnect\"")&&html.includes("<script defer src=\"app.js"),"perf: preconnect and deferred scripts");
@@ -1054,7 +1054,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(owner.includes('msg.className=error?"msg":"msg ok"'),"support success uses ok color");
   assert.ok(emp.includes('id="empPassword" dir="ltr" data-no-translate type="password"')&&emp.includes("scheduleCredentialsClear"),"employee password masked with auto-clear");
   assert.ok(i18n.includes("(?<!")&&i18n.includes("Opening balance"),"english boundary-aware with audit strings");
-  assert.ok(html.includes('class="brand-logo" src="assets/logo.png?v=20261226-logo2"'),"login logo is the real file");
+  assert.ok(html.includes('class="brand-logo" src="data:image/webp;base64,'),"login logo is embedded real logo");
   console.log("PROGRAM_AUDIT_FIXES_OK");
 }
 
