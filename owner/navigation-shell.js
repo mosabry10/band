@@ -573,6 +573,12 @@ function bandWriteErrorText(error,fallback){
     return "هذا الحساب موقوف؛ لم يُحفظ التعديل. تواصل مع صاحب البرنامج.";
   if(message.includes("BAND_PERSON_LOCKED")||message.includes("PERSON_LOCKED"))
     return "الحساب مقفول؛ افتحه بالرقم السري الأول ثم حاول مرة أخرى.";
+  if(message.includes("BAND_ACCOUNT_LIMIT_REACHED"))
+    return "وصلت لحد الحسابات في باقتك الحالية؛ لم يُضف حساب جديد. رقِّ باقتك من «الباقات والاشتراك» أو أرشف حسابًا لا تستخدمه.";
+  if(message.includes("BAND_INVOICE_LIMIT_REACHED"))
+    return "وصلت لحد الفواتير في باقتك الحالية؛ لم تُضف فاتورة جديدة. رقِّ باقتك من «الباقات والاشتراك».";
+  if(message.includes("BAND_STORAGE_LIMIT_REACHED"))
+    return "وصلت لحد مساحة الملفات في باقتك الحالية؛ لم يُحفظ الملف. رقِّ باقتك من «الباقات والاشتراك».";
   if(message.includes("BAND_SUBSCRIPTION_REQUIRED")||code==="42501"||/row-level security|permission denied/i.test(message))
     return "تعذر الحفظ الآن. راجع حالة اشتراكك من «الباقات والاشتراك» وحاول مرة أخرى.";
   return fallback||"تعذر الحفظ الآن، حاول مرة أخرى.";

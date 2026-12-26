@@ -585,3 +585,15 @@ https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-write
 - بيعمل إيه: لوحة الإدارة تتطلب aal2 وعامل TOTP موثوقًا وجلسة معتمدة من دالة `band-admin-auth`؛ خمس محاولات كلمة مرور أو MFA فاشلة تقفل 15 دقيقة على الخادم.
 - النتيجة المتوقعة: `band_admin_mfa_lock_ready = true`
 - لازم نشر دالة `band-admin-auth` على «التجربه» فقط مع إيقاف Verify JWT، لأن الدالة تتحقق بنفسها. بعدها يدخل محمد فورًا ويفعّل تطبيق المصادقة من شاشة الإعداد. ممنوع على الأساسي.
+
+## خطوة 53 — فرض حدود الباقات (تجربة فقط)
+- الملف: `sql/band-package-limits-enforcement.txt`
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-package-limits-enforcement.txt
+- بيعمل إيه: يشغّل `subscriptions_enabled` على «التجربه» فتُفرض حدود
+  الحسابات والفواتير والمساحة في قاعدة البيانات نفسها؛ المنتهية
+  تجربته أو اشتراكه يرجع لحدود المجانية، والباقة المفقودة لا تعني
+  بلا حد، والإدخال المتزامن لا يتجاوز الحد. البيانات القديمة فوق
+  الحد تفضل ظاهرة وقابلة للتعديل، والجديد بس هو اللي يترفض.
+- النتيجة المتوقعة: `band_package_limits_enforcement_ready = true`
+  و`subscriptions_enabled = true`.
+- إعادة التشغيل آمنة، وعلى «التجربه» فقط، وممنوع على الأساسي.
