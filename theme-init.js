@@ -9,4 +9,4 @@
   }catch(e){}
 })();
 
-if("serviceWorker" in navigator&&location.protocol.startsWith("http")){navigator.serviceWorker.register("sw.js").catch(()=>{});}
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")){var registerSw=function(){setTimeout(function(){navigator.serviceWorker.register("sw.js").catch(function(){});},3000);};if(document.readyState==="complete")registerSw();else window.addEventListener("load",registerSw,{once:true});}

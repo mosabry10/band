@@ -93,7 +93,7 @@ async function fetchAllPaged(makeQuery){
   if(all.length<pageSize)return{data:all,error:null};
   let from=pageSize;
   for(;;){
-    const starts=[0,1].map(i=>from+i*pageSize);
+    const starts=[0,1,2,3].map(i=>from+i*pageSize);
     const pages=await Promise.all(starts.map(fetchPage));
     let done=false;
     for(const page of pages){
@@ -103,7 +103,7 @@ async function fetchAllPaged(makeQuery){
       if(!page.data||page.data.length<pageSize)done=true;
     }
     if(done)break;
-    from+=2*pageSize;
+    from+=4*pageSize;
   }
   return{data:all,error:null};
 }
@@ -170,8 +170,8 @@ function aggregatesFromTxs(txs){
   return[...map.values()];
 }
 async function fetchAggregatesPaged(){
-  const pageSize=500;let all=[];
-  for(let offset=0;;offset+=pageSize){
+  const pageSize=500;
+  const fetchPage=async(offset)=>{
     let page=null;
     for(let attempt=0;attempt<3;attempt++){
       page=await rpcWithTimeout("band_person_aggregates_page",{p_limit:pageSize,p_offset:offset},15000).catch(e=>({data:null,error:e}));
@@ -179,9 +179,22 @@ async function fetchAggregatesPaged(){
       if(!isTransientLoadError(page.error)||attempt===2)break;
       await new Promise(r=>setTimeout(r,500*(attempt+1)));
     }
-    if(page.error||!Array.isArray(page.data))return page.error?page:{data:null,error:{message:"تعذر تحميل مجاميع الحسابات"}};
-    all=all.concat(page.data);
-    if(page.data.length<pageSize)return{data:all,error:null};
+    return page;
+  };
+  const first=await fetchPage(0);
+  if(first.error||!Array.isArray(first.data))return first.error?first:{data:null,error:{message:"تعذر تحميل مجاميع الحسابات"}};
+  let all=first.data;
+  if(all.length<pageSize)return{data:all,error:null};
+  for(let offset=pageSize;;offset+=4*pageSize){
+    const pages=await Promise.all([0,1,2,3].map(i=>fetchPage(offset+i*pageSize)));
+    let done=false;
+    for(const page of pages){
+      if(done)break;
+      if(page.error||!Array.isArray(page.data))return page.error?page:{data:null,error:{message:"تعذر تحميل مجاميع الحسابات"}};
+      all=all.concat(page.data);
+      if(page.data.length<pageSize)done=true;
+    }
+    if(done)return{data:all,error:null};
   }
 }
 async function fetchTransactionsLazy(){

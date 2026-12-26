@@ -12,5 +12,4 @@ setTimeout(()=>{
 let savedLang="ar";try{savedLang=localStorage.getItem("band-lang")==="en"?"en":"ar";}catch(e){}
 if(savedLang==="en"&&window.BandLazy)window.BandLazy.loadI18n().catch(()=>{}).finally(()=>boot());
 else boot();
-if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
