@@ -20,10 +20,32 @@ const anonKeys = [...new Set([
   ...keysFromJsonEnv("SUPABASE_PUBLISHABLE_KEYS"),
   Deno.env.get("SUPABASE_ANON_KEY") || "",
 ].filter(Boolean))];
-const admin = createClient(SUPABASE_URL, serviceKeys[0] || "", {
+let admin = createClient(SUPABASE_URL, serviceKeys[0] || "", {
   auth: { persistSession: false },
 });
-const VERSION = "2026-12-26-admin-mfa-lock-1";
+let adminReadyUntil = 0;
+let adminErrorCode = "";
+async function ensureAdmin() {
+  if (Date.now() < adminReadyUntil) return true;
+  for (const key of serviceKeys) {
+    const candidate = createClient(SUPABASE_URL, key, {
+      auth: { persistSession: false },
+    });
+    const { error } = await candidate.rpc("band_admin_guard_status", {
+      p_keys: [],
+    });
+    if (!error) {
+      admin = candidate;
+      adminReadyUntil = Date.now() + 5 * 60000;
+      adminErrorCode = "";
+      return true;
+    }
+    adminErrorCode = String(error.code || "guard_rpc_error")
+      .replace(/[^a-z0-9_]/gi, "").slice(0, 40);
+  }
+  return false;
+}
+const VERSION = "2026-12-26-admin-mfa-lock-2";
 
 function cors(origin: string | null) {
   return {
@@ -88,17 +110,23 @@ async function securityEvent(
   });
 }
 async function authFetch(path: string, init: RequestInit, token?: string) {
-  const res = await fetch(`${SUPABASE_URL}${path}`, {
-    ...init,
-    headers: {
-      "apikey": anonKeys[0] || "",
-      "Content-Type": "application/json",
-      ...(token ? { "Authorization": `Bearer ${token}` } : {}),
-      ...(init.headers || {}),
-    },
-  });
-  const data = await res.json().catch(() => ({}));
-  return { ok: res.ok, status: res.status, data };
+  let last = { ok: false, status: 503, data: {} as any };
+  for (const key of anonKeys) {
+    const res = await fetch(`${SUPABASE_URL}${path}`, {
+      ...init,
+      headers: {
+        "apikey": key,
+        "Content-Type": "application/json",
+        ...(token ? { "Authorization": `Bearer ${token}` } : {}),
+        ...(init.headers || {}),
+      },
+    });
+    const data = await res.json().catch(() => ({}));
+    last = { ok: res.ok, status: res.status, data };
+    const message = String(data?.message || data?.msg || data?.error || "");
+    if (!/invalid api key|no api key/i.test(message)) return last;
+  }
+  return last;
 }
 async function adminRole(userId: string) {
   const { data } = await admin.from("band_admins")
@@ -274,8 +302,12 @@ Deno.serve(async (req) => {
   if (req.method !== "POST" || !origin || !ORIGINS.includes(origin)) {
     return json(origin, { error: "forbidden" }, 403);
   }
-  if (!SUPABASE_URL || !serviceKeys.length || !anonKeys.length) {
-    return json(origin, { error: "unavailable" }, 503);
+  if (!SUPABASE_URL || !serviceKeys.length || !anonKeys.length ||
+      !await ensureAdmin()) {
+    return json(origin, {
+      error: "unavailable",
+      reason: adminErrorCode || "server_not_configured",
+    }, 503);
   }
   const text = await req.text();
   if (text.length > 4096) return json(origin, { error: "too_large" }, 413);
