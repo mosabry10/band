@@ -729,7 +729,7 @@ function loadBandReports(){
   if(window.BandReports){if(window.__bandDeps)window.BandReports.init(window.__bandDeps);return Promise.resolve(window.BandReports);}
   if(window.__bandReportsLoading)return window.__bandReportsLoading;
   window.__bandReportsLoading=new Promise((resolve,reject)=>{
-    if(!document.querySelector('link[href^="css/reports.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/reports.css?v=20261226-logo1";document.head.appendChild(css);}
+    if(!document.querySelector('link[href^="css/reports.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/reports.css?v=20261226-reports-mobile1";css.onload=()=>start();css.onerror=()=>start();document.head.appendChild(css);let started=false;const start=()=>{if(started)return;started=true;const script=document.createElement("script");script.src="reports.js?v=20261226-reports-mobile1";script.onload=()=>{if(window.BandReports&&window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};document.head.appendChild(script);};setTimeout(start,1500);return;}
     const script=document.createElement("script");script.src="reports.js?v=20261226-auditfix1";script.onload=()=>{if(window.BandReports&&window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};document.head.appendChild(script);
   });
   return window.__bandReportsLoading;

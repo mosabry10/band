@@ -86,3 +86,27 @@ html[data-theme=dark] .rpx-empty{color:#A8B4AF}
   .rpx-cat-row{gap:10px}
 }
 @media(prefers-reduced-motion:reduce){.rpx-hero,.rpx-card{animation:none}}
+@media(max-width:700px){
+.rpx-page{padding-inline:0}
+.rpx-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.rpx-chips button{padding-inline:8px}
+.rpx-hero-big{font-size:38px;overflow-wrap:anywhere}
+.rpx-hero-row{gap:14px 10px}
+.rpx-hero-row>div{min-width:0}
+.rpx-hero-row b{font-size:17px;overflow-wrap:anywhere}
+.rpx-export-person{display:block}
+.rpx-export-person select{display:block;width:100%;max-width:none;margin-top:8px;min-height:50px;border-radius:14px}
+.rpx-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rpx-card{padding:4px 14px}
+.rpx-cat-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center}
+.rpx-cat-name{flex:none;min-width:0}
+.rpx-cat-name strong{white-space:normal;overflow-wrap:anywhere}
+.rpx-cat-amount{text-align:end;white-space:nowrap}
+.rpx-cat-bar{grid-column:1/-1;order:3}
+.rpx-delta{order:4;grid-column:1/-1}
+.rpx-person-row{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;margin:0;gap:8px 12px}
+.rpx-person-main{min-width:0}
+.rpx-person-main strong,.rpx-person-main small{white-space:normal;overflow-wrap:anywhere}
+.rpx-person-amount{white-space:nowrap}
+.rpx-person-bar{grid-column:1/-1;width:100%}
+}
