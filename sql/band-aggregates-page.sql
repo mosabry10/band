@@ -1,4 +1,6 @@
 -- Band EXPERIMENT trial only. Server pagination for person aggregates.
+-- Page persons are selected first; transactions are aggregated once for
+-- that page only (no per-person lateral scans, no full re-scan per page).
 begin;
 create or replace function public.band_person_aggregates_page(p_limit integer default 500, p_offset integer default 0)
 returns table (
@@ -26,6 +28,29 @@ as $$
      order by person_id
      limit greatest(1, least(coalesce(p_limit,500),1000))
      offset greatest(0, coalesce(p_offset,0))
+  ), tx as (
+    select t.person_id, t.owner_user_id,
+      coalesce(sum(t.amount_minor) filter (where t.tx_type = 'cash_in'), 0)::bigint as received_minor,
+      coalesce(sum(t.amount_minor) filter (where t.tx_type = 'expense'), 0)::bigint as expenses_minor,
+      count(*)::bigint as tx_count,
+      count(*) filter (where t.tx_type = 'expense' and t.category_id is null)::bigint as uncategorized_expense_count,
+      max(t.occurred_at) as last_occurred_at
+      from public.transactions t
+      join visible v on v.person_id = t.person_id and v.owner_user_id = t.owner_user_id
+     group by t.person_id, t.owner_user_id
+  ), cat_rows as (
+    select t.person_id, t.owner_user_id, t.category_id,
+           sum(t.amount_minor)::bigint as amount_minor
+      from public.transactions t
+      join visible v on v.person_id = t.person_id and v.owner_user_id = t.owner_user_id
+     where t.tx_type = 'expense' and t.category_id is not null
+     group by t.person_id, t.owner_user_id, t.category_id
+  ), cat as (
+    select person_id, owner_user_id,
+           jsonb_agg(jsonb_build_object('category_id', category_id, 'amount_minor', amount_minor)
+                     order by amount_minor desc, category_id) as category_totals
+      from cat_rows
+     group by person_id, owner_user_id
   )
   select
     v.person_id,
@@ -38,39 +63,8 @@ as $$
     tx.last_occurred_at,
     coalesce(cat.category_totals, '[]'::jsonb)
   from visible v
-  left join lateral (
-    select
-      coalesce(sum(t.amount_minor)
-                 filter (where t.tx_type = 'cash_in'), 0)::bigint
-        as received_minor,
-      coalesce(sum(t.amount_minor)
-                 filter (where t.tx_type = 'expense'), 0)::bigint
-        as expenses_minor,
-      count(*)::bigint as tx_count,
-      count(*) filter (where t.tx_type = 'expense'
-                         and t.category_id is null)::bigint
-        as uncategorized_expense_count,
-      max(t.occurred_at) as last_occurred_at
-      from public.transactions t
-     where t.person_id = v.person_id
-       and t.owner_user_id = v.owner_user_id
-  ) tx on true
-  left join lateral (
-    select jsonb_agg(
-             jsonb_build_object('category_id', c.category_id,
-                                'amount_minor', c.amount_minor)
-             order by c.amount_minor desc, c.category_id)
-             as category_totals
-      from (
-        select t.category_id, sum(t.amount_minor)::bigint as amount_minor
-          from public.transactions t
-         where t.person_id = v.person_id
-           and t.owner_user_id = v.owner_user_id
-           and t.tx_type = 'expense'
-           and t.category_id is not null
-         group by t.category_id
-      ) c
-  ) cat on true
+  left join tx on tx.person_id = v.person_id and tx.owner_user_id = v.owner_user_id
+  left join cat on cat.person_id = v.person_id and cat.owner_user_id = v.owner_user_id
   order by v.person_id;
 $$;
 

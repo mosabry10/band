@@ -1,5 +1,19 @@
 "use strict";
 let loadingForUser=null,loadingPromise=null,loadingGeneration=null;
+let loadSlots=3;const loadWaiters=[];
+async function withLoadSlot(run){
+  if(loadSlots<=0)await new Promise(resolve=>loadWaiters.push(resolve));
+  else loadSlots--;
+  try{return await run();}
+  finally{const next=loadWaiters.shift();if(next)next();else loadSlots++;}
+}
+function showLoadRetry(user,likelyEmployee){
+  const box=likelyEmployee?$("employeeView"):$("content");
+  if(!box)return;
+  box.innerHTML="<div class='card center'><p class='msg'>تعذر تحميل بياناتك الآن؛ تحقق من الاتصال وحاول مرة أخرى.</p><button class='primary' id='retryLoadBtn' type='button'>حاول مرة أخرى</button></div>";
+  const b=$("retryLoadBtn");
+  if(b)b.onclick=()=>{loadingForUser=null;loadingPromise=null;loadingGeneration=null;state.authGeneration++;state.loadedForUserId=null;startLoad(user);};
+}
 function startLoad(user){
   if(!user)return Promise.resolve(false);
   const generation=state.authGeneration;
@@ -15,16 +29,24 @@ function startLoad(user){
     $("employeeView").innerHTML='<div class="emp-boot-skeleton" aria-label="جارٍ تحميل شغلك"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton short"></div></div>';
   }else{
     show("mainView");crumbs();
+    if(typeof renderAppSidebar==="function")renderAppSidebar();
+    if(typeof renderBottomNav==="function")renderBottomNav();
     if(!$("content").children.length||$("content").querySelector(".skeleton-wrap"))$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
   }
   const promise=(async()=>{
+   try{
     const role=await resolveBandRole(user);
     document.body.classList.remove("role-resolving");
     if(generation!==state.authGeneration||!state.user||state.user.id!==user.id)return false;
     if(role.role==="employee")return startEmployeeInterface(user,role);
     state.role="owner";state.roleForUserId=user.id;
     const accessPromise=checkBandAccess(user);
-    return loadAll(user,generation,accessPromise);
+    return await loadAll(user,generation,accessPromise);
+   }catch(error){
+    document.body.classList.remove("role-resolving");
+    if(generation===state.authGeneration&&state.user&&state.user.id===user.id)showLoadRetry(user,likelyEmployee);
+    return false;
+   }
   })().finally(()=>{
     if(loadingPromise===promise){loadingForUser=null;loadingPromise=null;loadingGeneration=null;}
   });
@@ -32,9 +54,8 @@ function startLoad(user){
   setTimeout(()=>{
     if(loadingPromise!==promise||state.loadedForUserId===user.id)return;
     if(!$("content").querySelector(".skeleton-wrap")&&!$("employeeView").querySelector(".emp-boot-skeleton"))return;
-    (likelyEmployee?$("employeeView"):$("content")).innerHTML="<div class='card center'><p class='msg'>طال تحميل بياناتك أكثر من المعتاد؛ تحقق من الاتصال ثم حاول مرة أخرى.</p><button class='primary' id='retryLoadBtn' type='button'>حاول مرة أخرى</button></div>";
-    const b=$("retryLoadBtn");if(b)b.onclick=()=>{loadingForUser=null;loadingPromise=null;loadingGeneration=null;state.authGeneration++;startLoad(user);};
-  },30000);
+    showLoadRetry(user,likelyEmployee);
+  },20000);
   return loadingPromise;
 }
 sb.auth.onAuthStateChange((event,session)=>{
@@ -68,7 +89,8 @@ function isTransientLoadError(error){
 async function fetchAllPaged(makeQuery){
   const pageSize=500;
   const isAbortError=e=>!!e&&(e.name==="AbortError"||/AbortError|Fetch is aborted|The operation was aborted/i.test(String(e.message||e)));
-  const fetchPage=async(from,attempt=0)=>{
+  const fetchPage=(from,attempt=0)=>withLoadSlot(()=>fetchPageInner(from,attempt));
+  const fetchPageInner=async(from,attempt=0)=>{
     try{
       const controller=typeof AbortController!=="undefined"?new AbortController():null;
       let query=makeQuery().range(from,from+pageSize-1);
@@ -78,12 +100,12 @@ async function fetchAllPaged(makeQuery){
       try{result=await withTimeout(query,15000,"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى.");}
       finally{if(timer)clearTimeout(timer);}
       if(result&&result.error&&(isAbortError(result.error)||isTransientLoadError(result.error))){
-        if(attempt<2){await new Promise(r=>setTimeout(r,400*(attempt+1)));return fetchPage(from,attempt+1);}
+        if(attempt<2){await new Promise(r=>setTimeout(r,400*(attempt+1)));return fetchPageInner(from,attempt+1);}
         return{data:null,error:{message:"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى."}};
       }
       return result;
     }catch(e){
-      if((isAbortError(e)||isTransientLoadError(e))&&attempt<2){await new Promise(r=>setTimeout(r,400*(attempt+1)));return fetchPage(from,attempt+1);}
+      if((isAbortError(e)||isTransientLoadError(e))&&attempt<2){await new Promise(r=>setTimeout(r,400*(attempt+1)));return fetchPageInner(from,attempt+1);}
       return{data:null,error:{message:isAbortError(e)?"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى.":String(e&&e.message||e)}};
     }
   };
@@ -93,7 +115,7 @@ async function fetchAllPaged(makeQuery){
   if(all.length<pageSize)return{data:all,error:null};
   let from=pageSize;
   for(;;){
-    const starts=[0,1,2,3].map(i=>from+i*pageSize);
+    const starts=[0,1].map(i=>from+i*pageSize);
     const pages=await Promise.all(starts.map(fetchPage));
     let done=false;
     for(const page of pages){
@@ -103,7 +125,7 @@ async function fetchAllPaged(makeQuery){
       if(!page.data||page.data.length<pageSize)done=true;
     }
     if(done)break;
-    from+=4*pageSize;
+    from+=2*pageSize;
   }
   return{data:all,error:null};
 }
@@ -174,7 +196,7 @@ async function fetchAggregatesPaged(){
   const fetchPage=async(offset)=>{
     let page=null;
     for(let attempt=0;attempt<3;attempt++){
-      page=await rpcWithTimeout("band_person_aggregates_page",{p_limit:pageSize,p_offset:offset},15000).catch(e=>({data:null,error:e}));
+      page=await withLoadSlot(()=>rpcWithTimeout("band_person_aggregates_page",{p_limit:pageSize,p_offset:offset},15000)).catch(e=>({data:null,error:e}));
       if(!page.error&&Array.isArray(page.data))break;
       if(!isTransientLoadError(page.error)||attempt===2)break;
       await new Promise(r=>setTimeout(r,500*(attempt+1)));
@@ -185,8 +207,8 @@ async function fetchAggregatesPaged(){
   if(first.error||!Array.isArray(first.data))return first.error?first:{data:null,error:{message:"تعذر تحميل مجاميع الحسابات"}};
   let all=first.data;
   if(all.length<pageSize)return{data:all,error:null};
-  for(let offset=pageSize;;offset+=4*pageSize){
-    const pages=await Promise.all([0,1,2,3].map(i=>fetchPage(offset+i*pageSize)));
+  for(let offset=pageSize;;offset+=2*pageSize){
+    const pages=await Promise.all([0,1].map(i=>fetchPage(offset+i*pageSize)));
     let done=false;
     for(const page of pages){
       if(done)break;
@@ -209,10 +231,7 @@ async function fetchTransactionsLazy(){
     }
   }
   if(agg.error||!Array.isArray(agg.data)){
-    if(agg.error&&isTransientLoadError(agg.error))return{data:null,error:agg.error};
-    const full=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).order("occurred_at").order("seq").order("id"));
-    if(full.error)return full;
-    return{data:full.data,error:null,aggregates:aggregatesFromTxs(full.data),complete:true};
+    return{data:null,error:agg.error||{message:"تعذر تحميل مجاميع الحسابات"}};
   }
   const recent=await recentPromise;
   if(recent.error)return{data:[],error:null,aggregates:agg.data,complete:false,recentError:recent.error};

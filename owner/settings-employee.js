@@ -63,8 +63,9 @@ function loadEmployeeModule(file){
     script.src=file+"?v="+EMPLOYEE_MODULE_VERSION;
     script.async=true;
     script.fetchPriority="high";
-    script.onload=resolve;
-    script.onerror=()=>reject(new Error("employee module failed"));
+    const timer=setTimeout(()=>{script.remove();reject(new Error("employee module timeout"));},15000);
+    script.onload=()=>{clearTimeout(timer);resolve();};
+    script.onerror=()=>{clearTimeout(timer);reject(new Error("employee module failed"));};
     document.head.appendChild(script);
   }).catch(error=>{employeeModulePromises.delete(file);throw error;});
   employeeModulePromises.set(file,promise);
@@ -96,7 +97,9 @@ function loadEmployeeStyles(){
   return new Promise((resolve,reject)=>{
     const link=document.createElement("link");
     link.rel="stylesheet";link.href="css/employee.css?v="+EMPLOYEE_MODULE_VERSION;link.dataset.employeeCss="1";
-    link.onload=()=>resolve(true);link.onerror=()=>reject(new Error("employee styles failed"));
+    const timer=setTimeout(()=>{link.remove();reject(new Error("employee styles timeout"));},15000);
+    link.onload=()=>{clearTimeout(timer);resolve(true);};
+    link.onerror=()=>{clearTimeout(timer);link.remove();reject(new Error("employee styles failed"));};
     document.head.appendChild(link);
   });
 }

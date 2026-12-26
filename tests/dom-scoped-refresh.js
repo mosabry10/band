@@ -57,7 +57,7 @@ window.supabase = { createClient() {
     },
     from(table){ return builder(table); },
     rpc(name){ const q = { abortSignal(){ return q; },
-      then(res,rej){ const data = name === "get_my_band_access"
+      then(res,rej){ const agg={}; (window.__rows.transactions||[]).forEach(t=>{const a=agg[t.person_id]||(agg[t.person_id]={person_id:t.person_id,owner_user_id:t.owner_user_id,received_minor:0,expenses_minor:0,balance_minor:0,tx_count:0,uncategorized_expense_count:0,last_occurred_at:t.occurred_at,category_totals:{}}); a.tx_count++; if(t.tx_type==="cash_in")a.received_minor+=t.amount_minor; else {a.expenses_minor+=t.amount_minor; if(t.category_id)a.category_totals[t.category_id]=(a.category_totals[t.category_id]||0)+t.amount_minor; else a.uncategorized_expense_count++;} a.balance_minor=a.received_minor-a.expenses_minor; if(t.occurred_at>a.last_occurred_at)a.last_occurred_at=t.occurred_at;}); const data = (name==="band_person_aggregates_page"||name==="band_person_aggregates")?Object.values(agg):name === "get_my_band_access"
         ? [{is_disabled:false,announcements:[],governorate:"",maintenance:{enabled:false},beta:{},subscription:{}}]
         : name === "band_person_lock_status" ? [] : 0;
         return Promise.resolve({data,error:null}).then(res,rej); } };

@@ -11,5 +11,5 @@ for(const file of ["css/people.css","css/person.css","css/inventory.css","css/in
 for(const bundle of ["people","person","movements","reports","invoices","inventory","more","notifications","actions"])
   assert.ok(lazy.includes(bundle+":{")||lazy.includes(bundle+": {"),"lazy bundle "+bundle);
 assert.ok(lazy.includes("prefetchIdle")&&lazy.includes("saveData")&&fs.readFileSync(path.join(root,"owner/navigation-shell.js"),"utf8").includes("جارٍ تحميل الشاشة"),"idle prefetch respects data saver with loading state");
-assert.ok(!sw.includes('"more.js?')&&!sw.includes('"employees-access.js?')&&sw.includes("band-shell-v14-empfix1"),"service worker precaches shell only");
+assert.ok(!sw.includes('"more.js?')&&!sw.includes('"employees-access.js?')&&sw.includes("band-shell-v15-loadfix1"),"service worker precaches shell only");
 console.log("OWNER_LAZY_OK");

@@ -161,6 +161,7 @@ function personRows(txs,totalExpense){
   }).join("")+(rows.length>shown.length?`<button type="button" class="rpx-more" id="rpxMorePersons">عرض المزيد (${shown.length} من ${rows.length})</button>`:"");
 }
 function renderReports(personId){
+  if(typeof document==="undefined"||!document.body)return;
   if(!A&&window.__bandDeps)A=window.__bandDeps;
   if(!A)throw new Error("reports not initialized");
   document.body.classList.add("page-warm");
