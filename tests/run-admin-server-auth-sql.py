@@ -54,6 +54,23 @@ create or replace function public.band_admin_delete_user(p uuid) returns void
 language plpgsql security definer set search_path=public as $$
 begin perform public.band_assert_admin('owner'); end $$;
 grant execute on function public.band_admin_delete_user(uuid) to authenticated;
+create or replace function public.band_admin_set_promo_status(p_id uuid,p_active boolean)
+returns jsonb language plpgsql security definer set search_path=public as $$
+begin perform public.band_assert_admin('owner');
+ return jsonb_build_object('id',p_id,'is_active',p_active); end $$;
+create or replace function public.band_admin_save_feature_control(p_payload jsonb)
+returns jsonb language plpgsql security definer set search_path=public as $$
+begin perform public.band_assert_admin('owner'); return p_payload; end $$;
+create or replace function public.band_admin_set_promo_status(p_id uuid,p_status text)
+returns jsonb language plpgsql security definer set search_path=public as $$
+begin return public.band_admin_set_promo_status(p_id,p_status='active'); end $$;
+create or replace function public.band_admin_save_feature_control(text,boolean,text,jsonb)
+returns jsonb language plpgsql security definer set search_path=public as $$
+begin return public.band_admin_save_feature_control(jsonb_build_object('key',$1)); end $$;
+grant execute on function public.band_admin_set_promo_status(uuid,boolean),
+ public.band_admin_save_feature_control(jsonb),
+ public.band_admin_set_promo_status(uuid,text),
+ public.band_admin_save_feature_control(text,boolean,text,jsonb) to authenticated;
 """
 
 def as_user(cur, uid, aal="aal1", session=None):
@@ -96,6 +113,17 @@ def main():
         as_user(cur, ADMIN, "aal2", "66666666-6666-6666-6666-666666666666")
         cur.execute("select total_users from public.get_band_admin_stats()")
         assert cur.fetchone()[0] == 2; print("approved admin: stats ok")
+        cur.execute("select public.band_admin_set_promo_status(%s,'active')", (USER,))
+        assert cur.fetchone()[0]["is_active"] is True
+        cur.execute("select public.band_admin_save_feature_control('x',true,'all','{}')")
+        assert cur.fetchone()[0]["key"] == "x"; print("approved admin: feature/promo wrappers ok")
+        as_user(cur, USER, "aal2", "66666666-6666-6666-6666-666666666666")
+        for label,query in (("promo wrapper","select public.band_admin_set_promo_status('%s','active')"%USER),
+                            ("feature wrapper","select public.band_admin_save_feature_control('x',true,'all','{}')")):
+            try:
+                cur.execute(query); cur.fetchone(); raise AssertionError(label+" allowed non-admin")
+            except psycopg2.Error as e:
+                conn.rollback(); assert "BAND_ADMIN_ONLY" in str(e); print(label,"denied non-admin")
 
         cur.execute("reset role")
         cur.execute("""create or replace function public.band_admin_evil() returns int

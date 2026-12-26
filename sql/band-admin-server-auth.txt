@@ -68,6 +68,33 @@ $$;
 revoke all on function public.get_band_admin_stats() from public, anon, authenticated;
 grant execute on function public.get_band_admin_stats() to authenticated;
 
+-- Compatibility wrappers delegate to checked functions; assert explicitly too,
+-- so authorization does not depend on transitive delegation.
+create or replace function public.band_admin_set_promo_status(p_id uuid,p_status text)
+returns jsonb language plpgsql security definer set search_path=public,auth as $$
+begin
+  perform public.band_assert_admin('owner');
+  if lower(coalesce(p_status,'')) not in ('active','stopped','disabled','inactive','paused') then
+    raise exception 'BAND_PROMO_INVALID' using errcode='22023';
+  end if;
+  return public.band_admin_set_promo_status(p_id,lower(p_status)='active');
+end; $$;
+revoke all on function public.band_admin_set_promo_status(uuid,text) from public,anon,authenticated;
+grant execute on function public.band_admin_set_promo_status(uuid,text) to authenticated;
+create or replace function public.band_admin_save_feature_control(
+  p_key text,p_enabled boolean,p_audience text,p_settings jsonb)
+returns jsonb language plpgsql security definer set search_path=public,auth as $$
+begin
+  perform public.band_assert_admin('owner');
+  return public.band_admin_save_feature_control(jsonb_build_object(
+    'key',p_key,'is_enabled',p_enabled,'audience',p_audience,
+    'settings',coalesce(p_settings,'{}'::jsonb)));
+end; $$;
+revoke all on function public.band_admin_save_feature_control(text,boolean,text,jsonb)
+  from public,anon,authenticated;
+grant execute on function public.band_admin_save_feature_control(text,boolean,text,jsonb)
+  to authenticated;
+
 do $$
 declare
   v_bad text;

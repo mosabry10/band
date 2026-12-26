@@ -1192,6 +1192,7 @@ grant execute on function public.get_band_live_status() to authenticated;
 create or replace function public.band_admin_set_promo_status(p_id uuid,p_status text)
 returns jsonb language plpgsql security definer set search_path=public,auth as $$
 begin
+  perform public.band_assert_admin('owner');
   if lower(coalesce(p_status,'')) not in ('active','stopped','disabled','inactive','paused') then
     raise exception 'BAND_PROMO_INVALID' using errcode='22023';
   end if;
@@ -1203,6 +1204,7 @@ create or replace function public.band_admin_save_feature_control(
   p_key text,p_enabled boolean,p_audience text,p_settings jsonb)
 returns jsonb language plpgsql security definer set search_path=public,auth as $$
 begin
+  perform public.band_assert_admin('owner');
   return public.band_admin_save_feature_control(jsonb_build_object(
     'key',p_key,'is_enabled',p_enabled,'audience',p_audience,
     'settings',coalesce(p_settings,'{}'::jsonb)));
