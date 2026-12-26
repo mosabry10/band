@@ -34,18 +34,21 @@ async function ensureAdmin() {
     const { error } = await candidate.rpc("band_admin_guard_status", {
       p_keys: [],
     });
-    if (!error) {
+    const probe = error ? null : await candidate.from("band_admins")
+      .select("user_id").limit(1);
+    if (!error && !probe?.error) {
       admin = candidate;
       adminReadyUntil = Date.now() + 5 * 60000;
       adminErrorCode = "";
       return true;
     }
-    adminErrorCode = String(error.code || "guard_rpc_error")
+    adminErrorCode = String(probe?.error?.code || error?.code ||
+      "guard_rpc_error")
       .replace(/[^a-z0-9_]/gi, "").slice(0, 40);
   }
   return false;
 }
-const VERSION = "2026-12-26-admin-mfa-lock-2";
+const VERSION = "2026-12-26-admin-mfa-lock-3";
 
 function cors(origin: string | null) {
   return {
@@ -129,8 +132,9 @@ async function authFetch(path: string, init: RequestInit, token?: string) {
   return last;
 }
 async function adminRole(userId: string) {
-  const { data } = await admin.from("band_admins")
+  const { data, error } = await admin.from("band_admins")
     .select("role").eq("user_id", userId).maybeSingle();
+  if (error) throw error;
   return data?.role || null;
 }
 function decodeJwt(token: string) {

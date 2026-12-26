@@ -1028,5 +1028,10 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   const ui=fs.readFileSync("admin/mfa.js","utf8"),login=fs.readFileSync("admin/auth-users-events.js","utf8");
   assert.ok(ui.includes("auth.mfa.enroll")&&ui.includes("enroll_verify")&&ui.includes("mfa_verify"),"admin MFA enroll and challenge UI");
   assert.ok(login.includes('adminAuthFunction("password_login"')&&!login.includes("signInWithPassword"),"admin password login only through server lock");
+  const grants=fs.readFileSync("sql/band-admin-auth-grants.sql","utf8");
+  assert.strictEqual(grants,fs.readFileSync("sql/band-admin-auth-grants.txt","utf8"),"step51 sql/txt match");
+  for(const marker of ["grant select on table public.band_admins to service_role","band_admin_trusted_factors","band_admin_approved_sessions","band_admin_auth_grants_ready"])
+    assert.ok(grants.includes(marker),"step51 marker "+marker);
+  assert.ok(edge.includes('from("band_admins")')&&edge.includes("if (error) throw error"),"admin role query errors are not disguised as invalid credentials");
   console.log("ADMIN_MFA_LOCK_OK");
 }
