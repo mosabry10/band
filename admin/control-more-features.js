@@ -1,20 +1,42 @@
 "use strict";
+function promoAuditRows() {
+  const promoActions = ["save_promo", "set_promo_status", "delete_promo", "extend_promo"];
+  return auditRows().filter(a => {
+    const action = a.action || a.event || "";
+    if (promoActions.includes(action)) return true;
+    const details = a.details && typeof a.details === "object" ? a.details : {};
+    return !!(details.code_masked || details.promo_type);
+  });
+}
 function renderAudit() {
   const box = acEl("codeAuditList");
   if (!box) return;
-  const rows = auditRows();
-  box.innerHTML = rows.length ? rows.map(a => `<div class="ac-item"><div class="ac-item-head">
-    <span><b>${acEsc(a.action || a.event || "إجراء")}</b>${a.target || a.target_email || a.code_hint ? ` · <span data-no-translate>${acEsc(a.target || a.target_email || a.code_hint)}</span>` : ""}</span>
+  const rows = promoAuditRows();
+  box.innerHTML = rows.length ? rows.map(a => {
+    const R = window.BandAdminRender || {}; const lines = R.auditDetailsSummary ? R.auditDetailsSummary(a.details || a.note) : [];
+    const label = R.auditActionLabel ? R.auditActionLabel(a.action || a.event) : "إجراء على عرض أو كود";
+    return `<div class="ac-item"><div class="ac-item-head">
+    <span><b>${acEsc(label)}</b>${a.target_email ? ` · <span dir="ltr" data-no-translate>${acEsc(a.target_email)}</span>` : ""}</span>
     <span class="num">${date(a.created_at)}</span></div>
-    <p class="ac-muted">${a.admin_email ? `<span dir="ltr" data-no-translate>${acEsc(a.admin_email)}</span>` : ""}${a.details || a.note ? ` · <span data-no-translate>${acEsc(typeof (a.details || a.note) === "string" ? (a.details || a.note) : JSON.stringify(a.details || a.note))}</span>` : ""}</p></div>`).join("")
+    <p class="ac-muted">${a.admin_email ? `المسؤول: <span dir="ltr" data-no-translate>${acEsc(a.admin_email)}</span>` : ""}</p>
+    ${lines.length ? `<details><summary>التفاصيل</summary><p class="ac-muted" data-no-translate>${lines.map(acEsc).join("<br>")}</p></details>` : ""}</div>`;
+  }).join("")
     : `<p class="ac-muted">${stateMissing ? SQL_MSG : "لا توجد إجراءات مسجلة على العروض والأكواد بعد."}</p>`;
 }
 function exportAudit() {
-  const rows = auditRows();
-  const cell = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const csv = "\ufeff" + [["الإجراء", "المسؤول", "الهدف", "التفاصيل", "الوقت"]]
-    .concat(rows.map(a => [a.action || a.event || "", a.admin_email || "", a.target || a.target_email || a.code_hint || "",
-      typeof (a.details || a.note) === "string" ? (a.details || a.note) : JSON.stringify(a.details || a.note || ""), date(a.created_at)]))
+  const rows = promoAuditRows();
+  const cell = v => {
+    let text = String(v ?? "");
+    if (/^\s*[=+\-@\t\r]/.test(text) && !/^-?\d+(\.\d+)?$/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  };
+  const csv = "\ufeff" + [["الإجراء", "المسؤول", "المستخدم المتأثر", "التفاصيل", "الوقت"]]
+    .concat(rows.map(a => [
+      (window.BandAdminRender && window.BandAdminRender.auditActionLabel) ? window.BandAdminRender.auditActionLabel(a.action || a.event) : "إجراء على عرض أو كود",
+      a.admin_email || "", a.target_email || "",
+      ((window.BandAdminRender && window.BandAdminRender.auditDetailsSummary) ? window.BandAdminRender.auditDetailsSummary(a.details || a.note) : []).join("؛ "),
+      date(a.created_at)
+    ]))
     .map(r => r.map(cell).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
@@ -55,10 +77,9 @@ function renderFeatures() {
         <select data-ac-feature-audience aria-label="الجمهور" ${owner ? "" : "disabled"}>
           ${Object.entries(FEATURE_AUDIENCES).map(([value, label]) => `<option value="${value}" ${f.audience === value ? "selected" : ""}>${label}</option>`).join("")}
         </select>
-        <input data-ac-feature-settings placeholder="إعدادات JSON اختيارية" dir="ltr" value="${acEsc(f.settings && Object.keys(f.settings).length ? JSON.stringify(f.settings) : "")}" ${owner ? "" : "disabled"}>
         <button type="button" data-ac-feature-save ${owner ? "" : "disabled"}>حفظ</button>
       </div></div>`).join("") + "</div>").join("")
-    : '<p class="ac-muted">لا توجد فيتشرات في هذا الاختيار.</p>';
+    : '<p class="ac-muted">لا توجد مزايا في هذا الاختيار.</p>';
   if (stateMissing && acEl("featuresMsg")) acEl("featuresMsg").textContent = SQL_MSG + " تظهر القائمة الأساسية للعرض فقط حتى تُشغّل الخطوة.";
 }
 async function saveFeature(row) {
@@ -66,7 +87,8 @@ async function saveFeature(row) {
   const key = row.dataset.acFeature;
   const enabled = row.querySelector("[data-ac-feature-enabled]").checked;
   const audience = row.querySelector("[data-ac-feature-audience]").value;
-  const rawSettings = row.querySelector("[data-ac-feature-settings]").value.trim();
+  const settingsInput = row.querySelector("[data-ac-feature-settings]");
+  const rawSettings = settingsInput ? settingsInput.value.trim() : "";
   let settings = {};
   if (rawSettings) {
     try { settings = JSON.parse(rawSettings); }
@@ -74,6 +96,7 @@ async function saveFeature(row) {
     if (!settings || typeof settings !== "object" || Array.isArray(settings)) { msg.textContent = "الإعدادات يجب أن تكون كائن JSON مثل {\"limit\":5}."; return; }
   }
   const feature = features().find(f => f.key === key) || {};
+  if (!settingsInput) settings = feature.settings || {};
   let result = await A().sb.rpc("band_admin_save_feature_control", {
     p_payload: { key, name: feature.name || key, group_name: feature.group || "core", audience, is_enabled: enabled, enabled, settings }
   });
@@ -83,7 +106,7 @@ async function saveFeature(row) {
     });
   }
   const error = result.error;
-  if (error) { msg.textContent = isMissing(error) ? SQL_MSG : "تعذر حفظ الفيتشر الآن."; return; }
-  msg.textContent = "حُفظت الفيتشر.";
+  if (error) { msg.textContent = isMissing(error) ? SQL_MSG : "تعذر حفظ الميزة الآن."; return; }
+  msg.textContent = "حُفظت الميزة.";
   await load();
 }

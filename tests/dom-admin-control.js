@@ -19,7 +19,7 @@ return{data:true,error:null};}};}};`;
 (async()=>{
 const dom=new JSDOM(html,{url:"https://example.test/admin.html",runScripts:"dangerously",pretendToBeVisual:true});
 const w=dom.window,d=w.document,$=id=>d.getElementById(id);
-w.URL.createObjectURL=()=>"blob:test";w.URL.revokeObjectURL=()=>{};w.HTMLElement.prototype.scrollIntoView=function(){};w.HTMLAnchorElement.prototype.click=function(){};
+w.URL.createObjectURL=()=>"blob:test";w.URL.revokeObjectURL=()=>{};w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=function(){};w.HTMLAnchorElement.prototype.click=function(){};
 w.fetch=async()=>({ok:true,status:200,json:async()=>({session:{access_token:"t",refresh_token:"r",user:{id:"admin1",email:"admin@example.com"}}})});
 w.eval(stub);
 w.eval(require("./admin-app-source").readTemplates(root));
@@ -29,20 +29,31 @@ w.eval(require("./admin-app-source").readControl(root));
 await waitFor(()=>!$("loginView").classList.contains("hidden"),"login");
 $("loginEmail").value="admin@example.com";$("loginPassword").value="12345678";
 $("loginForm").dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
-await waitFor(()=>!$("dashboardView").classList.contains("hidden")&&$("promoList_p").textContent.includes("BAND"),"dashboard control");
-for(const tab of["overview","users","packages","promos","announcements","features","codes","more"]){
+await waitFor(()=>!$("dashboardView").classList.contains("hidden")&&$("overviewExtra").textContent.includes("عروض وأكواد نشطة"),"dashboard control");
+// Lazy tabs: only the active (overview) tab is rendered on load; the merged
+// offers/codes tab replaces the old separate promos + codes tabs.
+assert.ok(!$("promoList_p").textContent.includes("BAND-****-1234"),"promos not rendered before its tab opens");
+assert.strictEqual(d.querySelectorAll("#featuresList [data-ac-feature]").length,0,"features not rendered before its tab opens");
+assert.ok(!d.querySelector('[data-admin-tab-btn="codes"]')&&!d.querySelector('[data-admin-tab="codes"]'),"no separate codes tab");
+assert.ok(d.querySelector('[data-admin-tab-btn="promos"]').textContent.includes("العروض والأكواد"),"merged offers and codes tab label");
+for(const tab of["overview","users","packages","promos","announcements","features","more"]){
 d.querySelector('[data-admin-tab-btn="'+tab+'"]').click();
-assert.ok(d.querySelector('[data-admin-tab="'+tab+'"]:not(.hidden)'),tab+" visible");
+assert.ok(d.querySelector('[data-admin-tab="'+tab+'"]:not(.admin-tab-hidden)'),tab+" visible");
+assert.ok(d.querySelector('[data-admin-tab-btn="'+tab+'"]').classList.contains("active"),tab+" button active");
+if(tab==="promos")assert.ok($("promoList_p").textContent.includes("BAND-****-1234"),"promo rendered when merged tab opens");
 }
 assert.strictEqual(d.querySelectorAll("#featuresList [data-ac-feature]").length,27,"27 features");
-$("pf_p_title")&&($("pf_p_title").value="عرض جديد");
-const pct=$("pf_p_discount_percent")||d.querySelector('#promoForm_p [name="discount_percent"]');
-if(pct)pct.value="25";
+d.querySelector('[data-admin-tab-btn="promos"]').click();
+assert.ok($("promoList_p").textContent.includes("BAND-****-1234"),"promo list kept on revisit");
+$("pf_p_title").value="عرض جديد";
+$("pf_p_percent").value="25";
 $("promoForm_p").dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
 await waitFor(()=>w.__calls.some(c=>c.name==="band_admin_save_promo"),"promo save");
 await waitFor(()=>$("promoOnce_p").textContent.includes("BAND-TEST-9999"),"plain code once");
+d.querySelector('[data-admin-tab-btn="features"]').click();
 const featureSave=d.querySelector("[data-ac-feature-save]");
-if(featureSave){featureSave.click();await waitFor(()=>w.__calls.some(c=>c.name==="band_admin_save_feature_control"),"feature save");}
+assert.ok(featureSave,"feature save control");
+featureSave.click();await waitFor(()=>w.__calls.some(c=>c.name==="band_admin_save_feature_control"),"feature save");
 d.querySelector('[data-admin-tab-btn="packages"]').click();
 assert.ok(d.querySelector("[data-subscription-approve]"),"manual payment approve visible");
 assert.ok($("paymentInstapayDestination")&&$("paymentVodafoneDestination"),"owner payment destination fields");

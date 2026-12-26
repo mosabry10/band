@@ -6,3 +6,7 @@ html[data-theme=dark] .hm-search-box,html[data-theme=dark] .pl-search,html[data-
 .band-header-search{display:none!important}
 .emp-search{margin-bottom:14px}
 @media(max-width:700px){.hm-search-box,.pl-search,.mr-search,.inv-search,.search-box,.emp-search{min-height:52px}}
+
+/* Layout audit fixes 2026-12-26: search placeholder contrast, both themes. */
+.hm-search-box input::placeholder,.pl-search input::placeholder,.mr-search input::placeholder,.inv-search input::placeholder,.search-box input::placeholder,.emp-search input::placeholder{color:#5f7269;opacity:1}
+html[data-theme=dark] .hm-search-box input::placeholder,html[data-theme=dark] .pl-search input::placeholder,html[data-theme=dark] .mr-search input::placeholder,html[data-theme=dark] .inv-search input::placeholder,html[data-theme=dark] .search-box input::placeholder,html[data-theme=dark] .emp-search input::placeholder{color:#b9c9be;opacity:1}

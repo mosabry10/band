@@ -105,10 +105,9 @@
       <button type="button" role="tab" data-admin-tab-btn="overview">نظرة عامة</button>
       <button type="button" role="tab" data-admin-tab-btn="users">المستخدمون</button>
       <button type="button" role="tab" data-admin-tab-btn="packages">الباقات</button>
-      <button type="button" role="tab" data-admin-tab-btn="promos">العروض</button>
+      <button type="button" role="tab" data-admin-tab-btn="promos">العروض والأكواد</button>
       <button type="button" role="tab" data-admin-tab-btn="announcements">الإعلانات</button>
       <button type="button" role="tab" data-admin-tab-btn="features">المزايا</button>
-      <button type="button" role="tab" data-admin-tab-btn="codes">الأكواد</button>
       <button type="button" role="tab" data-admin-tab-btn="more">المزيد</button>
     </nav>
     <div id="adminControlSqlNote" class="ac-note hidden" role="status"></div>
@@ -120,23 +119,23 @@
     </section>
     <div data-admin-template="statsSection"></div>
     <div data-admin-template="overviewExtraSection"></div>
-    <div data-admin-template="usersSection"></div>
     <div data-admin-template="alertsSection"></div>
-    <div data-admin-template="healthSection"></div>
-    <div data-admin-template="usageSection"></div>
-    <div data-admin-template="plansSection"></div>
-    <div data-admin-template="codesSection"></div>
-    <div data-admin-template="sourcesSection"></div>
-    <div data-admin-template="auditSection"></div>
     <div data-admin-template="weeklySection"></div>
-    <div data-admin-template="supportSection"></div>
-    <div data-admin-template="feedbackSection"></div>
+    <div data-admin-template="usersSection"></div>
+    <div data-admin-template="plansSection"></div>
+    <div data-admin-template="subscriptionSection"></div>
     <div data-admin-template="maintenanceSection"></div>
-    <div data-admin-template="assistantsSection"></div>
+    <div data-admin-template="promoSection"></div>
+    <div data-admin-template="sourcesSection"></div>
+    <div data-admin-template="announcementsSection"></div>
     <div data-admin-template="featuresSection"></div>
     <div data-admin-template="betaSection"></div>
-    <div data-admin-template="promoSection"></div>
-    <div data-admin-template="announcementsSection"></div>
+    <div data-admin-template="healthSection"></div>
+    <div data-admin-template="usageSection"></div>
+    <div data-admin-template="auditSection"></div>
+    <div data-admin-template="supportSection"></div>
+    <div data-admin-template="feedbackSection"></div>
+    <div data-admin-template="assistantsSection"></div>
     <div data-admin-template="errorsSection"></div>
     <div data-admin-template="backupsSection"></div>
     <p id="dashboardMsg" class="msg" role="status"></p>
@@ -146,33 +145,33 @@
 </main>
 
 <script defer src="experiment-config.js?v=20261221-experiment-db"></script>
-<script defer src="admin/templates/overview.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/templates/users.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/templates/packages.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/templates/promos.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/templates/announcements.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/templates/features.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/templates/codes.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/templates/more.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/core.js?v=20261226-adminrecovery2"></script>
-<script defer src="admin/overview.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/announcements.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/more.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/packages.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/users.js?v=20261226-adminrecovery2"></script>
-<script defer src="admin/auth-users-events.js?v=20261226-adminrecovery2"></script>
-<script defer src="admin/announcements-events.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/packages-events.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/mfa.js?v=20261226-adminmfa1"></script>
-<script defer src="admin/actions.js?v=20261226-adminrefactor1"></script>
+<script defer src="admin/templates/overview.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/templates/users.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/templates/packages.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/templates/promos.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/templates/announcements.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/templates/features.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/templates/codes.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/templates/more.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/core.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/overview.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/announcements.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/more.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/packages.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/users.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/auth-users-events.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/announcements-events.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/packages-events.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/mfa.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/actions.js?v=20261226-adminlogic1"></script>
 <script defer src="admin.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/control-core.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/control-overview-users.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/control-packages.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/control-promos-codes.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/control-more-features.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/control-announcements.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/control-load-events.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/design.js?v=20261226-admindesign3"></script>
+<script defer src="admin/control-core.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/control-overview-users.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/control-packages.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/control-promos-codes.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/control-more-features.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/control-announcements.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/control-load-events.js?v=20261226-adminlogic1"></script>
+<script defer src="admin/design.js?v=20261226-adminlogic1"></script>
 </body>
 </html>

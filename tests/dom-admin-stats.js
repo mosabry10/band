@@ -88,7 +88,15 @@ window.supabase = { createClient() {
           beta_users:[{email:"zeta@example.com",created_at:new Date().toISOString()}],beta_join_code:"test-beta-code",beta_join_code_set:true,
           weekly_report:{from:new Date().toISOString(),to:new Date().toISOString(),new_users:1,active_users:1,support_open:1,errors_open:1,feedback_count:1,average_rating:5,tool_events:2,page_events:3}},error:null};
       }
-      if (["band_admin_set_user_disabled","band_admin_delete_user","band_admin_save_announcement","band_admin_delete_announcement","band_admin_set_error_status","band_admin_delete_error","band_admin_save_plan","band_admin_set_user_limits","band_admin_save_signup_source","reply_band_support_ticket","set_band_support_status","band_admin_set_maintenance","band_admin_set_assistant","band_admin_save_feature_flag","band_admin_set_beta_user","band_admin_save_plan_pricing","band_admin_set_subscription","band_admin_set_beta_join_code","band_admin_set_subscriptions_enabled","band_admin_delete_feedback"].includes(name)) {
+      if (name === "band_admin_control_state") {
+        if (!["admin","missing-users"].includes(${JSON.stringify(mode)})) return {data:null,error:{code:"42501",message:"BAND_ADMIN_ONLY"}};
+        return {data:{promos:[{id:"p1",code_masked:"BAND-****-1234",title:"خصم",promo_type:"discount",discount_percent:50,plan_code:"free",audience:"all",max_uses:10,used_count:1,is_active:true,status:"active",feature_keys:[]}],features:[],announcements:[],plans:[],audit:[]},error:null};
+      }
+      if (name === "band_admin_subscription_requests") {
+        if (${JSON.stringify(mode)} !== "admin") return {data:null,error:{code:"42501",message:"BAND_ADMIN_ONLY"}};
+        return {data:[],error:null};
+      }
+      if (["band_admin_set_user_disabled","band_admin_delete_user","band_admin_save_announcement","band_admin_save_announcement_v2","band_admin_delete_announcement","band_admin_set_error_status","band_admin_delete_error","band_admin_save_plan","band_admin_set_user_limits","band_admin_save_signup_source","reply_band_support_ticket","set_band_support_status","band_admin_set_maintenance","band_admin_set_assistant","band_admin_save_feature_flag","band_admin_set_beta_user","band_admin_save_plan_pricing","band_admin_set_subscription","band_admin_set_beta_join_code","band_admin_set_subscriptions_enabled","band_admin_delete_feedback"].includes(name)) {
         window.__adminAction={name,args}; return {data:true,error:null};
       }
       if (name === "get_band_admin_backup") return {data:{generated_at:new Date().toISOString(),users:[]},error:null};
@@ -115,6 +123,7 @@ function openAdmin(mode, seedLang) {
   if (seedLang) dom.window.localStorage.setItem("band-lang", seedLang);
   dom.window.URL.createObjectURL = () => "blob:test";
   dom.window.URL.revokeObjectURL = () => {};
+  dom.window.scrollTo = () => {};
   dom.window.HTMLElement.prototype.scrollIntoView = function() {};
   dom.window.HTMLAnchorElement.prototype.click = function() {};
   dom.window.__failures = 0;
@@ -133,7 +142,18 @@ function openAdmin(mode, seedLang) {
   dom.window.eval(require("./admin-app-source").readTemplates(root));
   dom.window.eval(adminI18nJs);
   dom.window.eval(adminJs);
+  // Same control scripts admin.html loads after admin.js; tabs render lazily.
+  dom.window.eval(require("./admin-app-source").readControl(root));
   return dom;
+}
+
+// Open a lazy admin tab the way the owner does and check it became visible.
+function openTab(a, tab) {
+  const btn = a.d.querySelector('[data-admin-tab-btn="' + tab + '"]');
+  assert.ok(btn, tab + " tab button");
+  btn.click();
+  assert.ok(btn.classList.contains("active"), tab + " tab active");
+  assert.ok(a.d.querySelector('[data-admin-tab="' + tab + '"]:not(.admin-tab-hidden)'), tab + " tab visible");
 }
 
 async function login(dom, email) {
@@ -151,24 +171,30 @@ async function login(dom, email) {
   const adminDom = openAdmin("admin");
   const a = await login(adminDom, "admin@example.com");
   await waitFor(() => !a.$("dashboardView").classList.contains("hidden"), "admin dashboard");
+  await waitFor(() => a.$("overviewExtra").textContent.includes("عروض وأكواد نشطة") && a.$("adminRoleNote").textContent.includes("مالك كامل"), "overview tab rendered on load");
   assert.ok(a.d.body.textContent.includes("عدد المستخدمين المسجلين"), "registered users label");
   assert.ok(a.d.querySelector("[data-admin-stats]").textContent.includes("١٢") || a.d.querySelector("[data-admin-stats]").textContent.includes("12"), "registered users count");
   assert.ok(!/@example\.com/.test(a.d.querySelector("[data-admin-stats]").textContent), "no user emails in stats");
+  // Lazy tabs: other tabs are not rendered until opened, and offers/codes
+  // are one merged tab instead of separate promos + codes tabs.
+  assert.ok(!a.$("usersRows").textContent.includes("zeta@example.com"), "users not rendered before its tab opens");
+  assert.ok(!a.$("toolStats").textContent.includes("المسح"), "more tab not rendered before it opens");
+  assert.ok(!a.$("promoList_p").textContent.includes("BAND-****-1234"), "offers/codes not rendered before its tab opens");
+  assert.ok(!a.d.querySelector('[data-admin-tab-btn="codes"]') && !a.d.querySelector('[data-admin-tab="codes"]'), "no separate codes tab");
+  assert.ok(a.d.querySelector('[data-admin-tab-btn="promos"]').textContent.includes("العروض والأكواد"), "merged offers and codes tab label");
+  a.$("exportStatsCsvBtn").click();
+  a.d.querySelector('[data-chart-mode="registrations"]').click();
+  assert.strictEqual(a.$("dailyChart").querySelectorAll("span").length, 1, "chart registrations-only control");
+  openTab(a, "users");
   await waitFor(() => a.$("usersRows").textContent.includes("zeta@example.com"), "users list");
   assert.ok(a.$("usersRows").textContent.includes("alpha@example.com"), "second user listed");
   assert.ok(a.$("usersRows").textContent.includes("مؤكد") && a.$("usersRows").textContent.includes("غير مؤكد"), "confirmation states");
-  assert.ok(a.d.querySelectorAll(".admin-help").length >= 25, "every admin section has a simple explanation");
-  assert.ok(a.d.querySelectorAll(".admin-card-help").length >= 25, "admin cards and items have explanations");
   assert.ok(a.$("adminRoleNote").textContent.includes("مالك كامل"), "owner role explained");
+  openTab(a, "more");
   assert.ok(a.$("toolStats").textContent.includes("المسح") && a.$("pageStats").textContent.includes("التقارير"), "zero tool and page rows shown");
   assert.ok(a.d.querySelector('[data-feedback-delete="f1"]'), "feedback delete control");
   a.d.querySelector('[data-support-send="t1"]').click();
   assert.ok(a.$("supportMsg").textContent.includes("اكتب الرد"), "empty support reply blocked with explanation");
-  assert.ok(a.d.body.textContent.includes("نظرة عامة") && a.d.body.textContent.includes("المزايا") && a.d.body.textContent.includes("الأكواد") && a.d.body.textContent.includes("النسخ الاحتياطي وسلة المهملات"), "quick controls and backups section");
-  assert.ok(a.d.querySelector('[data-admin-jump="usersSection"]') && a.$("exportStatsCsvBtn") && a.$("downloadBackupBtn2"), "actual admin control buttons");
-  a.$("exportStatsCsvBtn").click();
-  a.d.querySelector('[data-chart-mode="registrations"]').click();
-  assert.strictEqual(a.$("dailyChart").querySelectorAll("span").length, 1, "chart registrations-only control");
   a.d.querySelector('[data-support-filter="closed"]').click();
   assert.ok(a.d.querySelector('[data-support-card="open"]').classList.contains("hidden"), "support filter hides open requests");
   assert.ok(!a.d.querySelector('[data-support-card="closed"]').classList.contains("hidden"), "support filter shows closed requests");
@@ -176,17 +202,29 @@ async function login(dom, email) {
   a.d.querySelector('[data-errors-filter="resolved"]').click();
   assert.ok(a.$("errorsList").textContent.includes("resolved error") && !a.$("errorsList").textContent.includes("test error"), "errors resolved filter");
   a.d.querySelector('[data-errors-filter="all"]').click();
-  a.d.querySelector('[data-plan-edit="free"]').click();
-  assert.strictEqual(a.$("planCode").value, "free", "plan edit fills form");
-  a.d.querySelector('[data-source-edit="facebook"]').click();
-  assert.strictEqual(a.$("sourceCode").value, "facebook", "source edit fills form");
   a.d.querySelector('[data-assistant-edit="helper@example.com"]').click();
   assert.strictEqual(a.$("assistantEmail").value, "helper@example.com", "assistant edit fills form");
+  openTab(a, "packages");
+  a.d.querySelector('[data-plan-edit="free"]').click();
+  assert.strictEqual(a.$("planCode").value, "free", "plan edit fills form");
+  openTab(a, "promos");
+  assert.ok(a.$("promoList_p").textContent.includes("BAND-****-1234"), "offer/code rendered in merged tab");
+  a.d.querySelector('[data-source-edit="facebook"]').click();
+  assert.strictEqual(a.$("sourceCode").value, "facebook", "source edit fills form");
+  openTab(a, "announcements");
+  assert.ok(a.$("announcementsList").textContent.includes("ظاهر الآن"), "announcement visible-now state");
+  openTab(a, "features");
   a.d.querySelector('[data-flag-edit="beta_preview"]').click();
   assert.strictEqual(a.$("flagKey").value, "beta_preview", "beta feature edit fills form");
   a.d.querySelector('[data-beta-remove="zeta@example.com"]').click();
   await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_set_beta_user" && a.w.__adminAction.args.p_enabled===false, "beta remove control");
   await sleep(80);
+  // Every tab has been opened by now, so all lazy sections are rendered.
+  assert.ok(a.d.querySelectorAll(".admin-help").length >= 25, "every admin section has a simple explanation");
+  assert.ok(a.d.querySelectorAll(".admin-card-help").length >= 25, "admin cards and items have explanations");
+  assert.ok(a.d.body.textContent.includes("نظرة عامة") && a.d.body.textContent.includes("المزايا") && a.d.body.textContent.includes("العروض والأكواد") && a.d.body.textContent.includes("النسخ الاحتياطي وسلة المهملات"), "quick controls and backups section");
+  assert.ok(a.d.querySelector('[data-admin-jump="usersSection"]') && a.$("exportStatsCsvBtn") && a.$("downloadBackupBtn2"), "actual admin control buttons");
+  openTab(a, "overview");
   a.d.querySelector('[data-alert-filter="unconfirmed"]').click();
   await waitFor(() => a.$("usersFilter").value==="unconfirmed" && a.w.__usersArgs.p_filter==="unconfirmed", "alert filter control");
   a.$("clearUsersFiltersBtn").click();
@@ -223,14 +261,17 @@ async function login(dom, email) {
   assert.strictEqual(a.d.documentElement.dataset.theme, "light", "admin light mode");
   assert.strictEqual(a.w.localStorage.getItem("band-theme"), "light", "admin light choice saved");
   assert.strictEqual(a.$("adminThemeBtn").title, "Dark mode", "English dark-mode title");
-  assert.ok(a.d.body.textContent.includes("Program admin dashboard"), "English dashboard title");
+  // The dashboard heading now follows the active tab (users here).
+  assert.strictEqual(a.d.querySelector("#dashboardView h2").textContent.trim(), "Users", "English dashboard heading follows active tab");
+  assert.strictEqual(a.d.title, "Band Admin Dashboard", "English document title");
   assert.ok(a.d.body.textContent.includes("Registrations and sign-ins in the last 30 days"), "English chart heading");
   assert.ok(a.d.body.textContent.includes("Email") && a.d.body.textContent.includes("Governorate and device") && a.d.body.textContent.includes("Actions"), "English users table headings");
   assert.strictEqual(a.$("usersSearch").placeholder, "Search by email", "English search placeholder");
   assert.ok(a.d.body.textContent.includes("All users") && a.d.body.textContent.includes("Active today"), "English user filters");
   assert.ok(a.d.body.textContent.includes("User alerts") && a.d.body.textContent.includes("Program status") && a.d.body.textContent.includes("Tool usage"), "English admin sections");
-  assert.ok(a.d.body.textContent.includes("Plans and limits") && a.d.body.textContent.includes("User support") && a.d.body.textContent.includes("Maintenance mode and subscriptions"), "English admin forms");
-  assert.ok(a.d.body.textContent.includes("Overview") && a.d.body.textContent.includes("Features") && a.d.body.textContent.includes("Codes") && a.d.body.textContent.includes("Backups and trash"), "English quick controls and backups");
+  assert.ok(a.d.body.textContent.includes("Plans and limits") && a.d.body.textContent.includes("User support") && a.d.body.textContent.includes("Maintenance mode") && a.d.body.textContent.includes("Subscriptions and payment requests"), "English admin forms");
+  assert.ok(a.d.body.textContent.includes("Overview") && a.d.body.textContent.includes("Features") && a.d.body.textContent.includes("Signup source codes and links") && a.d.body.textContent.includes("Backups and trash"), "English quick controls and backups");
+  assert.ok(a.d.querySelector('[data-admin-tab-btn="promos"]').textContent.includes("Offers and codes") && !a.d.querySelector('[data-admin-tab-btn="codes"]'), "merged offers/codes tab in English mode");
   assert.ok(a.d.body.textContent.includes("All accounts registered in Band"), "English section and card explanations");
   assert.ok(a.d.body.textContent.includes("Clear search and filters") && a.d.body.textContent.includes("Delete resolved errors"), "English control buttons");
   assert.ok(a.d.body.textContent.includes("zeta@example.com") && a.d.body.textContent.includes("alpha@example.com"), "emails preserved in English mode");
@@ -246,6 +287,7 @@ async function login(dom, email) {
   a.$("usersFilter").value="active_today";
   a.$("usersFilter").dispatchEvent(new a.w.Event("change",{bubbles:true}));
   await waitFor(() => a.w.__usersArgs && a.w.__usersArgs.p_filter==="active_today", "users filter");
+  openTab(a, "announcements");
   assert.ok(a.$("announcementsList").textContent.includes("ظاهر الآن"), "announcement visible-now state");
   assert.strictEqual(a.$("maintenanceMessageEn").value,"Maintenance","English maintenance field loaded");
   a.$("announcementTitle").value="جديد";
@@ -253,18 +295,21 @@ async function login(dom, email) {
   a.$("announcementBody").value="نص جديد";
   a.$("announcementBodyEn").value="New English body";
   a.$("announcementForm").dispatchEvent(new a.w.Event("submit",{bubbles:true,cancelable:true}));
-  await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_save_announcement", "announcement save");
-  assert.strictEqual(a.w.__adminAction.args.p_title_en,"New notice","English announcement title saved");
-  assert.strictEqual(a.w.__adminAction.args.p_body_en,"New English body","English announcement body saved");
+  await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_save_announcement_v2", "announcement save");
+  assert.strictEqual(a.w.__adminAction.args.p_payload.title_en,"New notice","English announcement title saved");
+  assert.strictEqual(a.w.__adminAction.args.p_payload.body_en,"New English body","English announcement body saved");
+  openTab(a, "users");
   a.$("usersSearch").value="";
   a.$("usersSearch").dispatchEvent(new a.w.Event("input",{bubbles:true}));
-  await waitFor(() => a.d.querySelector('[data-user-action="toggle"]'), "user actions after search reset");
+  await waitFor(() => a.$("usersRows").textContent.includes("zeta@example.com") && a.d.querySelector('[data-user-action="toggle"]'), "user actions after search reset");
+  openTab(a, "features");
   assert.strictEqual(a.$("betaJoinCode").value, "test-beta-code", "beta code shown to owner");
   assert.strictEqual(a.$("deleteBetaCodeBtn").disabled, false, "beta delete enabled for owner");
   a.w.confirm=()=>true;
   a.$("deleteBetaCodeBtn").click();
   await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_set_beta_join_code" && a.w.__adminAction.args.p_code==="", "beta code delete action");
   await waitFor(() => a.$("betaMsg").textContent.includes("اتحذف كود رابط التجربة"), "beta code delete message");
+  openTab(a, "users");
   a.d.querySelector('[data-user-action="toggle"]').click();
   await waitFor(() => a.w.__adminAction && a.w.__adminAction.name==="band_admin_set_user_disabled", "disable user action");
   await sleep(150);

@@ -86,7 +86,7 @@ function jumpAdmin(id) {
   const target = el(id);
   if (!target) return;
   if (target.dataset.adminTab && window.BandAdminControl) window.BandAdminControl.showTab(target.dataset.adminTab, false);
-  target.scrollIntoView({behavior:"smooth", block:"start"});
+  target.scrollIntoView({behavior:"auto", block:"start"});
 }
 async function refreshAdmin(button) {
   if (button) button.disabled = true;
@@ -146,3 +146,50 @@ try {
     i18n.apply(document.body);
   }).catch(() => {});
 } catch (e) {}
+
+const AUDIT_ACTION_LABELS = {
+  disable_user: "إيقاف مستخدم", enable_user: "تفعيل مستخدم", delete_user: "حذف مستخدم",
+  save_announcement: "حفظ إعلان", save_announcement_v2: "حفظ إعلان", delete_announcement: "حذف إعلان",
+  set_error_status: "تغيير حالة خطأ", delete_error: "حذف خطأ", save_plan: "حفظ باقة",
+  save_plan_pricing: "حفظ سعر باقة", save_plan_control: "حفظ إضافات باقة",
+  set_user_limits: "تغيير حدود مستخدم", save_signup_source: "حفظ مصدر تسجيل",
+  download_admin_backup: "تنزيل نسخة إدارية", reply_support: "رد على الدعم",
+  set_support_status: "تغيير حالة الدعم", delete_feedback: "حذف تقييم",
+  set_assistant_role: "تغيير صلاحية مساعد", set_maintenance: "تغيير وضع الصيانة",
+  set_subscriptions_enabled: "تغيير حدود الاشتراكات", set_subscription: "تغيير اشتراك مستخدم",
+  save_feature_flag: "حفظ ميزة تجريبية", save_feature_control: "حفظ ميزة",
+  set_beta_user: "تغيير مستخدم تجريبي", set_beta_join_code: "تغيير كود رابط التجربة",
+  save_promo: "حفظ عرض أو كود", set_promo_status: "تغيير حالة عرض أو كود",
+  delete_promo: "حذف عرض أو كود", extend_promo: "تمديد عرض أو كود",
+  review_subscription_request: "مراجعة طلب اشتراك", save_subscription_settings: "حفظ إعدادات الاشتراك"
+};
+function auditActionLabel(action) {
+  return AUDIT_ACTION_LABELS[action] || "إجراء إداري";
+}
+function auditDetailsSummary(details) {
+  if (!details) return [];
+  if (typeof details === "string") {
+    try { details = JSON.parse(details); }
+    catch (e) { return [details]; }
+  }
+  if (typeof details !== "object" || Array.isArray(details)) return [];
+  const kinds = { discount: "خصم", trial: "تجربة مجانية", free_plan: "باقة مجانية لأيام", features: "فتح مزايا", info: "معلومة", update: "تحديث", warning: "تنبيه", maintenance: "صيانة", offer: "عرض" };
+  const audiences = { all: "كل المستخدمين", new: "المستخدمون الجدد", specific: "بريد محدد", subscribers: "المشتركون", trial: "في التجربة", free: "المجانيون", beta: "المجموعة التجريبية", owners: "المالك والمساعدون" };
+  const statuses = { active: "نشط", stopped: "موقوف", draft: "مسودة", scheduled: "مجدول", approved: "تمت الموافقة", rejected: "تم الرفض", pending: "بانتظار المراجعة" };
+  const placements = { banner: "شريط أعلى البرنامج", home: "الصفحة الرئيسية", login: "صفحة الدخول", subscription: "صفحة الاشتراك", modal: "نافذة منبثقة", more: "صفحة المزيد" };
+  const lines = [];
+  const type = details.promo_type || details.kind;
+  if (type) lines.push("النوع: " + (kinds[type] || type));
+  if (details.plan_code) lines.push("الباقة: " + details.plan_code);
+  if (details.code_masked) lines.push("الكود: " + details.code_masked);
+  if (details.audience) lines.push("الجمهور: " + (audiences[details.audience] || details.audience));
+  if (details.placement) lines.push("المكان: " + (placements[details.placement] || details.placement));
+  if (details.status) lines.push("الحالة: " + (statuses[details.status] || details.status));
+  if (details.is_active != null) lines.push(details.is_active ? "الحالة: مفعّل" : "الحالة: موقوف");
+  if (details.enabled != null) lines.push(details.enabled ? "الصيانة: مفعّلة" : "الصيانة: موقوفة");
+  if (details.deleted) lines.push("حُذف نهائيًا لأنه لم يُستخدم");
+  if (details.deactivated) lines.push("أُوقف ولم يُحذف لأنه استُخدم من قبل");
+  if (details.ends_at) lines.push("ينتهي في: " + statDate(details.ends_at));
+  if (details.approve != null) lines.push(details.approve ? "القرار: موافقة وتفعيل" : "القرار: رفض");
+  return lines;
+}

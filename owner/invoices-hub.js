@@ -15,18 +15,74 @@ function invIsMissing(inv){return inv.amount_minor==null;}
 function invIsUnlinked(inv){return !inv.transaction_id;}
 function invNeedsReview(inv){return inv.review_status==="pending"||invIsMissing(inv)||invIsUnlinked(inv);}
 function invReviewText(inv){return inv.review_status==="pending"?"بانتظار مراجعتك":inv.review_status==="reupload"?"طلبت إعادة الرفع":inv.review_status==="accepted"?"مقبولة":"";}
-async function reviewEmployeeInvoice(inv,decision){
-  let reason="";
-  if(decision==="reupload"){
-    reason=prompt("اكتب سبب طلب إعادة رفع الفاتورة")||"";
-    if(!reason.trim()){toast("اكتب سبب إعادة الرفع");return;}
+const invoiceReviewInFlight=new Set();
+async function refetchInvoiceReview(inv){
+  try{
+    const{data,error}=await sb.from("invoices")
+      .select("id,review_status,review_reason,issued_at,created_at,status,amount_minor,transaction_id")
+      .eq("id",inv.id).maybeSingle();
+    if(error||!data)return null;
+    Object.assign(inv,data);
+    return data;
+  }catch(e){return null;}
+}
+function reviewButtonsDisabled(disabled){
+  ["ivdReviewAccept","ivdReviewReupload"].forEach(id=>{
+    const b=$(id);if(b)b.disabled=disabled;
+  });
+}
+async function submitInvoiceReview(inv,decision,reason){
+  if(invoiceReviewInFlight.has(inv.id))return;
+  if(inv.review_status===decision){
+    toast(decision==="accepted"?"الفاتورة مقبولة بالفعل":"إعادة الرفع مطلوبة بالفعل");
+    render();return;
   }
-  const{data,error}=await sb.rpc("band_owner_review_invoice",{p_invoice_id:inv.id,p_decision:decision,p_reason:reason.trim()});
-  if(error){toast("تعذر حفظ مراجعة الفاتورة الآن");return;}
-  inv.review_status=data&&data.review_status||decision;
-  inv.review_reason=data&&data.review_reason||reason.trim();
-  toast(decision==="accepted"?"قُبلت الفاتورة":"طُلبت إعادة رفع الفاتورة");
+  invoiceReviewInFlight.add(inv.id);
+  reviewButtonsDisabled(true);
+  let rpcError=null,rpcData=null;
+  try{
+    const{data,error}=await sb.rpc("band_owner_review_invoice",
+      {p_invoice_id:inv.id,p_decision:decision,p_reason:(reason||"").trim()});
+    rpcData=data;rpcError=error;
+  }catch(e){rpcError=e;}
+  const fresh=await refetchInvoiceReview(inv);
+  invoiceReviewInFlight.delete(inv.id);
+  reviewButtonsDisabled(false);
+  if(fresh&&fresh.review_status===decision){
+    toast(decision==="accepted"?"قُبلت الفاتورة":"طُلبت إعادة رفع الفاتورة");
+    render();return;
+  }
+  if(!rpcError){
+    inv.review_status=rpcData&&rpcData.review_status||decision;
+    inv.review_reason=rpcData&&rpcData.review_reason||(reason||"").trim();
+    toast(decision==="accepted"?"قُبلت الفاتورة":"طُلبت إعادة رفع الفاتورة");
+    render();return;
+  }
+  if(fresh){
+    toast("تعذر تأكيد نتيجة المراجعة؛ الحالة الحالية ظاهرة الآن، راجعها قبل إعادة المحاولة.");
+  }else{
+    toast("نتيجة المراجعة غير مؤكدة بسبب الاتصال؛ حدّث الصفحة لترى الحالة الحالية قبل إعادة المحاولة.");
+  }
   render();
+}
+function reviewEmployeeInvoice(inv,decision){
+  if(invoiceReviewInFlight.has(inv.id))return;
+  if(decision!=="reupload"){submitInvoiceReview(inv,decision,"");return;}
+  modal(`<h3>طلب إعادة رفع الفاتورة</h3>
+    <form id="invReuploadForm">
+      <label>سبب طلب إعادة الرفع<textarea id="invReuploadReason" rows="3" maxlength="500" required placeholder="اكتب السبب الذي سيراه الموظف"></textarea></label>
+      <div class="row"><button type="submit" class="primary" id="invReuploadSubmit">إرسال الطلب</button>
+      <button type="button" data-close-modal>إلغاء</button></div>
+      <p class="msg" id="invReuploadMsg" role="status"></p>
+    </form>`);
+  $("invReuploadForm").onsubmit=async e=>{
+    e.preventDefault();
+    const reason=$("invReuploadReason").value.trim();
+    if(!reason){$("invReuploadMsg").textContent="اكتب سبب إعادة الرفع أولًا.";return;}
+    $("invReuploadSubmit").disabled=true;
+    closeModal();
+    await submitInvoiceReview(inv,decision,reason);
+  };
 }
 function invIsLate(inv){
   if(!inv.due_at)return false;
@@ -48,11 +104,12 @@ function renderInvoicesHub(){
   document.body.classList.add("page-warm");
   const f=invListState();
   document.body.dataset.role="owner";
-  const all=(state.invoices||[]).slice().sort((a,b)=>String(b.issued_at||"").localeCompare(String(a.issued_at||"")));
+  const invDateKey=inv=>String(inv.issued_at||inv.created_at||"").slice(0,10);
+  const all=(state.invoices||[]).slice().sort((a,b)=>invDateKey(b).localeCompare(invDateKey(a)));
   const q=normalizeSearchText(f.q);
   const matchQ=inv=>!q||[inv.supplier,inv.invoice_number,inv.description,invPersonName(inv)].some(v=>normalizeSearchText(v||"").includes(q));
   const now=new Date(),monthKey=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
-  const monthInvoices=all.filter(inv=>String(inv.issued_at||inv.created_at||"").slice(0,7)===monthKey);
+  const monthInvoices=all.filter(inv=>invDateKey(inv).slice(0,7)===monthKey);
   const monthTotal=monthInvoices.reduce((sum,inv)=>sum+Number(inv.amount_minor||0),0);
   const review=all.filter(invNeedsReview);
   const missing=all.filter(invIsMissing);

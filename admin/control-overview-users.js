@@ -20,14 +20,14 @@ function renderOverview() {
   const activePromos = promos().filter(p => promoStatus(p) === "active").length;
   const offFeatures = features().filter(f => !f.enabled).length;
   const needs = [
-    ["طلبات دفع بانتظار المراجعة", pendingPayments, "maintenanceSection"],
+    ["طلبات دفع بانتظار المراجعة", pendingPayments, "subscriptionSection"],
     ["طلبات دعم غير مغلقة", openSupport, "supportSection"],
     ["أخطاء مفتوحة", openErrors, "errorsSection"],
     ["حسابات لم تؤكد البريد", unconfirmed, "usersSection"],
     ["اشتراكات تنتهي خلال ٧ أيام", expiring, "usersSection"],
     ["حسابات موقوفة", disabled, "usersSection"],
     ["عروض وأكواد نشطة", activePromos, "promoSection"],
-    ["فيتشرات موقوفة", offFeatures, "featuresSection"]
+    ["مزايا موقوفة", offFeatures, "featuresSection"]
   ];
   box.innerHTML = `<h3>توزيع المستخدمين</h3><div class="ac-grid">
     ${distBox("حسب الباقة", countBy(list, u => planNames[u.plan_code || "free"] || u.plan_code || "free"), total)}

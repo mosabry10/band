@@ -10,13 +10,22 @@ let filter="all";
 let query="";
 let detailId=null;
 let credentials=null;
+let credentialsTimer=null;
+let credentialsRevealed=false;
 let detailTab="permissions";
 let permDraft=null;
 let personFilterId=null;
 function init(deps){A=deps;}
 function scrollEmployeeTop(){window.scrollTo({top:0,left:0,behavior:"auto"});requestAnimationFrame(()=>window.scrollTo({top:0,left:0,behavior:"auto"}));}
 function currentUserId(){return A&&A.state&&A.state.user?A.state.user.id:null;}
-function reset(){data=null;dataOwnerId=null;sqlMissing=false;detailId=null;credentials=null;permDraft=null;personFilterId=null;filter="all";query="";}
+function clearCredentials(){credentials=null;credentialsRevealed=false;if(credentialsTimer){clearTimeout(credentialsTimer);credentialsTimer=null;}}
+function scheduleCredentialsClear(employeeId){
+  if(credentialsTimer)clearTimeout(credentialsTimer);
+  credentialsTimer=setTimeout(()=>{
+    if(credentials&&credentials.employeeId===employeeId){clearCredentials();if(detailId===employeeId)renderDetail();}
+  },60000);
+}
+function reset(){data=null;dataOwnerId=null;sqlMissing=false;detailId=null;clearCredentials();permDraft=null;personFilterId=null;filter="all";query="";}
 function esc(s){return A.esc(s==null?"":String(s));}
 function defaults(){
   return {balance_mode:"hidden",balance_amount_minor:null,balance_category_id:"",
@@ -499,7 +508,7 @@ function renderDetail(){
       <p class="emp-hint">${e.username?"اسم المستخدم وكلمة المرور اللذان يدخل بهما الموظف.":"هنا مكان اسم المستخدم وكلمة المرور: اكتب كلمة مرور من عندك (٨ رموز على الأقل) أو اضغط توليد لو عايز، ثم اضغط إنشاء الحساب، وبعدهما اختر صلاحياته من تبويب الصلاحيات."} يدخل باسم المستخدم من صفحة الدخول، من غير بريد إلكتروني.</p>
       <form id="empAccountForm">
         <label>اسم المستخدم<input id="empUsername" dir="ltr" data-no-translate required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" value="${esc(e.username||"")}" placeholder="employee.name"></label>
-        <label>${e.username?"كلمة مرور جديدة عند إعادة التعيين":"كلمة المرور"}<input id="empPassword" dir="ltr" data-no-translate type="text" minlength="8" maxlength="128" placeholder="اكتب كلمة مرور من عندك، ٨ رموز على الأقل"></label>
+        <label>${e.username?"كلمة مرور جديدة عند إعادة التعيين":"كلمة المرور"}<span class="row"><input id="empPassword" dir="ltr" data-no-translate type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="اكتب كلمة مرور من عندك، ٨ رموز على الأقل"><button type="button" id="empPasswordEye" aria-label="إظهار كلمة المرور" aria-pressed="false">إظهار</button></span></label>
         <div class="own-emp-actions">
           <button type="button" id="empGenPass">توليد كلمة مرور</button>
           <button type="submit" class="primary">${e.username?"حفظ اسم المستخدم / إعادة تعيين كلمة المرور":"إنشاء الحساب"}</button>
@@ -508,10 +517,12 @@ function renderDetail(){
       </form>
       ${cred?`<div class="emp-credentials"><strong>بيانات الدخول جاهزة للإرسال</strong>
         <p>اسم المستخدم: <b dir="ltr" data-no-translate>${esc(cred.username)}</b></p>
-        <p>كلمة المرور: <b dir="ltr" data-no-translate>${esc(cred.password)}</b></p>
-        <p class="emp-hint">تظهر الآن فقط ولا تُحفظ عندنا كنص. انسخها أو ابعتها للموظف.</p>
+        <p>كلمة المرور: <b dir="ltr" data-no-translate id="empCredPassword">${credentialsRevealed?esc(cred.password):"••••••••"}</b></p>
+        <p class="emp-hint">كلمة المرور مخفية الآن، وتُمسح من الشاشة تلقائيًا بعد دقيقة ولا تُحفظ عندنا كنص. لا تصوّر الشاشة وهي ظاهرة؛ انسخ البيانات وأرسلها للموظف مباشرة.</p>
         <div class="own-emp-actions">
           <button type="button" class="primary" id="empCopyCred">نسخ البيانات</button>
+          <button type="button" id="empRevealCred" aria-pressed="${credentialsRevealed}">${credentialsRevealed?"إخفاء كلمة المرور":"إظهار كلمة المرور"}</button>
+          <button type="button" id="empClearCred">مسح من الشاشة</button>
           <button type="button" id="empGoPerms">اختيار صلاحياته</button>
         </div></div>`:""}
       <div class="own-emp-actions">
@@ -629,7 +640,7 @@ async function saveControls(extra){
 }
 function bindDetail(){
   const e=currentEmployee();
-  A.$("empDetailBack").onclick=()=>{detailId=null;credentials=null;permDraft=null;render();scrollEmployeeTop();};
+  A.$("empDetailBack").onclick=()=>{detailId=null;clearCredentials();permDraft=null;render();scrollEmployeeTop();};
   document.querySelectorAll("[data-emp-tab]").forEach(b=>b.onclick=()=>{detailTab=b.dataset.empTab;renderDetail();scrollEmployeeTop();});
   const goAccount=A.$("empGoAccount");if(goAccount)goAccount.onclick=()=>{detailTab="account";renderDetail();scrollEmployeeTop();};
   const goPerms=A.$("empGoPerms");if(goPerms)goPerms.onclick=()=>{detailTab="permissions";renderDetail();scrollEmployeeTop();};
@@ -650,19 +661,20 @@ function bindDetail(){
     d.sections=["ledger",...(d.invoice_choice!=="none"?["invoices"]:[])];
     await savePermissionDraft(e,d);
   };
-  const gen=A.$("empGenPass");if(gen)gen.onclick=()=>{A.$("empPassword").value=generatePassword();const m=A.$("empAccountMsg");if(m)m.textContent="";};
+  const gen=A.$("empGenPass");if(gen)gen.onclick=()=>{const field=A.$("empPassword");field.type="password";field.value=generatePassword();const eye=A.$("empPasswordEye");if(eye){eye.textContent="إظهار";eye.setAttribute("aria-pressed","false");eye.setAttribute("aria-label","إظهار كلمة المرور");}const m=A.$("empAccountMsg");if(m){m.className="msg ok";m.textContent="وُلّدت كلمة مرور وبقيت مخفية؛ انسخها بعد إنشاء الحساب أو أظهرها عند الحاجة فقط.";}};
+  const passEye=A.$("empPasswordEye");if(passEye)passEye.onclick=()=>{const field=A.$("empPassword");const show=field.type==="password";field.type=show?"text":"password";passEye.textContent=show?"إخفاء":"إظهار";passEye.setAttribute("aria-pressed",String(show));passEye.setAttribute("aria-label",show?"إخفاء كلمة المرور":"إظهار كلمة المرور");};
   ["empUsername","empPassword"].forEach(id=>{const el=A.$(id);if(el)el.oninput=()=>{const m=A.$("empAccountMsg");if(m)m.textContent="";};});
   const acctForm=A.$("empAccountForm");if(acctForm)acctForm.onsubmit=async ev=>{
     ev.preventDefault();
     const username=A.$("empUsername").value.trim().toLowerCase();
     const password=A.$("empPassword").value;
-    const msg=A.$("empAccountMsg");
+    const msg=A.$("empAccountMsg");msg.className="msg";
     if(!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)){msg.textContent="اسم المستخدم حروف إنجليزية وأرقام ونقطة أو شرطة، من 3 إلى 40.";return;}
     if(!e.username&&password.length<8){msg.textContent="اكتب كلمة مرور من عندك ٨ رموز على الأقل، أو اضغط توليد كلمة مرور لو عايز.";return;}
     if(password&&(/^(0123456789|123456789|12345678|password|qwerty)/i.test(password)||/^(.)\1+$/.test(password))){msg.textContent="كلمة المرور دي معروفة وسهلة التخمين؛ اختر كلمة أخرى من عندك (٨ رموز على الأقل) أو اضغط «توليد كلمة مرور»، وبعدين إنشاء الحساب.";return;}
     if(e.username&&password&&password.length<8){msg.textContent="كلمة المرور الجديدة ٨ رموز على الأقل.";return;}
     const btn=acctForm.querySelector("button[type=submit]");if(btn)btn.disabled=true;
-    msg.textContent="جارٍ التأكد أن الموظف في حسابك الحالي…";
+    msg.className="msg info";msg.textContent="جارٍ التأكد أن الموظف في حسابك الحالي…";
     let fresh=null;
     try{fresh=await verifyEmployee(e.id);}catch(err){
       if(btn)btn.disabled=false;
@@ -678,7 +690,7 @@ function bindDetail(){
     }
     e.username=fresh.username;e.status=fresh.status;
     const actionNow=!fresh.username?"create-account":password?"reset-password":"change-username";
-    msg.textContent="جارٍ إنشاء الحساب…";
+    msg.className="msg info";msg.textContent="جارٍ إنشاء الحساب…";
     try{
       await invokeEmployeeAuth({action:actionNow,employeeId:e.id,username,password});
     }catch(err){
@@ -704,13 +716,44 @@ function bindDetail(){
     if(password){
       const text=`بيانات دخولك إلى بند\nاسم المستخدم: ${username}\nكلمة المرور: ${password}\nادخل باسم المستخدم وكلمة المرور من صفحة الدخول.`;
       credentials={employeeId:e.id,username,password,text};
+      credentialsRevealed=false;
+      scheduleCredentialsClear(e.id);
     }
     A.toast(actionNow==="create-account"?"أُنشئ حساب الموظف":"حُدث حساب الموظف");
     detailId=e.id;renderDetail();
     load(true).then(()=>{if(detailId===e.id)renderDetail();}).catch(()=>{});
   };
   const copy=A.$("empCopyCred");
-  if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(credentials.text);A.toast("نُسخت بيانات الدخول");}catch(err){A.toast("انسخ البيانات الظاهرة بنفسك");}};
+  if(copy)copy.onclick=async()=>{
+    if(!credentials)return;
+    let ok=false;
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      try{await navigator.clipboard.writeText(credentials.text);ok=true;}catch(err){}
+    }
+    if(!ok){
+      const ta=document.createElement("textarea");
+      ta.value=credentials.text;ta.setAttribute("readonly","");
+      ta.style.position="fixed";ta.style.opacity="0";
+      document.body.appendChild(ta);ta.focus();ta.select();
+      try{ok=document.execCommand("copy");}catch(err){ok=false;}
+      ta.remove();
+    }
+    credentialsRevealed=false;
+    const shown=A.$("empCredPassword");if(shown)shown.textContent="••••••••";
+    const reveal=A.$("empRevealCred");
+    if(reveal){reveal.textContent="إظهار كلمة المرور";reveal.setAttribute("aria-pressed","false");}
+    A.toast(ok?"نُسخت بيانات الدخول وبقيت كلمة المرور مخفية":"تعذر النسخ؛ أظهر كلمة المرور وانسخها يدويًا ثم أخفها");
+  };
+  const revealCred=A.$("empRevealCred");
+  if(revealCred)revealCred.onclick=()=>{
+    credentialsRevealed=!credentialsRevealed;
+    const shown=A.$("empCredPassword");
+    if(shown&&credentials)shown.textContent=credentialsRevealed?credentials.password:"••••••••";
+    revealCred.textContent=credentialsRevealed?"إخفاء كلمة المرور":"إظهار كلمة المرور";
+    revealCred.setAttribute("aria-pressed",String(credentialsRevealed));
+  };
+  const clearCred=A.$("empClearCred");
+  if(clearCred)clearCred.onclick=()=>{clearCredentials();renderDetail();A.toast("مُسحت بيانات الدخول من الشاشة");};
   document.querySelectorAll("[data-detail-status]").forEach(b=>b.onclick=()=>setStatus(e.id,b.dataset.detailStatus,true));
   document.querySelectorAll("[data-control-check]").forEach(b=>b.onclick=()=>{
     e.controls=collectControls();e.controls[b.dataset.controlCheck]=!e.controls[b.dataset.controlCheck];renderDetail();
@@ -741,7 +784,7 @@ function bindDetail(){
   const ea=A.$("empExportActivity");if(ea)ea.onclick=()=>{
     const rows=[["action","created_at"],...(e.activity||[]).map(a=>[activityText(a.action),a.created_at])];
     const csv=rows.map(r=>r.map(x=>`"${String(x||"").replace(/"/g,'""')}"`).join(",")).join("\n");
-    if(A.download)A.download("employee-activity.csv","\ufeff"+csv,"text/csv;charset=utf-8");
+    if(A.download){A.download("employee-activity.csv","\ufeff"+csv,"text/csv;charset=utf-8");A.toast("تم تنزيل سجل النشاط: employee-activity.csv");}else A.toast("تعذر تنزيل سجل النشاط الآن");
   };
 }
 async function savePermissionDraft(e,d){

@@ -3,7 +3,8 @@ const INVOICE_BUCKET="band-invoices";
 const INVOICE_MAX_FILE=10*1024*1024;
 function invoiceStatusText(status){return status==="paid"?"مدفوعة":status==="unpaid"?"غير مدفوعة":"لم تُحدد الحالة";}
 function invoiceAmountText(inv){return inv.amount_minor==null?"بدون مبلغ":fmt(inv.amount_minor);}
-function invoiceDateText(value){return value?fmtDate(value+"T12:00:00"):"—";}
+function invoiceDateText(value){return value?fmtDate(String(value).slice(0,10)+"T12:00:00"):"—";}
+function invoiceEffectiveDate(inv){return inv?(inv.issued_at||String(inv.created_at||"").slice(0,10)||""):"";}
 function invoiceMatches(inv,q){
   if(!q)return true;
   const cat=inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"";
@@ -30,7 +31,7 @@ function renderInvoices(pid){
     return `<div class="card invoice-card" data-invoice-card="${inv.id}">
       <div class="row spread"><strong data-no-translate>${esc(inv.supplier||"فاتورة")}</strong>
         <span class="badge-view ${inv.status==="paid"?"invoice-paid":"invoice-unpaid"}">${invoiceStatusText(inv.status)}</span></div>
-      <p class="muted small">رقم الفاتورة: <span data-no-translate>${esc(inv.invoice_number||"—")}</span> · التاريخ: ${invoiceDateText(inv.issued_at)}${inv.due_at?` · الاستحقاق: ${invoiceDateText(inv.due_at)}`:""}<br>
+      <p class="muted small">رقم الفاتورة: <span data-no-translate>${esc(inv.invoice_number||"—")}</span> · التاريخ: ${invoiceDateText(invoiceEffectiveDate(inv))}${inv.due_at?` · الاستحقاق: ${invoiceDateText(inv.due_at)}`:""}<br>
       البند: <span data-no-translate>${esc(cat)}</span>${inv.transaction_id?" · مرتبطة بحركة مصروف":" · غير مرتبطة بحركة"}</p>
       <div class="invoice-paper" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="row invoice-badges">
@@ -161,7 +162,7 @@ function renderInvoiceDetail(v){
     </div>
     <div class="ivd-head">
       <h1>فاتورة <span data-no-translate>${esc(inv.supplier||"")}</span></h1>
-      <p class="mv-sub"><span data-no-translate>${esc(p?p.name:"بدون شخص")}</span>${inv.issued_at?` — مضافة ${fmtDate(inv.issued_at+"T12:00:00")}`:""}</p>
+      <p class="mv-sub"><span data-no-translate>${esc(p?p.name:"بدون شخص")}</span>${invoiceEffectiveDate(inv)?` — مضافة ${fmtDate(invoiceEffectiveDate(inv)+"T12:00:00")}`:""}</p>
     </div>
     ${lateHtml}
     ${paperHtml}
@@ -236,7 +237,7 @@ function invoiceModal(pid,invoice){
       <label>المورّد / الجهة<input id="invSupplier" data-no-translate maxlength="200" value="${esc(invoice?invoice.supplier:"")}"></label>
       <label>المبلغ (جنيه، اختياري)<input id="invAmount" inputmode="decimal" value="${invoice&&invoice.amount_minor!=null?minorToMajor(invoice.amount_minor):""}"><small class="muted" id="invAmountParsed"></small></label>
       <label>الحالة<select id="invStatus"><option value="" ${!invoice||!invoice.status?"selected":""}>لم تُحدد الحالة</option><option value="unpaid" ${invoice&&invoice.status==="unpaid"?"selected":""}>غير مدفوعة</option><option value="paid" ${invoice&&invoice.status==="paid"?"selected":""}>مدفوعة</option></select></label>
-      <label>تاريخ الفاتورة (اختياري)<input id="invIssued" type="date" value="${invoice&&invoice.issued_at?invoice.issued_at:""}"></label>
+      <label>تاريخ الفاتورة<input id="invIssued" type="date" value="${invoice?(invoice.issued_at||String(invoice.created_at||"").slice(0,10)||todayInput()):todayInput()}"></label>
       <label>تاريخ الاستحقاق (اختياري)<input id="invDue" type="date" value="${invoice&&invoice.due_at?invoice.due_at:""}"></label>
       <label>البند<select id="invCategory"><option value="">بدون بند</option>
         ${cats.map(c=>`<option data-no-translate value="${c.id}" ${invoice&&invoice.category_id===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select></label>
@@ -253,7 +254,7 @@ function invoiceModal(pid,invoice){
       <span class="muted small" id="invFileName"></span>
     </div>
     ${invoice&&invoice.file_path?`<label class="check-row"><input id="invRemoveFile" type="checkbox"> حذف الملف الحالي <span data-no-translate>(${esc(invoice.file_name)})</span></label>`:""}
-    <div class="row"><button class="primary" type="submit">حفظ الفاتورة</button>
+    <div class="row"><button class="primary" type="submit" id="invSaveBtn">حفظ الفاتورة</button>
     <button type="button" data-close-modal>إلغاء</button></div>
     <p class="msg" id="invMsg"></p>
   </form>`);
@@ -268,7 +269,7 @@ function invoiceModal(pid,invoice){
     const minor=amountText?parseAmountToMinor(amountText):null;
     if(amountText&&!minor){msg.textContent="تحقق من مبلغ الفاتورة أولًا، أو اتركه فارغًا لحفظ الصورة فقط.";return;}
     if(minor&&!confirmLargeAmount(minor,"مبلغ الفاتورة")){msg.textContent="أُلغي الحفظ لمراجعة المبلغ الكبير.";return;}
-    const issued=$("invIssued").value||null,due=$("invDue").value||null;
+    const issued=$("invIssued").value||todayInput(),due=$("invDue").value||null;
     if(due&&issued&&due<issued){msg.textContent="تاريخ الاستحقاق لا يمكن أن يكون قبل تاريخ الفاتورة.";return;}
     const file=$("invCamera").files[0]||$("invFile").files[0]||null;
     const fileError=validateInvoiceFile(file);
@@ -279,6 +280,9 @@ function invoiceModal(pid,invoice){
     const invoiceId=invoice?invoice.id:(crypto.randomUUID?crypto.randomUUID():null);
     if(!invoiceId){msg.textContent="المتصفح لا يدعم إنشاء معرف الفاتورة؛ حدّث المتصفح وحاول مرة أخرى.";return;}
     let uploadedPath=null,createdTxId=null;
+    const saveBtn=$("invSaveBtn");
+    if(saveBtn){saveBtn.disabled=true;saveBtn.textContent="جارٍ حفظ الفاتورة…";}
+    msg.className="msg";msg.textContent="";
     try{
       let fileFields=invoice&&invoice.file_path?{
         file_path:invoice.file_path,file_name:invoice.file_name,file_mime:invoice.file_mime,file_size:invoice.file_size
@@ -322,6 +326,7 @@ function invoiceModal(pid,invoice){
     }catch(err){
       if(uploadedPath)await sb.storage.from(INVOICE_BUCKET).remove([uploadedPath]).catch(()=>{});
       if(createdTxId)await sb.from("transactions").delete().eq("id",createdTxId);
+      if(saveBtn){saveBtn.disabled=false;saveBtn.textContent="حفظ الفاتورة";}
       msg.textContent=bandWriteErrorText(err,"تعذر حفظ الفاتورة الآن، حاول مرة أخرى.");
     }
   };
@@ -338,14 +343,16 @@ async function deleteInvoice(pid,id){
 function exportInvoicesCsv(pid,list){recordToolUse("excel");
   const p=personById(pid);
   const head=["رقم الفاتورة","المورّد / الجهة","التاريخ","تاريخ الاستحقاق","البند","الحالة","المبلغ","الوصف","مرتبطة بحركة مصروف","اسم الملف"];
-  const rows=list.map(inv=>[inv.invoice_number,inv.supplier,inv.issued_at,inv.due_at||"",
+  const rows=list.map(inv=>[inv.invoice_number,inv.supplier,invoiceEffectiveDate(inv),inv.due_at||"",
     inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"بدون بند",
     invoiceStatusText(inv.status),inv.amount_minor==null?"":(Number(inv.amount_minor)/100).toFixed(2),inv.description,
     inv.transaction_id?"نعم":"لا",inv.file_name||""]);
   const csv="\ufeff"+[head,...rows].map(r=>r.map(csvCell).join(",")).join("\r\n");
   const safeName=String(p?p.name:"band").replace(/[\\/:*?"<>|]/g," ").trim()||"band";
-  download("band-invoices-"+safeName+"-"+todayInput()+".csv",csv,"text/csv;charset=utf-8");
-  toast("تم تنزيل قائمة الفواتير");
+  const fileName="band-invoices-"+safeName+"-"+todayInput()+".csv";
+  download(fileName,csv,"text/csv;charset=utf-8");
+  toast("تم تنزيل قائمة الفواتير: "+fileName);
+  return fileName;
 }
 function printInvoices(pid,list){recordToolUse("print");
   const p=personById(pid);if(!p)return;
@@ -361,12 +368,14 @@ function printInvoices(pid,list){recordToolUse("print");
     <tbody>${list.length?list.map(inv=>`<tr>
       <td data-no-translate>${esc(inv.invoice_number||"—")}</td>
       <td data-no-translate>${esc(inv.supplier||"—")}</td>
-      <td>${invoiceDateText(inv.issued_at)}</td>
+      <td>${invoiceDateText(invoiceEffectiveDate(inv))}</td>
       <td data-no-translate>${esc(inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"بدون بند")}</td>
       <td>${invoiceStatusText(inv.status)}</td><td>${invoiceAmountText(inv)}</td>
       <td data-no-translate>${esc(inv.description||"—")}</td></tr>`).join(""):`<tr><td colspan="7">لا توجد فواتير.</td></tr>`}</tbody></table>
     <p class="print-footer">بند Band — قائمة فواتير <span data-no-translate>${esc(p.name)}</span></p>`;
   if(window.BandI18n)window.BandI18n.apply($("printArea"));
+  toast("جارٍ فتح معاينة الطباعة…");
   window.print();
+  return true;
 }
 

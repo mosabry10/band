@@ -33,15 +33,75 @@ function showOnboarding(){
     box.remove();
   });
 }
-async function shareApp(btn){
+async function copyTextFallback(text){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    try{await navigator.clipboard.writeText(text);return true;}catch(e){}
+  }
+  const ta=document.createElement("textarea");
+  ta.value=text;ta.setAttribute("readonly","");ta.style.position="fixed";
+  ta.style.opacity="0";ta.style.pointerEvents="none";
+  document.body.appendChild(ta);
+  ta.focus();ta.select();
+  try{ta.setSelectionRange(0,text.length);}catch(e){}
+  let ok=false;
+  try{ok=document.execCommand("copy");}catch(e){ok=false;}
+  ta.remove();
+  return ok;
+}
+function showManualShareLink(row,url){
+  if(!row||!row.parentElement)return;
+  let box=row.parentElement.querySelector("[data-share-manual]");
+  if(!box){
+    box=document.createElement("div");
+    box.setAttribute("data-share-manual","");
+    box.innerHTML='<label>انسخ رابط البرنامج يدويًا<input readonly dir="ltr" data-share-url></label>'
+      +'<button type="button" data-share-copy>نسخ الرابط</button>'
+      +'<p class="msg" data-share-msg role="status" aria-live="polite"></p>';
+    row.after(box);
+    box.querySelector("[data-share-copy]").onclick=async()=>{
+      const input=box.querySelector("[data-share-url]");
+      const msg=box.querySelector("[data-share-msg]");
+      if(await copyTextFallback(input.value)){
+        msg.className="msg ok";msg.textContent="نُسخ رابط البرنامج.";
+      }else{
+        input.focus();input.select();
+        msg.className="msg";msg.textContent="حدّد الرابط الظاهر وانسخه يدويًا.";
+      }
+    };
+  }
+  box.querySelector("[data-share-url]").value=url;
+  const input=box.querySelector("[data-share-url]");
+  input.focus();input.select();
+}
+async function shareApp(btn,row){
   const url=location.origin+location.pathname;
   const data={title:"بند Band",text:"بند Band لإدارة العُهد والمصروفات",url};
+  const original=btn?btn.textContent:"";
+  const restore=()=>{if(btn&&original)setTimeout(()=>{btn.textContent=original;},3500);};
   try{
-    if(navigator.share){await navigator.share(data);return;}
-    await navigator.clipboard.writeText(url);
-    btn.textContent="نُسخ رابط البرنامج";
+    if(navigator.share){
+      if(!navigator.canShare||navigator.canShare(data)){
+        await navigator.share(data);
+        if(btn)btn.textContent="تمت مشاركة البرنامج";
+        restore();return;
+      }
+    }
+    if(await copyTextFallback(url)){
+      if(btn)btn.textContent="نُسخ رابط البرنامج";
+      restore();return;
+    }
+    if(btn)btn.textContent="انسخ الرابط يدويًا";
+    showManualShareLink(row,url);
+    restore();
   }catch(e){
-    if(e&&e.name!=="AbortError")btn.textContent="تعذر النسخ الآن";
+    if(e&&e.name==="AbortError"){if(btn)btn.textContent=original;return;}
+    if(await copyTextFallback(url)){
+      if(btn)btn.textContent="نُسخ رابط البرنامج";
+    }else{
+      if(btn)btn.textContent="انسخ الرابط يدويًا";
+      showManualShareLink(row,url);
+    }
+    restore();
   }
 }
 function injectMore(){
@@ -59,9 +119,27 @@ function injectMore(){
     <a class="mr-row band-extra-link" href="terms.html"><span class="mr-row-txt"><strong>شروط الاستخدام</strong><small>مسودة للمراجعة قبل الإطلاق</small></span><span class="mr-chev" aria-hidden="true">‹</span></a>
   </div>`;
   content.querySelector(".mr-page").appendChild(sec);
-  sec.querySelector('[data-extra="share"]').onclick=e=>shareApp(e.currentTarget.querySelector("strong"));
-  sec.querySelector('[data-extra="install"]').onclick=async()=>{
-    if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;injectMore();}
+  sec.querySelector('[data-extra="share"]').onclick=e=>shareApp(e.currentTarget.querySelector("strong"),e.currentTarget);
+  sec.querySelector('[data-extra="install"]').onclick=async e=>{
+    const label=e.currentTarget.querySelector("strong");
+    const sub=e.currentTarget.querySelector("small");
+    if(!installPrompt){
+      if(sub)sub.textContent="من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».";
+      if(label){const original=label.textContent;label.textContent="التثبيت من قائمة المتصفح";
+        setTimeout(()=>{label.textContent=original;},4000);}
+      return;
+    }
+    const promptEvent=installPrompt;installPrompt=null;
+    try{
+      promptEvent.prompt();
+      const choice=await promptEvent.userChoice;
+      if(label)label.textContent=choice&&choice.outcome==="accepted"?"جارٍ تثبيت بند":"أُلغي التثبيت";
+      if(sub)sub.textContent=choice&&choice.outcome==="accepted"
+        ?"ستجد بند على شاشة الجوال بعد اكتمال التثبيت."
+        :"يمكنك التثبيت لاحقًا من قائمة المتصفح.";
+    }catch(err){
+      if(sub)sub.textContent="تعذر فتح نافذة التثبيت؛ جرّب من قائمة المتصفح.";
+    }
   };
 }
 function registerServiceWorker(){

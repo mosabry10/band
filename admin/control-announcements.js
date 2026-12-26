@@ -1,13 +1,14 @@
 "use strict";
 function annStatus(a) {
   const raw = String(a.status || "").toLowerCase();
+  if (raw === "draft") return "draft";
   if (["stopped", "disabled", "inactive", "paused"].includes(raw) || a.is_active === false) return "stopped";
   if (a.starts_at && new Date(a.starts_at).getTime() > Date.now()) return "scheduled";
   if (a.ends_at && new Date(a.ends_at).getTime() <= Date.now()) return "expired";
   return "active";
 }
 function annStatusLabel(s) {
-  return { active: "ظاهر الآن", stopped: "موقوف", scheduled: "مجدول", expired: "منتهي" }[s] || s;
+  return { active: "ظاهر الآن", stopped: "موقوف", scheduled: "مجدول", expired: "منتهي", draft: "مسودة لا تظهر للمستخدمين" }[s] || s;
 }
 function annPayloadFromForm() {
   const g = id => acEl(id) ? acEl(id).value.trim() : "";
@@ -16,31 +17,45 @@ function annPayloadFromForm() {
   const audienceMap = { paid: "subscribers", new_users: "all" };
   const placementMap = { top: "banner", popup: "modal" };
   const actionValue = g("announcementActionUrl");
+  const startsAt = dt("announcementStarts");
+  const normalizedStatus = status === "active" && startsAt && new Date(startsAt).getTime() > Date.now() ? "scheduled" : status;
   return {
-    id: g("announcementId") || null, title: g("announcementTitle"), title_en: g("announcementTitleEn"),
-    body: g("announcementBody"), body_en: g("announcementBodyEn"),
+    id: g("announcementId") || null, title: g("announcementTitle"), title_en: g("announcementTitleEn") || null,
+    body: g("announcementBody"), body_en: g("announcementBodyEn") || null,
     kind: g("announcementKind") === "urgent" ? "warning" : (g("announcementKind") || "info"),
     audience: audienceMap[g("announcementAudience")] || g("announcementAudience") || "all",
     specific_email: g("announcementEmail").toLowerCase() || null,
     placement: placementMap[g("announcementPlacement")] || g("announcementPlacement") || "banner",
     action_label: g("announcementActionLabel") || null, action_url: actionValue || null,
     action_view: /^[a-z0-9_-]{2,60}$/.test(actionValue) ? actionValue : null,
-    status, is_active: status === "active",
-    starts_at: dt("announcementStarts"), ends_at: dt("announcementEnds")
+    status: normalizedStatus, is_active: normalizedStatus === "active" || normalizedStatus === "scheduled",
+    starts_at: startsAt, ends_at: dt("announcementEnds")
   };
 }
 function annPreview() {
   const box = acEl("announcementPreview");
   if (!box) return;
   const p = annPayloadFromForm();
-  box.textContent = "معاينة الإعلان: " + (p.title || "بدون عنوان") + "\n" + (p.body || "بدون نص") +
+  box.textContent = "معاينة الإعلان بالعربي: " + (p.title || "بدون عنوان") + "\n" + (p.body || "بدون نص") +
+    "\nمعاينة الإعلان بالإنجليزية: " + (p.title_en || "لا يوجد عنوان إنجليزي؛ سيظهر النص العربي") +
+    "\n" + (p.body_en || "لا يوجد نص إنجليزي؛ سيظهر النص العربي") +
     "\nالنوع: " + (ANN_KINDS[p.kind] || p.kind) + " · الجمهور: " + (AUDIENCES[p.audience] || p.audience) +
     (p.specific_email ? " (" + p.specific_email + ")" : "") + " · المكان: " + (PLACEMENTS[p.placement] || p.placement) +
-    " · الحالة: " + annStatusLabel(p.status) + (p.action_label ? "\nزر الإجراء: " + p.action_label + (p.action_url ? " ← " + p.action_url : "") : "");
+    " · الحالة: " + annStatusLabel(annStatus(p)) +
+    "\nيبدأ: " + date(p.starts_at) + " · ينتهي: " + date(p.ends_at) +
+    (p.action_label ? "\nزر الإجراء: " + p.action_label + (p.action_url ? " ← " + p.action_url : "") : "");
 }
 async function saveAnnouncementV2() {
   if (!can("owner")) return { handled: false, missing: true };
   const payload = annPayloadFromForm();
+  if (!payload.title || !payload.body) {
+    if (acEl("announcementMsg")) acEl("announcementMsg").textContent = "اكتب العنوان والنص بالعربي أولًا؛ النص الإنجليزي اختياري.";
+    return { handled: true, invalid: true };
+  }
+  if (payload.starts_at && payload.ends_at && new Date(payload.ends_at) <= new Date(payload.starts_at)) {
+    if (acEl("announcementMsg")) acEl("announcementMsg").textContent = "وقت الانتهاء يجب أن يكون بعد وقت البدء.";
+    return { handled: true, invalid: true };
+  }
   if (payload.audience === "specific" && !payload.specific_email) {
     if (acEl("announcementMsg")) acEl("announcementMsg").textContent = "اكتب البريد المحدد أو غيّر الجمهور.";
     return { handled: true, invalid: true };
@@ -60,6 +75,7 @@ function renderControlAnnouncements() {
   if (counters) counters.innerHTML = [
     ["الكل", all.length], ["ظاهر الآن", all.filter(a => annStatus(a) === "active").length],
     ["مجدول", all.filter(a => annStatus(a) === "scheduled").length],
+    ["مسودة", all.filter(a => annStatus(a) === "draft").length],
     ["موقوف أو منتهي", all.filter(a => ["stopped", "expired"].includes(annStatus(a))).length]
   ].map(([label, value]) => `<span class="ac-badge">${acEsc(label)}: <b class="num">${num(value)}</b></span>`).join("");
   const visible = all.filter(a => {
@@ -84,8 +100,8 @@ function renderControlAnnouncements() {
       <div class="ac-actions">
         <button type="button" data-ac-ann-action="edit" data-id="${acEsc(a.id)}" ${manager ? "" : "disabled"}>تعديل</button>
         <button type="button" data-ac-ann-action="duplicate" data-id="${acEsc(a.id)}" ${manager ? "" : "disabled"}>تكرار</button>
-        ${status === "stopped"
-          ? `<button type="button" data-ac-ann-action="restart" data-id="${acEsc(a.id)}" ${manager ? "" : "disabled"}>إعادة تشغيل</button>`
+        ${status === "stopped" || status === "draft"
+          ? `<button type="button" data-ac-ann-action="restart" data-id="${acEsc(a.id)}" ${manager ? "" : "disabled"}>${status === "draft" ? "نشر الآن" : "إعادة تشغيل"}</button>`
           : `<button type="button" data-ac-ann-action="stop" data-id="${acEsc(a.id)}" ${manager ? "" : "disabled"}>إيقاف</button>`}
         <button type="button" class="danger" data-ac-ann-action="delete" data-id="${acEsc(a.id)}" ${manager ? "" : "disabled"}>حذف</button>
       </div></div>`;
@@ -105,9 +121,11 @@ function fillAnnouncement(a, duplicate) {
   set("announcementKind", a.kind || "info"); set("announcementAudience", a.audience || "all");
   set("announcementEmail", a.specific_email); set("announcementPlacement", a.placement || "banner");
   set("announcementActionLabel", a.action_label); set("announcementActionUrl", a.action_url || a.action_view);
-  set("announcementStatus", annStatus(a) === "stopped" ? "stopped" : "active");
+  set("announcementStatus", ["draft", "scheduled", "stopped", "active"].includes(String(a.status || "").toLowerCase())
+    ? String(a.status).toLowerCase()
+    : (annStatus(a) === "stopped" ? "stopped" : annStatus(a) === "scheduled" ? "scheduled" : "active"));
   set("announcementStarts", local(a.starts_at)); set("announcementEnds", local(a.ends_at));
-  if (acEl("announcementActive")) acEl("announcementActive").checked = annStatus(a) !== "stopped";
+  if (acEl("announcementActive")) acEl("announcementActive").checked = !["stopped", "draft"].includes(annStatus(a));
   annPreview();
   jumpTo("announcementsSection");
   if (acEl("announcementTitle")) acEl("announcementTitle").focus();
@@ -132,10 +150,10 @@ async function announcementAction(action, id) {
   }
   const nextStatus = action === "stop" ? "stopped" : "active";
   const payload = {
-    id: item.id, title: item.title, title_en: item.title_en || "", body: item.body, body_en: item.body_en || "",
+    id: item.id, title: item.title, title_en: item.title_en || null, body: item.body, body_en: item.body_en || null,
     kind: item.kind || "info", audience: item.audience || "all", specific_email: item.specific_email || null,
-    placement: item.placement || "top", action_label: item.action_label || null, action_url: item.action_url || null,
-    status: nextStatus, is_active: nextStatus === "active", starts_at: item.starts_at, ends_at: item.ends_at
+    placement: item.placement || "banner", action_label: item.action_label || null, action_url: item.action_url || null,
+    status: nextStatus, is_active: nextStatus === "active" || nextStatus === "scheduled", starts_at: item.starts_at, ends_at: item.ends_at
   };
   let result = await A().sb.rpc("band_admin_save_announcement_v2", { p_payload: payload });
   if (result.error && isMissing(result.error)) {

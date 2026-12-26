@@ -14,16 +14,25 @@ let annSearch = "";
 let annFilter = "all";
 let featureSearch = "";
 let featureFilter = "all";
-const promoUi = { p: { search: "", filter: "all" }, c: { search: "", filter: "all" } };
+const promoUi = { p: { search: "", filter: "all" } };
+const ADMIN_TABS = ["overview", "users", "packages", "promos", "announcements", "features", "more"];
+let activeTab = "overview";
+const dirtyTabs = new Set(ADMIN_TABS);
+let usersTableDirty = true;
+let overviewVisitMarked = false;
+function markDirty() {
+  for (const tab of arguments) if (ADMIN_TABS.includes(tab)) dirtyTabs.add(tab);
+}
+function markAllDirty() { ADMIN_TABS.forEach(tab => dirtyTabs.add(tab)); }
 const SQL_MSG = "هذا الجزء يحتاج تشغيل خطوة SQL رقم 35 أولًا. بقية اللوحة تعمل كما هي.";
 const FEATURE_SEED = [
   ["registration","التسجيل الجديد","الدخول والحساب"],["email_login","تسجيل الدخول بالبريد","الدخول والحساب"],["password_reset","استعادة كلمة المرور","الدخول والحساب"],["email_confirmation","تأكيد البريد","الدخول والحساب"],["person_lock","قفل الشخص برقم سري","الدخول والحساب"],["fingerprint_unlock","الفتح بالبصمة أو الوجه","الدخول والحساب"],
   ["people_accounts","حسابات الأشخاص","الحسابات والحركات"],["categories","البنود","الحسابات والحركات"],["movements","الحركات والعُهد","الحسابات والحركات"],["search","البحث","الحسابات والحركات"],["reports","التقارير","الحسابات والحركات"],
-  ["inventory","المخزون","المخزون والفواتير"],["invoices","الفواتير","المخزون والفواتير"],["scan_ocr","المسح وقراءة الصور","المخزون والفواتير"],["excel_export","تصدير Excel","المخزون والفواتير"],["print","الطباعة","المخزون والفواتير"],
+  ["inventory","المخزون","المخزون والفواتير"],["invoices","الفواتير","المخزون والفواتير"],["scan_ocr","المسح وقراءة الصور","المخزون والفواتير"],["excel_export","تصدير جدول","المخزون والفواتير"],["print","الطباعة","المخزون والفواتير"],
   ["sharing_invites","دعوات المشاركة","المشاركة والموظفون"],["viewer_access","المتابعة للقراءة فقط","المشاركة والموظفون"],["employees","الموظفون والصلاحيات","المشاركة والموظفون"],["beta_access","النسخة التجريبية","المشاركة والموظفون"],
   ["subscriptions","الاشتراكات","الاشتراكات والعروض"],["free_trial","الفترة التجريبية","الاشتراكات والعروض"],["manual_payment","الدفع اليدوي","الاشتراكات والعروض"],["promo_codes","أكواد العروض","الاشتراكات والعروض"],
   ["announcements","الإعلانات","التواصل"],["support","الدعم","التواصل"],["feedback","التقييم والاقتراحات","التواصل"]
-].map(([key, name, group]) => ({ key, name, group, enabled: key !== "maintenance_mode", audience: "all", settings: {} }));
+].map(([key, name, group]) => ({ key, name, group, enabled: true, audience: "all", settings: {} }));
 const PROMO_KINDS = { discount: "خصم", trial: "تجربة مجانية", free_plan: "باقة مجانية لأيام", features: "فتح مزايا" };
 const AUDIENCES = { all: "كل المستخدمين", free: "المجانيون", paid: "المشتركون", subscribers: "المشتركون", trial: "في التجربة", beta: "المجموعة التجريبية", owners: "المالك والمساعدون", specific: "بريد محدد", new_users: "المستخدمون الجدد", new: "المستخدمون الجدد" };
 const FEATURE_AUDIENCES = { all: "كل المستخدمين", subscribers: "المشتركون", trial: "في التجربة", free: "المجانيون", beta: "المجموعة التجريبية" };
@@ -49,10 +58,7 @@ function features() {
     return { key: seed.key, name: f.name || f.label || seed.name, group: f.group || f.group_name || seed.group,
       enabled: f.enabled != null ? !!f.enabled : (f.is_enabled != null ? !!f.is_enabled : seed.enabled),
       audience: f.audience || "all", settings: f.settings || {} };
-  }).concat(list.filter(f => !FEATURE_SEED.some(s => s.key === (f.key || f.feature_key))).map(f => ({
-    key: f.key || f.feature_key, name: f.name || f.label || f.key || f.feature_key, group: f.group || f.group_name || "أخرى",
-    enabled: f.enabled != null ? !!f.enabled : !!f.is_enabled, audience: f.audience || "all", settings: f.settings || {}
-  })));
+  });
 }
 function planControls() { return state ? arr(state.plan_controls, state.plans_control, state.plans) : []; }
 function auditRows() { return state ? arr(state.audit_log, state.audit, state.promo_audit, state.code_audit) : []; }
@@ -65,20 +71,25 @@ function announcements() {
   return fromState.map(a => Object.assign({}, byId[a.id] || {}, a));
 }
 function showTab(tab, scroll) {
+  if (!ADMIN_TABS.includes(tab)) tab = "overview";
+  activeTab = tab;
   document.querySelectorAll("[data-admin-tab]").forEach(s => s.classList.toggle("admin-tab-hidden", s.dataset.adminTab !== tab));
   document.querySelectorAll("[data-admin-tab-btn]").forEach(b => {
     b.classList.toggle("active", b.dataset.adminTabBtn === tab);
     b.setAttribute("aria-selected", b.dataset.adminTabBtn === tab ? "true" : "false");
+    if (b.dataset.adminTabBtn === tab) {
+      const title = document.querySelector("#dashboardView h2");
+      if (title) title.textContent = b.textContent.trim();
+    }
   });
-  if (scroll !== false) {
-    window.scrollTo({top:0,behavior:"smooth"});
-  }
+  if (typeof renderTab === "function") renderTab(tab);
+  if (scroll !== false) window.scrollTo(0, 0);
 }
 function jumpTo(id) {
   const target = acEl(id);
   if (!target) return;
   if (target.dataset.adminTab) showTab(target.dataset.adminTab, false);
-  target.scrollIntoView({ behavior: "smooth", block: "start" });
+  target.scrollIntoView({ behavior: "auto", block: "start" });
 }
 function countBy(list, keyFn) {
   const out = {};

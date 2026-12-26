@@ -34,8 +34,10 @@ async function buildBackup(){
 
 async function exportBackup(){
   const payload=await buildBackup();
-  download("band-backup-"+todayInput()+".json",JSON.stringify(payload,null,2),"application/json");
-  toast("تم تنزيل النسخة الاحتياطية");
+  const fileName="band-backup-"+todayInput()+".json";
+  download(fileName,JSON.stringify(payload,null,2),"application/json");
+  toast("تم تنزيل النسخة الاحتياطية: "+fileName);
+  return fileName;
 }
 async function restoreBackup(file){
   const msg=$("rMsg");if(!msg)return;msg.className="msg";
@@ -70,9 +72,9 @@ async function restoreBackup(file){
     restorePayload.meta.checksum=await sha256Hex(canonicalStringify(copy));
   }
   if(!ok){msg.textContent="أُلغيت الاستعادة، وبقيت بياناتك كما هي.";return;}
-  msg.textContent="جارٍ تنزيل نسخة من حالتك الحالية قبل الاستعادة…";
+  msg.className="msg info";msg.textContent="جارٍ تنزيل نسخة من حالتك الحالية قبل الاستعادة…";
   try{await exportBackup();}catch(e){msg.textContent="تعذر تنزيل نسخة من حالتك الحالية، فتوقفت الاستعادة وبقيت بياناتك كما هي.";return;}
-  msg.textContent="جارٍ الاستعادة الآمنة…";
+  msg.className="msg info";msg.textContent="جارٍ الاستعادة الآمنة…";
   const{data:res,error}=await sb.rpc("restore_backup",{payload:restorePayload});
   if(error){
     msg.textContent=/restore_backup|function|schema cache|PGRST202/i.test(error.message||"")
@@ -285,7 +287,7 @@ function scanModal(pid,pinnedCat){recordToolUse("scan");if(!canManagePerson(pers
     const msg=$("scanMsg");msg.className="msg";
     let all=[],filtered=0,failed=0;
     try{
-      msg.textContent="جارٍ تحميل محرك القراءة (المرة الأولى فقط)…";
+      msg.className="msg info";msg.textContent="جارٍ تحميل محرك القراءة (المرة الأولى فقط)…";
       await loadTesseract();
       for(let i=0;i<files.length;i++){
         try{
@@ -298,14 +300,14 @@ function scanModal(pid,pinnedCat){recordToolUse("scan");if(!canManagePerson(pers
         }catch(e){failed++;}
       }
     }catch(e){
-      msg.textContent="لم يُحمّل محرك القراءة. تحقق من الاتصال، أو أدخل البنود يدويًا من الصور.";
+      msg.className="msg";msg.textContent="لم يُحمّل محرك القراءة. تحقق من الاتصال، أو أدخل البنود يدويًا من الصور.";
       showReview([{description:"",amountMinor:"",confirmed:true}],"إدخال يدوي من الصور.");
       $("scanRead").disabled=false;
       return;
     }
     $("scanRead").disabled=false;
     if(!all.length){
-      msg.textContent="لم نجد مبالغ واضحة في الصور بعد تجربة الاتجاهات والمعالجة. صوّر الورقة من مسافة أقرب وبإضاءة أوضح، أو أدخل البنود يدويًا.";
+      msg.className="msg";msg.textContent="لم نجد مبالغ واضحة في الصور بعد تجربة الاتجاهات والمعالجة. صوّر الورقة من مسافة أقرب وبإضاءة أوضح، أو أدخل البنود يدويًا.";
       showReview([{description:"",amountMinor:"",confirmed:true}],"إدخال يدوي من الصور.");
       return;
     }
@@ -449,7 +451,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
     const existing=new Set(personTxs(pid).map(t=>[t.description,t.amount_minor,localDateInput(new Date(t.occurred_at)),t.tx_type].join("|")));
     const dupes=reviewed.filter(r=>r.confirmed&&existing.has([r.description,r.amountMinor,r.date,r.txType].join("|")));
     if(dupes.length&&!confirm("يوجد "+dupes.length+" بند يشبه حركة موجودة بالفعل بالوصف والمبلغ والتاريخ أنفسهم. هل تريد الحفظ رغم ذلك؟")){$("rSave").disabled=false;return;}
-    msg.textContent="جارٍ الحفظ…";
+    msg.className="msg info";msg.textContent="جارٍ الحفظ…";
     const{data:draft,error:dErr}=await sb.from("scan_drafts").insert({
       person_id:pid,category_id:pinnedCat||null,status:"draft",
       batch_count:state.scanBatchCount||1,items:reviewed}).select("id").single();

@@ -92,3 +92,139 @@ html[data-theme=dark] .admin-page .adm-steps span.active{background:#0e6b47;colo
 html[data-theme=dark] .admin-tabs button.active{background:#0e6b47;color:#fff;border-color:#0e6b47}
 html[data-theme=dark] .admin-page table,html[data-theme=dark] .admin-page th,html[data-theme=dark] .admin-page td{background:transparent;color:#edf5ef;border-color:#2b3a30}
 html[data-theme=dark] .admin-page .skeleton{background:#1b2921}
+
+/* Layout audit fixes 2026-12-26: numerals, dark contrast, dates, users cards, chart, logo. CSS only. */
+
+/* Arabic numerals: prefer fonts whose Arabic-Indic zero is a clear ring, not a dot.
+   system-ui first put SF/Roboto Arabic (dot zero) ahead of Noto on phones. */
+body.admin-page{font-family:"Noto Sans Arabic","Noto Naskh Arabic","IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif}
+.admin-page button,.admin-page input,.admin-page select,.admin-page textarea{font-family:inherit}
+.admin-page .num,.admin-page .kpi .v,.admin-page td.num{font-variant-numeric:tabular-nums slashed-zero;font-feature-settings:"tnum" 1,"zero" 1;letter-spacing:.01em}
+
+/* Dates and long values wrap inside their card instead of overflowing it. */
+.admin-page .kpis{grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
+.admin-page .kpi{min-width:0}
+.admin-page .kpi .v{overflow-wrap:anywhere}
+#statsDates{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+#statsDates>.card{min-width:0}
+#statsDates .card p.num{font-size:clamp(17px,4.6vw,21px);font-weight:800;line-height:1.6;white-space:normal;overflow-wrap:anywhere;margin:6px 0}
+.admin-page .ac-item,.admin-page .admin-item,.admin-page .ac-box{min-width:0;overflow-wrap:anywhere}
+.admin-page .ac-row{flex-wrap:wrap}
+.admin-page .ac-row>*{min-width:0;overflow-wrap:anywhere}
+@media(max-width:640px){.admin-page .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+
+/* Users: labelled cards, no horizontal overflow on mobile or laptop.
+   Root causes removed: 1280px table min-width and per-column td min-widths
+   from responsive-admin.css survived the card conversion. */
+.admin-page #usersSection .admin-table-wrap{overflow:visible;border:0}
+.admin-page #usersSection table.admin-users-table{display:block;width:100%;min-width:0}
+.admin-page #usersSection tbody{grid-template-columns:repeat(auto-fill,minmax(min(460px,100%),1fr));gap:14px}
+.admin-page #usersSection tr{grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;padding:16px;min-width:0}
+.admin-page #usersSection th,.admin-page #usersSection td{min-width:0;max-width:none}
+.admin-page #usersSection td{background:var(--adm-soft);border-radius:10px;padding:8px 10px;font-size:14.5px;line-height:1.55;font-weight:600;overflow-wrap:anywhere}
+.admin-page #usersSection td::before{display:block;font-size:11px;font-weight:800;color:var(--adm-muted);margin-bottom:2px}
+.admin-page #usersSection td:nth-child(1){grid-column:1/-1;background:transparent;padding:2px 2px 6px;font-size:16px;font-weight:800}
+.admin-page #usersSection td:nth-child(1)::before{content:"البريد الإلكتروني";direction:rtl;text-align:right}
+.admin-page #usersSection td:nth-child(2){grid-column:span 5}
+.admin-page #usersSection td:nth-child(2)::before{content:"التسجيل"}
+.admin-page #usersSection td:nth-child(3){grid-column:span 5}
+.admin-page #usersSection td:nth-child(3)::before{content:"آخر دخول"}
+.admin-page #usersSection td:nth-child(4){grid-column:span 5}
+.admin-page #usersSection td:nth-child(4)::before{content:"الحالة"}
+.admin-page #usersSection td:nth-child(12){grid-column:span 5}
+.admin-page #usersSection td:nth-child(12)::before{content:"مصدر التسجيل";direction:rtl;text-align:right}
+.admin-page #usersSection td:nth-child(5),.admin-page #usersSection td:nth-child(6),.admin-page #usersSection td:nth-child(7),.admin-page #usersSection td:nth-child(8),.admin-page #usersSection td:nth-child(9){grid-column:span 2;text-align:center;font-size:19px;font-weight:800;color:var(--adm-green)}
+.admin-page #usersSection td:nth-child(5)::before{content:"حسابات"}
+.admin-page #usersSection td:nth-child(6)::before{content:"بنود"}
+.admin-page #usersSection td:nth-child(7)::before{content:"حركات"}
+.admin-page #usersSection td:nth-child(8)::before{content:"فواتير"}
+.admin-page #usersSection td:nth-child(9)::before{content:"متابعون"}
+.admin-page #usersSection td:nth-child(10){grid-column:span 5}
+.admin-page #usersSection td:nth-child(10)::before{content:"المحافظة والجهاز"}
+.admin-page #usersSection td:nth-child(11){grid-column:span 5}
+.admin-page #usersSection td:nth-child(11)::before{content:"الباقة والحدود"}
+.admin-page #usersSection td:nth-child(13){grid-column:1/-1;background:transparent;padding:4px 0 0}
+.admin-page #usersSection td:nth-child(13)::before{content:"إجراءات"}
+.admin-page #usersSection td[colspan]{grid-column:1/-1;background:transparent;text-align:center;font-weight:700}
+.admin-page #usersSection td[colspan]::before{content:none}
+.admin-page .admin-email{overflow-wrap:anywhere;word-break:break-all}
+.admin-page #usersSection .admin-actions{display:flex;flex-wrap:wrap;gap:8px}
+.admin-page #usersSection td:nth-child(13)::before{flex:1 1 100%}
+.admin-page #usersSection .admin-actions button{flex:1 1 90px;margin:0;white-space:normal;min-height:44px}
+.admin-page #usersSection .admin-actions .admin-card-help{flex:1 1 100%}
+.admin-page #usersSection .filters>*{min-width:0}
+.admin-page #usersSection .filters input[type=search]{flex:1 1 220px;min-width:0}
+html[lang=en] .admin-page #usersSection td:nth-child(1)::before{content:"Email";direction:ltr;text-align:left}
+html[lang=en] .admin-page #usersSection td:nth-child(2)::before{content:"Registered"}
+html[lang=en] .admin-page #usersSection td:nth-child(3)::before{content:"Last sign-in"}
+html[lang=en] .admin-page #usersSection td:nth-child(4)::before{content:"Status"}
+html[lang=en] .admin-page #usersSection td:nth-child(5)::before{content:"Accounts"}
+html[lang=en] .admin-page #usersSection td:nth-child(6)::before{content:"Categories"}
+html[lang=en] .admin-page #usersSection td:nth-child(7)::before{content:"Transactions"}
+html[lang=en] .admin-page #usersSection td:nth-child(8)::before{content:"Invoices"}
+html[lang=en] .admin-page #usersSection td:nth-child(9)::before{content:"Followers"}
+html[lang=en] .admin-page #usersSection td:nth-child(10)::before{content:"Governorate & device"}
+html[lang=en] .admin-page #usersSection td:nth-child(11)::before{content:"Plan & limits"}
+html[lang=en] .admin-page #usersSection td:nth-child(12)::before{content:"Signup source";direction:ltr;text-align:left}
+html[lang=en] .admin-page #usersSection td:nth-child(13)::before{content:"Actions"}
+@media(max-width:640px){
+  .admin-page #usersSection tbody{grid-template-columns:minmax(0,1fr)}
+  .admin-page #usersSection tr{grid-template-columns:repeat(6,minmax(0,1fr));padding:13px;gap:7px}
+  .admin-page #usersSection td:nth-child(2),.admin-page #usersSection td:nth-child(3),.admin-page #usersSection td:nth-child(4),.admin-page #usersSection td:nth-child(12){grid-column:span 3}
+  .admin-page #usersSection td:nth-child(5),.admin-page #usersSection td:nth-child(6),.admin-page #usersSection td:nth-child(7){grid-column:span 2}
+  .admin-page #usersSection td:nth-child(8),.admin-page #usersSection td:nth-child(9){grid-column:span 3}
+  .admin-page #usersSection td:nth-child(10),.admin-page #usersSection td:nth-child(11){grid-column:1/-1}
+  .admin-page #usersSection td{font-size:13.5px;padding:7px 8px}
+  .admin-page #usersSection td:nth-child(1){font-size:14.5px}
+}
+
+/* Chart: readable day labels, scroll stays inside the chart, never the page. */
+#dailyChart{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;padding-bottom:4px}
+#dailyChart>div{border-bottom:2px solid var(--adm-line);padding-bottom:6px}
+#dailyChart>div>div{min-width:30px!important;flex:1 0 30px!important}
+#dailyChart small.num{display:block;margin-top:5px;font-size:11px;font-weight:700;color:var(--adm-muted);white-space:nowrap;letter-spacing:-.02em}
+@media(max-width:640px){
+  #dailyChart>div>div{min-width:26px!important;flex-basis:26px!important}
+  #dailyChart>div>div:nth-child(even) small.num{visibility:hidden}
+}
+
+/* Search placeholder: visible in both themes. */
+.admin-page input::placeholder,.admin-page textarea::placeholder{color:#5f7269;opacity:1}
+
+/* Dark theme: green text, search, chart bars and logo box at AA contrast. */
+html[data-theme=dark] .admin-page .kpi .v{color:#4ade80}
+html[data-theme=dark] .admin-page .auth-card h1{color:#6ee7a8}
+html[data-theme=dark] .admin-page .adm-group-title{color:#6ee7a8}
+html[data-theme=dark] .admin-page details.adm-closed>summary:after{color:#6ee7a8}
+html[data-theme=dark] .admin-page .msg.ok{color:#4ade80}
+html[data-theme=dark] .admin-page #usersSection td{background:#1b2921}
+html[data-theme=dark] .admin-page #usersSection td:nth-child(1),html[data-theme=dark] .admin-page #usersSection td:nth-child(13),html[data-theme=dark] .admin-page #usersSection td[colspan]{background:transparent}
+html[data-theme=dark] .admin-page #usersSection td::before{color:#a8b8ae}
+html[data-theme=dark] .admin-page #usersSection td:nth-child(5),html[data-theme=dark] .admin-page #usersSection td:nth-child(6),html[data-theme=dark] .admin-page #usersSection td:nth-child(7),html[data-theme=dark] .admin-page #usersSection td:nth-child(8),html[data-theme=dark] .admin-page #usersSection td:nth-child(9){color:#4ade80}
+html[data-theme=dark] .admin-page input::placeholder,html[data-theme=dark] .admin-page textarea::placeholder{color:#b9c9be;opacity:1}
+html[data-theme=dark] .admin-page .ac-tools input[type=search],html[data-theme=dark] .admin-page .row.filters input[type=search]{background:#0f1914;border-color:#3d5546;color:#edf5ef}
+html[data-theme=dark] .admin-page .ac-bar span{background:#22c55e}
+html[data-theme=dark] #dailyChart>div{border-bottom-color:#34463a}
+html[data-theme=dark] #dailyChart small.num{color:#b9c9be}
+html[data-theme=dark] #dailyChart span[style*="--brand"]{background:#2fbf71!important}
+html[data-theme=dark] #dailyChart span[style*="--accent"]{background:#e3b341!important}
+html[data-theme=dark] .admin-page .topbar .logo,html[data-theme=dark] .admin-page .auth-card .adm-logo{background:transparent;padding:0}
+
+/* Users card visual order: identity, dates, status/source, counts, place/plan, actions. */
+.admin-page #usersSection td:nth-child(1){order:1}
+.admin-page #usersSection td:nth-child(2){order:2}
+.admin-page #usersSection td:nth-child(3){order:3}
+.admin-page #usersSection td:nth-child(4){order:4}
+.admin-page #usersSection td:nth-child(12){order:5}
+.admin-page #usersSection td:nth-child(5){order:6}
+.admin-page #usersSection td:nth-child(6){order:7}
+.admin-page #usersSection td:nth-child(7){order:8}
+.admin-page #usersSection td:nth-child(8){order:9}
+.admin-page #usersSection td:nth-child(9){order:10}
+.admin-page #usersSection td:nth-child(10){order:11}
+.admin-page #usersSection td:nth-child(11){order:12}
+.admin-page #usersSection td:nth-child(13){order:13}
+
+/* The RTL chart scroller must never widen the page itself. */
+body.admin-page{overflow-x:clip}
+.admin-page .admin-wrap{min-width:0;max-width:100%}

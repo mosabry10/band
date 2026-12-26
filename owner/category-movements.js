@@ -3,6 +3,10 @@ function renderCategory(pid,cid){
   const p=personById(pid),c=catById(cid);
   if(!p||!c){replaceView({name:"home"});return;}
   const readOnly=isSharedPerson(p);
+  const ledgerFilter=ledgerFilterFor("category:"+pid+":"+cid);
+  const searchKey=pid+":"+cid;
+  if(state.categorySearch[searchKey]===undefined&&state.categorySearch[cid]!==undefined)
+    state.categorySearch[searchKey]=state.categorySearch[cid];
   const txs=personTxs(pid).filter(t=>t.category_id===cid);
   const searchWasFocused=document.activeElement&&document.activeElement.id==="catQ";
   const searchSelection=searchWasFocused?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null;
@@ -16,13 +20,13 @@ function renderCategory(pid,cid){
       <button class="accent" id="bulkAmountsBtn">🧮 جمع مبالغ قديمة</button>
       <button class="primary" id="addExpCat">+ مصروف في هذا البند</button>`}</div></div>
     ${readOnly?`<div class="card shared-note">👁 متابعة فقط · <span data-last-refresh>${lastRefreshText()}</span></div>`:""}
-    ${categorySearchHtml(state.categorySearch[cid]||"")}
+    ${categorySearchHtml(state.categorySearch[searchKey]||"")}
     ${kpis(tot,`<div class="kpi gold-top"><div class="muted">إجمالي البند</div><div class="v num">${fmt(total)}</div></div>`)}
     <div class="row spread"><h2>دفتر حركات البند</h2><div class="row">
       <button id="catCsvBtn">تصدير Excel</button>
       <button id="catPrintBtn">طباعة هذا البند</button>
       <button id="catReportsBtn">${readOnly?"التقارير":"التقارير والنسخة الاحتياطية"}</button></div></div>
-    ${filtersHtml(null)}
+    ${filtersHtml(null,ledgerFilter)}
     <div id="catSearchSummary" class="search-summary" aria-live="polite"></div>
     <div id="ledger"></div>`;
   if(readOnly){$("refreshBtn").onclick=()=>loadAllKeepView();}
@@ -33,17 +37,26 @@ function renderCategory(pid,cid){
     $("addExpCat").onclick=()=>txModal(pid,"expense",null,cid);
   }
   const updateCategoryLedger=()=>{
-    const q=state.categorySearch[cid]||"";
-    const visible=filterTxs(txs).filter(t=>txMatchesSearch(t,q));
+    const q=state.categorySearch[searchKey]||"";
+    const visible=filterTxs(txs,ledgerFilter).filter(t=>txMatchesSearch(t,q));
     const visibleTotal=visible.reduce((sum,t)=>sum+Number(t.amount_minor),0);
-    $("catSearchSummary").innerHTML=`النتائج: <b>${visible.length}</b> حركة · مجموع الظاهر: <b class="num">${fmt(visibleTotal)}</b>${q?" (للنتائج فقط)":""}`;
-    $("ledger").innerHTML=ledgerHtml(visible,pid,readOnly,q?"لا توجد نتائج لهذا البحث.":undefined);
+    const filterActive=q||ledgerFilter.range!=="all"||ledgerFilter.type!=="all"||ledgerFilter.q;
+    $("catSearchSummary").innerHTML=visible.length
+      ?`النتائج: <b>${visible.length}</b> حركة · مجموع الظاهر: <b class="num">${fmt(visibleTotal)}</b>${filterActive?" (للنتائج فقط)":""}`
+      :`لا توجد حركات مطابقة للبحث أو التصفية في هذا البند.${filterActive?' <button type="button" id="catClearFilters">مسح البحث والتصفية</button>':""}`;
+    const clearBtn=$("catClearFilters");
+    if(clearBtn)clearBtn.onclick=()=>{
+      Object.assign(ledgerFilter,{range:"all",from:"",to:"",type:"all",q:"",sort:"desc"});
+      state.categorySearch[searchKey]="";state.ledgerLimit=20;renderCategory(pid,cid);};
+    $("ledger").innerHTML=visible.length
+      ?ledgerHtml(visible,pid,readOnly,undefined,ledgerFilter)
+      :`<div class="card center muted">لا توجد نتائج في هذا البند بالتصفية الحالية.</div>`;
     bindLedger();
   };
-  bindFilters(()=>renderCategory(pid,cid),updateCategoryLedger,value=>{state.categorySearch[cid]=value;updateCategoryLedger();});
-  const visibleCategoryTxs=()=>filterTxs(txs).filter(t=>txMatchesSearch(t,state.categorySearch[cid]||""));
+  bindFilters(()=>renderCategory(pid,cid),updateCategoryLedger,value=>{state.categorySearch[searchKey]=value;updateCategoryLedger();},ledgerFilter);
+  const visibleCategoryTxs=()=>filterTxs(txs,ledgerFilter).filter(t=>txMatchesSearch(t,state.categorySearch[searchKey]||""));
   $("catCsvBtn").onclick=()=>exportExcel(pid,visibleCategoryTxs());
-  $("catPrintBtn").onclick=()=>printCategoryStatement(pid,cid,visibleCategoryTxs());
+  $("catPrintBtn").onclick=()=>printCategoryStatement(pid,cid,visibleCategoryTxs(),ledgerFilter);
   $("catReportsBtn").onclick=()=>navigate({name:"reports",personId:pid});
   updateCategoryLedger();
   if(searchWasFocused){const input=$("catQ");input.focus();try{input.setSelectionRange(searchSelection[0],searchSelection[1]);}catch{}}
@@ -345,12 +358,13 @@ function loadXlsx(){
 }
 async function exportExcel(pid,txs){
   const ep=state.employeePersonPermissions&&state.employeePersonPermissions[pid];
-  if(ep&&!ep.can_export){toast("التصدير غير مسموح لك من صاحب الحساب");return;}
+  if(ep&&!ep.can_export){toast("التصدير غير مسموح لك من صاحب الحساب");return null;}
   recordToolUse("excel");
   const p=personById(pid);
+  toast("جارٍ تجهيز ملف Excel…");
   let xlsx;
   try{xlsx=await loadXlsx();}
-  catch(e){toast("تعذر تحميل أداة Excel الآن؛ تحقق من الاتصال وحاول مرة أخرى");return;}
+  catch(e){toast("تعذر تحميل أداة Excel الآن؛ تحقق من الاتصال وحاول مرة أخرى");return null;}
   let logoBytes=null;
   for(const src of ["assets/logo.png?v=20261221-organized","assets/favicon-192.png?v=20261221-organized"]){
     try{
@@ -358,20 +372,24 @@ async function exportExcel(pid,txs){
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}
     }catch(e){}
   }
-  const bytes=xlsx.buildBandXlsx({
+  let bytes;
+  try{bytes=xlsx.buildBandXlsx({
     personName:p?p.name:"",
     categories:personCats(pid),
     transactions:txs,
     lang:window.BandI18n&&window.BandI18n.lang,
     logoBytes,
     printDate:new Date().toISOString()
-  });
+  });}catch(e){toast("تعذر إنشاء ملف Excel الآن؛ حاول مرة أخرى");return null;}
   const safeName=String(p?p.name:"band").replace(/[\/:*?"<>|]/g," ").trim()||"band";
-  download("band-"+safeName+"-"+todayInput()+".xlsx",bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  toast("تم تنزيل ملف Excel");
+  const fileName="band-"+safeName+"-"+todayInput()+".xlsx";
+  download(fileName,bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  toast("تم تنزيل ملف Excel: "+fileName);
+  return fileName;
 }
 
-function printCategoryStatement(pid,cid,txs){recordToolUse("print");
+function printCategoryStatement(pid,cid,txs,filter){recordToolUse("print");
+  const f=filter||ledgerFilterFor("category:"+pid+":"+cid);
   const p=personById(pid),c=catById(cid);
   if(!p||!c)return;
   const allCategoryTxs=personTxs(pid).filter(t=>t.category_id===cid);
@@ -381,10 +399,10 @@ function printCategoryStatement(pid,cid,txs){recordToolUse("print");
   const categoryTotal=allCategoryTxs.reduce((sum,t)=>sum+Number(t.amount_minor),0);
   const isSubset=printed.length!==allCategoryTxs.length;
   const rangeLabels={all:"الكل",today:"اليوم",yesterday:"أمس",week:"الأسبوع",month:"الشهر",custom:"فترة مخصصة"};
-  const rangeLabel=rangeLabels[state.filter.range]||"الكل";
-  const customRange=state.filter.range==="custom"&&(state.filter.from||state.filter.to)
-    ?` · <span>من تاريخ</span>: ${state.filter.from?fmtDate(state.filter.from+"T12:00:00"):"—"} · <span>إلى تاريخ</span>: ${state.filter.to?fmtDate(state.filter.to+"T12:00:00"):"—"}`:"";
-  const search=(state.categorySearch[cid]||"").trim();
+  const rangeLabel=rangeLabels[f.range]||"الكل";
+  const customRange=f.range==="custom"&&(f.from||f.to)
+    ?` · <span>من تاريخ</span>: ${f.from?fmtDate(f.from+"T12:00:00"):"—"} · <span>إلى تاريخ</span>: ${f.to?fmtDate(f.to+"T12:00:00"):"—"}`:"";
+  const search=(state.categorySearch[pid+":"+cid]||state.categorySearch[cid]||"").trim();
   const summary=isSubset
     ?`<table><tr><th>إجمالي البند في الفترة</th><th>عدد حركات الفترة</th><th>إجمالي البند الكلي</th><th>عدد حركات البند الكلي</th></tr>
       <tr><td><b>${fmt(periodTotal)}</b></td><td>${printed.length}</td><td>${fmt(categoryTotal)}</td><td>${allCategoryTxs.length}</td></tr></table>`
@@ -406,11 +424,13 @@ function printCategoryStatement(pid,cid,txs){recordToolUse("print");
       <td>${fmt(t.amount_minor)}</td></tr>`).join(""):`<tr><td colspan="3">لا توجد حركات في هذه الفترة.</td></tr>`}</tbody></table>
     <p class="print-footer">بند Band — كشف بند <span data-no-translate>${esc(c.name)}</span> · <span data-no-translate>${esc(p.name)}</span></p>`;
   if(window.BandI18n)window.BandI18n.apply($("printArea"));
+  toast("جارٍ فتح معاينة الطباعة…");
   window.print();
+  return true;
 }
 function printStatement(pid,txs){
   const ep=state.employeePersonPermissions&&state.employeePersonPermissions[pid];
-  if(ep&&!ep.can_print){toast("الطباعة غير مسموحة لك من صاحب الحساب");return;}
+  if(ep&&!ep.can_print){toast("الطباعة غير مسموحة لك من صاحب الحساب");return false;}
   recordToolUse("print");
   const p=personById(pid),tot=computeTotals(personTxs(pid)),period=computeTotals(txs),cats=personCats(pid);
   const rows=withRunningBalance(personTxs(pid));const bal=new Map(rows.map(t=>[t.id,t._balance]));
@@ -438,5 +458,7 @@ function printStatement(pid,txs){
       <td>${fmt(bal.get(t.id))}</td></tr>`).join("")}</table>
     <p class="print-footer">بند Band — كشف حساب <span data-no-translate>${esc(p?p.name:"")}</span></p>`;
   if(window.BandI18n)window.BandI18n.apply($("printArea"));
+  toast("جارٍ فتح معاينة الطباعة…");
   window.print();
+  return true;
 }

@@ -21,12 +21,15 @@ function renderPlans() {
     return `<div class="ac-item"><div class="ac-item-head"><span><b data-no-translate>${acEsc(p.name)}</b> <span dir="ltr" data-no-translate>(${acEsc(p.code)})</span>
       <span class="ac-badge ${p.is_active ? "on" : "off"}">${p.is_active ? "مفعّلة" : "موقوفة"}</span>
       ${p.is_hidden || p.hidden ? '<span class="ac-badge warn">مخفية عن المستخدمين</span>' : ""}
-      ${p.is_paid ? '<span class="ac-badge">مدفوعة</span>' : '<span class="ac-badge">مجانية</span>'}</span>
+      ${p.is_paid && Number(p.price_minor) > 0 ? '<span class="ac-badge">مدفوعة</span>'
+        : !p.is_paid && !(Number(p.price_minor) > 0) ? '<span class="ac-badge">مجانية</span>'
+        : '<span class="ac-badge warn">السعر والتصنيف غير متطابقين — عدّل الباقة</span>'}</span>
       <span class="ac-muted">الترتيب: <b class="num">${num(p.sort_order || 0)}</b></span></div>
       <p>السعر: <b class="num">${p.price_minor ? num(p.price_minor / 100) : "٠"}</b> جنيه · المدة: <b class="num">${p.billing_period_days ? num(p.billing_period_days) : "—"}</b> يوم ·
       الحسابات: ${p.accounts_limit == null ? "بلا حد" : num(p.accounts_limit)} · الفواتير: ${p.invoices_limit == null ? "بلا حد" : num(p.invoices_limit)} ·
       المتابعون: ${followers == null ? "بلا حد" : num(followers)} · المساحة: ${p.storage_mb_limit == null ? "بلا حد" : num(p.storage_mb_limit) + " MB"}</p>
-      ${feats.length ? `<p>مزايا الباقة:</p><ul>${feats.map(f => `<li data-no-translate>${acEsc(f)}</li>`).join("")}</ul>` : '<p class="ac-muted">لم تُكتب مزايا لهذه الباقة بعد.</p>'}
+      ${feats.length ? `<p>مزايا الباقة:</p><ul>${feats.map(f => `<li data-no-translate>${acEsc(f)}</li>`).join("")}</ul>`
+        : `<p class="ac-muted">لم تُكتب مزايا نصية؛ حدود الباقة الظاهرة أعلاه هي مزاياها الحالية.</p>`}
       ${p.operating_notes || p.notes ? `<p class="ac-muted" data-no-translate>ملاحظات التشغيل: ${acEsc(p.operating_notes || p.notes)}</p>` : ""}
       <div class="ac-actions"><button type="button" data-plan-edit="${acEsc(p.code)}">تعديل الباقة</button>
       <button type="button" data-plan-toggle="${acEsc(p.code)}" ${can("owner") ? "" : "disabled"}>${p.is_active ? "إيقاف الباقة" : "تفعيل الباقة"}</button>

@@ -29,8 +29,10 @@ function resetAnnouncementForm() {
   ["announcementEmail","announcementActionLabel","announcementActionUrl"].forEach(id => { if (el(id)) el(id).value = ""; });
   if (el("announcementKind")) el("announcementKind").value = "info";
   if (el("announcementAudience")) el("announcementAudience").value = "all";
-  if (el("announcementPlacement")) el("announcementPlacement").value = "top";
+  if (el("announcementPlacement")) el("announcementPlacement").value = "banner";
   if (el("announcementStatus")) el("announcementStatus").value = "active";
+  if (el("announcementMsg")) el("announcementMsg").textContent = "";
+  if (typeof annPreview === "function") annPreview();
 }
 el("announcementCancelBtn").onclick = resetAnnouncementForm;
 el("announcementForm").onsubmit = async event => {
@@ -46,13 +48,22 @@ el("announcementForm").onsubmit = async event => {
     return;
   }
   const wasActive = el("announcementActive").checked;
+  const chosenStatus = el("announcementStatus") ? el("announcementStatus").value : (wasActive ? "active" : "stopped");
+  if (!el("announcementTitle").value.trim() || !el("announcementBody").value.trim()) {
+    el("announcementMsg").textContent = "اكتب العنوان والنص بالعربي أولًا؛ النص الإنجليزي اختياري.";
+    return;
+  }
   try {
     if (window.BandAdminControl && window.BandAdminControl.saveAnnouncementV2) {
       const v2 = await window.BandAdminControl.saveAnnouncementV2();
       if (v2 && v2.handled) {
         if (!v2.invalid) {
           resetAnnouncementForm();
-          el("announcementMsg").textContent = "حُفظ الإعلان.";
+          el("announcementMsg").textContent = chosenStatus === "draft"
+            ? "حُفظ الإعلان كمسودة، ولن يظهر للمستخدمين حتى تنشره."
+            : chosenStatus === "stopped" ? "حُفظ الإعلان وهو موقوف، ولن يظهر للمستخدمين."
+            : chosenStatus === "scheduled" || (starts && new Date(starts) > new Date()) ? "حُفظ الإعلان مجدولًا، وسيظهر في وقت البدء."
+            : "حُفظ الإعلان، وسيظهر للمستخدمين خلال ثوانٍ.";
           await loadSuite();
         }
         return;
@@ -62,9 +73,9 @@ el("announcementForm").onsubmit = async event => {
       p_id: el("announcementId").value || null,
       p_title: el("announcementTitle").value.trim(),
       p_body: el("announcementBody").value.trim(),
-      p_title_en: el("announcementTitleEn").value.trim(),
-      p_body_en: el("announcementBodyEn").value.trim(),
-      p_is_active: el("announcementActive").checked,
+      p_title_en: el("announcementTitleEn").value.trim() || null,
+      p_body_en: el("announcementBodyEn").value.trim() || null,
+      p_is_active: chosenStatus === "active" || chosenStatus === "scheduled",
       p_ends_at: ends ? new Date(ends).toISOString() : null,
       p_starts_at: el("announcementStarts").value ? new Date(el("announcementStarts").value).toISOString() : null
     });

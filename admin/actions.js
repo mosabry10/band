@@ -226,7 +226,7 @@ el("exportChartCsvBtn").onclick = () => {
   downloadCsv("band-admin-chart.csv", ["اليوم","التسجيلات","الدخول"], rows);
 };
 el("exportToolsCsvBtn").onclick = () => {
-  const names = {invoices:"الفواتير",scan:"المسح",excel:"Excel",print:"الطباعة",search:"البحث"};
+  const names = {invoices:"الفواتير",scan:"المسح",excel:"جدول",print:"الطباعة",search:"البحث"};
   downloadCsv("band-tool-usage.csv", ["الأداة","الإجمالي","٧ أيام","٣٠ يومًا","مستخدمون"],
     ((adminSuite && adminSuite.tool_stats) || []).map(t => [tr(names[t.tool] || t.tool), t.total, t.last_7d, t.last_30d, t.users]));
 };
@@ -275,6 +275,7 @@ el("clearFlagBtn").onclick = () => {
   el("flagKey").focus();
 };
 el("startMaintenanceNowBtn").onclick = () => {
+  if (!confirm(tr("تفعيل الصيانة الآن؟ سيتوقف دخول المستخدمين العاديين فورًا حتى توقفها."))) return;
   el("maintenanceEnabled").checked = true;
   el("maintenanceStarts").value = "";
   el("maintenanceEnds").value = "";
@@ -288,6 +289,7 @@ el("sendAnnouncementNowBtn").onclick = () => {
   el("announcementForm").requestSubmit();
 };
 el("stopMaintenanceBtn").onclick = () => {
+  if (!confirm(tr("إيقاف الصيانة الآن؟ سيعود دخول المستخدمين فورًا."))) return;
   el("maintenanceEnabled").checked = false;
   el("maintenanceStarts").value = "";
   el("maintenanceEnds").value = "";
@@ -341,13 +343,15 @@ el("deleteResolvedErrorsBtn").onclick = async event => {
 document.addEventListener("band-admin-langchange", () => {
   applyAdminTheme(document.documentElement.dataset.theme);
   if (lastStats) renderStats(lastStats);
-  if (adminUsers.length) renderUsers(adminUsers);
-  if (adminSuite) {
-    renderNewUsers(adminSuite.latest_users || [], false);
-    renderChart(adminSuite.daily || [], !!adminSuite.login_events_available);
-    renderAnnouncements(adminSuite.announcements || []);
-    renderErrors(adminSuite.errors || [], adminSuite.open_errors || 0);
-    renderAdminExtras(adminSuite);
+  if (window.BandAdminControl) {
+    window.BandAdminControl.usersChanged();
+    window.BandAdminControl.markAllDirty();
+    window.BandAdminControl.renderTab(window.BandAdminControl.activeTab(), true);
   }
   if (window.BandAdminI18n) window.BandAdminI18n.apply(document.body);
 });
+
+window.BandAdminRender = {
+  renderUsers, renderNewUsers, renderChart, renderAdminExtras, renderErrors,
+  auditActionLabel, auditDetailsSummary, updateMaintenanceButtons, maintenanceState
+};

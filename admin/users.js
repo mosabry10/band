@@ -9,7 +9,7 @@ function downloadBlob(name, blob) {
 function userExportRows() {
   return adminUsers.map(u => [
     u.email, statDate(u.created_at), statDate(u.last_sign_in_at),
-    tr(activityLabel(u).replace(/^[^\s]+\s/, "")), tr(u.email_confirmed ? "مؤكد" : "غير مؤكد"),
+    tr(activityLabel(u)), tr(u.email_confirmed ? "مؤكد" : "غير مؤكد"),
     Number(u.accounts_count)||0, Number(u.categories_count)||0,
     Number(u.transactions_count)||0, Number(u.invoices_count)||0,
     Number(u.followers_count)||0,u.governorate||"",[u.device_label,u.browser_name,u.os_name].filter(Boolean).join(" · "),u.plan_code||"free",u.signup_source_code||""
@@ -30,8 +30,7 @@ async function loadStats() {
     renderStats(row);
     show("dashboardView");
     refreshAdminSecurityCard();
-    await loadUsers();
-    await loadSuite();
+    await Promise.all([loadUsers(), loadSuite()]);
     startSubscriptionRequestsPolling();
     return true;
   } catch (error) {

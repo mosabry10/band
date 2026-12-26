@@ -187,7 +187,7 @@ function renderAppSidebar(){
   const plans=box.querySelector("[data-mv-plans]");
   if(plans)plans.onclick=()=>navigate({name:"subscription"});
   const logout=box.querySelector("[data-mv-logout]");
-  if(logout)logout.onclick=()=>{const b=$("logoutBtn");if(b)b.click();};
+  if(logout)logout.onclick=()=>requestLogout();
 }
 function remainingPct(t){
   if(!t.received)return t.balance<0?0:100;
@@ -247,18 +247,28 @@ async function supportModal(){
   };
   $("supportForm").onsubmit=async e=>{
     e.preventDefault();
+    const btn=e.target.querySelector("button[type=submit]"),msg=$("supportMsg");
+    if(btn)btn.disabled=true;
+    msg.className="msg info";msg.textContent="جارٍ إرسال طلب الدعم…";
     const{error}=await sb.rpc("create_band_support_ticket",{
       p_subject:$("supportSubject").value.trim(),p_body:$("supportBody").value.trim()});
-    $("supportMsg").textContent=error?"تعذر إرسال طلب الدعم الآن.":"وصل طلبك لصاحب البرنامج.";
+    if(btn)btn.disabled=false;
+    msg.className=error?"msg":"msg ok";
+    msg.textContent=error?"تعذر إرسال طلب الدعم الآن.":"وصل طلبك لصاحب البرنامج.";
     if(!error){$("supportSubject").value="";$("supportBody").value="";loadMine();}
   };
   $("feedbackForm").onsubmit=async e=>{
     e.preventDefault();
     const rating=$("feedbackRating").value;
+    const btn=e.target.querySelector("button[type=submit]"),msg=$("feedbackMsg");
+    if(btn)btn.disabled=true;
+    msg.className="msg info";msg.textContent="جارٍ إرسال التقييم…";
     const{error}=await sb.rpc("submit_band_feedback",{
       p_rating:rating?Number(rating):null,p_category:rating?"rating":"suggestion",
       p_body:$("feedbackBody").value.trim()});
-    $("feedbackMsg").textContent=error?"تعذر إرسال التقييم الآن.":"شكرًا، وصل تقييمك واقتراحك.";
+    if(btn)btn.disabled=false;
+    msg.className=error?"msg":"msg ok";
+    msg.textContent=error?"تعذر إرسال التقييم الآن.":"شكرًا، وصل تقييمك واقتراحك.";
     if(!error)$("feedbackBody").value="";
   };
   loadMine();
@@ -317,9 +327,9 @@ async function cloudBackupsModal(){
       const payload=await buildBackup();
       const{error}=await sb.rpc("save_my_band_backup",{p_label:"نسخة "+todayInput(),p_data:payload});
       if(error)throw error;
-      $("cloudBackupMsg").textContent="حُفظت النسخة داخل حسابك.";
+      $("cloudBackupMsg").className="msg ok";$("cloudBackupMsg").textContent="حُفظت النسخة داخل حسابك.";
       loadLists();
-    }catch(e){$("cloudBackupMsg").textContent=e&&/مقفول/.test(e.message||"")?e.message:"تعذر حفظ النسخة داخل الحساب الآن.";}
+    }catch(e){$("cloudBackupMsg").className="msg";$("cloudBackupMsg").textContent=e&&/مقفول/.test(e.message||"")?e.message:"تعذر حفظ النسخة داخل الحساب الآن.";}
   };
   loadLists();
 }
@@ -664,9 +674,19 @@ function addMovementModal(){
 }
 function moreOpenReportsBackup(){
   navigate({name:"reports",personId:(ownPersons().filter(p=>!p.is_archived)[0]||{}).id||null});
-  setTimeout(()=>{
+  let tries=0;
+  const openCard=()=>{
     const card=document.querySelector('[data-rep-card="backup"]');
-    if(card){card.open=true;card.scrollIntoView({block:"center"});}
-  },80);
+    if(card){
+      card.open=true;
+      card.scrollIntoView({block:"center"});
+      const msg=$("rMsg");
+      if(msg){msg.className="msg info";msg.textContent="اختر تنزيل نسخة احتياطية، أو استيراد ملف نسخة سابقة.";}
+      return;
+    }
+    if(++tries<40)setTimeout(openCard,100);
+    else toast("تعذر فتح قسم النسخة الاحتياطية الآن؛ افتح التقارير وحاول مرة أخرى.");
+  };
+  setTimeout(openCard,80);
 }
 function renderPersons(){return window.BandPeople.renderPersons();}

@@ -449,7 +449,7 @@ function enhanceInvoices(){
   if(!box.querySelector(".bp-inv-hero")){
     const now=new Date();
     const monthTotal=all.filter(inv=>{
-      const d=new Date(inv.issued_at||"");
+      const d=new Date(inv.issued_at||inv.created_at||"");
       return !isNaN(d)&&d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth();
     }).reduce((sum,inv)=>sum+Number(inv.amount_minor||0),0);
     const review=all.filter(invoiceNeedsReview).length;
@@ -509,8 +509,9 @@ function enhanceInvoices(){
     row.dataset.bpStatus=review?"review":"ok";
     row.classList.add(review?"bp-row-review":"bp-row-ok");
     const mid=row.querySelector(".inv-mid");
-    if(mid&&inv.issued_at&&!mid.querySelector(".bp-inv-date")){
-      mid.insertAdjacentHTML("beforeend",`<small class="bp-inv-date">${A.fmtDate(inv.issued_at)}</small>`);
+    const invDate=inv.issued_at||String(inv.created_at||"").slice(0,10);
+    if(mid&&invDate&&!mid.querySelector(".bp-inv-date")){
+      mid.insertAdjacentHTML("beforeend",`<small class="bp-inv-date">${A.fmtDate(invDate)}</small>`);
     }
   });
   box.querySelectorAll(".invoice-card[data-invoice-card]").forEach(card=>{

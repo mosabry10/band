@@ -30,7 +30,7 @@ function esc(value) {
 
 function activityLabel(u) {
   if (u.is_disabled) return "⛔ موقوف";
-  return ({active_today:"🟢 نشط اليوم",active_7d:"🟢 نشط آخر ٧ أيام",active_30d:"🟡 نشط آخر ٣٠ يومًا",inactive:"⚪ خامل"})[u.activity_status] || "⚪ خامل";
+  return ({active_today:"🟢 نشط اليوم",active_7d:"🟢 نشط آخر ٧ أيام",active_30d:"نشط آخر ٣٠ يومًا",inactive:"خامل"})[u.activity_status] || "خامل";
 }
 
 function renderUsers(users) {
@@ -39,7 +39,7 @@ function renderUsers(users) {
       <td class="admin-email" dir="ltr" data-no-translate>${esc(u.email)}${u.is_admin ? " 👑" : ""}</td>
       <td class="num">${statDate(u.created_at)}</td>
       <td class="num">${statDate(u.last_sign_in_at)}</td>
-      <td>${activityLabel(u)}<br>${u.email_confirmed ? "✅ مؤكد" : "⏳ غير مؤكد"}</td>
+      <td>${activityLabel(u)}<br>${u.email_confirmed ? "مؤكد" : "غير مؤكد"}</td>
       <td class="num">${statValue(u.accounts_count)}</td>
       <td class="num">${statValue(u.categories_count)}</td>
       <td class="num">${statValue(u.transactions_count)}</td>
@@ -72,7 +72,14 @@ async function loadUsers() {
     if (error) throw error;
     const users = Array.isArray(data) ? data : [];
     adminUsers = users;
-    renderUsers(users);
+    if (window.BandAdminControl) {
+      window.BandAdminControl.usersChanged();
+      const tab = window.BandAdminControl.activeTab();
+      if (tab === "users") window.BandAdminControl.renderTab("users", true);
+      else if (tab === "overview" && adminSuite) window.BandAdminControl.renderTab("overview", true);
+    } else {
+      renderUsers(users);
+    }
     msg.textContent = "";
     return true;
   } catch (error) {

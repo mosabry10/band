@@ -224,3 +224,57 @@ html[data-theme=dark] .inv-sum-item-stats>div{background:#1B2521}
   .inv-sum-profit strong{font-size:38px}
   .inv-sum-metrics strong{font-size:23px}
 }
+
+/* Layout audit fixes 2026-12-26: inventory card hierarchy and symmetry.
+   Name > total remaining > batch remaining > sale price; equal thirds for
+   buy/margin/sale; equal-height cards with actions pinned to the bottom. */
+.inv-items{align-items:stretch}
+.inv-item{display:flex;flex-direction:column;height:100%}
+.inv-item-top{align-items:center}
+.inv-item-top strong{font-size:18px;font-weight:800;line-height:1.35}
+.inv-item-sub{margin:6px 0 0;font-size:13px;color:var(--muted);line-height:1.6}
+.inv-item-sub b{font-size:23px;font-weight:800;color:#0b4f3a;font-variant-numeric:tabular-nums}
+.inv-batch-table{display:grid;gap:8px;margin-top:12px}
+.inv-batch-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;align-items:start;padding:12px;border:1px solid var(--mv-line-soft,#eef1ee);border-radius:14px;background:#f7faf8;text-align:start}
+.inv-batch-date{grid-column:span 2;min-width:0;overflow-wrap:anywhere}
+.inv-batch-date b{font-size:13.5px;font-variant-numeric:tabular-nums}
+.inv-batch-remain{text-align:end;min-width:0}
+.inv-batch-remain b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.inv-batch-buy,.inv-batch-margin,.inv-batch-sale{min-width:0;text-align:start}
+.inv-batch-buy b,.inv-batch-margin b{font-size:15.5px;font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.inv-batch-margin small{display:block;margin-top:1px}
+.inv-batch-sale{text-align:end}
+.inv-batch-sale span{display:block;text-align:center;padding:6px 8px;border-radius:10px;font-size:15px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.inv-batch-buy::before,.inv-batch-margin::before,.inv-batch-sale::before,.inv-batch-remain::before{display:block;font-size:11px;font-weight:800;color:var(--muted);margin-bottom:3px}
+.inv-batch-sale::before{text-align:center}
+.inv-batch-cards{align-items:stretch}
+.inv-batch-cards>div{display:flex;flex-direction:column;justify-content:center;min-width:0}
+.inv-batch-cards strong{white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.inv-summary strong{white-space:normal;overflow-wrap:anywhere}
+.inv-actions{grid-template-columns:repeat(6,minmax(0,1fr));margin-top:auto;padding-top:14px}
+.inv-actions button{grid-column:span 2;min-height:46px;padding:6px 4px;white-space:normal;line-height:1.35}
+.inv-actions button:nth-child(-n+2){grid-column:span 3}
+html[data-theme=dark] .inv-item-sub b{color:#7fc3ac}
+html[data-theme=dark] .inv-batch-row{background:#1b2521;border-color:#27312d}
+@media(max-width:700px){
+  .inv-item{padding:12px}
+  .inv-item-top{align-items:flex-start}
+  .inv-item-top strong{font-size:16px}
+  .inv-item-sub{font-size:11.5px}
+  .inv-item-sub b{font-size:20px}
+  .inv-batch-table{gap:7px;margin-top:8px}
+  .inv-batch-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 8px;padding:10px;border-radius:12px;background:#f7faf8}
+  html[data-theme=dark] .inv-batch-row{background:#1b2521}
+  .inv-batch-date{grid-column:span 2;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 6px}
+  .inv-batch-date b{font-size:12px;white-space:normal}
+  .inv-batch-date small{white-space:normal}
+  .inv-batch-remain{white-space:normal}
+  .inv-batch-remain b{font-size:16px}
+  .inv-batch-buy,.inv-batch-margin,.inv-batch-sale{white-space:normal}
+  .inv-batch-buy b,.inv-batch-margin b{font-size:13px}
+  .inv-batch-sale span{padding:4px 6px;font-size:13px}
+  .inv-batch-buy::before,.inv-batch-margin::before,.inv-batch-sale::before,.inv-batch-remain::before{display:block;margin:0 0 2px;font-size:10px}
+  .inv-actions{padding-top:10px}
+  .inv-actions button{min-height:42px}
+  .inv-actions button:nth-child(-n+2){min-height:44px}
+}

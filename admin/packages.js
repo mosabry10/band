@@ -1,11 +1,24 @@
 "use strict";
-function renderSubscriptionRequests(requests){
-  const box=el("subscriptionRequestsList");if(!box)return;
-  box.innerHTML=(requests||[]).length?requests.map(r=>`<div class="admin-item"><div class="row spread"><span dir="ltr" data-no-translate>${esc(r.user_email||"")}</span><b>${esc(r.plan_code)} · ${esc(r.status)}</b></div>
-  <p class="muted"><span data-no-translate>${esc(r.payment_method||"")}</span> · <span data-no-translate>${esc(r.payment_reference||"")}</span> · <span class="num">${statDate(r.created_at)}</span></p>
-  ${r.note?`<p data-no-translate>${esc(r.note)}</p>`:""}${r.receipt_path?`<div class="admin-item-actions"><button type="button" data-receipt-path="${esc(r.receipt_path)}">عرض صورة الإيصال</button></div>`:""}
-  ${r.status==="pending"?`<div class="admin-item-actions"><button class="primary" type="button" data-subscription-approve="${esc(r.id)}">موافقة وتفعيل الاشتراك</button><button class="danger" type="button" data-subscription-reject="${esc(r.id)}">رفض الطلب</button></div>`:cardHelp("الطلب ده اتراجع قبل كده.")}
-  </div>`).join(""):'<p class="muted">لا توجد طلبات اشتراك بعد.</p>';
+function subscriptionRequestItem(r) {
+  const statusLabels = { pending: "بانتظار المراجعة", approved: "تمت الموافقة والتفعيل", rejected: "تم الرفض" };
+  const methodLabels = { instapay: "InstaPay", vodafone_cash: "محفظة كاش", cash_wallet: "محفظة كاش", manual: "دفع يدوي" };
+  return `<div class="admin-item"><div class="row spread"><span dir="ltr" data-no-translate>${esc(r.user_email || "")}</span><b><span data-no-translate>${esc(r.plan_code || "")}</span> · ${esc(statusLabels[r.status] || "حالة غير معروفة")}</b></div>
+  <p class="muted"><span data-no-translate>${esc(methodLabels[r.payment_method] || r.payment_method || "")}</span> · <span data-no-translate>${esc(r.payment_reference || "")}</span> · <span class="num">${statDate(r.created_at)}</span>${r.reviewed_at ? ` · رُوجع <span class="num">${statDate(r.reviewed_at)}</span>` : ""}</p>
+  ${r.note ? `<p data-no-translate>${esc(r.note)}</p>` : ""}${r.receipt_path ? `<div class="admin-item-actions"><button type="button" data-receipt-path="${esc(r.receipt_path)}">عرض صورة الإيصال</button></div>` : ""}
+  ${r.status === "pending" ? `<div class="admin-item-actions"><button class="primary" type="button" data-subscription-approve="${esc(r.id)}">موافقة وتفعيل الاشتراك</button><button class="danger" type="button" data-subscription-reject="${esc(r.id)}">رفض الطلب</button></div>` : ""}
+  </div>`;
+}
+function renderSubscriptionRequests(requests) {
+  const pendingBox = el("subscriptionRequestsList");
+  const reviewedBox = el("subscriptionRequestsReviewedList");
+  if (!pendingBox) return;
+  const all = requests || [];
+  const pending = all.filter(r => r.status === "pending");
+  const reviewed = all.filter(r => r.status !== "pending");
+  pendingBox.innerHTML = pending.length ? pending.map(subscriptionRequestItem).join("")
+    : '<p class="muted">لا توجد طلبات بانتظار المراجعة.</p>';
+  if (reviewedBox) reviewedBox.innerHTML = reviewed.length ? reviewed.map(subscriptionRequestItem).join("")
+    : '<p class="muted">لا توجد طلبات تمت مراجعتها بعد.</p>';
 }
 let subscriptionRequestsSignature = "";
 let subscriptionRequestsPolling = null;
@@ -36,23 +49,33 @@ async function refreshSubscriptionRequests(announce) {
 function startSubscriptionRequestsPolling() {
   if (subscriptionRequestsPolling) return;
   subscriptionRequestsSignature = JSON.stringify(((adminSuite && adminSuite.subscription_requests) || []).map(r => [r.id, r.status, r.created_at, r.reviewed_at]));
-  subscriptionRequestsPolling = setInterval(() => refreshSubscriptionRequests(true), 10000);
+  subscriptionRequestsPolling = setInterval(() => {
+    const tab = window.BandAdminControl && window.BandAdminControl.activeTab();
+    if (tab === "packages" || tab === "overview") refreshSubscriptionRequests(true);
+  }, 10000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshSubscriptionRequests(true); });
   window.addEventListener("focus", () => refreshSubscriptionRequests(true));
 }
 async function loadSuite() {
   try {
-    const { data, error } = await sb.rpc("get_band_admin_suite");
-    if (error) throw error;
-    adminSuite = data || {};
-    try{const req=await sb.rpc("band_admin_subscription_requests");if(!req.error)adminSuite.subscription_requests=req.data||[];}catch(e){}
-    renderNewUsers(adminSuite.latest_users || []);
-    renderChart(adminSuite.daily || [], !!adminSuite.login_events_available);
-    renderAnnouncements(adminSuite.announcements || []);
-    renderErrors(adminSuite.errors || [], adminSuite.open_errors || 0);
-    renderAdminExtras(adminSuite);
+    const controlPromise = window.BandAdminControl
+      ? window.BandAdminControl.load({ render: false })
+      : Promise.resolve(false);
+    const [suiteResult, requestsResult] = await Promise.all([
+      sb.rpc("get_band_admin_suite"),
+      sb.rpc("band_admin_subscription_requests").catch(() => ({ data: null, error: true }))
+    ]);
+    if (suiteResult.error) throw suiteResult.error;
+    adminSuite = suiteResult.data || {};
+    if (!requestsResult.error) adminSuite.subscription_requests = requestsResult.data || [];
     applyAdminRole(adminSuite);
-    if (window.BandAdminControl) await window.BandAdminControl.load();
+    await controlPromise;
+    if (window.BandAdminControl) {
+      window.BandAdminControl.markAllDirty();
+      window.BandAdminControl.renderTab(window.BandAdminControl.activeTab(), true);
+    } else {
+      renderAdminExtras(adminSuite);
+    }
     el("suiteMsg").textContent = "";
     return true;
   } catch (error) {
@@ -64,4 +87,3 @@ async function loadSuite() {
     return false;
   }
 }
-

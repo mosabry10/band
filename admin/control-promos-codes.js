@@ -17,7 +17,7 @@ function promoValue(p) {
   if (Number(p.discount_fixed_minor ?? p.discount_amount_minor)) parts.push("خصم " + num(Number(p.discount_fixed_minor ?? p.discount_amount_minor) / 100) + " جنيه");
   else if (Number(p.discount_amount)) parts.push("خصم " + num(p.discount_amount) + " جنيه");
   if (Number(p.granted_days ?? p.free_days)) parts.push(num(p.granted_days ?? p.free_days) + " يوم مجاني");
-  if (Array.isArray(p.feature_keys) && p.feature_keys.length) parts.push("فيتشرات: " + p.feature_keys.join("، "));
+  if (Array.isArray(p.feature_keys) && p.feature_keys.length) parts.push("مزايا: " + p.feature_keys.join("، "));
   if (p.plan_code) parts.push("باقة " + p.plan_code);
   return parts.join(" · ") || "بدون قيمة مكتوبة";
 }
@@ -56,13 +56,35 @@ function promoPreview(panel) {
     " — الجمهور: " + (AUDIENCES[p.audience] || p.audience) + (p.specific_email ? " (" + p.specific_email + ")" : "") +
     " — مرات الاستخدام: " + (p.max_uses == null ? "بلا حد" : num(p.max_uses)) +
     " — لكل مستخدم: " + (p.max_uses_per_user == null ? "بلا حد" : num(p.max_uses_per_user)) +
-    " — يبدأ: " + date(p.starts_at) + " — ينتهي: " + date(p.ends_at) + " — الحالة: " + promoStatusLabel(p.status);
+    " — يبدأ: " + date(p.starts_at) + " — ينتهي: " + date(p.ends_at) + " — الحالة: " + promoStatusLabel(promoStatus(p));
 }
-function resetPromoForm(panel) {
+function resetPromoForm(panel, keepOnce) {
   const form = acEl("promoForm_" + panel);
   if (form) form.reset();
   if (acEl("pf_" + panel + "_id")) acEl("pf_" + panel + "_id").value = "";
+  const codeInput = acEl("pf_" + panel + "_code");
+  if (codeInput) { codeInput.value = ""; codeInput.placeholder = "اكتبه أو أنشئ كودًا عشوائيًا"; }
+  if (!keepOnce && acEl("promoOnce_" + panel)) acEl("promoOnce_" + panel).classList.add("hidden");
   promoPreview(panel);
+}
+function upsertLocalPromo(payload, saved) {
+  if (!state) state = {};
+  const list = promos().slice();
+  const id = (saved && saved.id) || payload.id;
+  const row = Object.assign({}, payload, saved || {}, {
+    id: id || ("local-" + Date.now()),
+    label: payload.title,
+    code_masked: (saved && saved.code_masked) || undefined,
+    status: payload.status,
+    is_active: payload.status === "active"
+  });
+  delete row.code;
+  const index = list.findIndex(p => String(p.id) === String(row.id));
+  if (index >= 0) row.code_masked = row.code_masked || list[index].code_masked;
+  if (index >= 0) list[index] = Object.assign({}, list[index], row);
+  else list.unshift(row);
+  state.promos = list;
+  renderPromoPanel("p");
 }
 function randomCode(panel) {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -141,7 +163,7 @@ function fillPromoForm(panel, p) {
   if (codeInput) codeInput.placeholder = "اتركه فارغًا للإبقاء على الكود الحالي";
   promoPreview(panel);
   const form = acEl("promoForm_" + panel);
-  if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (form) form.scrollIntoView({ behavior: "auto", block: "start" });
 }
 function plainCodeFrom(data) {
   const row = Array.isArray(data) ? data[0] : data;
@@ -165,8 +187,9 @@ async function savePromo(panel) {
       <p><code dir="ltr" data-no-translate>${acEsc(plain)}</code></p>
       <div class="ac-actions"><button type="button" data-ac-copy-code="${acEsc(plain)}">نسخ الكود</button></div>`;
   } else if (once) once.classList.add("hidden");
-  msg.textContent = "حُفظ بنجاح.";
-  resetPromoForm(panel);
+  msg.textContent = payload.status === "stopped" ? "حُفظ بنجاح وهو موقوف." : "حُفظ بنجاح.";
+  upsertLocalPromo(payload, Array.isArray(data) ? data[0] : data);
+  resetPromoForm(panel, true);
   await load();
 }
 async function promoAction(panel, action, id) {
@@ -188,6 +211,19 @@ async function promoAction(panel, action, id) {
   }
   if (!result) return;
   if (result.error) { msg.textContent = isMissing(result.error) ? SQL_MSG : "تعذر تنفيذ الإجراء الآن."; return; }
+  if (state && item) {
+    const list = promos().slice();
+    const index = list.findIndex(p => String(p.id) === String(id));
+    if (index >= 0) {
+      if (action === "delete" && result.data && result.data.deactivated) list[index] = Object.assign({}, list[index], { status: "stopped", is_active: false });
+      else if (action === "delete") list.splice(index, 1);
+      else if (action === "stop") list[index] = Object.assign({}, list[index], { status: "stopped", is_active: false });
+      else if (action === "restart") list[index] = Object.assign({}, list[index], { status: "active", is_active: true });
+      else if (action === "extend" && result.data && result.data.ends_at) list[index] = Object.assign({}, list[index], { ends_at: result.data.ends_at });
+      state.promos = list;
+      renderPromoPanel(panel);
+    }
+  }
   msg.textContent = "تم تنفيذ الإجراء.";
   await load();
 }

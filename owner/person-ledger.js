@@ -46,8 +46,14 @@ function lastRefreshText(){
   return "آخر تحديث "+state.lastRefreshAt.toLocaleTimeString(window.BandI18n&&window.BandI18n.lang==="en"?"en-GB":"ar-EG",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
 }
 
-function filterTxs(txs){
-  const f=state.filter;const now=new Date();const startOfDay=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x;};
+function ledgerFilterFor(scope){
+  if(!state.ledgerFilters||typeof state.ledgerFilters!=="object")state.ledgerFilters={};
+  if(!state.ledgerFilters[scope])
+    state.ledgerFilters[scope]={range:"all",from:"",to:"",type:"all",q:"",sort:"desc"};
+  return state.ledgerFilters[scope];
+}
+function filterTxs(txs,filter){
+  const f=filter||state.filter;const now=new Date();const startOfDay=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x;};
   let from=null,to=null;
   if(f.range==="today"){from=startOfDay(now);to=new Date(from.getTime()+864e5);}
   else if(f.range==="yesterday"){to=startOfDay(now);from=new Date(to.getTime()-864e5);}
@@ -64,8 +70,8 @@ function filterTxs(txs){
 function categorySearchHtml(value){
   return `<div class="search-box category-search no-print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="catQ" data-no-translate type="search" value="${esc(value)}" placeholder="ابحث عن مصروف في هذا البند بالوصف أو المبلغ أو التاريخ" aria-label="بحث عن مصروف في هذا البند"><button type="button" id="catQClear" aria-label="مسح البحث" title="مسح البحث">✕</button></div>`;
 }
-function filtersHtml(categorySearch){
-  const f=state.filter;const ranges=[["all","الكل"],["today","اليوم"],["yesterday","أمس"],["week","الأسبوع"],["month","الشهر"],["custom","فترة مخصصة"]];
+function filtersHtml(categorySearch,filter){
+  const f=filter||state.filter;const ranges=[["all","الكل"],["today","اليوم"],["yesterday","أمس"],["week","الأسبوع"],["month","الشهر"],["custom","فترة مخصصة"]];
   const search=categorySearch===undefined
     ?`<input id="fQ" data-no-translate value="${esc(f.q)}" aria-label="بحث في الوصف">`
     :categorySearch===null?"":categorySearchHtml(categorySearch);
@@ -77,27 +83,29 @@ function filtersHtml(categorySearch){
     <select id="fSort" aria-label="ترتيب الحركات"><option value="desc" ${f.sort==="desc"?"selected":""}>الأحدث أولًا</option><option value="asc" ${f.sort==="asc"?"selected":""}>الأقدم أولًا</option><option value="amount" ${f.sort==="amount"?"selected":""}>المبلغ الأكبر</option></select>
     ${search}</div>`;
 }
-function bindFilters(rerender,updateLedger,onCategorySearch){
-  document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{state.filter.range=b.dataset.range;state.ledgerLimit=20;rerender();});
+function bindFilters(rerender,updateLedger,onCategorySearch,filter){
+  const f=filter||state.filter;
+  document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{f.range=b.dataset.range;state.ledgerLimit=20;rerender();});
   const from=$("fFrom"),to=$("fTo");
-  if(from)from.onchange=()=>{state.filter.from=from.value;rerender();};
-  if(to)to.onchange=()=>{state.filter.to=to.value;rerender();};
-  $("fType").onchange=e=>{state.filter.type=e.target.value;state.ledgerLimit=20;rerender();};
-  $("fSort").onchange=e=>{state.filter.sort=e.target.value;state.ledgerLimit=20;rerender();};
+  if(from)from.onchange=()=>{f.from=from.value;state.ledgerLimit=20;rerender();};
+  if(to)to.onchange=()=>{f.to=to.value;state.ledgerLimit=20;rerender();};
+  $("fType").onchange=e=>{f.type=e.target.value;state.ledgerLimit=20;rerender();};
+  $("fSort").onchange=e=>{f.sort=e.target.value;state.ledgerLimit=20;rerender();};
   const fq=$("fQ");
-  if(fq)fq.oninput=e=>{if(e.target.value.trim())recordToolUse("search");state.filter.q=e.target.value;state.ledgerLimit=20;clearTimeout(window._fq);window._fq=setTimeout(updateLedger||rerender,350);};
+  if(fq)fq.oninput=e=>{if(e.target.value.trim())recordToolUse("search");f.q=e.target.value;state.ledgerLimit=20;clearTimeout(window._fq);window._fq=setTimeout(updateLedger||rerender,350);};
   const catQ=$("catQ");
   if(catQ&&onCategorySearch){
     catQ.oninput=e=>{if(e.target.value.trim())recordToolUse("search");state.ledgerLimit=20;onCategorySearch(e.target.value);};
     $("catQClear").onclick=()=>{catQ.value="";state.ledgerLimit=20;onCategorySearch("");catQ.focus();};
   }
 }
-function ledgerHtml(txs,personId,readOnly,emptyText){
+function ledgerHtml(txs,personId,readOnly,emptyText,filter){
+  const sort=(filter||state.filter).sort;
   const rows=withRunningBalance(personTxs(personId));
   const balMap=new Map(rows.map(t=>[t.id,t._balance]));
-  const sorted=[...txs].sort((a,b)=>state.filter.sort==="asc"
+  const sorted=[...txs].sort((a,b)=>sort==="asc"
     ?new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0)
-    :state.filter.sort==="amount"?Number(b.amount_minor)-Number(a.amount_minor)
+    :sort==="amount"?Number(b.amount_minor)-Number(a.amount_minor)
     :new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0));
   const shown=sorted;
   if(!shown.length)return `<div class="card center muted">${esc(emptyText||"لا توجد حركات في هذه الفترة.")}</div>`;
@@ -244,7 +252,7 @@ function bindShareSection(p){
   if(!canManagePerson(p))return;
   const createLink=$("createInviteLink");
   if(createLink)createLink.onclick=async()=>{
-    const msg=$("inviteLinkMsg");createLink.disabled=true;if(msg)msg.textContent="جارٍ إنشاء رابط الدعوة…";
+    const msg=$("inviteLinkMsg");createLink.disabled=true;if(msg){msg.className="msg info";msg.textContent="جارٍ إنشاء رابط الدعوة…";}
     try{
       const{data,error}=await rpcWithTimeout("create_person_invite_link",{p_person_id:p.id});
       if(error)throw error;
@@ -255,7 +263,7 @@ function bindShareSection(p){
       await loadAllKeepView({scopes:["inviteLinks"]});
     }catch(e){
       createLink.disabled=false;
-      if(msg)msg.textContent=inviteRpcErrorText(e);
+      if(msg){msg.className="msg";msg.textContent=inviteRpcErrorText(e);}
     }
   };
   document.querySelectorAll("[data-copy-token-invite]").forEach(b=>b.onclick=()=>{
@@ -293,7 +301,7 @@ function bindShareSection(p){
     const email=normalizeInviteEmail($("shareEmail").value),msg=$("shareMsg");msg.className="msg";
     if(!isValidInviteEmail(email)){msg.textContent="اكتب بريد المتابع الشخصي بصورة صحيحة.";return;}
     if(email===normalizeInviteEmail(state.user.email)){msg.textContent="هذا بريدك أنت؛ اكتب بريد المتابع الشخصي، فهو لا علاقة له ببريدك.";return;}
-    msg.textContent="جارٍ إنشاء الدعوة…";
+    msg.className="msg info";msg.textContent="جارٍ إنشاء الدعوة…";
     const{data,error}=await sb.from("person_shares")
       .insert({person_id:p.id,owner_user_id:state.user.id,viewer_email:email})
       .select("id,status").single();
@@ -683,6 +691,7 @@ function renderPerson(pid){
   const p=personById(pid);if(!p){replaceView({name:"home"});return;}
   if(personLocked(pid)&&!personUnlocked(pid)){renderPersonGate(pid);return;}
   const readOnly=isSharedPerson(p);
+  const ledgerFilter=ledgerFilterFor("person:"+pid);
   const txs=personTxs(pid),tot=computeTotals(txs),cats=personCats(pid);
   const catTotal=cid=>txs.filter(t=>t.tx_type==="expense"&&t.category_id===cid).reduce((s,t)=>s+Number(t.amount_minor),0);
   const uncat=txs.filter(t=>t.tx_type==="expense"&&!t.category_id).reduce((s,t)=>s+Number(t.amount_minor),0);
@@ -705,8 +714,8 @@ function renderPerson(pid){
       <button id="mvPersonBtn">صفحة الحركات</button>
       <button id="reportsBtn">${readOnly?"التقارير":"التقارير والنسخة الاحتياطية"}</button></div></div>
     ${timelineHtml(txs,6)}
-    ${filtersHtml()}
-    <div id="ledger">${ledgerHtml(filterTxs(txs),pid,readOnly)}</div>
+    ${filtersHtml(undefined,ledgerFilter)}
+    <div id="ledger">${ledgerHtml(filterTxs(txs,ledgerFilter),pid,readOnly,undefined,ledgerFilter)}</div>
     <details class="ps-tools" data-person-tools>
       <summary>البنود والمشاركة</summary>
       <div class="ps-tools-body">
@@ -747,8 +756,8 @@ function renderPerson(pid){
     el.onclick=e=>{if(e.target.closest("[data-scan-cat]"))return;open();};
     el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}};});
   document.querySelectorAll("[data-scan-cat]").forEach(b=>{b.onclick=()=>scanModal(pid,b.dataset.scanCat);b.onkeydown=e=>e.stopPropagation();});
-  $("csvBtn").onclick=()=>exportExcel(pid,filterTxs(txs));
-  $("printBtn").onclick=()=>printStatement(pid,filterTxs(txs));
-  bindFilters(()=>renderPerson(pid),()=>{$("ledger").innerHTML=ledgerHtml(filterTxs(txs),pid,readOnly);bindLedger();});bindLedger();
+  $("csvBtn").onclick=()=>exportExcel(pid,filterTxs(txs,ledgerFilter));
+  $("printBtn").onclick=()=>printStatement(pid,filterTxs(txs,ledgerFilter));
+  bindFilters(()=>renderPerson(pid),()=>{$("ledger").innerHTML=ledgerHtml(filterTxs(txs,ledgerFilter),pid,readOnly,undefined,ledgerFilter);bindLedger();},null,ledgerFilter);bindLedger();
 }
 /* المخزون */

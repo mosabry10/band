@@ -103,7 +103,7 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   assert.ok(text().includes("قهوة برازيلي"),"coffee item");
   assert.ok(text().includes("120 كيلو"),"quantity shown");
   assert.ok(text().includes("تاريخ الدفعة")&&text().includes("20/12/2026")&&text().includes("22/12/2026"),"batch dates shown");
-  assert.ok(text().includes("الأقدم · يتباع الأول")&&text().includes("الأحدث"),"oldest/newest labels");
+  assert.ok(text().includes("دفعة افتتاحية · الأقدم")&&text().includes("الأحدث"),"opening/oldest/newest labels");
   assert.ok(text().includes("1,500")&&text().includes("1,650"),"per-batch sale prices");
   assert.ok(text().includes("130,000")&&text().includes("65,000"),"remaining value + expected profit cards");
   assert.ok(text().includes("قيمة المخزون"),"inventory value summary");
@@ -116,6 +116,7 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   window.document.querySelector("[data-inv-page-tab='moves']").click();
   await waitFor(()=>window.document.querySelector(".inv-moves"),"inventory moves tab");
   assert.ok(text().includes("حركات المخزون")&&!window.document.querySelector(".inv-sum-page"),"moves separate from summary");
+  assert.ok(window.document.querySelector("[data-inv-opening]")&&text().includes("رصيد افتتاحي"),"opening stock shown as labelled movement");
   window.document.querySelector("[data-inv-page-tab='items']").click();
   await waitFor(()=>window.document.querySelector(".inv-items"),"back to inventory items");
 

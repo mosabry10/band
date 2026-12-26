@@ -21,6 +21,10 @@ el("planForm").onsubmit = async event => {
   event.preventDefault();
   if (!/^[a-z0-9_-]{2,40}$/.test(el("planCode").value.trim().toLowerCase()) || !el("planName").value.trim()) { el("planMsg").textContent = "كود الباقة لازم يكون بالإنجليزية من حرفين لأربعين، واسم الباقة مطلوب."; return; }
   if (["planAccounts","planInvoices","planPrice","planStorage"].some(id => el(id).value !== "" && Number(el(id).value) < 0) || (el("planPeriod").value !== "" && Number(el("planPeriod").value) < 1)) { el("planMsg").textContent = "الحدود والسعر والمساحة لا يمكن تكون سالبة، ومدة الاشتراك لازم تكون يومًا واحدًا على الأقل."; return; }
+  const planPrice = Number(el("planPrice").value) || 0;
+  if (!el("planPaid").checked && planPrice > 0) { el("planMsg").textContent = "هذه الباقة مكتوب لها سعر لكنها غير مصنفة مدفوعة. فعّل «مدفوعة» أو اجعل السعر صفرًا قبل الحفظ."; el("planPaid").focus(); return; }
+  if (el("planPaid").checked && planPrice <= 0) { el("planMsg").textContent = "الباقة المدفوعة تحتاج سعرًا أكبر من صفر. اكتب السعر أو ألغِ تصنيفها مدفوعة."; el("planPrice").focus(); return; }
+  if (el("planPaid").checked && !el("planPeriod").value) { el("planMsg").textContent = "الباقة المدفوعة تحتاج مدة اشتراك بالأيام."; el("planPeriod").focus(); return; }
   const limit = id => el(id).value === "" ? null : Number(el(id).value);
   try {
     const { error } = await sb.rpc("band_admin_save_plan", {
@@ -60,7 +64,7 @@ el("sourceForm").onsubmit = async event => {
 el("sourcesList").onclick = async event => {
   const button = event.target.closest("[data-copy-source]");
   if (!button) return;
-  try { await navigator.clipboard.writeText(button.dataset.copySource); button.textContent = "نُسخ ✅"; }
+  try { await navigator.clipboard.writeText(button.dataset.copySource); button.textContent = "نُسخ "; }
   catch (e) { prompt(tr("انسخ الرابط:"), button.dataset.copySource); }
 };
 
@@ -95,8 +99,10 @@ el("supportList").onchange = async event => {
   if (error) el("supportMsg").textContent=adminError(error,"تعذر تغيير الحالة.");
   else { await loadSuite(); el("supportMsg").textContent = "اتغيرت حالة طلب الدعم."; }
 };
+el("maintenanceForm").addEventListener("input", () => updateMaintenanceButtons());
 el("maintenanceForm").onsubmit = async event => {
   event.preventDefault();
+  if (!el("maintenanceMessage").value.trim()) { el("maintenanceMsg").textContent = "اكتب رسالة الصيانة بالعربي أولًا؛ الإنجليزية اختيارية."; return; }
   const starts = el("maintenanceStarts").value, ends = el("maintenanceEnds").value;
   if (starts && ends && new Date(ends) <= new Date(starts)) { el("maintenanceMsg").textContent = "وقت انتهاء الصيانة لازم يكون بعد وقت البدء."; return; }
   if (el("maintenanceEnabled").checked && !starts && ends && new Date(ends) <= new Date()) { el("maintenanceMsg").textContent = "وقت انتهاء الصيانة عدى خلاص؛ اختر وقتًا لاحقًا أو سيبه فاضي."; return; }

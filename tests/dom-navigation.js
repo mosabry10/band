@@ -145,6 +145,8 @@ async function waitFor(fn, label, timeout = 5000) {
 
   // Logout then immediate login (before late SIGNED_OUT): lands on home.
   click($("logoutBtn"));
+  await waitFor(() => $("logoutConfirmBtn"), "logout in-app modal");
+  click($("logoutConfirmBtn"));
   await waitFor(() => !$("authView").classList.contains("hidden"), "auth after logout");
   await login();
   await sleep(700);

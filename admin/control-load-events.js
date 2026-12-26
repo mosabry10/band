@@ -1,22 +1,48 @@
 "use strict";
 function applyRole() {
   const owner = can("owner");
-  ["promoForm_p", "promoForm_c"].forEach(id => {
+  ["promoForm_p"].forEach(id => {
     const form = acEl(id);
     if (form) form.querySelectorAll("input,select,textarea,button").forEach(x => { x.disabled = !owner; });
   });
   const annForm = acEl("announcementForm");
   if (annForm) annForm.querySelectorAll("input,select,textarea,button").forEach(x => { x.disabled = !can("user_manager"); });
 }
-function renderAll() {
-  renderOverview();
-  annotateUsers();
-  renderPlans();
-  renderPromoPanel("p");
-  renderPromoPanel("c");
-  renderAudit();
-  renderFeatures();
-  renderControlAnnouncements();
+function renderTab(tab, force) {
+  if (!force && !dirtyTabs.has(tab)) return;
+  dirtyTabs.delete(tab);
+  const s = suite();
+  const R = window.BandAdminRender || {};
+  if (tab === "overview") {
+    if (typeof R.renderNewUsers === "function" && s.latest_users) {
+      R.renderNewUsers(s.latest_users, !overviewVisitMarked);
+      overviewVisitMarked = true;
+    }
+    if (typeof R.renderChart === "function" && s.daily) R.renderChart(s.daily, !!s.login_events_available);
+    if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "overview");
+    renderOverview();
+  } else if (tab === "users") {
+    if (usersTableDirty && typeof R.renderUsers === "function") {
+      R.renderUsers(users());
+      usersTableDirty = false;
+    }
+    annotateUsers();
+  } else if (tab === "packages") {
+    if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "packages");
+    renderPlans();
+  } else if (tab === "promos") {
+    if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "promos");
+    renderPromoPanel("p");
+    renderAudit();
+  } else if (tab === "announcements") {
+    renderControlAnnouncements();
+  } else if (tab === "features") {
+    if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "features");
+    renderFeatures();
+  } else if (tab === "more") {
+    if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "more");
+    if (typeof R.renderErrors === "function" && s.errors) R.renderErrors(s.errors, s.open_errors || 0);
+  }
   applyRole();
   const note = acEl("adminControlSqlNote");
   if (note) {
@@ -24,7 +50,11 @@ function renderAll() {
     note.textContent = stateMissing ? SQL_MSG : "";
   }
 }
-async function load() {
+function renderAll() {
+  markAllDirty();
+  renderTab(activeTab, true);
+}
+async function load(options) {
   try {
     const { data, error } = await A().sb.rpc("band_admin_control_state");
     if (error) throw error;
@@ -35,7 +65,8 @@ async function load() {
     stateMissing = isMissing(error);
     if (!stateMissing) state = {};
   }
-  renderAll();
+  markAllDirty();
+  if (!options || options.render !== false) renderTab(activeTab, true);
   return !stateMissing;
 }
 document.addEventListener("click", event => {
@@ -80,19 +111,17 @@ document.addEventListener("input", event => {
   const promoForm = event.target.closest("[data-ac-promo-form]");
   if (promoForm) promoPreview(promoForm.dataset.acPromoForm);
   if (event.target.closest("#announcementForm")) annPreview();
-  if (event.target.id === "promoSearch_p" || event.target.id === "promoSearch_c") {
-    const panel = event.target.id.slice(-1);
-    promoUi[panel].search = event.target.value;
-    renderPromoPanel(panel);
+  if (event.target.id === "promoSearch_p") {
+    promoUi.p.search = event.target.value;
+    renderPromoPanel("p");
   }
   if (event.target.id === "featureSearch") { featureSearch = event.target.value; renderFeatures(); }
   if (event.target.id === "announcementSearch") { annSearch = event.target.value; renderControlAnnouncements(); }
 });
 document.addEventListener("change", event => {
-  if (event.target.id === "promoFilter_p" || event.target.id === "promoFilter_c") {
-    const panel = event.target.id.slice(-1);
-    promoUi[panel].filter = event.target.value;
-    renderPromoPanel(panel);
+  if (event.target.id === "promoFilter_p") {
+    promoUi.p.filter = event.target.value;
+    renderPromoPanel("p");
   }
   if (event.target.id === "featureFilter") { featureFilter = event.target.value; renderFeatures(); }
   if (event.target.id === "announcementFilter") { annFilter = event.target.value; renderControlAnnouncements(); }
@@ -100,13 +129,10 @@ document.addEventListener("change", event => {
   const featureToggle = event.target.closest("[data-ac-feature-enabled]");
   if (featureToggle) saveFeature(featureToggle.closest("[data-ac-feature]"));
 });
-const usersBody = acEl("usersRows");
-if (usersBody && window.MutationObserver) {
-  let timer = null;
-  new MutationObserver(() => {
-    clearTimeout(timer);
-    timer = setTimeout(annotateUsers, 30);
-  }).observe(usersBody, { childList: true });
-}
 showTab("overview", false);
-window.BandAdminControl = { load, showTab, jumpTo, savePlanControl, saveAnnouncementV2, renderAll };
+window.BandAdminControl = {
+  load, showTab, jumpTo, savePlanControl, saveAnnouncementV2, renderAll, renderTab,
+  markDirty, markAllDirty,
+  activeTab: () => activeTab,
+  usersChanged: () => { usersTableDirty = true; markDirty("users", "overview"); }
+};

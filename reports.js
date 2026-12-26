@@ -156,6 +156,8 @@ function personRows(txs,totalExpense){
   }).join("");
 }
 function renderReports(personId){
+  if(!A&&window.__bandDeps)A=window.__bandDeps;
+  if(!A)throw new Error("reports not initialized");
   document.body.classList.add("page-warm");
   document.body.dataset.role="owner";
   const persons=visiblePersons();
@@ -217,7 +219,17 @@ function renderReports(personId){
         <button type="button" class="rpx-action" id="rpxPrint" ${exportPerson?"":"disabled"}>${A.mvIco("printer")} طباعة</button>
         <button type="button" class="rpx-action" id="rpxShare" ${exportPerson?"":"disabled"}>${A.mvIco("upload")} مشاركة PDF</button>
       </div>
+      <p class="msg info" id="rpxActionMsg" role="status" aria-live="polite"></p>
     </div>
+    <details class="rpx-card" data-rep-card="backup">
+      <summary>النسخة الاحتياطية والاستيراد</summary>
+      <p class="rpx-shared-note">نزّل نسخة JSON من مساحتك الخاصة، أو استورد نسخة سابقة. الاستعادة تستبدل مساحتك الخاصة فقط بعد تأكيدك، ولا تؤثر في الحسابات التي تتابعها.</p>
+      <div class="rpx-actions">
+        <button type="button" class="rpx-action is-primary" id="rpxBackupDownload">${A.mvIco("download")} تنزيل نسخة احتياطية</button>
+        <label class="rpx-action">استيراد من ملف<input type="file" id="rpxBackupFile" accept="application/json,.json" hidden></label>
+      </div>
+      <p class="msg" id="rMsg" role="status" aria-live="polite"></p>
+    </details>
     <h2 class="rpx-sec">الصرف حسب البند</h2>
     <section class="rpx-card" aria-label="الصرف حسب البند">${categoryRows(txs,prevTxs,tot.expenses)}</section>
     <h2 class="rpx-sec">الصرف حسب الشخص</h2>
@@ -235,14 +247,58 @@ function renderReports(personId){
   if(sel)sel.onchange=()=>{view.exportPersonId=sel.value;};
   const exportTxs=()=>txs.filter(t=>t.person_id===view.exportPersonId)
     .sort((a,b)=>txDate(a)-txDate(b)||Number(a.seq||0)-Number(b.seq||0));
-  const guard=fn=>()=>{
-    if(!view.exportPersonId){A.toast("لا يوجد حساب متاح للتصدير.");return;}
-    fn(view.exportPersonId,exportTxs());
+  const actionMsg=A.$("rpxActionMsg");
+  const setActionMsg=(text,kind)=>{
+    if(!actionMsg)return;
+    actionMsg.className="msg"+(kind?" "+kind:"");
+    actionMsg.textContent=text;
+  };
+  const guard=(fn,progress,doneText)=>async()=>{
+    if(!view.exportPersonId){A.toast("لا يوجد حساب متاح للتصدير.");setActionMsg("لا يوجد حساب متاح للتصدير.","");return;}
+    const buttons=[A.$("rpxExcel"),A.$("rpxPrint"),A.$("rpxShare")].filter(Boolean);
+    if(buttons.some(b=>b.disabled&&b.dataset.rpxBusy))return;
+    buttons.forEach(b=>{b.disabled=true;b.dataset.rpxBusy="1";});
+    setActionMsg(progress,"info");
+    try{
+      const result=await fn(view.exportPersonId,exportTxs());
+      if(result===null||result===false)setActionMsg("لم يكتمل الإجراء؛ راجع الرسالة الظاهرة وحاول مرة أخرى.","");
+      else setActionMsg(typeof result==="string"?doneText+": "+result:doneText,"ok");
+    }catch(e){
+      setActionMsg("تعذر إتمام الإجراء الآن؛ حاول مرة أخرى.","");
+      A.toast("تعذر إتمام الإجراء الآن؛ حاول مرة أخرى.");
+    }finally{
+      buttons.forEach(b=>{b.disabled=false;delete b.dataset.rpxBusy;});
+    }
   };
   const excel=A.$("rpxExcel"),print=A.$("rpxPrint"),share=A.$("rpxShare");
-  if(excel)excel.onclick=guard((pid,rows)=>A.exportExcel(pid,rows));
-  if(print)print.onclick=guard((pid,rows)=>A.printStatement(pid,rows));
-  if(share)share.onclick=guard((pid,rows)=>A.printStatement(pid,rows));
+  if(excel)excel.onclick=guard((pid,rows)=>A.exportExcel(pid,rows),
+    "جارٍ تجهيز ملف Excel…","تم تنزيل ملف Excel");
+  if(print)print.onclick=guard((pid,rows)=>A.printStatement(pid,rows),
+    "جارٍ تجهيز الطباعة…","فُتحت معاينة الطباعة");
+  if(share)share.onclick=guard((pid,rows)=>A.printStatement(pid,rows),
+    "جارٍ تجهيز PDF من معاينة الطباعة…","اختر «حفظ كـ PDF» من معاينة الطباعة ثم شارك الملف");
+  const backupBtn=A.$("rpxBackupDownload"),backupFile=A.$("rpxBackupFile");
+  if(backupBtn)backupBtn.onclick=async()=>{
+    const msg=A.$("rMsg");
+    if(backupBtn.disabled)return;
+    backupBtn.disabled=true;
+    if(msg){msg.className="msg info";msg.textContent="جارٍ تجهيز النسخة الاحتياطية…";}
+    try{
+      const fileName=await A.exportBackup();
+      if(msg){msg.className="msg ok";msg.textContent="تم تنزيل النسخة الاحتياطية: "+fileName;}
+    }catch(e){
+      if(msg){msg.className="msg";msg.textContent=e&&/مقفول/.test(e.message||"")?e.message:"تعذر تنزيل النسخة الاحتياطية الآن؛ حاول مرة أخرى.";}
+    }finally{backupBtn.disabled=false;}
+  };
+  if(backupFile)backupFile.onchange=async()=>{
+    const file=backupFile.files&&backupFile.files[0];
+    const msg=A.$("rMsg");
+    if(!file)return;
+    if(msg){msg.className="msg info";msg.textContent="جارٍ فحص ملف النسخة: "+file.name+"…";}
+    try{await A.restoreBackup(file);}
+    catch(e){if(msg){msg.className="msg";msg.textContent="تعذر استيراد الملف الآن؛ بقيت بياناتك كما هي.";}}
+    backupFile.value="";
+  };
   document.querySelectorAll("[data-rpx-person]").forEach(b=>b.onclick=()=>A.navigate({name:"person",personId:b.dataset.rpxPerson}));
 }
 window.BandReports={init,renderReports};
