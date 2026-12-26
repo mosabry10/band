@@ -1,0 +1,37 @@
+-- Band EXPERIMENT trial ONLY (project xiftdvnqpasdclnvnkmh «التجربه»). NEVER production.
+-- Labelled, reversible seed under the trial admin owner: 2000 persons, 2000 categories,
+-- 20000 transactions, 2000 invoices, 2000 inventory items. Approx tens of MB.
+-- Why not 120k users/1M tx here: trial is Supabase Free, 0.5GB DB limit;
+-- the full 120k/1M set measured ~1015MB locally and would blow the quota.
+begin;
+do $$
+declare owner_id uuid;
+begin
+  select user_id into owner_id from public.band_admins limit 1;
+  if owner_id is null then raise exception 'No trial admin owner found - aborting'; end if;
+  insert into public.persons(id,owner_user_id,name)
+  select md5('TEST-LOAD-20261226-person'||i)::uuid,owner_id,'TEST-LOAD-20261226-شخص-'||i
+  from generate_series(1,2000)i on conflict(id) do nothing;
+  insert into public.categories(id,owner_user_id,person_id,name)
+  select md5('TEST-LOAD-20261226-cat'||i)::uuid,owner_id,md5('TEST-LOAD-20261226-person'||i)::uuid,'TEST-LOAD-20261226-بند'
+  from generate_series(1,2000)i on conflict(id) do nothing;
+  insert into public.transactions(id,owner_user_id,person_id,category_id,tx_type,amount_minor,description,occurred_at,source,created_by)
+  select md5('TEST-LOAD-20261226-tx'||i||'-'||k)::uuid,owner_id,md5('TEST-LOAD-20261226-person'||i)::uuid,case when k=0 then null else md5('TEST-LOAD-20261226-cat'||i)::uuid end,
+  case when k=0 then 'cash_in' else 'expense' end, case when k=0 then 10000000 else 10000+k*100 end,
+  'TEST-LOAD-20261226-حركة-'||k, now()-(k||' days')::interval,'manual',owner_id
+  from generate_series(1,2000)i cross join generate_series(0,9)k on conflict(id) do nothing;
+  insert into public.invoices(id,owner_user_id,person_id,category_id,invoice_number,supplier,amount_minor,issued_at,status,review_status,created_by)
+  select md5('TEST-LOAD-20261226-inv'||i)::uuid,owner_id,md5('TEST-LOAD-20261226-person'||i)::uuid,md5('TEST-LOAD-20261226-cat'||i)::uuid,
+  'TEST-LOAD-20261226-INV-'||i,'TEST-LOAD-مورد',50000,current_date,'paid','accepted',owner_id
+  from generate_series(1,2000)i on conflict(id) do nothing;
+  insert into public.inventory_items(id,owner_user_id,person_id,name,unit,quantity,min_quantity,purchase_price_minor,margin_type,margin_amount_minor)
+  select md5('TEST-LOAD-20261226-item'||i)::uuid,owner_id,md5('TEST-LOAD-20261226-person'||i)::uuid,'TEST-LOAD-20261226-صنف-'||i,'piece',100,5,100000,'amount',20000
+  from generate_series(1,2000)i on conflict(id) do nothing;
+end $$;
+commit;
+select 'TEST-LOAD persons',count(*) from public.persons where name like 'TEST-LOAD-20261226-%'
+union all select 'TEST-LOAD transactions',count(*) from public.transactions where description like 'TEST-LOAD-20261226-%'
+union all select 'TEST-LOAD invoices',count(*) from public.invoices where invoice_number like 'TEST-LOAD-20261226-%'
+union all select 'TEST-LOAD inventory',count(*) from public.inventory_items where name like 'TEST-LOAD-20261226-%';
+-- CLEANUP (run only when Mohamed says delete): delete by the same TEST-LOAD-20261226 prefix,
+-- children first: transactions, invoices, inventory_items, categories, persons.
