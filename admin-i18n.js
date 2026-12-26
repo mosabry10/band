@@ -8,6 +8,7 @@
     "تسجيل الخروج": "Log out",
     "لوحة إدارة": "Band admin",
     "سجّل دخولك بحساب صاحب البرنامج فقط.": "Sign in with the program owner's account only.",
+    "للمالك أو مساعد له صلاحية.": "For the owner or an authorized assistant.",
     "البريد الإلكتروني": "Email",
     "كلمة المرور": "Password",
     "تسجيل الدخول": "Log in",

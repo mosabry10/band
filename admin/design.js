@@ -13,9 +13,13 @@
  const pass=document.getElementById('loginPassword');
  if(pass){const wrap=document.createElement('span');wrap.className='adm-pass-wrap';pass.before(wrap);wrap.appendChild(pass);const eye=document.createElement('button');eye.type='button';eye.className='adm-eye';eye.setAttribute('aria-label','إظهار كلمة المرور');eye.innerHTML=svg('M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z');eye.onclick=()=>{pass.type=pass.type==='password'?'text':'password';};wrap.appendChild(eye);}
  function closeSection(id,open){const s=document.getElementById(id);if(!s||s.dataset.admClosed)return;s.dataset.admClosed='1';const h=s.querySelector('h3');const d=document.createElement('details');d.className='adm-closed';if(open)d.open=true;const sum=document.createElement('summary');sum.textContent=h?h.textContent:id;const body=document.createElement('div');body.className='adm-details-body';[...s.childNodes].forEach(n=>{if(n!==h)body.appendChild(n);});if(h)h.remove();d.append(sum,body);s.appendChild(d);s.classList.remove('card');}
- ['usageSection','auditSection','supportSection','feedbackSection','assistantsSection','errorsSection','backupsSection','betaSection'].forEach(id=>closeSection(id,false));
- const health=document.getElementById('healthSection');
- if(health&&!document.getElementById('admHealthCheck')){const p=document.createElement('p');p.id='admHealthCheck';p.className='admin-help';p.textContent='فحص تلقائي كل عشر دقائق أثناء فتح قسم المزيد.';health.appendChild(p);setInterval(()=>{if(!document.hidden&&document.querySelector('[data-admin-tab-btn="more"].active')&&document.getElementById('dashboardView')&&!document.getElementById('dashboardView').classList.contains('hidden')){const b=document.querySelector('[data-refresh-admin]');if(b)b.click();}},600000);}
- closeSection('maintenanceSection',false);
+ function apply(){
+  ['usageSection','auditSection','supportSection','feedbackSection','assistantsSection','errorsSection','backupsSection','betaSection'].forEach(id=>closeSection(id,false));
+  const health=document.getElementById('healthSection');
+  if(health&&!document.getElementById('admHealthCheck')){const p=document.createElement('p');p.id='admHealthCheck';p.className='admin-help';p.textContent='فحص تلقائي كل عشر دقائق أثناء فتح قسم المزيد.';health.appendChild(p);setInterval(()=>{if(!document.hidden&&document.querySelector('[data-admin-tab-btn="more"].active')&&document.getElementById('dashboardView')&&!document.getElementById('dashboardView').classList.contains('hidden')){const b=document.querySelector('[data-refresh-admin]');if(b)b.click();}},600000);}
+  closeSection('maintenanceSection',false);
+ }
+ window.BandAdminDesign={apply};
+ apply();
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-receipt-path]');if(b){const sb=window.BandAdmin&&window.BandAdmin.sb;if(sb){const r=await sb.storage.from('band-payment-receipts').createSignedUrl(b.dataset.receiptPath,300);if(r.data&&r.data.signedUrl)window.open(r.data.signedUrl,'_blank','noopener');}}},true);
 })();

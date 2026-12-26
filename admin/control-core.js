@@ -70,7 +70,16 @@ function announcements() {
   fromSuite.forEach(a => { byId[a.id] = a; });
   return fromState.map(a => Object.assign({}, byId[a.id] || {}, a));
 }
-function showTab(tab, scroll) {
+function promoStatus(p) {
+  const raw = String(p.status || (p.is_active === false ? "stopped" : "active")).toLowerCase();
+  if (["stopped", "disabled", "inactive", "paused"].includes(raw)) return "stopped";
+  if (p.ends_at && new Date(p.ends_at).getTime() <= Date.now()) return "expired";
+  if (p.starts_at && new Date(p.starts_at).getTime() > Date.now()) return "scheduled";
+  const used = Number(p.redemption_count ?? p.used_count ?? p.uses ?? p.redemptions) || 0;
+  if (p.max_uses != null && Number(p.max_uses) > 0 && used >= Number(p.max_uses)) return "exhausted";
+  return raw === "scheduled" ? "scheduled" : "active";
+}
+async function showTab(tab, scroll) {
   if (!ADMIN_TABS.includes(tab)) tab = "overview";
   activeTab = tab;
   document.querySelectorAll("[data-admin-tab]").forEach(s => s.classList.toggle("admin-tab-hidden", s.dataset.adminTab !== tab));
@@ -82,13 +91,34 @@ function showTab(tab, scroll) {
       if (title) title.textContent = b.textContent.trim();
     }
   });
-  if (typeof renderTab === "function") renderTab(tab);
   if (scroll !== false) window.scrollTo(0, 0);
+  const dashboard = acEl("dashboardView");
+  if (!dashboard || dashboard.classList.contains("hidden")) return true;
+  if (window.BandAdminLazy && !window.BandAdminLazy.isReady(tab)) {
+    const button = document.querySelector('[data-admin-tab-btn="' + tab + '"]');
+    if (button) button.setAttribute("aria-busy", "true");
+    try {
+      await window.BandAdminLazy.loadTab(tab);
+    } catch (e) {
+      return false;
+    } finally {
+      if (button) button.removeAttribute("aria-busy");
+    }
+    if (activeTab !== tab) return true;
+    document.querySelectorAll("[data-admin-tab]").forEach(s => s.classList.toggle("admin-tab-hidden", s.dataset.adminTab !== tab));
+  }
+  if (typeof renderTab === "function") renderTab(tab);
+  return true;
 }
-function jumpTo(id) {
-  const target = acEl(id);
+async function jumpTo(id) {
+  let target = acEl(id);
+  if (!target && window.BandAdminLazy) {
+    const tab = window.BandAdminLazy.tabForSection(id);
+    if (tab) await window.BandAdminLazy.loadTab(tab);
+    target = acEl(id);
+  }
   if (!target) return;
-  if (target.dataset.adminTab) showTab(target.dataset.adminTab, false);
+  if (target.dataset.adminTab) await showTab(target.dataset.adminTab, false);
   target.scrollIntoView({ behavior: "auto", block: "start" });
 }
 function countBy(list, keyFn) {

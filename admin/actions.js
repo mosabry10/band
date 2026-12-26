@@ -35,6 +35,7 @@ document.addEventListener("click", async event => {
   if (refresh) { await refreshAdmin(refresh); return; }
   const statSort = event.target.closest("[data-stat-users-sort]");
   if (statSort) {
+    if (window.BandAdminLazy) await window.BandAdminLazy.loadTab("users");
     el("usersSort").value = statSort.dataset.statUsersSort;
     el("usersFilter").value = "all";
     await loadUsers();
@@ -43,6 +44,7 @@ document.addEventListener("click", async event => {
   }
   const alertFilter = event.target.closest("[data-alert-filter]");
   if (alertFilter) {
+    if (window.BandAdminLazy) await window.BandAdminLazy.loadTab("users");
     el("usersFilter").value = alertFilter.dataset.alertFilter;
     el("usersSearch").value = "";
     await loadUsers();
@@ -195,17 +197,17 @@ document.addEventListener("click", async event => {
   }
 });
 
-el("clearUsersFiltersBtn").onclick = async () => {
+adminBindEl("clearUsersFiltersBtn").onclick = async () => {
   el("usersSearch").value = "";
   el("usersSort").value = "created_desc";
   el("usersFilter").value = "all";
   await loadUsers();
 };
-el("refreshUsersBtn").onclick = async event => {
+adminBindEl("refreshUsersBtn").onclick = async event => {
   event.currentTarget.disabled = true;
   try { await loadUsers(); } finally { event.currentTarget.disabled = false; }
 };
-el("exportStatsCsvBtn").onclick = () => {
+adminBindEl("exportStatsCsvBtn").onclick = () => {
   const st = lastStats || {};
   downloadCsv("band-admin-stats.csv", ["البند","القيمة"], [
     [tr("عدد المستخدمين المسجلين"), st.total_users ?? ""],
@@ -218,55 +220,55 @@ el("exportStatsCsvBtn").onclick = () => {
     [tr("نشطون في آخر ٣٠ يومًا"), st.active_users_30d ?? ""]
   ]);
 };
-el("exportChartCsvBtn").onclick = () => {
+adminBindEl("exportChartCsvBtn").onclick = () => {
   const rows = ((adminSuite && adminSuite.daily) || []).map(d => [
     d.day || "", Number(d.registrations) || 0,
     Number(adminSuite.login_events_available ? d.logins : d.last_sign_in_users) || 0
   ]);
   downloadCsv("band-admin-chart.csv", ["اليوم","التسجيلات","الدخول"], rows);
 };
-el("exportToolsCsvBtn").onclick = () => {
+adminBindEl("exportToolsCsvBtn").onclick = () => {
   const names = {invoices:"الفواتير",scan:"المسح",excel:"جدول",print:"الطباعة",search:"البحث"};
   downloadCsv("band-tool-usage.csv", ["الأداة","الإجمالي","٧ أيام","٣٠ يومًا","مستخدمون"],
     ((adminSuite && adminSuite.tool_stats) || []).map(t => [tr(names[t.tool] || t.tool), t.total, t.last_7d, t.last_30d, t.users]));
 };
-el("exportGovernoratesCsvBtn").onclick = () => {
+adminBindEl("exportGovernoratesCsvBtn").onclick = () => {
   downloadCsv("band-governorates.csv", ["المحافظة","مستخدمون"],
     ((adminSuite && adminSuite.governorates) || []).map(g => [g.governorate, g.users]));
 };
-el("exportAuditCsvBtn").onclick = () => {
+adminBindEl("exportAuditCsvBtn").onclick = () => {
   downloadCsv("band-admin-audit.csv", ["الإجراء","المسؤول","المستخدم المتأثر","الوقت"],
     ((adminSuite && adminSuite.audit_log) || []).map(a => [a.action, a.admin_email || "", a.target_email || "", statDate(a.created_at)]));
 };
-el("exportFeedbackCsvBtn").onclick = () => {
+adminBindEl("exportFeedbackCsvBtn").onclick = () => {
   downloadCsv("band-feedback.csv", ["البريد الإلكتروني","التقييم","النوع","النص","الوقت"],
     ((adminSuite && adminSuite.feedback) || []).map(f => [f.user_email || "", f.rating || "", f.category || "", f.body || "", statDate(f.created_at)]));
 };
-el("exportPagesCsvBtn").onclick = () => {
+adminBindEl("exportPagesCsvBtn").onclick = () => {
   const names = {home:"الرئيسية",person:"حساب شخص",category:"بند",reports:"التقارير",invoices:"الفواتير",support:"الدعم"};
   downloadCsv("band-page-stats.csv", ["الصفحة","الإجمالي","٧ أيام","مستخدمون"],
     ((adminSuite && adminSuite.page_stats) || []).map(p => [tr(names[p.page] || p.page), p.total, p.last_7d, p.users]));
 };
-el("copyWeeklyBtn").onclick = async () => {
+adminBindEl("copyWeeklyBtn").onclick = async () => {
   if (await copyAdminText(weeklySummaryText())) el("dashboardMsg").textContent = "نُسخ ملخص التقرير الأسبوعي.";
 };
-el("clearPlanBtn").onclick = () => {
+adminBindEl("clearPlanBtn").onclick = () => {
   clearAdminForm(["planCode","planName","planAccounts","planInvoices","planPrice","planPeriod","planStorage"], {planPaid:false,planActive:true});
   el("planMsg").textContent = "";
   el("planCode").focus();
 };
-el("clearSourceBtn").onclick = () => {
+adminBindEl("clearSourceBtn").onclick = () => {
   clearAdminForm(["sourceCode","sourceLabel"], {sourceActive:true});
   el("sourceMsg").textContent = "";
   el("sourceCode").focus();
 };
-el("clearAssistantBtn").onclick = () => {
+adminBindEl("clearAssistantBtn").onclick = () => {
   clearAdminForm(["assistantEmail"]);
   el("assistantRole").value = "viewer_stats";
   el("assistantMsg").textContent = "";
   el("assistantEmail").focus();
 };
-el("clearFlagBtn").onclick = () => {
+adminBindEl("clearFlagBtn").onclick = () => {
   clearAdminForm(["flagKey","flagName"]);
   el("flagRollout").value = "0";
   el("flagEnabled").checked = true;
@@ -274,28 +276,28 @@ el("clearFlagBtn").onclick = () => {
   el("flagMsg").textContent = "";
   el("flagKey").focus();
 };
-el("startMaintenanceNowBtn").onclick = () => {
+adminBindEl("startMaintenanceNowBtn").onclick = () => {
   if (!confirm(tr("تفعيل الصيانة الآن؟ سيتوقف دخول المستخدمين العاديين فورًا حتى توقفها."))) return;
   el("maintenanceEnabled").checked = true;
   el("maintenanceStarts").value = "";
   el("maintenanceEnds").value = "";
   el("maintenanceForm").dispatchEvent(new Event("submit", {bubbles:true, cancelable:true}));
 };
-el("sendAnnouncementNowBtn").onclick = () => {
+adminBindEl("sendAnnouncementNowBtn").onclick = () => {
   el("announcementActive").checked = true;
   if (el("announcementStatus")) el("announcementStatus").value = "active";
   el("announcementStarts").value = "";
   el("announcementEnds").value = "";
   el("announcementForm").requestSubmit();
 };
-el("stopMaintenanceBtn").onclick = () => {
+adminBindEl("stopMaintenanceBtn").onclick = () => {
   if (!confirm(tr("إيقاف الصيانة الآن؟ سيعود دخول المستخدمين فورًا."))) return;
   el("maintenanceEnabled").checked = false;
   el("maintenanceStarts").value = "";
   el("maintenanceEnds").value = "";
   el("maintenanceForm").dispatchEvent(new Event("submit", {bubbles:true, cancelable:true}));
 };
-el("deleteBetaCodeBtn").onclick = async event => {
+adminBindEl("deleteBetaCodeBtn").onclick = async event => {
   if (!confirm(tr("حذف كود رابط التجربة وإيقاف الرابط فورًا؟ اللي دخلوا المجموعة قبل كده هيفضلوا فيها."))) return;
   event.currentTarget.disabled = true;
   const { error } = await sb.rpc("band_admin_set_beta_join_code",{p_code:""});
@@ -312,7 +314,7 @@ el("deleteBetaCodeBtn").onclick = async event => {
   el("betaMsg").textContent = "اتحذف كود رابط التجربة، والرابط القديم وقف فورًا.";
   await loadSuite();
 };
-el("copyBetaLinkBtn").onclick = async () => {
+adminBindEl("copyBetaLinkBtn").onclick = async () => {
   const link = betaLinkValue || el("betaLink").textContent.trim();
   if (!link) {
     el("betaMsg").textContent = "اكتب كود رابط واحفظه الأول، وبعدين انسخ الرابط.";
@@ -321,7 +323,7 @@ el("copyBetaLinkBtn").onclick = async () => {
   }
   if (await copyAdminText(link)) el("betaMsg").textContent = "نُسخ رابط التجربة.";
 };
-el("deleteResolvedErrorsBtn").onclick = async event => {
+adminBindEl("deleteResolvedErrorsBtn").onclick = async event => {
   const resolved = ((adminSuite && adminSuite.errors) || []).filter(e => e.status === "resolved");
   if (!resolved.length) {
     el("errorsMsg").textContent = "لا توجد أخطاء محلولة لحذفها.";
@@ -351,7 +353,8 @@ document.addEventListener("band-admin-langchange", () => {
   if (window.BandAdminI18n) window.BandAdminI18n.apply(document.body);
 });
 
-window.BandAdminRender = {
-  renderUsers, renderNewUsers, renderChart, renderAdminExtras, renderErrors,
+window.BandAdminRender = Object.assign({}, window.BandAdminRender || {}, {
+  renderUsers, renderNewUsers, renderChart, renderAdminExtras,
   auditActionLabel, auditDetailsSummary, updateMaintenanceButtons, maintenanceState
-};
+});
+if (typeof renderErrors === "function") window.BandAdminRender.renderErrors = renderErrors;

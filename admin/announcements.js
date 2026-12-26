@@ -18,6 +18,7 @@ function localDateTimeValue(value) {
 }
 function renderAnnouncements(items) {
   if (typeof renderControlAnnouncements === "function") { renderControlAnnouncements(); return; }
+  if (!el("announcementsList")) return;
   el("announcementsList").innerHTML = items.length ? items.map(a => {
     const state = announcementState(a);
     return `<div class="card" style="margin-top:10px"><div class="row spread"><strong data-no-translate>${esc(a.title)}</strong><span>${state[0]}</span></div><p data-no-translate>${esc(a.body)}</p>${a.title_en ? `<p dir="ltr" data-no-translate><strong>${esc(a.title_en)}</strong><br>${esc(a.body_en || "")}</p>` : ""}<p class="muted num">يبدأ ${statDate(a.starts_at)}${a.ends_at ? " — ينتهي " + statDate(a.ends_at) : " — بدون وقت انتهاء"}</p>${cardHelp(state[1])}</div>`;
@@ -27,7 +28,8 @@ function renderAnnouncements(items) {
 function renderErrors(items, openCount) {
   document.querySelectorAll("[data-errors-filter]").forEach(b => b.classList.toggle("active", b.dataset.errorsFilter === errorsFilter));
   const visible = errorsFilter === "all" ? items : items.filter(e => e.status === errorsFilter);
-  el("errorsCount").textContent = Number(openCount||0).toLocaleString(adminLocale()) + " مفتوح";
+  if (!el("errorsList")) return;
+  if (el("errorsCount")) el("errorsCount").textContent = Number(openCount||0).toLocaleString(adminLocale()) + " مفتوح";
   el("errorsList").innerHTML = visible.length ? visible.map(e => `
     <div class="card" style="margin-top:10px">
       <div class="row spread"><strong>${e.status === "open" ? "مفتوح" : "محلول"}</strong><span class="num">${statDate(e.created_at)}</span></div>

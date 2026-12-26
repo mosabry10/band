@@ -76,14 +76,15 @@ async function loadSuite() {
     } else {
       renderAdminExtras(adminSuite);
     }
-    el("suiteMsg").textContent = "";
+    if (el("suiteMsg")) el("suiteMsg").textContent = "";
     return true;
   } catch (error) {
-    el("suiteMsg").textContent = isMissingAdminFunction(error)
+    const message = isMissingAdminFunction(error)
       ? "أدوات الإدارة الجديدة غير مفعّلة بعد. يلزم تشغيل ملف sql/band-admin-suite.sql في Supabase مرة واحدة بموافقة صاحب البرنامج."
       : "تعذر تحميل أدوات الإدارة الآن.";
-    el("announcementMsg").textContent = el("suiteMsg").textContent;
-    el("errorsMsg").textContent = el("suiteMsg").textContent;
+    if (el("suiteMsg")) el("suiteMsg").textContent = message;
+    if (el("announcementMsg")) el("announcementMsg").textContent = message;
+    if (el("errorsMsg")) el("errorsMsg").textContent = message;
     return false;
   }
 }

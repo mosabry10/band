@@ -1,13 +1,4 @@
 "use strict";
-function promoStatus(p) {
-  const raw = String(p.status || (p.is_active === false ? "stopped" : "active")).toLowerCase();
-  if (["stopped", "disabled", "inactive", "paused"].includes(raw)) return "stopped";
-  if (p.ends_at && new Date(p.ends_at).getTime() <= Date.now()) return "expired";
-  if (p.starts_at && new Date(p.starts_at).getTime() > Date.now()) return "scheduled";
-  const used = Number(p.redemption_count ?? p.used_count ?? p.uses ?? p.redemptions) || 0;
-  if (p.max_uses != null && Number(p.max_uses) > 0 && used >= Number(p.max_uses)) return "exhausted";
-  return raw === "scheduled" ? "scheduled" : "active";
-}
 function promoStatusLabel(s) {
   return { active: "نشط", stopped: "موقوف", expired: "منتهي", scheduled: "مجدول", exhausted: "اكتملت مرات الاستخدام" }[s] || s;
 }

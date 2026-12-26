@@ -4,6 +4,7 @@ let adminEnrollFactorId = "";
 let adminMfaReplace = false;
 
 async function adminAuthFunction(action, payload, withSession) {
+  await ensureAdminClient();
   const headers = {
     "apikey": SUPABASE_PUBLISHABLE_KEY,
     "Content-Type": "application/json"
@@ -49,6 +50,7 @@ function adminLockMessage(error) {
 }
 
 async function adminSecurityStatus() {
+  await ensureAdminClient();
   const { data, error } = await sb.rpc("band_admin_security_status");
   if (error) throw error;
   return data || {};
@@ -113,6 +115,7 @@ async function startAdminEnrollment(replace) {
   el("enrollStartBtn").disabled = true;
   el("enrollMsg").textContent = "جارٍ تجهيز رمز الإعداد…";
   try {
+    await ensureAdminClient();
     const { data: listed } = await sb.auth.mfa.listFactors();
     for (const factor of (listed && listed.all) || []) {
       if (factor.factor_type === "totp" && factor.status !== "verified") {

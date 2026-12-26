@@ -20,25 +20,25 @@ function renderTab(tab, force) {
     }
     if (typeof R.renderChart === "function" && s.daily) R.renderChart(s.daily, !!s.login_events_available);
     if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "overview");
-    renderOverview();
+    if (typeof renderOverview === "function") renderOverview();
   } else if (tab === "users") {
     if (usersTableDirty && typeof R.renderUsers === "function") {
       R.renderUsers(users());
       usersTableDirty = false;
     }
-    annotateUsers();
+    if (typeof annotateUsers === "function") annotateUsers();
   } else if (tab === "packages") {
     if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "packages");
-    renderPlans();
+    if (typeof renderPlans === "function") renderPlans();
   } else if (tab === "promos") {
     if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "promos");
-    renderPromoPanel("p");
-    renderAudit();
+    if (typeof renderPromoPanel === "function") renderPromoPanel("p");
+    if (typeof renderAudit === "function") renderAudit();
   } else if (tab === "announcements") {
-    renderControlAnnouncements();
+    if (typeof renderControlAnnouncements === "function") renderControlAnnouncements();
   } else if (tab === "features") {
     if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "features");
-    renderFeatures();
+    if (typeof renderFeatures === "function") renderFeatures();
   } else if (tab === "more") {
     if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "more");
     if (typeof R.renderErrors === "function" && s.errors) R.renderErrors(s.errors, s.open_errors || 0);
@@ -75,11 +75,11 @@ document.addEventListener("click", event => {
   const jump = event.target.closest("[data-ac-jump]");
   if (jump) { jumpTo(jump.dataset.acJump); return; }
   const chip = event.target.closest("[data-ac-user-chip]");
-  if (chip) { userChip = chip.dataset.acUserChip; renderUserChips(); applyUserChip(); return; }
+  if (chip) { userChip = chip.dataset.acUserChip; if (typeof renderUserChips === "function") renderUserChips(); if (typeof applyUserChip === "function") applyUserChip(); return; }
   const random = event.target.closest("[data-ac-random-code]");
-  if (random) { randomCode(random.dataset.acRandomCode); return; }
+  if (random) { if (typeof randomCode === "function") randomCode(random.dataset.acRandomCode); return; }
   const clearPromo = event.target.closest("[data-ac-clear-promo]");
-  if (clearPromo) { resetPromoForm(clearPromo.dataset.acClearPromo); return; }
+  if (clearPromo) { if (typeof resetPromoForm === "function") resetPromoForm(clearPromo.dataset.acClearPromo); return; }
   const copy = event.target.closest("[data-ac-copy-code]");
   if (copy) {
     const code = copy.dataset.acCopyCode;
@@ -88,14 +88,14 @@ document.addEventListener("click", event => {
     return;
   }
   const promoBtn = event.target.closest("[data-ac-promo-action]");
-  if (promoBtn) { promoAction(promoBtn.dataset.panel, promoBtn.dataset.acPromoAction, promoBtn.dataset.id); return; }
+  if (promoBtn) { if (typeof promoAction === "function") promoAction(promoBtn.dataset.panel, promoBtn.dataset.acPromoAction, promoBtn.dataset.id); return; }
   const featureSave = event.target.closest("[data-ac-feature-save]");
-  if (featureSave) { saveFeature(featureSave.closest("[data-ac-feature]")); return; }
+  if (featureSave) { if (typeof saveFeature === "function") saveFeature(featureSave.closest("[data-ac-feature]")); return; }
   const annBtn = event.target.closest("[data-ac-ann-action]");
-  if (annBtn) { announcementAction(annBtn.dataset.acAnnAction, annBtn.dataset.id); return; }
-  if (event.target.closest("#exportCodeAuditBtn")) { exportAudit(); return; }
+  if (annBtn) { if (typeof announcementAction === "function") announcementAction(annBtn.dataset.acAnnAction, annBtn.dataset.id); return; }
+  if (event.target.closest("#exportCodeAuditBtn")) { if (typeof exportAudit === "function") exportAudit(); return; }
   const planEdit = event.target.closest("[data-plan-edit]");
-  if (planEdit) { fillPlanExtras(planEdit.dataset.planEdit); return; }
+  if (planEdit) { if (typeof fillPlanExtras === "function") fillPlanExtras(planEdit.dataset.planEdit); return; }
   if (event.target.closest("#clearPlanBtn")) {
     ["planSort", "planFollowers", "planFeatures", "planOperatingNotes"].forEach(id => { if (acEl(id)) acEl(id).value = ""; });
     if (acEl("planHidden")) acEl("planHidden").checked = false;
@@ -105,33 +105,42 @@ document.addEventListener("submit", event => {
   const form = event.target.closest("[data-ac-promo-form]");
   if (!form) return;
   event.preventDefault();
-  savePromo(form.dataset.acPromoForm);
+  if (typeof savePromo === "function") savePromo(form.dataset.acPromoForm);
 });
 document.addEventListener("input", event => {
   const promoForm = event.target.closest("[data-ac-promo-form]");
-  if (promoForm) promoPreview(promoForm.dataset.acPromoForm);
-  if (event.target.closest("#announcementForm")) annPreview();
+  if (promoForm && typeof promoPreview === "function") promoPreview(promoForm.dataset.acPromoForm);
+  if (event.target.closest("#announcementForm") && typeof annPreview === "function") annPreview();
   if (event.target.id === "promoSearch_p") {
     promoUi.p.search = event.target.value;
-    renderPromoPanel("p");
+    if (typeof renderPromoPanel === "function") renderPromoPanel("p");
   }
-  if (event.target.id === "featureSearch") { featureSearch = event.target.value; renderFeatures(); }
-  if (event.target.id === "announcementSearch") { annSearch = event.target.value; renderControlAnnouncements(); }
+  if (event.target.id === "featureSearch") { featureSearch = event.target.value; if (typeof renderFeatures === "function") renderFeatures(); }
+  if (event.target.id === "announcementSearch") { annSearch = event.target.value; if (typeof renderControlAnnouncements === "function") renderControlAnnouncements(); }
 });
 document.addEventListener("change", event => {
   if (event.target.id === "promoFilter_p") {
     promoUi.p.filter = event.target.value;
-    renderPromoPanel("p");
+    if (typeof renderPromoPanel === "function") renderPromoPanel("p");
   }
-  if (event.target.id === "featureFilter") { featureFilter = event.target.value; renderFeatures(); }
-  if (event.target.id === "announcementFilter") { annFilter = event.target.value; renderControlAnnouncements(); }
-  if (event.target.closest("#announcementForm")) annPreview();
+  if (event.target.id === "featureFilter") { featureFilter = event.target.value; if (typeof renderFeatures === "function") renderFeatures(); }
+  if (event.target.id === "announcementFilter") { annFilter = event.target.value; if (typeof renderControlAnnouncements === "function") renderControlAnnouncements(); }
+  if (event.target.closest("#announcementForm") && typeof annPreview === "function") annPreview();
   const featureToggle = event.target.closest("[data-ac-feature-enabled]");
-  if (featureToggle) saveFeature(featureToggle.closest("[data-ac-feature]"));
+  if (featureToggle && typeof saveFeature === "function") saveFeature(featureToggle.closest("[data-ac-feature]"));
 });
 showTab("overview", false);
 window.BandAdminControl = {
-  load, showTab, jumpTo, savePlanControl, saveAnnouncementV2, renderAll, renderTab,
+  load, showTab, jumpTo,
+  savePlanControl: async (...args) => {
+    if (typeof savePlanControl !== "function" && window.BandAdminLazy) await window.BandAdminLazy.loadTab("packages");
+    return savePlanControl(...args);
+  },
+  saveAnnouncementV2: async (...args) => {
+    if (typeof saveAnnouncementV2 !== "function" && window.BandAdminLazy) await window.BandAdminLazy.loadTab("announcements");
+    return saveAnnouncementV2(...args);
+  },
+  renderAll, renderTab,
   markDirty, markAllDirty,
   activeTab: () => activeTab,
   usersChanged: () => { usersTableDirty = true; markDirty("users", "overview"); }

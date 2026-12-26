@@ -22,16 +22,28 @@ async function loadStats() {
   checking = true;
   el("dashboardMsg").textContent = "";
   try {
+    await ensureAdminClient();
     if (!(await ensureAdminMfa())) return false;
-    const { data, error } = await sb.rpc("get_band_admin_stats");
+    const statsPromise = sb.rpc("get_band_admin_stats");
+    const dashboardPromise = window.BandAdminLazy
+      ? window.BandAdminLazy.loadDashboard()
+      : Promise.resolve(true);
+    const [{ data, error }] = await Promise.all([statsPromise, dashboardPromise]);
     if (error) throw error;
     const row = Array.isArray(data) ? data[0] : data;
     if (!row || typeof row !== "object") throw new Error("EMPTY_ADMIN_STATS");
     renderStats(row);
     show("dashboardView");
+    if (window.BandAdminControl) {
+      await window.BandAdminControl.showTab(window.BandAdminControl.activeTab(), false);
+    }
     refreshAdminSecurityCard();
-    await Promise.all([loadUsers(), loadSuite()]);
-    startSubscriptionRequestsPolling();
+    Promise.all([loadUsers(), loadSuite()])
+      .then(() => {
+        startSubscriptionRequestsPolling();
+        if (window.BandAdminLazy) window.BandAdminLazy.prefetchAllIdle();
+      })
+      .catch(() => {});
     return true;
   } catch (error) {
     if (isMissingAdminFunction(error)) {
@@ -53,12 +65,17 @@ async function loadStats() {
 
 async function boot() {
   if (BAND_ADMIN_RECOVERY_PARAMS.get("type") === "recovery") { show("adminRecoveryView"); return; }
+  show("loginView");
+  await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
   try {
+    await ensureAdminClient();
     const { data, error } = await sb.auth.getSession();
     if (error) throw error;
+    if (currentUser || checking) return;
     currentUser = data && data.session ? data.session.user : null;
     if (!currentUser) {
       show("loginView");
+      if (window.BandAdminLazy) window.BandAdminLazy.prefetchDashboardIdle();
       return;
     }
     await loadStats();

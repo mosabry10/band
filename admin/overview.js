@@ -24,9 +24,6 @@ function renderStats(stats) {
   ).join("");
 }
 
-function esc(value) {
-  return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
 
 function activityLabel(u) {
   if (u.is_disabled) return "⛔ موقوف";
@@ -60,14 +57,14 @@ function renderUsers(users) {
 
 async function loadUsers() {
   const msg = el("usersMsg");
-  msg.textContent = "جارٍ تحميل المستخدمين…";
+  if (msg) msg.textContent = "جارٍ تحميل المستخدمين…";
   try {
     const { data, error } = await sb.rpc("get_band_admin_users", {
-      p_search: el("usersSearch").value.trim(),
-      p_sort: el("usersSort").value,
+      p_search: el("usersSearch") ? el("usersSearch").value.trim() : "",
+      p_sort: el("usersSort") ? el("usersSort").value : "created_desc",
       p_limit: 500,
       p_offset: 0,
-      p_filter: el("usersFilter").value
+      p_filter: el("usersFilter") ? el("usersFilter").value : "all"
     });
     if (error) throw error;
     const users = Array.isArray(data) ? data : [];
@@ -80,28 +77,23 @@ async function loadUsers() {
     } else {
       renderUsers(users);
     }
-    msg.textContent = "";
+    if (msg) msg.textContent = "";
     return true;
   } catch (error) {
-    el("usersRows").innerHTML = "";
-    el("usersCount").textContent = "";
+    if (el("usersRows")) el("usersRows").innerHTML = "";
+    if (el("usersCount")) el("usersCount").textContent = "";
     if (isMissingAdminFunction(error)) {
-      msg.textContent = "قائمة المستخدمين غير مفعّلة بعد. يلزم تشغيل ملف sql/band-admin-suite.sql في Supabase مرة واحدة بموافقة صاحب البرنامج.";
+      if (msg) msg.textContent = "قائمة المستخدمين غير مفعّلة بعد. يلزم تشغيل ملف sql/band-admin-suite.sql في Supabase مرة واحدة بموافقة صاحب البرنامج.";
     } else if (/BAND_ADMIN_ONLY|42501|permission denied/i.test(String(error && (error.code + " " + error.message) || error))) {
       el("deniedMsg").textContent = "هذا الحساب ليس حساب صاحب البرنامج، ولا يمكنه عرض قائمة المستخدمين.";
       show("deniedView");
     } else {
-      msg.textContent = "تعذر تحميل قائمة المستخدمين الآن. تحقق من الاتصال وحاول مرة أخرى.";
+      if (msg) msg.textContent = "تعذر تحميل قائمة المستخدمين الآن. تحقق من الاتصال وحاول مرة أخرى.";
     }
     return false;
   }
 }
 
-function isMissingAdminFunction(error) {
-  const message = String(error && error.message || error || "");
-  return String(error && error.code || "") === "PGRST202" ||
-    /schema cache|could not find the function|get_band_admin_(stats|users|suite).*does not exist/i.test(message);
-}
 
 
 function renderNewUsers(latest, updateVisit = true) {

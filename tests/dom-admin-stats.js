@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const rawAdminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8");
 const adminHtml = rawAdminHtml.replace(/<script[^>]*><\/script>/g, "");
-assert.ok(rawAdminHtml.includes('admin.js?v=20261226-adminrefactor1') && fs.readFileSync(path.join(root,'admin/core.js'),'utf8').includes('admin-i18n.js?v=20261226-adminrefactor1') && !rawAdminHtml.includes('admin-i18n.js'), "bilingual scripts bypass stale cache");
+assert.ok(rawAdminHtml.includes('admin.js?v=20261226-adminlazy1') && fs.readFileSync(path.join(root,'admin/core.js'),'utf8').includes('admin-i18n.js?v=20261226-adminrefactor1') && !rawAdminHtml.includes('admin-i18n.js'), "bilingual scripts bypass stale cache");
 const adminJs = require("./admin-app-source").read(root);
 const adminI18nJs = fs.readFileSync(path.join(root, "admin-i18n.js"), "utf8");
 const stylesCss = require("./owner-app-source").readCss(root);
@@ -318,7 +318,7 @@ async function login(dom, email) {
   const seeded = openAdmin("admin", "en");
   assert.strictEqual(seeded.window.document.documentElement.lang, "en", "saved English applied on load");
   assert.strictEqual(seeded.window.document.documentElement.dir, "ltr", "saved English direction on load");
-  await waitFor(() => seeded.window.document.body.textContent.includes("Sign in with the program owner's account only."), "English login on load");
+  await waitFor(() => seeded.window.document.body.textContent.includes("For the owner or an authorized assistant."), "English login on load");
   seeded.window.close();
 
   for (const [mode, email] of [["normal", "normal@example.com"], ["viewer", "viewer@example.com"]]) {

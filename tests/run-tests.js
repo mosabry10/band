@@ -965,8 +965,8 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   console.log("EMPLOYEE_INTERFACE_OK");
 }
 {
-  const fs=require("fs"),badges=fs.readFileSync("css/badges.css","utf8"),index=fs.readFileSync("index.html","utf8"),admin=fs.readFileSync("admin.html","utf8");
-  assert.ok(index.includes("css/badges.css")&&admin.includes("css/badges.css"),"unified badge contrast stylesheet loads in program and admin");
+  const fs=require("fs"),badges=fs.readFileSync("css/badges.css","utf8"),index=fs.readFileSync("index.html","utf8"),adminLazy=fs.readFileSync("admin/lazy.js","utf8");
+  assert.ok(index.includes("css/badges.css")&&adminLazy.includes("css/badges.css"),"unified badge contrast stylesheet loads in program and admin dashboard");
   assert.ok(badges.includes(".badge-view.invoice-unpaid")&&badges.includes("background:#FBEAE7;color:#8F1D16"),"unpaid invoice badge is pale red with dark readable text");
   assert.ok(badges.includes(".badge-view,.inv-chip.is-unlinked")&&badges.includes("background:#FCF0D9;color:#6B4A12"),"warning badges are pale gold with dark readable text");
   assert.ok(!badges.includes("background:var(--accent)"),"no status badge uses solid accent background");
@@ -1025,7 +1025,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   for(const marker of ["password_login","mfa_verify","enroll_verify","band_admin_guard_failure","band_admin_approve_session","band_admin_trust_factor","Cache-Control"])
     assert.ok(edge.includes(marker),"admin auth edge "+marker);
   assert.ok(!/console\.(log|error|warn)/.test(edge),"admin auth edge never logs credentials or codes");
-  const ui=fs.readFileSync("admin/mfa.js","utf8"),login=fs.readFileSync("admin/auth-users-events.js","utf8");
+  const ui=fs.readFileSync("admin/mfa.js","utf8"),login=fs.readFileSync("admin/auth-events.js","utf8");
   assert.ok(ui.includes("auth.mfa.enroll")&&ui.includes("enroll_verify")&&ui.includes("mfa_verify"),"admin MFA enroll and challenge UI");
   assert.ok(login.includes('adminAuthFunction("password_login"')&&!login.includes("signInWithPassword"),"admin password login only through server lock");
   const grants=fs.readFileSync("sql/band-admin-auth-grants.sql","utf8");

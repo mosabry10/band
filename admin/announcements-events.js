@@ -34,8 +34,8 @@ function resetAnnouncementForm() {
   if (el("announcementMsg")) el("announcementMsg").textContent = "";
   if (typeof annPreview === "function") annPreview();
 }
-el("announcementCancelBtn").onclick = resetAnnouncementForm;
-el("announcementForm").onsubmit = async event => {
+adminBindEl("announcementCancelBtn").onclick = resetAnnouncementForm;
+adminBindEl("announcementForm").onsubmit = async event => {
   event.preventDefault();
   const ends = el("announcementEnds").value;
   const starts = el("announcementStarts").value;
@@ -89,7 +89,7 @@ el("announcementForm").onsubmit = async event => {
       : "تعذر حفظ الإشعار الآن.";
   }
 };
-el("announcementsList").onclick = async event => {
+adminBindEl("announcementsList").onclick = async event => {
   const edit = event.target.closest("[data-announcement-edit]");
   const toggle = event.target.closest("[data-announcement-toggle]");
   const del = event.target.closest("[data-announcement-delete]");
@@ -125,7 +125,7 @@ el("announcementsList").onclick = async event => {
     if (toggle || del) await loadSuite();
   } catch (e) { el("announcementMsg").textContent = adminError(e, "تعذر تنفيذ الإجراء الآن."); }
 };
-el("errorsList").onclick = async event => {
+adminBindEl("errorsList").onclick = async event => {
   const toggle = event.target.closest("[data-error-toggle]");
   const del = event.target.closest("[data-error-delete]");
   try {

@@ -4,9 +4,55 @@ const SUPABASE_URL = BAND_EXPERIMENT_CONFIG.url;
 const SUPABASE_PUBLISHABLE_KEY = BAND_EXPERIMENT_CONFIG.publishableKey;
 
 const el = id => window.document.getElementById(id);
+const pendingAdminBindings = [];
+function adminBindEl(id) {
+  const target = el(id);
+  if (target) return target;
+  return new Proxy({}, {
+    set(_target, prop, handler) {
+      pendingAdminBindings.push({ id, prop, handler });
+      return true;
+    },
+    get(_target, prop) {
+      if (prop === "addEventListener") {
+        return (event, handler) => pendingAdminBindings.push({ id, event, handler });
+      }
+      return undefined;
+    }
+  });
+}
+function flushAdminBindings() {
+  for (let i = pendingAdminBindings.length - 1; i >= 0; i--) {
+    const binding = pendingAdminBindings[i];
+    const target = el(binding.id);
+    if (!target) continue;
+    if (binding.event) target.addEventListener(binding.event, binding.handler);
+    else target[binding.prop] = binding.handler;
+    pendingAdminBindings.splice(i, 1);
+  }
+}
 // Capture recovery params before Supabase consumes/clears the URL hash.
 const BAND_ADMIN_RECOVERY_PARAMS = new URLSearchParams(location.hash.replace(/^#/, ""));
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let adminClient = null;
+let adminClientPromise = null;
+const sb = new Proxy({}, {
+  get(_target, prop) {
+    if (!adminClient) throw new Error("BAND_ADMIN_CLIENT_NOT_READY");
+    const value = adminClient[prop];
+    return typeof value === "function" ? value.bind(adminClient) : value;
+  }
+});
+async function ensureAdminClient() {
+  if (adminClient) return adminClient;
+  if (!adminClientPromise) adminClientPromise = (async () => {
+    if (!window.supabase || !window.supabase.createClient) {
+      await loadAdminScript("vendor/supabase.min.js");
+    }
+    adminClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    return adminClient;
+  })().catch(error => { adminClientPromise = null; throw error; });
+  return adminClientPromise;
+}
 let currentUser = null;
 let checking = false;
 let adminUsers = [];
@@ -37,6 +83,12 @@ const adminLocale = () => window.BandAdminI18n ? window.BandAdminI18n.locale : "
 const tr = value => window.BandAdminI18n ? window.BandAdminI18n.translateString(value) : value;
 const roleRank = role => ({viewer_stats:1,user_manager:2,owner:3}[role] || 0);
 const canAdmin = role => roleRank(adminRole) >= roleRank(role);
+function isMissingAdminFunction(error) {
+  const message = String(error && error.message || error || "");
+  return String(error && error.code || "") === "PGRST202" ||
+    /schema cache|could not find the function|get_band_admin_(stats|users|suite).*does not exist/i.test(message);
+}
+
 function adminError(error, fallback) {
   const message = String(error && error.message || error || "");
   if (/BAND_ADMIN_LOCKED/i.test(message)) return "أُوقفت محاولات دخول لوحة الإدارة مؤقتًا. انتظر ١٥ دقيقة ثم حاول مرة أخرى.";
@@ -63,6 +115,10 @@ function applyAdminRole(suite) {
   if (el("deleteResolvedErrorsBtn")) el("deleteResolvedErrorsBtn").disabled = !canAdmin("user_manager");
 }
 
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
 function cardHelp(text) {
   return `<small class="admin-card-help">${text}</small>`;
 }
@@ -82,10 +138,17 @@ async function copyAdminText(text) {
   try { await navigator.clipboard.writeText(text); return true; }
   catch (e) { prompt(tr("انسخ النص:"), text); return false; }
 }
-function jumpAdmin(id) {
-  const target = el(id);
+async function jumpAdmin(id) {
+  let target = el(id);
+  if (!target && window.BandAdminLazy) {
+    const tab = window.BandAdminLazy.tabForSection(id);
+    if (tab) await window.BandAdminLazy.loadTab(tab);
+    target = el(id);
+  }
   if (!target) return;
-  if (target.dataset.adminTab && window.BandAdminControl) window.BandAdminControl.showTab(target.dataset.adminTab, false);
+  if (target.dataset.adminTab && window.BandAdminControl) {
+    await window.BandAdminControl.showTab(target.dataset.adminTab, false);
+  }
   target.scrollIntoView({behavior:"auto", block:"start"});
 }
 async function refreshAdmin(button) {
@@ -122,7 +185,9 @@ const adminScriptLoads = {};
 function loadAdminScript(src) {
   if (!adminScriptLoads[src]) adminScriptLoads[src] = new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = src; script.onload = resolve; script.onerror = reject;
+    script.src = src; script.async = false;
+    script.onload = resolve;
+    script.onerror = () => { delete adminScriptLoads[src]; script.remove(); reject(new Error("ADMIN_SCRIPT_LOAD_FAILED")); };
     document.head.appendChild(script);
   });
   return adminScriptLoads[src];
