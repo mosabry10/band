@@ -48,7 +48,7 @@ async function ensureAdmin() {
   }
   return false;
 }
-const VERSION = "2026-12-26-admin-mfa-lock-3";
+const VERSION = "2026-12-26-admin-mfa-lock-4";
 
 function cors(origin: string | null) {
   return {
@@ -103,14 +103,17 @@ async function guardFailure(keys: string[]) {
   return data || { locked: false };
 }
 async function guardClear(keys: string[]) {
-  await admin.rpc("band_admin_guard_clear", { p_keys: keys });
+  try { await admin.rpc("band_admin_guard_clear", { p_keys: keys }); }
+  catch { /* non-critical */ }
 }
 async function securityEvent(
   userId: string | null, event: string, ipHash: string,
 ) {
-  await admin.rpc("band_admin_security_event", {
-    p_user_id: userId, p_event: event, p_ip_hash: ipHash,
-  });
+  try {
+    await admin.rpc("band_admin_security_event", {
+      p_user_id: userId, p_event: event, p_ip_hash: ipHash,
+    });
+  } catch { /* non-critical */ }
 }
 async function authFetch(path: string, init: RequestInit, token?: string) {
   let last = { ok: false, status: 503, data: {} as any };
@@ -224,8 +227,10 @@ async function mfaVerify(
       error: "locked", locked_until: status.locked_until,
     }, 423);
   }
-  const { data: trusted } = await admin.from("band_admin_trusted_factors")
+  const { data: trusted, error: trustedError } = await admin
+    .from("band_admin_trusted_factors")
     .select("factor_id").eq("user_id", user.id).maybeSingle();
+  if (trustedError) throw trustedError;
   const replacing = enroll && trusted && trusted.factor_id !== factorId;
   if (!enroll && trusted?.factor_id !== factorId) {
     const failed = await guardFailure(keys);
@@ -236,11 +241,12 @@ async function mfaVerify(
   }
   if (replacing) {
     const claims = decodeJwt(token);
-    const { data: approved } = await admin
+    const { data: approved, error: approvedError } = await admin
       .from("band_admin_approved_sessions").select("session_id")
       .eq("session_id", String(claims.session_id || ""))
       .eq("user_id", user.id).gt("expires_at", new Date().toISOString())
       .maybeSingle();
+    if (approvedError) throw approvedError;
     if (claims.aal !== "aal2" || !approved) {
       return json(origin, { error: "invalid_code" }, 401);
     }
@@ -329,7 +335,11 @@ Deno.serve(async (req) => {
       return await mfaVerify(origin, req, body, true);
     }
     return json(origin, { error: "bad_request" }, 400);
-  } catch {
-    return json(origin, { error: "unavailable" }, 503);
+  } catch (e) {
+    const reason = String((e as any)?.code || (e as any)?.name || "unknown")
+      .replace(/[^a-z0-9_]/gi, "").slice(0, 40);
+    return json(origin, {
+      error: "unavailable", reason, version: "admin-mfa-lock-4",
+    }, 503);
   }
 });
