@@ -497,7 +497,7 @@ function reviewItems(){
   const items=[],now=new Date(),dismissed=reviewDismissed();
   const push=item=>{const until=dismissed[item.key];if(!until||new Date(until)<=now)items.push(item);};
   ownPersons().filter(p=>!p.is_archived).forEach(p=>{
-    const t=computeTotals(personTxs(p.id));
+    const t=personTotals(p.id);
     if(t.balance<0)push({key:"deficit:"+p.id+":"+t.balance,urgent:true,title:"حساب به عجز",note:p.name+" — العجز "+fmt(Math.abs(t.balance)),personId:p.id,view:"person"});
     else if(t.received>0&&t.balance/t.received<0.1)push({key:"low:"+p.id+":"+t.balance,urgent:true,title:"حساب قرب يخلص",note:p.name+" — المتبقي أقل من 10% ("+fmt(t.balance)+")",personId:p.id,view:"person"});
   });

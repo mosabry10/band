@@ -215,7 +215,11 @@ async function ensureRangeTxs(from,to){
   })().finally(()=>delete txLoadInFlight[key]);
   return txLoadInFlight[key];
 }
-function aggregateOf(pid){return (state.aggregates||[]).find(a=>a.person_id===pid)||null;}
+let aggIndexCache={src:null,byId:new Map()};
+function aggregateOf(pid){
+  if(aggIndexCache.src!==state.aggregates){aggIndexCache={src:state.aggregates,byId:new Map((state.aggregates||[]).map(a=>[a.person_id,a]))};}
+  return aggIndexCache.byId.get(pid)||null;
+}
 function personTotals(pid){
   if(state.txComplete||state.txLoadedPersons[pid])return computeTotals(personTxs(pid));
   const a=aggregateOf(pid);
@@ -405,7 +409,7 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
       try{localStorage.setItem("band-theme",state.settings.theme);localStorage.setItem("band-low-stock-alert",lowAlert?"1":"0");localStorage.setItem("band-low-threshold",String(lowThreshold));if(hasDbLow)localStorage.setItem("band-low-stock-db","1");}catch(e){}
     }
     if(state.loadedForUserId===user.id&&$("modal").classList.contains("hidden"))render();}).catch(()=>{});
-    ["shares","inviteLinks","inventory","invoices"].forEach(scope=>staleRefreshScopes.add(scope));resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;render();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();const defer=window.requestIdleCallback||(fn=>setTimeout(fn,300));defer(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee")loadAllKeepView({silent:true,scopes:["shares","inviteLinks","inventory","invoices"]});});return true;
+    ["shares","inviteLinks","inventory","invoices"].forEach(scope=>staleRefreshScopes.add(scope));resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;render();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();const defer=window.requestIdleCallback||(fn=>setTimeout(fn,300));defer(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee"){fetchHomeAlertCounts(user);refreshStaleForView();}});return true;
   }catch(e){
     if(token!==state.loadToken||generation!==state.authGeneration)return false;
     resetNavigation();crumbs();
@@ -413,6 +417,22 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
     const b=$("retryLoadBtn");if(b)b.onclick=()=>startLoad(user);
     return false;
   }
+}
+async function fetchHomeAlertCounts(user){
+  try{
+    const[inv,items]=await Promise.all([
+      Promise.resolve(sb.from("invoices").select("id,amount_minor,transaction_id",{count:"exact",head:true}).eq("owner_user_id",user.id).or("amount_minor.is.null,transaction_id.is.null")).catch(()=>null),
+      fetchAllPaged(()=>sb.from("inventory_items").select("person_id,quantity,min_quantity,is_archived").eq("owner_user_id",user.id))
+    ]);
+    const threshold=Number(state.settings&&state.settings.lowStockThreshold!=null?state.settings.lowStockThreshold:10);
+    const low=items&&!items.error?(items.data||[]).filter(i=>!i.is_archived&&!(personLocked(i.person_id)&&!personUnlocked(i.person_id))&&Number(i.quantity)<=(Number(i.min_quantity)>0?Number(i.min_quantity):threshold)).length:0;
+    let invCount=inv&&typeof inv.count==="number"?inv.count:null;
+    if(invCount==null&&inv&&Array.isArray(inv.data))invCount=inv.data.filter(i=>i.amount_minor==null||!i.transaction_id).length;
+    const next={inv:invCount||0,low};
+    const prev=state.homeAlertCounts||{};
+    state.homeAlertCounts=next;
+    if((prev.inv!==next.inv||prev.low!==next.low)&&state.view.name==="home"&&state.loadedForUserId===user.id)render();
+  }catch(e){}
 }
 function inviteNoticeOnce(msg){
   const key=(state.user?state.user.id:"")+":"+msg;
@@ -480,7 +500,7 @@ function normalizeRefreshScopes(scopes){
 }
 function viewRefreshScopes(view){
   const v=view||state.view||{name:"home"};
-  if(v.name==="home")return["persons","categories","transactions","inventory","invoices"];
+  if(v.name==="home")return["persons","categories","transactions"];
   if(v.name==="persons")return["persons","categories","transactions","shares","inviteLinks"];
   if(v.name==="person"){
     const scopes=["persons","categories","transactions","inventory","invoices"];
@@ -489,7 +509,7 @@ function viewRefreshScopes(view){
   }
   if(v.name==="category"||v.name==="movements"||v.name==="inventory"||v.name==="inventoryHub")return["persons","categories","transactions","inventory"];
   if(v.name==="invoices"||v.name==="invoice"||v.name==="invoicesHub")return["persons","categories","transactions","invoices"];
-  if(v.name==="reports")return["persons","categories","transactions","inventory","invoices"];
+  if(v.name==="reports")return["persons","categories","transactions"];
   if(v.name==="employees")return["persons","categories","transactions"];
   if(v.name==="followers")return["persons","shares","inviteLinks"];
   return ALL_REFRESH_SCOPES.slice();
@@ -603,7 +623,12 @@ async function refreshSharedSilently(){
 setInterval(refreshSharedSilently,Number(window.__BAND_SHARED_REFRESH_MS__||30000));
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshSharedSilently();});
 window.addEventListener("focus",refreshSharedSilently);
-const personById=id=>state.persons.find(p=>p.id===id);
+let personIndexCache={src:null,len:-1,byId:new Map()};
+const personById=id=>{
+  if(personIndexCache.src!==state.persons||personIndexCache.len!==state.persons.length)
+    personIndexCache={src:state.persons,len:state.persons.length,byId:new Map(state.persons.map(p=>[p.id,p]))};
+  return personIndexCache.byId.get(id);
+};
 const catById=id=>catIndex().byId.get(id);
 const inventoryMoveForTx=t=>state.inventoryMovements.find(m=>m.transaction_id===t.id)||null;
 const isInventoryTx=t=>!!t&&(t.source==="inventory"||!!inventoryMoveForTx(t));

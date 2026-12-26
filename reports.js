@@ -109,7 +109,7 @@ function categoryRows(txs,prevTxs,totalExpense){
   const rows=Array.from(cur.values()).sort((a,b)=>b.amount-a.amount);
   if(!rows.length)return `<div class="rpx-empty">لا مصروفات في هذه الفترة بعد.</div>`;
   const max=rows[0].amount||1;
-  return rows.map((r,i)=>{
+  return rows.slice(0,100).map((r,i)=>{
     const pct=totalExpense?Math.round(r.amount/totalExpense*100):0;
     const before=prev.has(r.name)?prev.get(r.name).amount:0;
     let delta;
@@ -129,21 +129,26 @@ function categoryRows(txs,prevTxs,totalExpense){
   }).join("");
 }
 function personRows(txs,totalExpense){
-  const persons=visiblePersons();
-  const rows=persons.map((p,i)=>{
-    const mine=txs.filter(t=>t.person_id===p.id);
-    const expense=expenseOf(mine);
-    const byCat=new Map();
-    mine.filter(t=>t.tx_type==="expense").forEach(t=>{
-      const c=categoryOf(t.category_id);
-      const name=c?c.name:"بدون بند";
-      byCat.set(name,(byCat.get(name)||0)+Number(t.amount_minor||0));
-    });
-    const top=Array.from(byCat.entries()).sort((a,b)=>b[1]-a[1])[0];
-    return{person:p,count:mine.length,expense,top:top?top[0]:null,color:PALETTE[i%PALETTE.length]};
-  }).filter(r=>r.expense>0).sort((a,b)=>b.expense-a.expense);
+  const byPerson=new Map();
+  for(const t of txs){
+    let r=byPerson.get(t.person_id);
+    if(!r){r={count:0,expense:0,byCat:new Map()};byPerson.set(t.person_id,r);}
+    r.count++;
+    if(t.tx_type==="expense"){
+      const amt=Number(t.amount_minor||0);r.expense+=amt;
+      const c=categoryOf(t.category_id);const name=c?c.name:"بدون بند";
+      r.byCat.set(name,(r.byCat.get(name)||0)+amt);
+    }
+  }
+  const rows=visiblePersons().map((p,i)=>{
+    const r=byPerson.get(p.id);if(!r||!r.expense)return null;
+    const top=Array.from(r.byCat.entries()).sort((a,b)=>b[1]-a[1])[0];
+    return{person:p,count:r.count,expense:r.expense,top:top?top[0]:null,color:PALETTE[i%PALETTE.length]};
+  }).filter(Boolean).sort((a,b)=>b.expense-a.expense);
   if(!rows.length)return `<div class="rpx-empty">لا مصروفات لأي شخص في هذه الفترة بعد.</div>`;
-  return rows.map(r=>{
+  const limit=typeof view.personLimit==="number"?view.personLimit:60;
+  const shown=rows.slice(0,limit);
+  return shown.map(r=>{
     const pct=totalExpense?Math.round(r.expense/totalExpense*100):0;
     return `<button type="button" class="rpx-person-row" data-rpx-person="${A.esc(r.person.id)}" aria-label="فتح حساب ${A.esc(r.person.name)}">
       <span class="rpx-person-main">
@@ -153,7 +158,7 @@ function personRows(txs,totalExpense){
       <span class="rpx-person-amount"><b class="num" dir="ltr">${A.mvMoney(r.expense)}</b><small class="num" dir="ltr">${pct}%</small></span>
       <span class="rpx-person-bar" aria-hidden="true"><i style="width:${pct}%;background:${r.color}"></i></span>
     </button>`;
-  }).join("");
+  }).join("")+(rows.length>shown.length?`<button type="button" class="rpx-more" id="rpxMorePersons">عرض المزيد (${shown.length} من ${rows.length})</button>`:"");
 }
 function renderReports(personId){
   if(!A&&window.__bandDeps)A=window.__bandDeps;
@@ -237,9 +242,10 @@ function renderReports(personId){
   </div>`;
   A.bindSubscriptionReadOnlyBanner(A.$("content"));
   document.querySelectorAll("[data-rpx-period]").forEach(b=>b.onclick=()=>{
-    view.period=b.dataset.rpxPeriod;
+    view.period=b.dataset.rpxPeriod;view.personLimit=60;
     renderReports();
   });
+  const morePersons=A.$("rpxMorePersons");if(morePersons)morePersons.onclick=()=>{view.personLimit=(view.personLimit||60)+60;renderReports();};
   const from=A.$("rpxFrom"),to=A.$("rpxTo");
   if(from)from.onchange=()=>{view.from=from.value;renderReports();};
   if(to)to.onchange=()=>{view.to=to.value;renderReports();};

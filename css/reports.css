@@ -110,3 +110,4 @@ html[data-theme=dark] .rpx-empty{color:#A8B4AF}
 .rpx-person-amount{white-space:nowrap}
 .rpx-person-bar{grid-column:1/-1;width:100%}
 }
+.rpx-more{display:block;width:100%;margin:10px 0;padding:13px;border:1px solid var(--line,#e3e8e5);border-radius:14px;background:#fff;font:inherit;font-weight:700;cursor:pointer}

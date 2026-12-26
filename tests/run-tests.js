@@ -127,7 +127,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.strictEqual(p.data[0].id,"p1");assert.deepStrictEqual(c.data,[]);assert.deepStrictEqual(t.data,[]);assert.deepStrictEqual(sh.data,[]);
   const src=(require("fs").readFileSync(require("path").join(__dirname,"..","app-core.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","login.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","home.js"),"utf8")+"\n"+require("fs").readFileSync(require("path").join(__dirname,"..","people.js"),"utf8")+"\n"+require("./owner-app-source").read(require("path").join(__dirname,"..")));
   assert.ok(!src.includes("const[p,c,t,sh]=await fetchCoreData()"),"core object must not be array-destructured");
-  assert.ok(src.includes('fetchCoreData(user,new Set(["persons","categories","transactions"]))'),"initial load fetches core scopes first");assert.ok(src.includes('scopes:["shares","inviteLinks","inventory","invoices"]'),"deferred scopes load after first render");
+  assert.ok(src.includes('fetchCoreData(user,new Set(["persons","categories","transactions"]))'),"initial load fetches core scopes first");assert.ok(src.includes("fetchHomeAlertCounts(user)"),"home alerts use lightweight counts, not full invoices/inventory");assert.ok(!src.includes('scopes:["shares","inviteLinks","inventory","invoices"]'),"no idle full preload of deferred scopes");
   assert.ok(src.includes("unpackCoreData(await fetchCoreData(user,scopes))"),"refresh fetches only its scopes");
   assert.ok(src.includes("loadAllKeepView({scopes:[\"transactions\"]})"),"transaction save refreshes transactions only");
   console.log("CORE_DATA_LOAD_REGRESSIONS_OK");

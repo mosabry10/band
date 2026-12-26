@@ -228,8 +228,8 @@ function renderHome(){
         const ty=Number(y.min_quantity)>0?Number(y.min_quantity):lowThreshold;
         return (Number(x.quantity)/Math.max(tx,1))-(Number(y.quantity)/Math.max(ty,1));
       }):[];
-  const lowCount=lowItems.length;
-  const invCount=(A.state.invoices||[]).filter(i=>A.state.user&&i.owner_user_id===A.state.user.id&&(i.amount_minor==null||!i.transaction_id)).length;
+  const lowCount=lowItems.length||((!A.state.inventoryReady&&A.state.homeAlertCounts)?A.state.homeAlertCounts.low:0);
+  const invCount=(A.state.invoices||[]).filter(i=>A.state.user&&i.owner_user_id===A.state.user.id&&(i.amount_minor==null||!i.transaction_id)).length||((!(A.state.invoices||[]).length&&A.state.homeAlertCounts)?A.state.homeAlertCounts.inv:0);
   const ownIds=new Set(mine.map(p=>p.id));
   const catCount=A.uncategorizedCount?A.uncategorizedCount():A.ownTxs().filter(t=>t.tx_type==="expense"&&!t.category_id&&ownIds.has(t.person_id)&&!(A.personLocked(t.person_id)&&!A.personUnlocked(t.person_id))).length;
   const items=A.reviewItems().filter(i=>!i.key.startsWith("inv-"));
