@@ -48,6 +48,8 @@ function annotateUsers() {
     row.dataset.userStatus = u.subscription_status || "free";
     row.dataset.userActivity = u.is_disabled ? "disabled" : (u.activity_status || "inactive");
     row.dataset.userConfirmed = u.email_confirmed ? "confirmed" : "unconfirmed";
+    const ends=u.subscription_ends_at?new Date(u.subscription_ends_at).getTime():0;
+    row.dataset.userExpiring = ends>Date.now()&&ends<=Date.now()+7*86400000 ? "yes" : "no";
   });
   renderUserChips();
   applyUserChip();
@@ -63,6 +65,7 @@ function renderUserChips() {
   countBy(list, u => u.subscription_status || "free").forEach(([code, value]) => chips.push(["status:" + code, "حالة " + code, value]));
   chips.push(["confirmed:unconfirmed", "غير مؤكدين", list.filter(u => !u.email_confirmed).length]);
   chips.push(["activity:disabled", "موقوفون", list.filter(u => u.is_disabled).length]);
+  chips.push(["expiring:yes", "ينتهي خلال ٧ أيام", list.filter(u=>{const e=u.subscription_ends_at?new Date(u.subscription_ends_at).getTime():0;return e>Date.now()&&e<=Date.now()+7*86400000}).length]);
   box.innerHTML = chips.map(([value, label, count]) =>
     `<button type="button" class="ac-chip ${userChip === value ? "active" : ""}" data-ac-user-chip="${acEsc(value)}">${acEsc(label)} (${num(count)})</button>`).join("");
 }
@@ -74,6 +77,7 @@ function applyUserChip() {
     else if (userChip.startsWith("status:")) show = row.dataset.userStatus === userChip.slice(7);
     else if (userChip.startsWith("confirmed:")) show = row.dataset.userConfirmed === userChip.slice(10);
     else if (userChip.startsWith("activity:")) show = row.dataset.userActivity === userChip.slice(9);
+    else if (userChip.startsWith("expiring:")) show = row.dataset.userExpiring === userChip.slice(9);
     row.classList.toggle("admin-tab-hidden", !show);
   });
 }

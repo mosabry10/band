@@ -4,9 +4,18 @@ function subscriptionRequestItem(r) {
   const methodLabels = { instapay: "InstaPay", vodafone_cash: "محفظة كاش", cash_wallet: "محفظة كاش", manual: "دفع يدوي" };
   return `<div class="admin-item"><div class="row spread"><span dir="ltr" data-no-translate>${esc(r.user_email || "")}</span><b><span data-no-translate>${esc(r.plan_code || "")}</span> · ${esc(statusLabels[r.status] || "حالة غير معروفة")}</b></div>
   <p class="muted"><span data-no-translate>${esc(methodLabels[r.payment_method] || r.payment_method || "")}</span> · <span data-no-translate>${esc(r.payment_reference || "")}</span> · <span class="num">${statDate(r.created_at)}</span>${r.reviewed_at ? ` · رُوجع <span class="num">${statDate(r.reviewed_at)}</span>` : ""}</p>
+  ${r.final_amount_minor!=null||r.amount_minor!=null?`<p>المبلغ النهائي: <b class="num">${(Number(r.final_amount_minor??r.amount_minor)/100).toLocaleString(adminLocale())}</b> جنيه${r.discount_amount_minor?` · الخصم: <b class="num">${(Number(r.discount_amount_minor)/100).toLocaleString(adminLocale())}</b> جنيه`:""}${r.promo_title||r.promo_code_masked?` · العرض: <span data-no-translate>${esc(r.promo_title||r.promo_code_masked)}</span>`:""}</p>`:""}
   ${r.note ? `<p data-no-translate>${esc(r.note)}</p>` : ""}${r.receipt_path ? `<div class="admin-item-actions"><button type="button" data-receipt-path="${esc(r.receipt_path)}">عرض صورة الإيصال</button></div>` : ""}
   ${r.status === "pending" ? `<div class="admin-item-actions"><button class="primary" type="button" data-subscription-approve="${esc(r.id)}">موافقة وتفعيل الاشتراك</button><button class="danger" type="button" data-subscription-reject="${esc(r.id)}">رفض الطلب</button></div>` : ""}
   </div>`;
+}
+function paymentLedger(requests){
+ const approved=requests.filter(r=>r.status==="approved");
+ const amount=r=>Number(r.final_amount_minor??r.amount_minor??r.price_minor??0)/100;
+ const total=approved.reduce((a,r)=>a+amount(r),0);
+ const refs={}; requests.forEach(r=>{const k=String(r.payment_reference||"").trim(); if(k)refs[k]=(refs[k]||0)+1});
+ const dup=Object.entries(refs).filter(([,n])=>n>1);
+ return `<div class="admin-item"><h4>سجل المدفوعات والإيرادات</h4><p>طلبات معتمدة: <b class="num">${approved.length}</b> · إجمالي المبالغ المسجلة: <b class="num">${total.toLocaleString(adminLocale())}</b> جنيه</p>${dup.length?`<p class="msg error">تنبيه: رقم عملية مكرر: ${dup.map(([k,n])=>esc(k)+" ("+n+")").join("، ")}</p>`:'<p class="muted">لا توجد أرقام عملية مكررة في الطلبات الظاهرة.</p>'}${approved.length?approved.map(r=>`<div class="row spread"><span dir="ltr" data-no-translate>${esc(r.user_email||"")}</span><span class="num">${amount(r).toLocaleString(adminLocale())} جنيه · ${statDate(r.reviewed_at||r.created_at)}</span></div>`).join(""):'<p class="muted">لا توجد مدفوعات معتمدة بعد.</p>'}</div>`;
 }
 function renderSubscriptionRequests(requests) {
   const pendingBox = el("subscriptionRequestsList");
@@ -17,8 +26,8 @@ function renderSubscriptionRequests(requests) {
   const reviewed = all.filter(r => r.status !== "pending");
   pendingBox.innerHTML = pending.length ? pending.map(subscriptionRequestItem).join("")
     : '<p class="muted">لا توجد طلبات بانتظار المراجعة.</p>';
-  if (reviewedBox) reviewedBox.innerHTML = reviewed.length ? reviewed.map(subscriptionRequestItem).join("")
-    : '<p class="muted">لا توجد طلبات تمت مراجعتها بعد.</p>';
+  if (reviewedBox) reviewedBox.innerHTML = (reviewed.length ? reviewed.map(subscriptionRequestItem).join("")
+    : '<p class="muted">لا توجد طلبات تمت مراجعتها بعد.</p>') + paymentLedger(all);
 }
 let subscriptionRequestsSignature = "";
 let subscriptionRequestsPolling = null;

@@ -12,7 +12,9 @@ function renderAudit() {
   const box = acEl("codeAuditList");
   if (!box) return;
   const rows = promoAuditRows();
-  box.innerHTML = rows.length ? rows.map(a => {
+  const redemptions=arr(suite().subscription_requests).filter(r=>r.promo_title||r.promo_code_masked||r.discount_amount_minor);
+  const ledger=`<div class="ac-item"><h4>سجل استرداد العروض والأكواد</h4>${promos().map(p=>`<div class="ac-row"><span data-no-translate>${acEsc(p.title||p.label||"عرض")}</span><b class="num">${num(p.used_count||p.uses||0)} استخدام</b></div>`).join("")||'<p class="ac-muted">لا توجد عروض بعد.</p>'}${redemptions.length?redemptions.map(r=>`<div class="ac-row"><span dir="ltr" data-no-translate>${acEsc(r.user_email||"")}</span><span>${acEsc(r.promo_title||r.promo_code_masked||"خصم")} · <b class="num">${num((Number(r.discount_amount_minor)||0)/100)}</b> جنيه</span></div>`).join(""):'<p class="ac-muted">لا توجد استردادات مرتبطة بطلبات دفع ظاهرة بعد.</p>'}</div>`;
+  box.innerHTML = ledger + (rows.length ? rows.map(a => {
     const R = window.BandAdminRender || {}; const lines = R.auditDetailsSummary ? R.auditDetailsSummary(a.details || a.note) : [];
     const label = R.auditActionLabel ? R.auditActionLabel(a.action || a.event) : "إجراء على عرض أو كود";
     return `<div class="ac-item"><div class="ac-item-head">
@@ -21,7 +23,7 @@ function renderAudit() {
     <p class="ac-muted">${a.admin_email ? `المسؤول: <span dir="ltr" data-no-translate>${acEsc(a.admin_email)}</span>` : ""}</p>
     ${lines.length ? `<details><summary>التفاصيل</summary><p class="ac-muted" data-no-translate>${lines.map(acEsc).join("<br>")}</p></details>` : ""}</div>`;
   }).join("")
-    : `<p class="ac-muted">${stateMissing ? SQL_MSG : "لا توجد إجراءات مسجلة على العروض والأكواد بعد."}</p>`;
+    : `<p class="ac-muted">${stateMissing ? SQL_MSG : "لا توجد إجراءات مسجلة على العروض والأكواد بعد."}</p>`);
 }
 function exportAudit() {
   const rows = promoAuditRows();
