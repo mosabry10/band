@@ -533,11 +533,10 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
     assert.ok(body.includes("[=+\\-@\\t\\r]"),f+" csvCell must neutralise formulas");
     assert.ok(!body.includes("r.map(cell)"),f+" must not use the unguarded cell helper");
   }
-  // A07: admin login has the same 5-failure / 15-minute guard as app login.
+  // A07: admin login failure lock is enforced by band-admin-auth + SQL50.
   const adminSrc=require("./admin-app-source").read(".");
-  assert.ok(adminSrc.includes("ADMIN_AUTH_MAX_FAILURES = 5"),"admin login failure cap");
-  assert.ok(adminSrc.includes("ADMIN_AUTH_LOCK_MS = 15 * 60 * 1000"),"admin login lock duration");
-  assert.ok(adminSrc.includes('"band-auth-guard-"'),"admin lock shares the app guard key");
+  assert.ok(adminSrc.includes('adminAuthFunction("password_login"'),"admin login through server lock");
+  assert.ok(!adminSrc.includes("signInWithPassword"),"admin login never bypasses server lock");
   assert.ok(adminSrc.includes("code.length < 12"),"beta code minimum length in admin UI");
   // A02/A06/A07 SQL step 20 exists, .txt is an exact copy, order documented.
   const owaspSql=read("sql/band-owasp2025-hardening.sql");
@@ -1013,4 +1012,21 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   const front=fs.readdirSync(".").filter(f=>/\.(js|html)$/.test(f)).map(f=>fs.readFileSync(f,"utf8")).join("\n");
   assert.ok(!/sb_secret|sk-[A-Za-z0-9_-]{20,}|BEGIN [A-Z ]*PRIVATE KEY|RESEND_API_KEY|VAPID_PRIVATE/.test(front),"no secret keys in browser files");
   console.log("SEVEN_RULES_OK");
+}
+
+{
+  const fs=require("fs");
+  const sql=fs.readFileSync("sql/band-admin-mfa-lock.sql","utf8");
+  assert.strictEqual(sql,fs.readFileSync("sql/band-admin-mfa-lock.txt","utf8"),"step50 sql/txt match");
+  for(const marker of ["band_admin_login_guards","band_admin_trusted_factors","band_admin_approved_sessions","BAND_ADMIN_MFA_REQUIRED","BAND_ADMIN_LOCKED","aal2","interval '15 minutes'",">= 5","band_admin_mfa_lock_ready"])
+    assert.ok(sql.includes(marker),"step50 marker "+marker);
+  assert.ok(!/grant execute[^;]*to anon/i.test(sql),"step50 never grants anon");
+  const edge=fs.readFileSync("supabase/functions/band-admin-auth/index.ts","utf8");
+  for(const marker of ["password_login","mfa_verify","enroll_verify","band_admin_guard_failure","band_admin_approve_session","band_admin_trust_factor","Cache-Control"])
+    assert.ok(edge.includes(marker),"admin auth edge "+marker);
+  assert.ok(!/console\.(log|error|warn)/.test(edge),"admin auth edge never logs credentials or codes");
+  const ui=fs.readFileSync("admin/mfa.js","utf8"),login=fs.readFileSync("admin/auth-users-events.js","utf8");
+  assert.ok(ui.includes("auth.mfa.enroll")&&ui.includes("enroll_verify")&&ui.includes("mfa_verify"),"admin MFA enroll and challenge UI");
+  assert.ok(login.includes('adminAuthFunction("password_login"')&&!login.includes("signInWithPassword"),"admin password login only through server lock");
+  console.log("ADMIN_MFA_LOCK_OK");
 }

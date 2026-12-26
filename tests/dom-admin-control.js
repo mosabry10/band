@@ -6,8 +6,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function waitFor(fn,label){for(let i=0;i<250;i++){if(fn())return;await sleep(20);}throw new Error("timeout "+label);}
 const stub=`
 window.__calls=[];window.supabase={createClient(){let session=null;const user={id:"admin1",email:"admin@example.com"};
-return{auth:{async getSession(){return{data:{session},error:null};},async signInWithPassword(){session={user};return{data:{user,session},error:null};},async signOut(){session=null;return{error:null};}},
+return{auth:{async getSession(){return{data:{session},error:null};},async setSession(){session={user,access_token:"t"};return{data:{user,session},error:null};},async signOut(){session=null;return{error:null};},mfa:{async listFactors(){return{data:{all:[],totp:[]},error:null};}}},
 async rpc(name,args){window.__calls.push({name,args});
+if(name==="band_admin_security_status")return{data:{is_admin:true,role:"owner",aal:"aal2",has_trusted_factor:true,approved_session:true},error:null};
 if(name==="get_band_admin_stats")return{data:[{total_users:3,confirmed_users:2,unconfirmed_users:1,new_users_today:0,new_users_7d:1,new_users_30d:3,active_users_7d:2,active_users_30d:3,generated_at:new Date().toISOString()}],error:null};
 if(name==="get_band_admin_users")return{data:[{user_id:"u1",email:"a@example.com",created_at:new Date().toISOString(),email_confirmed:true,activity_status:"active_today",accounts_count:1,categories_count:1,transactions_count:1,invoices_count:0,followers_count:0,plan_code:"pro",subscription_status:"active"}],error:null};
 if(name==="get_band_admin_suite")return{data:{my_role:"owner",daily:[],latest_users:[],errors:[],open_errors:0,announcements:[{id:"a1",title:"تنبيه",body:"نص",title_en:"Notice",body_en:"Body",is_active:true,status:"active",kind:"info",audience:"all",placement:"home",starts_at:new Date().toISOString()}],alerts:{unconfirmed:[],inactive_30d:[]},health:{database_ok:true,storage_bucket_ready:true},audit_log:[],plans:[{code:"free",name:"مجانية",accounts_limit:3,invoices_limit:20,is_active:true,price_minor:0,is_paid:false},{code:"pro",name:"احترافية",accounts_limit:null,invoices_limit:null,is_active:true,price_minor:0,is_paid:true,billing_period_days:30}],signup_sources:[],tool_stats:[],governorates:[],support:[],feedback:[],feedback_summary:{count:0},page_stats:[],settings:{maintenance_enabled:false,subscriptions_enabled:false,trial_days:14,trial_plan_code:"pro"},assistants:[{email:"admin@example.com",role:"owner"}],feature_flags:[],beta_users:[],beta_join_code_set:false,weekly_report:{},subscription_requests:[{id:"r1",user_email:"a@example.com",plan_code:"pro",status:"pending",payment_method:"InstaPay",payment_reference:"123",created_at:new Date().toISOString()}]},error:null};
@@ -19,6 +20,7 @@ return{data:true,error:null};}};}};`;
 const dom=new JSDOM(html,{url:"https://example.test/admin.html",runScripts:"dangerously",pretendToBeVisual:true});
 const w=dom.window,d=w.document,$=id=>d.getElementById(id);
 w.URL.createObjectURL=()=>"blob:test";w.URL.revokeObjectURL=()=>{};w.HTMLElement.prototype.scrollIntoView=function(){};w.HTMLAnchorElement.prototype.click=function(){};
+w.fetch=async()=>({ok:true,status:200,json:async()=>({session:{access_token:"t",refresh_token:"r",user:{id:"admin1",email:"admin@example.com"}}})});
 w.eval(stub);
 w.eval(require("./admin-app-source").readTemplates(root));
 w.eval(fs.readFileSync(path.join(root,"admin-i18n.js"),"utf8"));

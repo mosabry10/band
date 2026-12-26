@@ -1,22 +1,7 @@
 "use strict";
-const ADMIN_AUTH_MAX_FAILURES = 5, ADMIN_AUTH_LOCK_MS = 15 * 60 * 1000;
-function adminAuthGuardKey(email) {
-  let h = 5381;
-  for (const c of String(email || "").trim().toLowerCase()) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0;
-  return "band-auth-guard-" + h.toString(36);
-}
-function adminAuthGuardRead(email) {
-  try {
-    const x = JSON.parse(localStorage.getItem(adminAuthGuardKey(email)) || "null");
-    if (x && Number.isFinite(x.failures) && Number.isFinite(x.lockedUntil)) return x;
-  } catch (e) {}
-  return { failures: 0, lockedUntil: 0, cooldownUntil: 0 };
-}
-function adminAuthGuardWrite(email, g) {
-  try { localStorage.setItem(adminAuthGuardKey(email), JSON.stringify(g)); } catch (e) {}
-}
 el("loginForm").onsubmit = async event => {
   event.preventDefault();
+  if (el("loginSubmit").disabled) return;
   const submit = el("loginSubmit");
   const email = el("loginEmail").value.trim().toLowerCase();
   const password = el("loginPassword").value;
@@ -24,38 +9,17 @@ el("loginForm").onsubmit = async event => {
     el("loginMsg").textContent = "اكتب البريد الإلكتروني وكلمة المرور بصورة صحيحة.";
     return;
   }
-  const guard = adminAuthGuardRead(email);
-  if (guard.lockedUntil > Date.now()) {
-    el("loginMsg").textContent = "محاولات تسجيل دخول فاشلة كثيرة. انتظر " +
-      Math.max(1, Math.ceil((guard.lockedUntil - Date.now()) / 60000)) +
-      " دقيقة ثم حاول مرة أخرى.";
-    return;
-  }
   submit.disabled = true;
   el("loginMsg").textContent = "جارٍ تسجيل الدخول…";
   try {
-    const { data, error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) throw error;
-    try { localStorage.removeItem(adminAuthGuardKey(email)); } catch (e) {}
-    currentUser = data && data.user;
+    await adminAuthFunction("password_login", { email, password }, false);
+    el("loginPassword").value = "";
     el("loginMsg").textContent = "";
     await loadStats();
   } catch (e) {
-    if (/invalid login credentials/i.test(String(e && e.message || e))) {
-      guard.failures = (guard.failures || 0) + 1;
-      if (guard.failures >= ADMIN_AUTH_MAX_FAILURES) {
-        guard.lockedUntil = Date.now() + ADMIN_AUTH_LOCK_MS;
-        guard.failures = 0;
-        adminAuthGuardWrite(email, guard);
-        el("loginMsg").textContent = "محاولات تسجيل دخول فاشلة كثيرة. انتظر ١٥ دقيقة ثم حاول مرة أخرى.";
-      } else {
-        adminAuthGuardWrite(email, guard);
-        el("loginMsg").textContent = "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد. تبقّى " +
-          (ADMIN_AUTH_MAX_FAILURES - guard.failures) + " محاولات قبل إيقاف المحاولة مؤقتًا.";
-      }
-    } else {
-      el("loginMsg").textContent = "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد.";
-    }
+    el("loginMsg").textContent = e.status === 423
+      ? adminLockMessage(e)
+      : "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد.";
   } finally {
     submit.disabled = false;
   }

@@ -1,0 +1,6 @@
+.admin-page .mfa-code{text-align:center;font-size:24px;letter-spacing:6px;font-weight:800}
+.admin-page .mfa-qr-wrap{display:grid;justify-items:center;gap:10px;margin:18px 0;text-align:center}
+.admin-page .mfa-qr-wrap img{background:#fff;border:1px solid var(--adm-line);border-radius:14px;padding:10px;box-sizing:border-box}
+.admin-page #enrollSecret{overflow-wrap:anywhere;background:#f1f5f2;border-radius:10px;padding:10px 12px}
+.admin-page .auth-card .big{width:100%;margin-top:10px}
+.admin-page .msg.ok{color:#0b5a3c}

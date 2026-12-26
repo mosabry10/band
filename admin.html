@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="css/admin/dark-responsive.css?v=20261226-adminrefactor1">
 <link rel="stylesheet" href="css/admin/design.css?v=20261226-admindesign1">
 <link rel="stylesheet" href="css/badges.css?v=20261226-badges1">
+<link rel="stylesheet" href="css/admin/mfa.css?v=20261226-adminmfa1">
 <script src="vendor/supabase.min.js"></script>
 <script src="xlsx.js?v=20261221-experiment-subscriptions"></script>
 </head>
@@ -51,6 +52,34 @@
     </form>
   </section>
 
+  <section id="mfaView" class="auth-card hidden">
+    <h1>التحقق بخطوتين</h1>
+    <p class="muted">اكتب الرمز الحالي من تطبيق المصادقة لإكمال دخول لوحة الإدارة.</p>
+    <form id="mfaForm">
+      <label>رمز المصادقة<input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required dir="ltr" class="mfa-code"></label>
+      <button id="mfaSubmit" class="primary big" type="submit">تحقق وادخل</button>
+      <p id="mfaMsg" class="msg" role="status"></p>
+    </form>
+    <button id="mfaLogoutBtn" class="ghost big" type="button">تسجيل الخروج</button>
+  </section>
+
+  <section id="enrollView" class="auth-card hidden">
+    <h1>تفعيل التحقق بخطوتين</h1>
+    <p class="muted">لوحة الإدارة لا تُفتح من دون تطبيق مصادقة. امسح الرمز مرة واحدة، ثم اكتب الرمز المكوّن من ستة أرقام.</p>
+    <button id="enrollStartBtn" class="primary big" type="button">بدء الإعداد</button>
+    <div id="enrollQrWrap" class="hidden mfa-qr-wrap">
+      <img id="enrollQr" alt="رمز إعداد تطبيق المصادقة" width="220" height="220">
+      <p class="muted">إذا تعذر المسح، اكتب المفتاح الآتي في تطبيق المصادقة:</p>
+      <code id="enrollSecret" dir="ltr" data-no-translate></code>
+    </div>
+    <form id="enrollForm">
+      <label>رمز المصادقة<input id="enrollCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required dir="ltr" class="mfa-code"></label>
+      <button id="enrollVerifyBtn" class="primary big" type="submit" disabled>تفعيل والدخول</button>
+      <p id="enrollMsg" class="msg" role="status"></p>
+    </form>
+    <button id="enrollLogoutBtn" class="ghost big" type="button">تسجيل الخروج</button>
+  </section>
+
   <section id="deniedView" class="auth-card hidden">
     <h1>غير مسموح</h1>
     <p id="deniedMsg">هذا الحساب ليس حساب صاحب البرنامج، ولا يمكنه عرض إحصاءات الإدارة.</p>
@@ -77,6 +106,12 @@
       <button type="button" role="tab" data-admin-tab-btn="more">المزيد</button>
     </nav>
     <div id="adminControlSqlNote" class="ac-note hidden" role="status"></div>
+    <section id="adminSecuritySection" data-admin-tab="more" class="card admin-section">
+      <h3>حماية لوحة الإدارة</h3>
+      <p id="adminSecurityStatus" class="admin-help">جارٍ قراءة حالة التحقق بخطوتين…</p>
+      <p class="admin-help">الدخول يتطلب كلمة المرور ورمز تطبيق المصادقة. خمس محاولات فاشلة توقف المحاولات خمس عشرة دقيقة على الخادم.</p>
+      <button id="replaceMfaBtn" type="button">استبدال تطبيق المصادقة</button>
+    </section>
     <div data-admin-template="statsSection"></div>
     <div data-admin-template="overviewExtraSection"></div>
     <div data-admin-template="usersSection"></div>
@@ -123,6 +158,7 @@
 <script src="admin/auth-users-events.js?v=20261226-adminrefactor1"></script>
 <script src="admin/announcements-events.js?v=20261226-adminrefactor1"></script>
 <script src="admin/packages-events.js?v=20261226-adminrefactor1"></script>
+<script src="admin/mfa.js?v=20261226-adminmfa1"></script>
 <script src="admin/actions.js?v=20261226-adminrefactor1"></script>
 <script src="admin.js?v=20261226-adminrefactor1"></script>
 <script src="admin/control-core.js?v=20261226-adminrefactor1"></script>

@@ -16,7 +16,8 @@
     "test:write-access-guard-sql": "python3 tests/run-write-access-guard-sql.py",
     "test:employee-username-sql": "python3 tests/run-employee-username-sql.py",
     "test:employee-interface-sql": "python3 tests/run-employee-interface-sql.py",
-    "test:dom-employee": "node tests/dom-employee-interface.js"
+    "test:dom-employee": "node tests/dom-employee-interface.js",
+    "test:dom-admin-mfa": "node tests/dom-admin-mfa.js"
   },
   "devDependencies": {
     "jsdom": "^26.1.0"

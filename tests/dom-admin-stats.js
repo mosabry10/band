@@ -42,15 +42,16 @@ window.supabase = { createClient() {
   return {
     auth: {
       async getSession(){ return {data:{session},error:null}; },
-      async signInWithPassword({email}){ window.__signInCalls++;
-        if (email !== user.email) return {data:null,error:{message:"Invalid login credentials"}};
-        session = {user};
-        return {data:{user,session},error:null};
-      },
+      async setSession(){ session = {user,access_token:"t"}; return {data:{user,session},error:null}; },
+      mfa:{ async listFactors(){ return {data:{all:[],totp:[]},error:null}; } },
       async signOut(){ session = null; return {error:null}; }
     },
     async rpc(name,args){
       window.__rpcCalls.push(name);
+      if (name === "band_admin_security_status") {
+        const isAdmin = ["admin","missing","missing-users"].includes(${JSON.stringify(mode)});
+        return {data:isAdmin?{is_admin:true,role:"owner",aal:"aal2",has_trusted_factor:true,approved_session:true}:{is_admin:false},error:null};
+      }
       if (name === "get_band_admin_users") {
         window.__usersArgs = args;
         if (${JSON.stringify(mode)} === "missing-users") return {data:null,error:{code:"PGRST202",message:"Could not find the function public.get_band_admin_users in the schema cache"}};
@@ -116,6 +117,18 @@ function openAdmin(mode, seedLang) {
   dom.window.URL.revokeObjectURL = () => {};
   dom.window.HTMLElement.prototype.scrollIntoView = function() {};
   dom.window.HTMLAnchorElement.prototype.click = function() {};
+  dom.window.__failures = 0;
+  dom.window.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    const emails = {admin:"admin@example.com",viewer:"viewer@example.com",normal:"normal@example.com",missing:"normal@example.com","missing-users":"normal@example.com"};
+    dom.window.__signInCalls++;
+    if (body.email !== emails[mode]) {
+      dom.window.__failures++;
+      if (dom.window.__failures >= 5) return {ok:false,status:423,json:async()=>({error:"locked",locked_until:new Date(Date.now()+15*60000).toISOString()})};
+      return {ok:false,status:401,json:async()=>({error:"invalid_credentials"})};
+    }
+    return {ok:true,status:200,json:async()=>({session:{access_token:"t",refresh_token:"r",user:{id:"u",email:body.email}}})};
+  };
   dom.window.eval(stub(mode));
   dom.window.eval(require("./admin-app-source").readTemplates(root));
   dom.window.eval(adminI18nJs);
@@ -129,7 +142,7 @@ async function login(dom, email) {
   $("loginEmail").value = email;
   $("loginPassword").value = "12345678";
   $("loginForm").dispatchEvent(new w.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => w.__rpcCalls.includes("get_band_admin_stats"), "admin rpc");
+  await waitFor(() => w.__rpcCalls.includes("get_band_admin_stats") || !$("deniedView").classList.contains("hidden"), "admin rpc or denied");
   await sleep(50);
   return { w, d, $ };
 }
@@ -286,8 +299,8 @@ async function login(dom, email) {
   await waitFor(() => mu.$("usersMsg").textContent.includes("band-admin-suite.sql"), "missing users SQL explained");
   missingUsers.window.close();
 
-  // OWASP A07: admin login locks after 5 failed attempts (15 minutes),
-  // and the 6th attempt never reaches Supabase Auth.
+  // OWASP A07: server lock after 5 failed attempts (15 minutes);
+  // the edge function returns 423 and the UI shows the lock.
   const lockDom = openAdmin("admin");
   const lw = lockDom.window, ld = lw.document, l$ = id => ld.getElementById(id);
   await waitFor(() => !l$("loginView").classList.contains("hidden"), "admin lock login");
@@ -298,10 +311,11 @@ async function login(dom, email) {
     await sleep(30);
   }
   assert.strictEqual(lw.__signInCalls, 5, "five failed admin sign-ins reached auth");
-  assert.ok(l$("loginMsg").textContent.includes("١٥ دقيقة"), "admin lock message shown");
+  assert.ok(l$("loginMsg").textContent.includes("15 دقيقة"), "admin lock message shown");
   l$("loginForm").dispatchEvent(new lw.Event("submit", { bubbles: true, cancelable: true }));
   await sleep(30);
-  assert.strictEqual(lw.__signInCalls, 5, "locked admin sign-in blocked before auth");
+  assert.strictEqual(lw.__signInCalls, 6, "sixth attempt answered by server lock");
+  assert.ok(l$("loginMsg").textContent.includes("دقيقة"), "server lock message stays");
   lockDom.window.close();
 
   console.log("DOM_ADMIN_STATS_OK");

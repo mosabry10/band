@@ -16,3 +16,6 @@ verify_jwt = false
 
 [functions.band-employee-auth]
 verify_jwt = false
+
+[functions.band-admin-auth]
+verify_jwt = false

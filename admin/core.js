@@ -37,6 +37,8 @@ const roleRank = role => ({viewer_stats:1,user_manager:2,owner:3}[role] || 0);
 const canAdmin = role => roleRank(adminRole) >= roleRank(role);
 function adminError(error, fallback) {
   const message = String(error && error.message || error || "");
+  if (/BAND_ADMIN_LOCKED/i.test(message)) return "أُوقفت محاولات دخول لوحة الإدارة مؤقتًا. انتظر ١٥ دقيقة ثم حاول مرة أخرى.";
+  if (/BAND_ADMIN_MFA_REQUIRED/i.test(message)) return "يلزم إكمال التحقق بخطوتين قبل تنفيذ الإجراء.";
   if (/BAND_ADMIN_ONLY|42501|permission denied/i.test(message)) return "صلاحيتك الحالية لا تسمح بتنفيذ الإجراء ده. اطلب من المالك يرفع صلاحيتك.";
   if (/BAND_USER_HAS_STORAGE_FILES/i.test(message)) return "المستخدم ده عنده ملفات محفوظة (فواتير أو مستندات)؛ احذف ملفاته من التخزين الأول وبعدين احذف الحساب، عشان ما تفضلش ملفات يتيمة."; if (/BAND_USER_NOT_FOUND/i.test(message)) return "المستخدم ده مش موجود؛ حدّث القائمة وحاول تاني.";  if (/BAND_USER_NOT_FOUND/i.test(message)) return "المستخدم ده مش مسجل في بند أو بريده مكتوب غلط.";
   if (/BAND_PLAN_NOT_FOUND/i.test(message)) return "الباقة دي مش موجودة؛ اختر كود باقة موجودة في قسم الباقات.";
@@ -90,7 +92,7 @@ async function refreshAdmin(button) {
   finally { if (button) button.disabled = false; }
 }
 function show(view) {
-  for (const id of ["loginView", "deniedView", "dashboardView"]) {
+  for (const id of ["loginView", "mfaView", "enrollView", "deniedView", "dashboardView"]) {
     el(id).classList.toggle("hidden", id !== view);
   }
   el("loading").classList.add("hidden");

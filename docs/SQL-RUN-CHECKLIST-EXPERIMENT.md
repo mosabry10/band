@@ -578,3 +578,10 @@ https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-write
 - بيعمل إيه: RLS على كل جداول public، سحب وصول anon، سقف بريد 50 يوميًا لكل طالب و5 محاولات إرسال.
 - النتيجة المتوقعة: `band_seven_rules_ready = true`
 - لازم إعادة نشر `band-notifications` على «التجربه» فقط. ممنوع على الأساسي.
+
+## خطوة 50 — MFA وقفل دخول الإدارة (تجربة فقط)
+- الملف: `sql/band-admin-mfa-lock.txt`
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-admin-mfa-lock.txt
+- بيعمل إيه: لوحة الإدارة تتطلب aal2 وعامل TOTP موثوقًا وجلسة معتمدة من دالة `band-admin-auth`؛ خمس محاولات كلمة مرور أو MFA فاشلة تقفل 15 دقيقة على الخادم.
+- النتيجة المتوقعة: `band_admin_mfa_lock_ready = true`
+- لازم نشر دالة `band-admin-auth` على «التجربه» فقط مع إيقاف Verify JWT، لأن الدالة تتحقق بنفسها. بعدها يدخل محمد فورًا ويفعّل تطبيق المصادقة من شاشة الإعداد. ممنوع على الأساسي.

@@ -22,12 +22,14 @@ async function loadStats() {
   checking = true;
   el("dashboardMsg").textContent = "";
   try {
+    if (!(await ensureAdminMfa())) return false;
     const { data, error } = await sb.rpc("get_band_admin_stats");
     if (error) throw error;
     const row = Array.isArray(data) ? data[0] : data;
     if (!row || typeof row !== "object") throw new Error("EMPTY_ADMIN_STATS");
     renderStats(row);
     show("dashboardView");
+    refreshAdminSecurityCard();
     await loadUsers();
     await loadSuite();
     startSubscriptionRequestsPolling();
@@ -35,6 +37,9 @@ async function loadStats() {
   } catch (error) {
     if (isMissingAdminFunction(error)) {
       el("deniedMsg").textContent = "لوحة الإدارة غير مفعّلة بعد في قاعدة البيانات. يلزم تشغيل ملف sql/band-admin-stats.sql في Supabase مرة واحدة بموافقة صاحب البرنامج.";
+    } else if (/BAND_ADMIN_MFA_REQUIRED|BAND_ADMIN_LOCKED/i.test(String(error && error.message || error))) {
+      checking = false;
+      return ensureAdminMfa();
     } else if (/BAND_ADMIN_ONLY|42501|permission denied/i.test(String(error && (error.code + " " + error.message) || error))) {
       el("deniedMsg").textContent = "هذا الحساب ليس حساب صاحب البرنامج، ولا يمكنه عرض إحصاءات الإدارة.";
     } else {
@@ -64,7 +69,5 @@ async function boot() {
   }
 }
 
-// Same login guard as the main page (docs/LOGIN-SPEC.md): 5 failed
-// sign-ins lock this browser for 15 minutes for that email. The key is
-// shared with app.js, so the lock carries across both pages. It is a
-// deterrent only; server-side enforcement is Supabase Auth rate limits.
+// Admin password and MFA attempts go through band-admin-auth, which
+// counts failures on the server and locks for 15 minutes after five.
