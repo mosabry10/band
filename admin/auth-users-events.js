@@ -19,7 +19,9 @@ el("loginForm").onsubmit = async event => {
   } catch (e) {
     el("loginMsg").textContent = e.status === 423
       ? adminLockMessage(e)
-      : "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد.";
+      : (e.status === 401 && e.code === "invalid_credentials"
+        ? "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد."
+        : "خدمة حماية لوحة الإدارة غير منشورة بصورتها الصحيحة على نسخة التجربة. يلزم إعادة نشر دالة band-admin-auth ثم المحاولة.");
   } finally {
     submit.disabled = false;
   }
@@ -52,7 +54,8 @@ el("exportUsersCsvBtn").onclick = () => {
   const csv = "\ufeff" + [USER_EXPORT_HEADERS.map(tr), ...userExportRows()].map(r => r.map(csvCell).join(",")).join("\r\n");
   downloadBlob("band-users.csv", new Blob([csv], {type:"text/csv;charset=utf-8"}));
 };
-el("exportUsersXlsxBtn").onclick = () => {
+el("exportUsersXlsxBtn").onclick = async () => {
+  if (!window.BandXlsx) await loadAdminScript("xlsx.js?v=20261221-experiment-subscriptions");
   const bytes = window.BandXlsx.buildBandRowsXlsx({
     sheetName:tr("المستخدمون"), headers:USER_EXPORT_HEADERS.map(tr), rows:userExportRows(),
     widths:[34,20,20,18,14,10,10,10,10,10,16,24,14,16]

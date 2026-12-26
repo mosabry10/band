@@ -115,3 +115,32 @@ function statDate(value) {
   });
 }
 
+
+const adminScriptLoads = {};
+function loadAdminScript(src) {
+  if (!adminScriptLoads[src]) adminScriptLoads[src] = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src; script.onload = resolve; script.onerror = reject;
+    document.head.appendChild(script);
+  });
+  return adminScriptLoads[src];
+}
+async function loadAdminI18n() {
+  if (!window.BandAdminI18n) await loadAdminScript("admin-i18n.js?v=20261226-adminrefactor1");
+  return window.BandAdminI18n;
+}
+const adminLangButton = el("adminLangBtn");
+if (adminLangButton && !window.BandAdminI18n) adminLangButton.onclick = async () => {
+  adminLangButton.disabled = true;
+  try {
+    const i18n = await loadAdminI18n();
+    adminLangButton.onclick = null;
+    i18n.setLang(i18n.lang === "en" ? "ar" : "en");
+  } finally { adminLangButton.disabled = false; }
+};
+try {
+  if (localStorage.getItem("band-lang") === "en") loadAdminI18n().then(i18n => {
+    if (adminLangButton && !window.BandAdminI18n) adminLangButton.onclick = null;
+    i18n.apply(document.body);
+  }).catch(() => {});
+} catch (e) {}

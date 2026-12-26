@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const rawAdminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8");
 const adminHtml = rawAdminHtml.replace(/<script[^>]*><\/script>/g, "");
-assert.ok(rawAdminHtml.includes('admin.js?v=20261226-adminrefactor1') && rawAdminHtml.includes('admin-i18n.js?v=20261226-adminrefactor1'), "bilingual scripts bypass stale cache");
+assert.ok(rawAdminHtml.includes('admin.js?v=20261226-adminrefactor1') && fs.readFileSync(path.join(root,'admin/core.js'),'utf8').includes('admin-i18n.js?v=20261226-adminrefactor1') && !rawAdminHtml.includes('admin-i18n.js'), "bilingual scripts bypass stale cache");
 const adminJs = require("./admin-app-source").read(root);
 const adminI18nJs = fs.readFileSync(path.join(root, "admin-i18n.js"), "utf8");
 const stylesCss = require("./owner-app-source").readCss(root);

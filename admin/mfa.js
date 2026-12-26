@@ -23,6 +23,7 @@ async function adminAuthFunction(action, payload, withSession) {
   if (!response.ok) {
     const error = new Error(data.error || "BAND_ADMIN_AUTH_UNAVAILABLE");
     error.status = response.status;
+    error.code = data.error || "";
     error.lockedUntil = data.locked_until || null;
     throw error;
   }

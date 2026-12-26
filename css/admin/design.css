@@ -75,3 +75,18 @@ body.admin-page.dark{background:#101713!important;color:#edf5ef}
 body.admin-page.dark .card,body.admin-page.dark .auth-card,body.admin-page.dark .topbar,body.admin-page.dark #adminTabs,body.admin-page.dark .kpi,body.admin-page.dark details.adm-closed{background:#17211b;border-color:#2b3a30;color:#edf5ef}
 
 .admin-page .brand-ar,.admin-page .brand-en{display:none}.admin-page .top-actions svg{width:20px;height:20px}.admin-page #refreshStatsBtn{display:none}
+
+html[data-theme=dark]{color-scheme:dark}
+html[data-theme=dark] body.admin-page{background:#0d1512!important;color:#edf5ef}
+html[data-theme=dark] .admin-page .experiment-banner{background:#2a2103;color:#fde68a;border-color:#713f12}
+html[data-theme=dark] .admin-page .card,html[data-theme=dark] .admin-page .auth-card,html[data-theme=dark] .admin-page .topbar,html[data-theme=dark] .admin-page #adminTabs,html[data-theme=dark] .admin-page .kpi,html[data-theme=dark] .admin-page details.adm-closed,html[data-theme=dark] .admin-page #usersSection tr,html[data-theme=dark] .admin-page .ac-item,html[data-theme=dark] .admin-page .ac-box{background:#16211b;border-color:#2b3a30;color:#edf5ef;box-shadow:none}
+html[data-theme=dark] .admin-page button{background:#1b2921;border-color:#34463a;color:#edf5ef}
+html[data-theme=dark] .admin-page button.primary,html[data-theme=dark] .admin-page .primary{background:#0e6b47;border-color:#0e6b47;color:#fff}
+html[data-theme=dark] .admin-page button.danger{background:#2b1715;border-color:#7f1d1d;color:#fecaca}
+html[data-theme=dark] .admin-page input,html[data-theme=dark] .admin-page select,html[data-theme=dark] .admin-page textarea{background:#0f1914;border-color:#34463a;color:#edf5ef}
+html[data-theme=dark] .admin-page .admin-help,html[data-theme=dark] .admin-page .muted,html[data-theme=dark] .admin-page .ac-muted{color:#a8b8ae}
+html[data-theme=dark] .admin-page #adminRoleNote,html[data-theme=dark] .admin-page .adm-steps span{background:#1b2921;color:#c8d8ce}
+html[data-theme=dark] .admin-page .adm-steps span.active{background:#0e6b47;color:#fff}
+html[data-theme=dark] .admin-tabs button.active{background:#0e6b47;color:#fff;border-color:#0e6b47}
+html[data-theme=dark] .admin-page table,html[data-theme=dark] .admin-page th,html[data-theme=dark] .admin-page td{background:transparent;color:#edf5ef;border-color:#2b3a30}
+html[data-theme=dark] .admin-page .skeleton{background:#1b2921}
