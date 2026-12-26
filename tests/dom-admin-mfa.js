@@ -9,9 +9,9 @@ async function waitFor(fn, label) {
   for (let i = 0; i < 250; i++) { if (fn()) return; await sleep(20); }
   throw new Error("timeout " + label);
 }
-function open(mode) {
+function open(mode, hash = "") {
   const dom = new JSDOM(html, {
-    url: "https://raw.githack.com/mosabry10/band/admin.html",
+    url: "https://raw.githack.com/mosabry10/band/admin.html" + hash,
     runScripts: "dangerously", pretendToBeVisual: true
   });
   const w = dom.window;
@@ -44,6 +44,8 @@ return{auth:{
  async getSession(){return{data:{session},error:null};},
  async setSession(){session={user,access_token:"t"};return{data:{user,session},error:null};},
  async signOut(){session=null;return{error:null};},
+ async updateUser(){window.__updateUser=(window.__updateUser||0)+1;return{data:{user},error:window.__updateError?{message:window.__updateError}:null};},
+ async resetPasswordForEmail(){return{error:null};},
  mfa:{
   async listFactors(){return{data:${mode === "challenge"
     ? '{all:[{id:"11111111-1111-4111-8111-111111111111",factor_type:"totp",status:"verified"}],totp:[{id:"11111111-1111-4111-8111-111111111111",status:"verified"}]}'
@@ -98,6 +100,29 @@ async function login(dom) {
   x.$("mfaForm").dispatchEvent(new x.w.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => !x.$("dashboardView").classList.contains("hidden"), "dashboard after challenge");
   assert.deepStrictEqual(x.w.__actions, ["password_login", "mfa_verify"]);
+  dom.window.close();
+
+  // Recovery: hash tokens must establish session explicitly before updateUser.
+  dom = open("enroll", "#access_token=at&refresh_token=rt&type=recovery");
+  x = { w: dom.window, d: dom.window.document, $: id => dom.window.document.getElementById(id) };
+  await waitFor(() => !x.$("adminRecoveryView").classList.contains("hidden"), "recovery view");
+  x.w.__updateError = "New password should be different from the old password.";
+  x.$("adminRecoveryPassword").value = "123456789";
+  x.$("adminRecoveryForm").dispatchEvent(new x.w.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => x.$("adminRecoveryMsg").textContent.includes("مختلفة عن كلمة المرور القديمة"), "same password message");
+  x.w.__updateError = null;
+  x.$("adminRecoveryPassword").value = "987654321";
+  x.$("adminRecoveryForm").dispatchEvent(new x.w.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => !x.$("loginView").classList.contains("hidden"), "login after recovery save");
+  assert.strictEqual(x.w.__updateUser, 2);
+  dom.window.close();
+
+  // Expired recovery link shows clear message and back button works.
+  dom = open("enroll", "#error=access_denied&error_code=otp_expired&type=recovery");
+  x = { w: dom.window, d: dom.window.document, $: id => dom.window.document.getElementById(id) };
+  await waitFor(() => x.$("adminRecoveryMsg").textContent.includes("منتهي"), "expired recovery message");
+  x.$("adminRecoveryBackBtn").click();
+  assert.ok(!x.$("loginView").classList.contains("hidden"), "back to login from expired recovery");
   dom.window.close();
   console.log("ADMIN_MFA_DOM_OK");
 })().catch(e => { console.error(e); process.exit(1); });

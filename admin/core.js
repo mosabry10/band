@@ -4,6 +4,8 @@ const SUPABASE_URL = BAND_EXPERIMENT_CONFIG.url;
 const SUPABASE_PUBLISHABLE_KEY = BAND_EXPERIMENT_CONFIG.publishableKey;
 
 const el = id => window.document.getElementById(id);
+// Capture recovery params before Supabase consumes/clears the URL hash.
+const BAND_ADMIN_RECOVERY_PARAMS = new URLSearchParams(location.hash.replace(/^#/, ""));
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 let currentUser = null;
 let checking = false;

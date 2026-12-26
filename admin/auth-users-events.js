@@ -141,18 +141,62 @@ el("adminForgotBtn").onclick = async () => {
     : "إذا كان هذا البريد مسجلًا، سيصلك رابط لتعيين كلمة مرور جديدة.";
   el("adminForgotBtn").disabled = false;
 };
-if (new URLSearchParams(location.hash.replace(/^#/, "")).get("type") === "recovery") {
+const adminRecoveryParams = BAND_ADMIN_RECOVERY_PARAMS;
+if (adminRecoveryParams.get("type") === "recovery") {
   show("adminRecoveryView");
+  if (adminRecoveryParams.get("error") || adminRecoveryParams.get("error_code")) {
+    el("adminRecoveryMsg").textContent = "رابط الاستعادة منتهي أو مستخدم من قبل. ارجع لتسجيل الدخول واطلب رابطًا جديدًا، وافتحه مرة واحدة فقط.";
+  }
 }
+el("adminRecoveryBackBtn").onclick = () => {
+  history.replaceState(null, "", location.pathname);
+  show("loginView");
+};
 el("adminRecoveryForm").onsubmit = async event => {
   event.preventDefault();
+  const submit = event.target.querySelector('button[type="submit"]');
+  if (submit.disabled) return;
   const password = el("adminRecoveryPassword").value;
   if (password.length < 8) { el("adminRecoveryMsg").textContent = "يجب أن تكون كلمة المرور ٨ رموز على الأقل."; return; }
-  const { error } = await sb.auth.updateUser({ password });
-  if (error) { el("adminRecoveryMsg").textContent = "تعذر حفظ كلمة المرور. افتح رابط الاستعادة من جديد وحاول مرة أخرى."; return; }
-  el("adminRecoveryPassword").value = "";
-  await sb.auth.signOut();
-  history.replaceState(null, "", location.pathname);
-  el("loginMsg").textContent = "تم حفظ كلمة المرور الجديدة. سجّل الدخول بها الآن.";
-  show("loginView");
+  submit.disabled = true;
+  el("adminRecoveryMsg").textContent = "جارٍ حفظ كلمة المرور…";
+  try {
+    // Establish the recovery session explicitly: on mobile in-app browsers
+    // detectSessionInUrl may not have finished (or may have been cleared)
+    // by the time the user submits, leaving updateUser without a session.
+    const accessToken = adminRecoveryParams.get("access_token");
+    const refreshToken = adminRecoveryParams.get("refresh_token");
+    if (accessToken && refreshToken) {
+      const { error: sessionError } = await sb.auth.setSession({
+        access_token: accessToken, refresh_token: refreshToken
+      });
+      if (sessionError) throw sessionError;
+    } else {
+      const { data, error: sessionError } = await sb.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!data || !data.session) {
+        el("adminRecoveryMsg").textContent = "رابط الاستعادة منتهي أو مستخدم من قبل. ارجع لتسجيل الدخول واطلب رابطًا جديدًا، وافتحه مرة واحدة فقط.";
+        return;
+      }
+    }
+    const { error } = await sb.auth.updateUser({ password });
+    if (error) throw error;
+    el("adminRecoveryPassword").value = "";
+    await sb.auth.signOut();
+    history.replaceState(null, "", location.pathname);
+    el("loginMsg").textContent = "تم حفظ كلمة المرور الجديدة. سجّل الدخول بها الآن.";
+    show("loginView");
+  } catch (error) {
+    const message = String(error && error.message || error || "");
+    el("adminRecoveryMsg").textContent =
+      /different from the old|same.*password/i.test(message)
+        ? "اختر كلمة مرور مختلفة عن كلمة المرور القديمة."
+        : /weak|at least|characters|pwned|compromised/i.test(message)
+          ? "كلمة المرور ضعيفة أو قصيرة. اختر كلمة أطول وأقوى (٨ رموز على الأقل)."
+          : /expired|invalid.*token|session.*missing|auth session/i.test(message)
+            ? "رابط الاستعادة منتهي أو مستخدم من قبل. ارجع لتسجيل الدخول واطلب رابطًا جديدًا، وافتحه مرة واحدة فقط."
+            : "تعذر حفظ كلمة المرور الآن. تحقق من الاتصال وحاول مرة أخرى، أو اطلب رابط استعادة جديدًا.";
+  } finally {
+    submit.disabled = false;
+  }
 };
