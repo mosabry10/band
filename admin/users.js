@@ -53,6 +53,7 @@ async function loadStats() {
 }
 
 async function boot() {
+  if (new URLSearchParams(location.hash.replace(/^#/, "")).get("type") === "recovery") { show("adminRecoveryView"); return; }
   try {
     const { data, error } = await sb.auth.getSession();
     if (error) throw error;

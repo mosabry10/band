@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="css/admin/control-shared.css?v=20261226-adminrefactor1">
 <link rel="stylesheet" href="css/admin/features.css?v=20261226-adminrefactor1">
 <link rel="stylesheet" href="css/admin/dark-responsive.css?v=20261226-adminrefactor1">
-<link rel="stylesheet" href="css/admin/design.css?v=20261226-admineye1">
+<link rel="stylesheet" href="css/admin/design.css?v=20261226-admineye2">
 <link rel="stylesheet" href="css/badges.css?v=20261226-badges1">
 <link rel="stylesheet" href="css/admin/mfa.css?v=20261226-adminmfa1">
 <script defer src="vendor/supabase.min.js"></script>
@@ -42,7 +42,18 @@
       <label>البريد الإلكتروني<input id="loginEmail" type="email" required autocomplete="email" dir="ltr"></label>
       <label>كلمة المرور<input id="loginPassword" type="password" required autocomplete="current-password"></label>
       <button id="loginSubmit" class="primary big" type="submit">تسجيل الدخول</button>
+      <button id="adminForgotBtn" class="ghost big" type="button">نسيت كلمة المرور؟</button>
       <p id="loginMsg" class="msg" role="status"></p>
+    </form>
+  </section>
+
+  <section id="adminRecoveryView" class="auth-card hidden">
+    <h1>كلمة مرور جديدة</h1>
+    <p class="muted">اكتب كلمة مرور جديدة لحساب صاحب البرنامج.</p>
+    <form id="adminRecoveryForm">
+      <label>كلمة المرور الجديدة<input id="adminRecoveryPassword" type="password" required minlength="8" autocomplete="new-password"></label>
+      <button class="primary big" type="submit">حفظ كلمة المرور</button>
+      <p id="adminRecoveryMsg" class="msg" role="status"></p>
     </form>
   </section>
 
@@ -142,13 +153,13 @@
 <script defer src="admin/templates/features.js?v=20261226-adminrefactor1"></script>
 <script defer src="admin/templates/codes.js?v=20261226-adminrefactor1"></script>
 <script defer src="admin/templates/more.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/core.js?v=20261226-adminrefactor1"></script>
+<script defer src="admin/core.js?v=20261226-adminrecovery1"></script>
 <script defer src="admin/overview.js?v=20261226-adminrefactor1"></script>
 <script defer src="admin/announcements.js?v=20261226-adminrefactor1"></script>
 <script defer src="admin/more.js?v=20261226-adminrefactor1"></script>
 <script defer src="admin/packages.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/users.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/auth-users-events.js?v=20261226-adminerr1"></script>
+<script defer src="admin/users.js?v=20261226-adminrecovery1"></script>
+<script defer src="admin/auth-users-events.js?v=20261226-adminrecovery1"></script>
 <script defer src="admin/announcements-events.js?v=20261226-adminrefactor1"></script>
 <script defer src="admin/packages-events.js?v=20261226-adminrefactor1"></script>
 <script defer src="admin/mfa.js?v=20261226-adminmfa1"></script>
@@ -161,6 +172,6 @@
 <script defer src="admin/control-more-features.js?v=20261226-adminrefactor1"></script>
 <script defer src="admin/control-announcements.js?v=20261226-adminrefactor1"></script>
 <script defer src="admin/control-load-events.js?v=20261226-adminrefactor1"></script>
-<script defer src="admin/design.js?v=20261226-admindesign2"></script>
+<script defer src="admin/design.js?v=20261226-admindesign3"></script>
 </body>
 </html>

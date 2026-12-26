@@ -92,7 +92,7 @@ async function refreshAdmin(button) {
   finally { if (button) button.disabled = false; }
 }
 function show(view) {
-  for (const id of ["loginView", "mfaView", "enrollView", "deniedView", "dashboardView"]) {
+  for (const id of ["loginView", "adminRecoveryView", "mfaView", "enrollView", "deniedView", "dashboardView"]) {
     el(id).classList.toggle("hidden", id !== view);
   }
   el("loading").classList.add("hidden");

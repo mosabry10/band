@@ -128,3 +128,31 @@ el("usersRows").onclick = async event => {
   } finally { button.disabled = false; }
 };
 
+
+el("adminForgotBtn").onclick = async () => {
+  const email = el("loginEmail").value.trim().toLowerCase();
+  if (!email) { el("loginMsg").textContent = "اكتب البريد الإلكتروني أولًا."; el("loginEmail").focus(); return; }
+  el("adminForgotBtn").disabled = true;
+  el("loginMsg").textContent = "جارٍ إرسال رابط الاستعادة…";
+  const redirectTo = location.origin + location.pathname;
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
+  el("loginMsg").textContent = error
+    ? "تعذر إرسال رابط الاستعادة الآن. حاول مرة أخرى بعد قليل."
+    : "إذا كان هذا البريد مسجلًا، سيصلك رابط لتعيين كلمة مرور جديدة.";
+  el("adminForgotBtn").disabled = false;
+};
+if (new URLSearchParams(location.hash.replace(/^#/, "")).get("type") === "recovery") {
+  show("adminRecoveryView");
+}
+el("adminRecoveryForm").onsubmit = async event => {
+  event.preventDefault();
+  const password = el("adminRecoveryPassword").value;
+  if (password.length < 8) { el("adminRecoveryMsg").textContent = "يجب أن تكون كلمة المرور ٨ رموز على الأقل."; return; }
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) { el("adminRecoveryMsg").textContent = "تعذر حفظ كلمة المرور. افتح رابط الاستعادة من جديد وحاول مرة أخرى."; return; }
+  el("adminRecoveryPassword").value = "";
+  await sb.auth.signOut();
+  history.replaceState(null, "", location.pathname);
+  el("loginMsg").textContent = "تم حفظ كلمة المرور الجديدة. سجّل الدخول بها الآن.";
+  show("loginView");
+};
