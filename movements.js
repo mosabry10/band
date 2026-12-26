@@ -2,7 +2,7 @@
 (function(){
 let A=null;
 const MONTHS=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
-const view={month:null,type:"all",personId:"all",showAll:false};
+const view={month:null,type:"all",personId:"all",limit:60};
 function init(deps){A=deps;}
 function personOf(id){
   if(A.personById)return A.personById(id);
@@ -127,7 +127,7 @@ function renderMovements(personId){
     expense:monthAll.filter(t=>t.tx_type==="expense").length
   };
   const filtered=sortDesc(monthAll.filter(t=>view.type==="all"||t.tx_type===view.type));
-  const lastFive=view.showAll?filtered:filtered.slice(0,5);
+  const lastFive=filtered.slice(0,view.limit);
   const selectedLocked=view.personId!=="all"&&isHidden(view.personId);
   const ledgerTarget=view.personId!=="all"?view.personId:((persons.find(p=>!isHidden(p.id))||{}).id||null);
   const chips=[["all","الكل",counts.all],["cash_in","استلام",counts.cash_in],["expense","صرف",counts.expense]];
@@ -160,25 +160,25 @@ function renderMovements(personId){
         :`<div class="mvx-empty">لا حركات في ${MONTHS[m]} ${y}${view.type==="cash_in"?" من نوع الاستلام":view.type==="expense"?" من نوع الصرف":""} بعد.</div>`}
     </section>
     ${filtered.length?`<p class="mvx-count">يعرض ${countLabel(lastFive.length)} من ${countLabel(filtered.length)} في هذا الشهر</p>`:""}
-    ${filtered.length>5&&!selectedLocked?`<button type="button" class="mvx-view-all" id="mvxViewAll" aria-expanded="${view.showAll}">${view.showAll?"عرض أقل":"عرض كل الحركات"} <i aria-hidden="true">${view.showAll?"›":"‹"}</i></button>`:""}
+    ${filtered.length>lastFive.length&&!selectedLocked?`<button type="button" class="mvx-view-all" id="mvxViewAll">عرض المزيد (${lastFive.length} من ${filtered.length}) <i aria-hidden="true">‹</i></button>`:""}
   </div>`;
   A.bindSubscriptionReadOnlyBanner(A.$("content"));
   document.querySelectorAll("[data-mvx-month]").forEach(b=>b.onclick=()=>{
     const d=new Date(view.month.y,view.month.m+Number(b.dataset.mvxMonth),1);
-    view.month={y:d.getFullYear(),m:d.getMonth()};view.showAll=false;
+    view.month={y:d.getFullYear(),m:d.getMonth()};view.limit=60;
     renderMovements();
   });
   document.querySelectorAll("[data-mvx-type]").forEach(b=>b.onclick=()=>{
-    view.type=b.dataset.mvxType;view.showAll=false;
+    view.type=b.dataset.mvxType;view.limit=60;
     renderMovements();
   });
   const sel=A.$("mvxPerson");
-  if(sel)sel.onchange=()=>{view.personId=sel.value;view.showAll=false;renderMovements();};
+  if(sel)sel.onchange=()=>{view.personId=sel.value;view.limit=60;renderMovements();};
   const add=A.$("mvxAdd");
   if(add)add.onclick=()=>A.addMovementModal();
   document.querySelectorAll("[data-mvx-person]").forEach(b=>b.onclick=()=>A.navigate({name:"person",personId:b.dataset.mvxPerson}));
   const viewAll=A.$("mvxViewAll");
-  if(viewAll)viewAll.onclick=()=>{view.showAll=!view.showAll;renderMovements();};
+  if(viewAll)viewAll.onclick=()=>{view.limit+=60;renderMovements();};
 }
 window.BandMovements={init,renderMovements};
 })();

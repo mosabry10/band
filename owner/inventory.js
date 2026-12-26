@@ -187,7 +187,9 @@ function renderInventory(pid,itemId){
   const items=personInventoryItems(pid);
   const archived=state.inventoryItems.filter(i=>i.person_id===pid&&i.is_archived);
   const q=normalizeSearchText(state.invSearch||"");
-  const shown=q&&!itemId?items.filter(i=>normalizeSearchText(i.name).includes(q)):items;
+  const shownAll=q&&!itemId?items.filter(i=>normalizeSearchText(i.name).includes(q)):items;
+  const itemLimit=Number(state.invItemLimit)||60;
+  const shown=itemId?shownAll.filter(i=>i.id===itemId).concat(shownAll.filter(i=>i.id!==itemId).slice(0,Math.max(0,itemLimit-1))):shownAll.slice(0,itemLimit);
   const totalValue=readOnly?0:items.reduce((s,i)=>s+inventoryItemValueMinor(i),0);
   const low=items.filter(i=>Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity));
   const allMoves=state.inventoryMovements.filter(m=>m.person_id===pid)
@@ -196,7 +198,8 @@ function renderInventory(pid,itemId){
   const mq=normalizeSearchText(state.invMoveSearch||"");
   const itemName=id=>{const i=state.inventoryItems.find(x=>x.id===id);return i?i.name:"صنف";};
   const filteredMoves=mq?allMoves.filter(m=>normalizeSearchText(itemName(m.item_id)+" "+(INV_KIND_LABEL[m.kind]||"")+" "+(m.supplier||"")+" "+(m.customer||"")+" "+(m.invoice_ref||"")).includes(mq)):allMoves;
-  const moves=filteredMoves;
+  const moveLimit=Number(state.invMoveLimit)||60;
+  const moves=filteredMoves.slice(0,moveLimit);
   const report=inventoryProfitReport(allMoves.filter(m=>!m.opening),state.inventoryItems,state.invReportFrom||null,state.invReportTo||null);
   const cashBalance=computeTotals(personTxs(pid)).balance;
   const tab=itemId||readOnly&&state.invPageTab==="summary"?"items":(["items","summary","moves"].includes(state.invPageTab)?state.invPageTab:"items");
@@ -214,13 +217,14 @@ function renderInventory(pid,itemId){
     ${shown.length?shown.map(i=>inventoryItemCardHtml(i,readOnly,itemId)).join("")
     :`<p class="inv-none">${items.length?"مفيش صنف بالاسم ده.":"مفيش أصناف لسه. ضيف أول صنف بتكلفة شراه وهامش ربحه."}</p>`}
     </div>
+    ${shownAll.length>shown.length?`<button type="button" class="inv-more" id="invItemsMore">عرض المزيد (${shown.length} من ${shownAll.length})</button>`:""}
     ${archived.length?`<section class="inv-moves"><h2>أصناف مؤرشفة (${archived.length})</h2>
-      ${archived.map(i=>`<article class="inv-move"><div><strong data-no-translate>${esc(i.name)}</strong>
+      ${archived.slice(0,60).map(i=>`<article class="inv-move"><div><strong data-no-translate>${esc(i.name)}</strong>
       <small>باقي ${esc(inventoryQtyText(i.quantity,i.unit))}</small></div>
       ${readOnly?"":`<button type="button" data-inv-unarchive="${i.id}">إرجاع من الأرشيف</button>`}</article>`).join("")}
     </section>`:""}`;
 
-  const summaryRows=items.map(i=>{
+  const summaryRows=items.slice(0,60).map(i=>{
     const r=report.rows.find(x=>x.itemId===i.id)||{salesMinor:0,purchasesMinor:0,returnsMinor:0,profitMinor:0,qtySold:0};
     const isLow=Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity);
     const status=Number(i.quantity)<=0?["ناقص","is-low"]:isLow?["قرب يخلص","is-near"]:["متوفر","is-ok"];
@@ -264,7 +268,7 @@ function renderInventory(pid,itemId){
           <button type="button" data-inv-reverse="${m.id}">عكس الحركة</button></span>`}
         </div>
       </article>`;}).join(""):`<p class="muted">لسه مفيش حركات مخزون.</p>`}
-      
+      ${filteredMoves.length>moves.length?`<button type="button" class="inv-more" id="invMovesMore">عرض المزيد (${moves.length} من ${filteredMoves.length})</button>`:""}
     </section>`;
   $("content").innerHTML=`<div class="inv-page">
     <header class="inv-head">
@@ -279,12 +283,13 @@ function renderInventory(pid,itemId){
   </div>`;
   document.querySelectorAll("[data-inv-page-tab]").forEach(b=>b.onclick=()=>{state.invPageTab=b.dataset.invPageTab;renderInventory(pid);});
   const search=$("invSearch");
-  if(search)search.oninput=()=>{state.invSearch=search.value;renderInventory(pid);
+  if(search)search.oninput=()=>{state.invSearch=search.value;state.invItemLimit=60;renderInventory(pid);
     const again=$("invSearch");if(again){again.focus();try{again.setSelectionRange(again.value.length,again.value.length);}catch(e){}}};
   const msearch=$("invMoveSearch");
-  if(msearch)msearch.oninput=()=>{state.invMoveSearch=msearch.value;state.invMoveLimit=20;renderInventory(pid);
+  if(msearch)msearch.oninput=()=>{state.invMoveSearch=msearch.value;state.invMoveLimit=60;renderInventory(pid);
     const again=$("invMoveSearch");if(again){again.focus();try{again.setSelectionRange(again.value.length,again.value.length);}catch(e){}}};
-  const more=$("invMovesMore");if(more)more.onclick=()=>{state.invMoveLimit=(state.invMoveLimit||20)+50;renderInventory(pid);};
+  const more=$("invMovesMore");if(more)more.onclick=()=>{state.invMoveLimit=(Number(state.invMoveLimit)||60)+60;renderInventory(pid);};
+  const itemsMore=$("invItemsMore");if(itemsMore)itemsMore.onclick=()=>{state.invItemLimit=(Number(state.invItemLimit)||60)+60;renderInventory(pid);};
   const add=$("invAddItem");if(add)add.onclick=()=>inventoryItemModal(pid);
   const ip=$("invInvoicePurchase");if(ip)ip.onclick=()=>inventoryInvoiceModal(pid,"purchase");
   const is2=$("invInvoiceSale");if(is2)is2.onclick=()=>inventoryInvoiceModal(pid,"sale");

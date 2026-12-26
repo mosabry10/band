@@ -2,18 +2,20 @@
 async function buildBackup(){
   if(ownPersons().some(p=>personLocked(p.id)&&!personUnlocked(p.id)))
     throw new Error("فيه حساب مقفول؛ افتحه بالرقم السري الأول عشان النسخة الاحتياطية تبقى كاملة.");
-  const draftsRes=await fetchAllPaged(()=>sb.from("scan_drafts").select("id,owner_user_id,person_id,category_id,status,batch_count,items,content_fingerprint,confirmed_at,created_at,updated_at").eq("owner_user_id",state.user.id).order("created_at"));
+  const draftsRes=await fetchAllPaged(()=>sb.from("scan_drafts").select("id,owner_user_id,person_id,category_id,status,batch_count,items,content_fingerprint,confirmed_at,created_at,updated_at").eq("owner_user_id",state.user.id).order("created_at").order("id"));
   if(draftsRes.error)throw draftsRes.error;
   const drafts=draftsRes.data;
-  const myPersons=ownPersons(),myCats=state.categories.filter(c=>c.owner_user_id===state.user.id),myTxs=ownTxs();
-  const sharesRes=await fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,viewer_email").eq("owner_user_id",state.user.id).order("created_at"));
+  const txRes=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).eq("owner_user_id",state.user.id).order("occurred_at").order("seq").order("id"));
+  if(txRes.error)throw txRes.error;
+  const myPersons=ownPersons(),myCats=state.categories.filter(c=>c.owner_user_id===state.user.id),myTxs=txRes.data;
+  const sharesRes=await fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,viewer_email").eq("owner_user_id",state.user.id).order("created_at").order("id"));
   if(sharesRes.error)throw sharesRes.error;
   const myShares=sharesRes.data;
   const invTables=[["inventory_items","inventoryItems"],["inventory_batches","inventoryBatches"],
     ["inventory_movements","inventoryMovements"],["inventory_batch_allocations","inventoryAllocations"]];
   const invData={};
   for(const[table,key]of invTables){
-    const r=await fetchAllPaged(()=>sb.from(table).select("*").eq("owner_user_id",state.user.id).order("created_at"));
+    const r=await fetchAllPaged(()=>sb.from(table).select("*").eq("owner_user_id",state.user.id).order("created_at").order("id"));
     if(r.error)throw r.error;
     invData[key]=r.data;
   }

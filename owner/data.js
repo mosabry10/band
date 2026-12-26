@@ -197,7 +197,7 @@ async function fetchTransactionsLazy(){
   }
   if(agg.error||!Array.isArray(agg.data)){
     if(agg.error&&isTransientLoadError(agg.error))return{data:null,error:agg.error};
-    const full=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).order("occurred_at").order("seq"));
+    const full=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).order("occurred_at").order("seq").order("id"));
     if(full.error)return full;
     return{data:full.data,error:null,aggregates:aggregatesFromTxs(full.data),complete:true};
   }
@@ -231,7 +231,7 @@ async function ensurePersonTxs(pid){
   if(!pid||state.txComplete||state.txLoadedPersons[pid])return true;
   if(txLoadInFlight[pid])return txLoadInFlight[pid];
   txLoadInFlight[pid]=(async()=>{
-    const r=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).eq("person_id",pid).order("occurred_at").order("seq"));
+    const r=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).eq("person_id",pid).order("occurred_at").order("seq").order("id"));
     if(r.error){toast("تعذر تحميل حركات الحساب الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return false;}
     state.transactions=state.transactions.filter(t=>t.person_id!==pid);mergeTxs(r.data);
     state.txLoadedPersons[pid]=true;return true;
@@ -243,7 +243,7 @@ async function ensureRangeTxs(from,to){
   if(state.txComplete||state.txLoadedRanges[key])return true;
   if(txLoadInFlight[key])return txLoadInFlight[key];
   txLoadInFlight[key]=(async()=>{
-    const r=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).gte("occurred_at",from.toISOString()).lt("occurred_at",to.toISOString()).order("occurred_at").order("seq"));
+    const r=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).gte("occurred_at",from.toISOString()).lt("occurred_at",to.toISOString()).order("occurred_at").order("seq").order("id"));
     if(r.error){toast("تعذر تحميل حركات الفترة الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return false;}
     mergeTxs(r.data);state.txLoadedRanges[key]=true;return true;
   })().finally(()=>delete txLoadInFlight[key]);
@@ -292,10 +292,10 @@ function uncategorizedCount(){
 
 async function fetchInvoicesWithReview(){
   const base="id,owner_user_id,person_id,category_id,transaction_id,invoice_number,supplier,description,amount_minor,issued_at,due_at,status,file_path,file_name,file_mime,file_size,created_at,updated_at";
-  const full=await fetchAllPaged(()=>sb.from("invoices").select(base+",review_status,review_reason,uploaded_by_employee_id").order("issued_at",{ascending:false}).order("created_at",{ascending:false}));
+  const full=await fetchAllPaged(()=>sb.from("invoices").select(base+",review_status,review_reason,uploaded_by_employee_id").order("issued_at",{ascending:false}).order("created_at",{ascending:false}).order("id",{ascending:false}));
   if(!full.error)return full;
   if(!/review_status|review_reason|uploaded_by_employee_id|column/i.test(String(full.error.message||"")))return full;
-  return fetchAllPaged(()=>sb.from("invoices").select(base).order("issued_at",{ascending:false}).order("created_at",{ascending:false}));
+  return fetchAllPaged(()=>sb.from("invoices").select(base).order("issued_at",{ascending:false}).order("created_at",{ascending:false}).order("id",{ascending:false}));
 }
 async function fetchCoreDataOnce(user,scopes){
   const userId=user&&user.id;
@@ -367,10 +367,10 @@ async function fetchCoreDataOnce(user,scopes){
   job("t","transactions",()=>fetchTransactionsLazy());
   job("sh","shares",()=>fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at").order("id")));
   job("links","inviteLinks",()=>fetchAllPaged(()=>sb.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at").order("id")));
-  job("invItems","inventory",()=>fetchAllPaged(()=>sb.from("inventory_items").select("id,owner_user_id,person_id,name,unit,quantity,min_quantity,purchase_price_minor,avg_cost_minor,last_purchase_price_minor,margin_type,margin_percent,margin_amount_minor,is_archived,opening_batch_date,created_at,updated_at").order("created_at")));
-  job("invMoves","inventory",()=>fetchAllPaged(()=>sb.from("inventory_movements").select("id,owner_user_id,person_id,item_id,kind,qty_entered,unit_entered,qty_delta,qty_after,unit_price_minor,total_minor,cost_minor,profit_minor,avg_cost_after_minor,client_request_id,supplier,reason,note,transaction_id,created_at").order("created_at",{ascending:false})));
-  job("invBatches","inventory",()=>fetchAllPaged(()=>sb.from("inventory_batches").select("id,owner_user_id,person_id,item_id,batch_date,qty_initial,qty_remaining,purchase_price_minor,margin_type,margin_percent,margin_amount_minor,supplier,created_at,updated_at").order("batch_date").order("created_at")));
-  job("invAllocs","inventory",()=>fetchAllPaged(()=>sb.from("inventory_batch_allocations").select("id,owner_user_id,person_id,item_id,movement_id,batch_id,qty,purchase_price_minor,sale_price_minor,created_at").order("created_at")));
+  job("invItems","inventory",()=>fetchAllPaged(()=>sb.from("inventory_items").select("id,owner_user_id,person_id,name,unit,quantity,min_quantity,purchase_price_minor,avg_cost_minor,last_purchase_price_minor,margin_type,margin_percent,margin_amount_minor,is_archived,opening_batch_date,created_at,updated_at").order("created_at").order("id")));
+  job("invMoves","inventory",()=>fetchAllPaged(()=>sb.from("inventory_movements").select("id,owner_user_id,person_id,item_id,kind,qty_entered,unit_entered,qty_delta,qty_after,unit_price_minor,total_minor,cost_minor,profit_minor,avg_cost_after_minor,client_request_id,supplier,reason,note,transaction_id,created_at").order("created_at",{ascending:false}).order("id",{ascending:false})));
+  job("invBatches","inventory",()=>fetchAllPaged(()=>sb.from("inventory_batches").select("id,owner_user_id,person_id,item_id,batch_date,qty_initial,qty_remaining,purchase_price_minor,margin_type,margin_percent,margin_amount_minor,supplier,created_at,updated_at").order("batch_date").order("created_at").order("id")));
+  job("invAllocs","inventory",()=>fetchAllPaged(()=>sb.from("inventory_batch_allocations").select("id,owner_user_id,person_id,item_id,movement_id,batch_id,qty,purchase_price_minor,sale_price_minor,created_at").order("created_at").order("id")));
   job("inv","invoices",()=>fetchInvoicesWithReview());
   const out={};
   (await Promise.all(jobs.map(j=>j[1]))).forEach((r,i)=>{out[jobs[i][0]]=r;});
@@ -457,7 +457,7 @@ async function fetchHomeAlertCounts(user){
   try{
     const[inv,items]=await Promise.all([
       Promise.resolve(sb.from("invoices").select("id,amount_minor,transaction_id",{count:"exact",head:true}).eq("owner_user_id",user.id).or("amount_minor.is.null,transaction_id.is.null")).catch(()=>null),
-      fetchAllPaged(()=>sb.from("inventory_items").select("person_id,quantity,min_quantity,is_archived").eq("owner_user_id",user.id))
+      fetchAllPaged(()=>sb.from("inventory_items").select("id,person_id,quantity,min_quantity,is_archived").eq("owner_user_id",user.id).order("id"))
     ]);
     const threshold=Number(state.settings&&state.settings.lowStockThreshold!=null?state.settings.lowStockThreshold:10);
     const low=items&&!items.error?(items.data||[]).filter(i=>!i.is_archived&&!(personLocked(i.person_id)&&!personUnlocked(i.person_id))&&Number(i.quantity)<=(Number(i.min_quantity)>0?Number(i.min_quantity):threshold)).length:0;

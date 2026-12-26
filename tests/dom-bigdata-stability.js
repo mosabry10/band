@@ -9,9 +9,10 @@ window.supabase={createClient(){
  const user={id:"u1",email:"test@example.com"};let session=null,cb=null;
  const persons=Array.from({length:2000},(_,i)=>({id:"p"+i,owner_user_id:"u1",name:"TEST-LOAD-شخص-"+i,note:"",is_archived:false,created_at:"2026-12-01"}));
  const categories=persons.map((p,i)=>({id:"c"+i,owner_user_id:"u1",person_id:p.id,name:"TEST-LOAD-بند",color:null,sort_order:0,created_at:"2026-12-01"}));
- const transactions=Array.from({length:300},(_,i)=>({id:"t"+i,owner_user_id:"u1",person_id:"p"+(i%2000),category_id:i%2?"c"+(i%2000):null,tx_type:i%2?"expense":"cash_in",amount_minor:10000,description:"حركة "+i,occurred_at:"2026-12-26T10:00:00",seq:i,source:"manual"}));
+ const transactions=Array.from({length:20000},(_,i)=>({id:"t"+i,owner_user_id:"u1",person_id:"p"+(i%2000),category_id:i%2?"c"+(i%2000):null,tx_type:i%2?"expense":"cash_in",amount_minor:10000,description:"حركة "+i,occurred_at:"2026-12-26T10:00:00",seq:i,source:"manual"}));
  const aggregates=persons.map((p,i)=>({person_id:p.id,owner_user_id:"u1",received_minor:100000,expenses_minor:94500,balance_minor:5500,tx_count:10,uncategorized_expense_count:0,last_occurred_at:"2026-12-26T10:00:00",category_totals:[{category_id:"c"+i,amount_minor:94500}]}));
- const rows={persons,band_persons_visible:persons,shared_persons:[],categories,transactions,invoices:[],inventory_items:[],inventory_movements:[],inventory_batches:[],inventory_batch_allocations:[],person_shares:[],person_invite_links:[],user_settings:[{numerals:"latn",theme:"light",low_stock_alert:true,low_stock_threshold:10}],scan_drafts:[]};
+ const invoices=Array.from({length:2000},(_,i)=>({id:"inv"+i,owner_user_id:"u1",person_id:"p"+(i%2000),category_id:null,transaction_id:"t"+i,invoice_number:"TEST-"+i,supplier:"مورد "+i,description:"فاتورة",amount_minor:1000,issued_at:"2026-12-26",due_at:null,status:"open",file_path:null,file_name:null,file_mime:null,file_size:null,created_at:"2026-12-26",updated_at:"2026-12-26",review_status:"accepted",review_reason:null,uploaded_by_employee_id:null}));
+ const rows={persons,band_persons_visible:persons,shared_persons:[],categories,transactions,invoices,inventory_items:[],inventory_movements:[],inventory_batches:[],inventory_batch_allocations:[],person_shares:[],person_invite_links:[],user_settings:[{numerals:"latn",theme:"light",low_stock_alert:true,low_stock_threshold:10}],scan_drafts:[]};
  function builder(table){let from=0,to=null,lim=null;const b={select(){return b},eq(){return b},neq(){return b},order(){return b},range(a,z){from=a;to=z;return b},limit(n){lim=n;return b},gte(){return b},gt(){return b},lte(){return b},lt(){return b},in(){return b},is(){return b},not(){return b},or(){return b},abortSignal(){return b},upsert(){return b},insert(){return b},update(){return b},delete(){return b},
  maybeSingle(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null})},
  single(){return Promise.resolve({data:(rows[table]||[])[0]||null,error:null})},
@@ -53,7 +54,18 @@ async function waitFor(fn,label,timeout=15000){const t=Date.now();while(Date.now
     assert.ok(!text().includes("تعذر تحميل"),"no load failure "+key+" round "+round+" width "+width);
     if(key==="persons")assert.ok(window.document.querySelectorAll(".pl-card").length<=60,"people paginated "+width);
     if(key==="reports")assert.ok(window.document.querySelectorAll(".rpx-person-row,.rpx-row").length<=130,"reports paginated "+width);
+    if(key==="movements"&&round===0){
+      await waitFor(()=>window.document.querySelectorAll(".mvx-row").length===60,"movements first page "+width,20000);
+      window.document.getElementById("mvxViewAll").click();await sleep(100);
+      assert.strictEqual(window.document.querySelectorAll(".mvx-row").length,120,"movements second page "+width);
+    }
    }
+  }
+  const moreBtn=window.document.querySelector("[data-bottom-nav='more']")||window.document.querySelector("[data-nav='more']");
+  moreBtn.click();await sleep(500);
+  const invBtn=window.document.querySelector("[data-more-row='invoices']");
+  if(invBtn){invBtn.click();await sleep(500);
+    assert.ok(window.document.querySelectorAll(".inv-row").length<=60,"invoices paginated "+width+" got "+window.document.querySelectorAll(".inv-row").length);
   }
   window.close();
  }

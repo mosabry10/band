@@ -1,10 +1,10 @@
 "use strict";
 function invListState(){
-  if(!state.invList||typeof state.invList!=="object")state.invList={q:"",filter:"all",all:false};
+  if(!state.invList||typeof state.invList!=="object")state.invList={q:"",filter:"all",limit:60};
   const f=state.invList;
   if(typeof f.q!=="string")f.q="";
   if(!["all","review","missing"].includes(f.filter))f.filter="all";
-  f.all=!!f.all;
+  if(!Number.isFinite(f.limit)||f.limit<60)f.limit=60;
   return f;
 }
 function invPersonName(inv){
@@ -117,7 +117,7 @@ function renderInvoicesHub(){
   let visible=all.filter(matchQ);
   if(f.filter==="review")visible=visible.filter(invNeedsReview);
   else if(f.filter==="missing")visible=visible.filter(invIsMissing);
-  const shown=f.all?visible:visible.slice(0,6);
+  const shown=visible.slice(0,f.limit);
   const rows=shown.map(inv=>{
     const st=invStatusChip(inv);
     const person=invPersonName(inv);
@@ -164,16 +164,16 @@ function renderInvoicesHub(){
     </div>
     <div class="inv-list">
       ${shown.length?rows:`<p class="inv-none">${all.length?"مفيش فواتير مطابقة للبحث أو التصفية.":"مفيش فواتير لسه."}</p>`}
-      ${visible.length>shown.length?`<button type="button" class="inv-more" id="invMore">عرض كل الفواتير</button>`:""}
+      ${visible.length>shown.length?`<button type="button" class="inv-more" id="invMore">عرض المزيد (${shown.length} من ${visible.length})</button>`:""}
     </div>`;
   const bind=(id,fn)=>{const el=$(id);if(el)el.onclick=fn;};
   document.querySelectorAll("[data-inv-filter]").forEach(b=>b.onclick=()=>{
-    f.filter=b.dataset.invFilter;f.all=f.filter!=="all"?true:f.all;renderInvoicesHub();});
+    f.filter=b.dataset.invFilter;f.limit=60;renderInvoicesHub();});
   const input=$("invQ");
   if(input)input.oninput=()=>{
-    f.q=input.value;f.all=false;renderInvoicesHub();
+    f.q=input.value;f.limit=60;renderInvoicesHub();
     const again=$("invQ");if(again){again.focus();try{again.setSelectionRange(again.value.length,again.value.length);}catch(e){}}};
-  bind("invMore",()=>{f.all=true;renderInvoicesHub();});
+  bind("invMore",()=>{f.limit+=60;renderInvoicesHub();});
   document.querySelectorAll("[data-inv-row]").forEach(el=>el.onclick=()=>{
     const inv=(state.invoices||[]).find(i=>i.id===el.dataset.invRow);
     if(inv)navigate({name:"invoice",personId:inv.person_id,invoiceId:inv.id});});
