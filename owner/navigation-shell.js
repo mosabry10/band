@@ -114,11 +114,21 @@ function render(){if(state.role==="employee"||typeof document==="undefined"||!do
   document.body.classList.remove("page-warm");
   document.body.classList.add("mv-page");
   const v=state.view;
-  if(v.name==="home")renderHome();
+  if(window.BandLazy&&!window.BandLazy.isReady(v)){
+    $("content").innerHTML='<div class="skeleton-wrap" role="status"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton short"></div><p class="muted">جارٍ تحميل الشاشة…</p></div>';
+    const target={...v};
+    window.BandLazy.loadView(target).then(()=>{if(state.view.name===target.name&&state.view.personId===target.personId&&state.view.categoryId===target.categoryId)render();}).catch(()=>{
+      if(state.view.name!==target.name)return;
+      $("content").innerHTML='<section class="card"><p class="msg">تعذر تحميل الشاشة الآن. تحقق من الاتصال وحاول مرة أخرى.</p><button type="button" class="primary" id="lazyRetryBtn">إعادة المحاولة</button></section>';
+      const retry=$("lazyRetryBtn");if(retry)retry.onclick=()=>render();
+    });
+    renderBottomNav();renderAppSidebar();return;
+  }
+  if(v.name==="home"){renderHome();if(window.BandLazy)window.BandLazy.prefetchIdle();}
   else if(v.name==="movements")window.BandMovements.renderMovements(v.personId);
   else if(v.name==="person"){renderPerson(v.personId);if(!state.txComplete&&!state.txLoadedPersons[v.personId]&&!(personLocked(v.personId)&&!personUnlocked(v.personId)))ensurePersonTxs(v.personId).then(ok=>{if(ok&&state.view.name==="person"&&state.view.personId===v.personId)render();});}
   else if(v.name==="category"){renderCategory(v.personId,v.categoryId);if(!state.txComplete&&!state.txLoadedPersons[v.personId])ensurePersonTxs(v.personId).then(ok=>{if(ok&&state.view.name==="category")render();});}
-  else if(v.name==="reports")window.loadBandReports().then(r=>{if(state.view.name==="reports")r.renderReports(v.personId);}).catch(()=>toast("تعذر تحميل التقارير الآن، حاول مرة أخرى"));
+  else if(v.name==="reports")window.BandReports.renderReports(v.personId);
   else if(v.name==="invoices")renderInvoices(v.personId);
   else if(v.name==="persons")renderPersons();
   else if(v.name==="invoicesHub")renderInvoicesHub();
@@ -127,7 +137,7 @@ function render(){if(state.role==="employee"||typeof document==="undefined"||!do
   else if(v.name==="employees")window.BandMore.renderEmployees();
   else if(v.name==="followers")window.BandMore.renderFollowers();
   else if(v.name==="settings")window.BandMore.renderSettings();
-  else if(v.name==="notifications")window.loadBandNotifications().then(n=>{if(state.view.name==="notifications")n.render();}).catch(()=>toast("تعذر تحميل الإشعارات الآن، حاول مرة أخرى"));
+  else if(v.name==="notifications")window.BandNotifications.render();
   else if(v.name==="subscription")window.BandMore.renderSubscription();
   else if(v.name==="payment")window.BandMore.renderPayment(v.planCode);
   else if(v.name==="inventory")renderInventory(v.personId,v.itemId);
@@ -305,7 +315,7 @@ async function cloudBackupsModal(){
       closeModal();
       const file=new File([JSON.stringify(data)],"band-cloud-backup.json",{type:"application/json"});
       navigate({name:"reports",personId:ownPersons()[0]?ownPersons()[0].id:null});
-      setTimeout(()=>restoreBackup(file),50);
+      window.BandLazy.loadBundle("reports").then(()=>restoreBackup(file)).catch(()=>toast("تعذر تحميل النسخة الاحتياطية الآن"));
     });
     bb.querySelectorAll("[data-cloud-delete]").forEach(b=>b.onclick=async()=>{
       if(!confirm("حذف هذه النسخة الاحتياطية؟"))return;
@@ -669,7 +679,7 @@ function addMovementModal(){
     <div class="more-list">${mine.map(p=>`<div class="row spread more-row"><strong data-no-translate>${esc(p.name)}</strong>
       <div class="row"><button type="button" class="primary" data-add-move="${p.id}" data-add-type="expense">+ مصروف</button>
       <button type="button" data-add-move="${p.id}" data-add-type="cash_in">+ مستلم</button></div></div>`).join("")}</div>`);
-  document.querySelectorAll("[data-add-move]").forEach(b=>b.onclick=()=>{closeModal();txModal(b.dataset.addMove,b.dataset.addType);});
+  document.querySelectorAll("[data-add-move]").forEach(b=>b.onclick=async()=>{closeModal();try{await window.BandLazy.loadBundle("actions");txModal(b.dataset.addMove,b.dataset.addType);}catch(e){toast("تعذر تحميل إضافة الحركة الآن، حاول مرة أخرى");}});
 }
 function moreOpenReportsBackup(){
   navigate({name:"reports",personId:(ownPersons().filter(p=>!p.is_archived)[0]||{}).id||null});
