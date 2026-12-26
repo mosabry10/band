@@ -571,3 +571,10 @@ https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-write
 - النتيجة المتوقعة: `band_notifications_email_ready = true`
 - لازم كمان نشر دالة `band-notifications` على «التجربه» فقط. الإرسال الحقيقي للبريد وPush يفضل واقف لحد ضبط مزوّد البريد والنطاق ومفاتيح VAPID على الخادم؛ التفاصيل في `docs/NOTIFICATIONS-EMAIL.md`.
 - إعادة التشغيل آمنة، وعلى «التجربه» فقط، وممنوع على الأساسي.
+
+## خطوة 49 — السبع قواعد (تجربة فقط)
+- الملف: `sql/band-seven-rules-hardening.txt`
+  https://raw.githubusercontent.com/mosabry10/band/experiment-edits/sql/band-seven-rules-hardening.txt
+- بيعمل إيه: RLS على كل جداول public، سحب وصول anon، سقف بريد 50 يوميًا لكل طالب و5 محاولات إرسال.
+- النتيجة المتوقعة: `band_seven_rules_ready = true`
+- لازم إعادة نشر `band-notifications` على «التجربه» فقط. ممنوع على الأساسي.

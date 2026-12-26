@@ -1001,3 +1001,16 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(fs.readFileSync("more.js","utf8").includes('key:"notifications"')&&!fs.readFileSync("app-extras.js","utf8").includes('data-extra="notifications"'),"notifications have one place in More, no duplicate device row");
   console.log("NOTIFICATIONS_EMAIL_OK");
 }
+
+{
+  const fs=require("fs");
+  const sql=fs.readFileSync("sql/band-seven-rules-hardening.sql","utf8");
+  assert.strictEqual(sql,fs.readFileSync("sql/band-seven-rules-hardening.txt","utf8"),"step49 sql/txt match");
+  assert.ok(sql.includes("enable row level security")&&sql.includes("revoke all on table")&&sql.includes("from anon"),"step49 deny-by-default RLS and anon revoke for every public table");
+  assert.ok(sql.includes("attempts between 0 and 5")&&sql.includes("BAND_EMAIL_DAILY_CAP")&&sql.includes(">= 50"),"step49 email attempt and daily spend caps");
+  const edge=fs.readFileSync("supabase/functions/band-notifications/index.ts","utf8");
+  assert.ok(edge.includes('.lt("attempts", 5)')&&edge.includes("Number(row.attempts || 0) >= 5"),"email worker stops at five attempts");
+  const front=fs.readdirSync(".").filter(f=>/\.(js|html)$/.test(f)).map(f=>fs.readFileSync(f,"utf8")).join("\n");
+  assert.ok(!/sb_secret|sk-[A-Za-z0-9_-]{20,}|BEGIN [A-Z ]*PRIVATE KEY|RESEND_API_KEY|VAPID_PRIVATE/.test(front),"no secret keys in browser files");
+  console.log("SEVEN_RULES_OK");
+}

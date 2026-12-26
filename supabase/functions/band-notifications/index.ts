@@ -154,7 +154,7 @@ async function processEmail(outboxId: string | null, limit = 20) {
     return { configured: false, queued: true, sent: 0, failed: 0 };
   }
   let query = admin.from("band_email_outbox").select("*")
-    .in("status", ["queued", "failed"])
+    .in("status", ["queued", "failed"]).lt("attempts", 5)
     .lte("next_attempt_at", new Date().toISOString())
     .order("created_at", { ascending: true }).limit(limit);
   if (outboxId) query = admin.from("band_email_outbox").select("*").eq("id", outboxId).limit(1);
@@ -162,10 +162,10 @@ async function processEmail(outboxId: string | null, limit = 20) {
   if (error) throw error;
   let sent = 0, failed = 0;
   for (const row of rows || []) {
-    if (row.status === "sent") { sent++; continue; }
+    if (row.status === "sent" || Number(row.attempts || 0) >= 5) { if (row.status === "sent") sent++; continue; }
     const claim = await admin.from("band_email_outbox")
       .update({ status: "sending", claimed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-      .eq("id", row.id).in("status", ["queued", "failed"]).select("id");
+      .eq("id", row.id).in("status", ["queued", "failed"]).lt("attempts", 5).select("id");
     if (claim.error || !claim.data?.length) continue;
     try {
       const providerId = emailProvider() === "resend"
