@@ -339,9 +339,9 @@ function bindHome(items,lowItem){
     });
   }
   const rs=A.$("refreshShared");
-  if(rs)rs.onclick=()=>A.loadAllKeepView();
+  if(rs)rs.onclick=()=>A.loadAllKeepView({scopes:A.viewRefreshScopes?A.viewRefreshScopes(A.state.view):undefined});
   const ri=A.$("refreshInvite");
-  if(ri)ri.onclick=()=>A.loadAllKeepView();
+  if(ri)ri.onclick=()=>A.loadAllKeepView({scopes:A.viewRefreshScopes?A.viewRefreshScopes(A.state.view):undefined});
   const ci=A.$("confirmStoredInvite");
   if(ci)ci.onclick=()=>A.confirmStoredInvite();
   document.querySelectorAll("[data-person]").forEach(el=>el.onclick=()=>A.navigate({name:"person",personId:el.dataset.person}));

@@ -29,7 +29,7 @@ function renderCategory(pid,cid){
     ${filtersHtml(null,ledgerFilter)}
     <div id="catSearchSummary" class="search-summary" aria-live="polite"></div>
     <div id="ledger"></div>`;
-  if(readOnly){$("refreshBtn").onclick=()=>loadAllKeepView();}
+  if(readOnly){$("refreshBtn").onclick=()=>loadAllKeepView({scopes:viewRefreshScopes(state.view)});}
   else{
     $("editCat").onclick=()=>catModal(pid,c);
     $("scanCat").onclick=()=>scanModal(pid,cid);

@@ -216,7 +216,7 @@ function renderReports(personId){
     <div class="rpx-export">
       <label class="rpx-export-person"><span>التصدير والطباعة لحساب</span>
         <select id="rpxPerson" aria-label="حساب التصدير والطباعة">
-          ${persons.map(p=>`<option value="${A.esc(p.id)}" data-no-translate ${view.exportPersonId===p.id?"selected":""}>${A.esc(p.name)}</option>`).join("")}
+          ${(persons.length>100?[...persons.slice(0,100),...persons.filter(p=>p.id===view.exportPersonId&&!persons.slice(0,100).includes(p))]:persons).map(p=>`<option value="${A.esc(p.id)}" data-no-translate ${view.exportPersonId===p.id?"selected":""}>${A.esc(p.name)}</option>`).join("")}
         </select>
       </label>
       <div class="rpx-actions">

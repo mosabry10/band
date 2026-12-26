@@ -736,7 +736,7 @@ function renderPerson(pid){
   $("invoicesBtn").onclick=()=>{recordToolUse("invoices");navigate({name:"invoices",personId:pid});};
   const invBtn=$("inventoryBtn");if(invBtn)invBtn.onclick=()=>navigate({name:"inventory",personId:pid});
   const mvBtn=$("mvPersonBtn");if(mvBtn)mvBtn.onclick=()=>navigate({name:"movements",personId:pid});
-  if(readOnly){$("refreshBtn").onclick=()=>loadAllKeepView();}
+  if(readOnly){$("refreshBtn").onclick=()=>loadAllKeepView({scopes:viewRefreshScopes(state.view)});}
   else{
     $("editPerson").onclick=()=>personModal(p);
     const lockBtn=$("lockPersonBtn");if(lockBtn)lockBtn.onclick=()=>passcodeModal(p.id);

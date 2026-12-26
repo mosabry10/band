@@ -61,8 +61,12 @@ sb.auth.onAuthStateChange((event,session)=>{
   },0);
 });
 
+function isTransientLoadError(error){
+  const status=Number(error&&(error.status||error.statusCode)||0);
+  return status===408||status===425||status===429||status>=500||/failed to fetch|network|load failed|timed out|timeout|مهلة|statement timeout|canceling statement/i.test(String(error&&error.message||error||""));
+}
 async function fetchAllPaged(makeQuery){
-  const pageSize=1000;
+  const pageSize=500;
   const isAbortError=e=>!!e&&(e.name==="AbortError"||/AbortError|Fetch is aborted|The operation was aborted/i.test(String(e.message||e)));
   const fetchPage=async(from,attempt=0)=>{
     try{
@@ -73,13 +77,13 @@ async function fetchAllPaged(makeQuery){
       let result;
       try{result=await withTimeout(query,15000,"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى.");}
       finally{if(timer)clearTimeout(timer);}
-      if(result&&result.error&&isAbortError(result.error)){
-        if(attempt<1)return fetchPage(from,attempt+1);
+      if(result&&result.error&&(isAbortError(result.error)||isTransientLoadError(result.error))){
+        if(attempt<2){await new Promise(r=>setTimeout(r,400*(attempt+1)));return fetchPage(from,attempt+1);}
         return{data:null,error:{message:"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى."}};
       }
       return result;
     }catch(e){
-      if(isAbortError(e)&&attempt<1)return fetchPage(from,attempt+1);
+      if((isAbortError(e)||isTransientLoadError(e))&&attempt<2){await new Promise(r=>setTimeout(r,400*(attempt+1)));return fetchPage(from,attempt+1);}
       return{data:null,error:{message:isAbortError(e)?"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى.":String(e&&e.message||e)}};
     }
   };
@@ -89,17 +93,17 @@ async function fetchAllPaged(makeQuery){
   if(all.length<pageSize)return{data:all,error:null};
   let from=pageSize;
   for(;;){
-    const starts=[0,1,2,3,4,5].map(i=>from+i*pageSize);
+    const starts=[0,1].map(i=>from+i*pageSize);
     const pages=await Promise.all(starts.map(fetchPage));
     let done=false;
     for(const page of pages){
-      if(page.error)return{data:null,error:page.error};
       if(done)break;
+      if(page.error)return{data:null,error:page.error};
       all=all.concat(page.data||[]);
       if(!page.data||page.data.length<pageSize)done=true;
     }
     if(done)break;
-    from+=6*pageSize;
+    from+=2*pageSize;
   }
   return{data:all,error:null};
 }
@@ -114,10 +118,10 @@ function isMissingRelation(error,name){
   return String(error&&error.code||"")==="PGRST205"||message.includes(name);
 }
 async function fetchOwnPersons(userId){
-  const visible=await fetchAllPaged(()=>sb.from("band_persons_visible").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at"));
+  const visible=await fetchAllPaged(()=>sb.from("band_persons_visible").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at").order("id"));
   if(!visible.error&&(visible.data||[]).length)return visible;
   if(visible.error&&!isMissingRelation(visible.error,"band_persons_visible"))return visible;
-  const legacy=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at"));
+  const legacy=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at").order("id"));
   if(!visible.error){
     if(legacy.error)return isPermissionDenied(legacy.error)?visible:legacy;
     return (legacy.data||[]).length?legacy:visible;
@@ -127,7 +131,7 @@ async function fetchOwnPersons(userId){
 async function fetchPersons(userId){
   const[own,shared]=await Promise.all([
     fetchOwnPersons(userId),
-    fetchAllPaged(()=>sb.from("shared_persons").select("id,owner_user_id,name,is_archived,created_at").order("created_at"))
+    fetchAllPaged(()=>sb.from("shared_persons").select("id,owner_user_id,name,is_archived,created_at").order("created_at").order("id"))
   ]);
   if(shared.error&&!isMissingSharedPersons(shared.error))return shared;
   if(shared.error)state.shareReady=false;
@@ -165,27 +169,57 @@ function aggregatesFromTxs(txs){
   for(const a of map.values())a.balance_minor=a.received_minor-a.expenses_minor;
   return[...map.values()];
 }
+async function fetchAggregatesPaged(){
+  const pageSize=500;let all=[];
+  for(let offset=0;;offset+=pageSize){
+    let page=null;
+    for(let attempt=0;attempt<3;attempt++){
+      page=await rpcWithTimeout("band_person_aggregates_page",{p_limit:pageSize,p_offset:offset},15000).catch(e=>({data:null,error:e}));
+      if(!page.error&&Array.isArray(page.data))break;
+      if(!isTransientLoadError(page.error)||attempt===2)break;
+      await new Promise(r=>setTimeout(r,500*(attempt+1)));
+    }
+    if(page.error||!Array.isArray(page.data))return page.error?page:{data:null,error:{message:"تعذر تحميل مجاميع الحسابات"}};
+    all=all.concat(page.data);
+    if(page.data.length<pageSize)return{data:all,error:null};
+  }
+}
 async function fetchTransactionsLazy(){
   const recentPromise=Promise.resolve(sb.from("transactions").select(TX_COLS).order("occurred_at",{ascending:false}).order("seq",{ascending:false}).limit(TX_RECENT_LIMIT)).catch(e=>({data:null,error:e}));
-  const agg=await rpcWithTimeout("band_person_aggregates",null,12000).catch(e=>({data:null,error:e}));
+  let agg=await fetchAggregatesPaged();
+  if((agg.error&&/PGRST202|schema cache|could not find the function/i.test(String(agg.error.code||"")+" "+String(agg.error.message||"")))||!Array.isArray(agg.data)){
+    for(let attempt=0;attempt<3;attempt++){
+      agg=await rpcWithTimeout("band_person_aggregates",null,20000).catch(e=>({data:null,error:e}));
+      if(!agg.error&&Array.isArray(agg.data))break;
+      if(!isTransientLoadError(agg.error)||attempt===2)break;
+      await new Promise(r=>setTimeout(r,500*(attempt+1)));
+    }
+  }
   if(agg.error||!Array.isArray(agg.data)){
+    if(agg.error&&isTransientLoadError(agg.error))return{data:null,error:agg.error};
     const full=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).order("occurred_at").order("seq"));
     if(full.error)return full;
     return{data:full.data,error:null,aggregates:aggregatesFromTxs(full.data),complete:true};
   }
   const recent=await recentPromise;
-  if(recent.error){
-    const full=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).order("occurred_at").order("seq"));
-    if(full.error)return full;
-    return{data:full.data,error:null,aggregates:agg.data,complete:true};
-  }
+  if(recent.error)return{data:[],error:null,aggregates:agg.data,complete:false,recentError:recent.error};
   const rows=(recent.data||[]).slice().reverse();
   return{data:rows,error:null,aggregates:agg.data||[],complete:false};
 }
 function applyTxResult(t){
-  state.transactions=t.data||[];state.aggregates=t.aggregates||aggregatesFromTxs(state.transactions);
-  state.txComplete=!!t.complete;state.txLoadedPersons={};state.txLoadedRanges={};
-  if(state.txComplete)for(const p of state.persons)state.txLoadedPersons[p.id]=true;
+  const oldTxs=state.transactions||[],oldAgg=new Map((state.aggregates||[]).map(a=>[a.person_id,a]));
+  const newAgg=t.aggregates||aggregatesFromTxs(t.data||[]);
+  const changed=new Set(newAgg.filter(a=>{const o=oldAgg.get(a.person_id);return o&&Number(o.tx_count||0)!==Number(a.tx_count||0);}).map(a=>a.person_id));
+  state.aggregates=newAgg;state.txComplete=!!t.complete;
+  if(state.txComplete){state.transactions=t.data||[];state.txLoadedPersons={};state.txLoadedRanges={};for(const p of state.persons)state.txLoadedPersons[p.id]=true;return;}
+  const keepPersons={...(state.txLoadedPersons||{})};
+  for(const pid of changed)delete keepPersons[pid];
+  const preserved=oldTxs.filter(tx=>keepPersons[tx.person_id]||Object.keys(state.txLoadedRanges||{}).length&&!changed.has(tx.person_id));
+  const byId=new Map(preserved.map(tx=>[tx.id,tx]));
+  for(const tx of t.data||[])byId.set(tx.id,tx);
+  state.transactions=[...byId.values()].sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0));
+  state.txLoadedPersons=keepPersons;
+  state.txLoadedRanges=changed.size?{}:(state.txLoadedRanges||{});
 }
 function mergeTxs(rows){
   const byId=new Map(state.transactions.map(t=>[t.id,t]));
@@ -329,10 +363,10 @@ async function fetchCoreDataOnce(user,scopes){
   const jobs=[];
   const job=(key,scope,run)=>{if(want(scope))jobs.push([key,run()]);};
   job("p","persons",()=>fetchPersons(userId));
-  job("c","categories",()=>fetchAllPaged(()=>sb.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at")));
+  job("c","categories",()=>fetchAllPaged(()=>sb.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at").order("id")));
   job("t","transactions",()=>fetchTransactionsLazy());
-  job("sh","shares",()=>fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at")));
-  job("links","inviteLinks",()=>fetchAllPaged(()=>sb.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at")));
+  job("sh","shares",()=>fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at").order("id")));
+  job("links","inviteLinks",()=>fetchAllPaged(()=>sb.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at").order("id")));
   job("invItems","inventory",()=>fetchAllPaged(()=>sb.from("inventory_items").select("id,owner_user_id,person_id,name,unit,quantity,min_quantity,purchase_price_minor,avg_cost_minor,last_purchase_price_minor,margin_type,margin_percent,margin_amount_minor,is_archived,opening_batch_date,created_at,updated_at").order("created_at")));
   job("invMoves","inventory",()=>fetchAllPaged(()=>sb.from("inventory_movements").select("id,owner_user_id,person_id,item_id,kind,qty_entered,unit_entered,qty_delta,qty_after,unit_price_minor,total_minor,cost_minor,profit_minor,avg_cost_after_minor,client_request_id,supplier,reason,note,transaction_id,created_at").order("created_at",{ascending:false})));
   job("invBatches","inventory",()=>fetchAllPaged(()=>sb.from("inventory_batches").select("id,owner_user_id,person_id,item_id,batch_date,qty_initial,qty_remaining,purchase_price_minor,margin_type,margin_percent,margin_amount_minor,supplier,created_at,updated_at").order("batch_date").order("created_at")));
@@ -412,6 +446,7 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
     ["shares","inviteLinks","inventory","invoices"].forEach(scope=>staleRefreshScopes.add(scope));resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;render();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();const defer=window.requestIdleCallback||(fn=>setTimeout(fn,300));defer(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee"){fetchHomeAlertCounts(user);refreshStaleForView();}});return true;
   }catch(e){
     if(token!==state.loadToken||generation!==state.authGeneration)return false;
+    if(state.loadedForUserId===user.id&&state.persons.length){toast("تعذر تحديث البيانات الآن؛ ما زالت آخر بيانات محملة ظاهرة.");render();return true;}
     resetNavigation();crumbs();
     $("content").innerHTML="<div class='card center'><p class='msg'>تعذر تحميل بياناتك الآن؛ تحقق من الاتصال وحاول مرة أخرى.</p><button class='primary' id='retryLoadBtn' type='button'>حاول مرة أخرى</button></div>";
     const b=$("retryLoadBtn");if(b)b.onclick=()=>startLoad(user);
@@ -523,7 +558,7 @@ function scopeStateSlices(scopes){
   const slices={
     persons:()=>[state.persons],
     categories:()=>[state.categories],
-    transactions:()=>[state.transactions],
+    transactions:()=>[state.transactions,state.aggregates],
     shares:()=>[state.shares],
     inviteLinks:()=>[state.inviteLinks],
     inventory:()=>[state.inventoryItems,state.inventoryMovements,state.inventoryBatches,state.inventoryAllocations,state.inventoryReady,state.inventoryBatchesReady],
@@ -559,17 +594,17 @@ async function executeRefresh(user,scopes,silent){
   if(scopes.has("persons"))state.persons=core.p.data;
   if(scopes.has("categories"))state.categories=core.c.data;
   if(scopes.has("transactions"))applyTxResult(core.t);
-  if(scopes.has("invoices"))state.invoices=core.inv&&!core.inv.error?(core.inv.data||[]):[];
-  if(scopes.has("inventory")){
-    state.inventoryReady=!!(core.invItems&&!core.invItems.error&&core.invMoves&&!core.invMoves.error);
-    state.inventoryItems=state.inventoryReady?(core.invItems.data||[]):[];
-    state.inventoryMovements=state.inventoryReady?(core.invMoves.data||[]):[];
-    state.inventoryBatchesReady=!!(core.invBatches&&!core.invBatches.error);
-    state.inventoryBatches=state.inventoryBatchesReady?(core.invBatches.data||[]):[];
-    state.inventoryAllocations=(core.invAllocs&&!core.invAllocs.error)?(core.invAllocs.data||[]):[];
+  if(scopes.has("invoices")&&core.inv&&!core.inv.error)state.invoices=core.inv.data||[];
+  if(scopes.has("inventory")&&core.invItems&&!core.invItems.error&&core.invMoves&&!core.invMoves.error){
+    state.inventoryReady=true;
+    state.inventoryItems=core.invItems.data||[];
+    state.inventoryMovements=core.invMoves.data||[];
+    if(core.invBatches&&!core.invBatches.error){state.inventoryBatchesReady=true;state.inventoryBatches=core.invBatches.data||[];}
+    if(core.invAllocs&&!core.invAllocs.error)state.inventoryAllocations=core.invAllocs.data||[];
   }
-  if(scopes.has("shares")){state.shares=core.sh.error?[]:(core.sh.data||[]);if(core.sh.error)state.shareReady=false;}
-  if(scopes.has("inviteLinks"))state.inviteLinks=core.links&&!core.links.error?(core.links.data||[]):[];
+  if(scopes.has("shares")&&core.sh&&!core.sh.error)state.shares=core.sh.data||[];
+  if(scopes.has("shares")&&core.sh&&core.sh.error)state.shareReady=false;
+  if(scopes.has("inviteLinks")&&core.links&&!core.links.error)state.inviteLinks=core.links.data||[];
   scopes.forEach(scope=>staleRefreshScopes.delete(scope));
   if(silent)ALL_REFRESH_SCOPES.forEach(scope=>{if(!scopes.has(scope))staleRefreshScopes.add(scope);});
   state.lastRefreshAt=new Date();state.loadedForUserId=user.id;

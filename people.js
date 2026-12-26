@@ -94,7 +94,7 @@ function bindPersons(){
   const add=A.$("addPersonBtn");
   if(add)add.onclick=()=>A.personModal();
   const rs=A.$("refreshShared");
-  if(rs)rs.onclick=()=>A.loadAllKeepView();
+  if(rs)rs.onclick=()=>A.loadAllKeepView({scopes:A.viewRefreshScopes?A.viewRefreshScopes(A.state.view):undefined});
   document.querySelectorAll("[data-pp-filter]").forEach(b=>b.onclick=()=>{A.state.ppFilter=b.dataset.ppFilter;A.state.ppLimit=60;renderPersons();});
   const more=A.$("ppMore");if(more)more.onclick=()=>{A.state.ppLimit+=60;renderPersons();};
   const clear=A.$("ppClear");if(clear)clear.onclick=()=>{A.state.ppFilter="all";A.state.ppQ="";A.state.ppQRaw="";A.state.ppLimit=60;renderPersons();};
