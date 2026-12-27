@@ -116,7 +116,13 @@ adminBindEl("maintenanceForm").onsubmit = async event => {
 async function saveAllSubscriptionSettings(includeEnabled=false) {
   const days=Number(el("trialDays").value);
   if(!Number.isInteger(days)||days<0||days>365){el("subscriptionSettingsMsg").textContent="مدة التجربة لازم تكون من صفر إلى 365 يوم.";return;}
-  const enabled=el("subscriptionsEnabled").checked;
+  const enabledBox=el("subscriptionsEnabled");
+  if(includeEnabled&&enabledBox.dataset.subscriptionsBound!=="1"){
+    const rebound=typeof bindSubscriptionsEnabled==="function"&&bindSubscriptionsEnabled(adminSuite&&adminSuite.settings);
+    el("subscriptionSettingsMsg").textContent=rebound?"اتحدّثت حالة تفعيل حدود الاشتراكات من قاعدة البيانات؛ راجع علامة الصح واضغط حفظ مرة تانية.":"حالة تفعيل حدود الاشتراكات لسه ما اتحمّلتش؛ حدّث الصفحة قبل الحفظ.";
+    return;
+  }
+  const enabled=enabledBox.checked;
   const buttons=[el("saveSubscriptionSettingsBtn"),el("saveSubscriptionsBtn")].filter(Boolean);
   buttons.forEach(button=>button.disabled=true);
   try {
@@ -133,12 +139,12 @@ async function saveAllSubscriptionSettings(includeEnabled=false) {
       if(enabledResult.error)throw enabledResult.error;
       if(enabledResult.data!==true)throw new Error("subscriptions_enabled_not_saved");
       if(adminSuite&&adminSuite.settings)adminSuite.settings.subscriptions_enabled=enabled;
-      el("subscriptionsEnabled").checked=enabled;
+      enabledBox.checked=enabled;enabledBox.dataset.subscriptionsBound="1";
     }
     const loaded=await loadSuite();
     const confirmed=loaded&&adminSuite&&adminSuite.settings&&(!includeEnabled||!!adminSuite.settings.subscriptions_enabled===enabled);
     if(includeEnabled&&adminSuite&&adminSuite.settings)adminSuite.settings.subscriptions_enabled=enabled;
-    if(includeEnabled)el("subscriptionsEnabled").checked=enabled;
+    if(includeEnabled){enabledBox.checked=enabled;enabledBox.dataset.subscriptionsBound="1";}
     el("subscriptionSettingsMsg").textContent=destinationsMissing?"حُفظت الإعدادات، لكن أرقام استلام الفلوس لسه محتاجة خطوة SQL 38 على التجربة عشان تتحفظ وتظهر للمستخدم.":!includeEnabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحالة تفعيل حدود الباقات لم تتغير.":enabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحدود الباقات بقت مطبقة.":"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحدود الباقات موقوفة.";
     if(!confirmed)el("subscriptionSettingsMsg").textContent+=" تعذر تحديث عرض اللوحة بعد الحفظ، لكن حالة الاشتراكات اتحفظت.";
   } catch(e) {

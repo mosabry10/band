@@ -1,4 +1,11 @@
 "use strict";
+function bindSubscriptionsEnabled(settings) {
+  const box = el("subscriptionsEnabled");
+  if (!box || !settings || !("subscriptions_enabled" in settings)) return false;
+  box.checked = !!settings.subscriptions_enabled;
+  box.dataset.subscriptionsBound = "1";
+  return true;
+}
 function renderAdminExtras(suite, tab) {
   const activeBtn = document.querySelector("[data-admin-tab-btn].active");
   const onlyTab = tab || (activeBtn && activeBtn.dataset.adminTabBtn) || null;
@@ -81,7 +88,7 @@ function renderAdminExtras(suite, tab) {
   const now = Date.now(), starts = settings.maintenance_starts_at ? Date.parse(settings.maintenance_starts_at) : null, ends = settings.maintenance_ends_at ? Date.parse(settings.maintenance_ends_at) : null;
   el("maintenanceStatus").textContent = !settings.maintenance_enabled ? "الصيانة موقوفة الآن، والمستخدمون يدخلون عادي." : starts && starts > now ? "الصيانة مجدولة ولسه ما بدأتش؛ المستخدمون يدخلون لحد وقت البدء." : ends && ends <= now ? "وقت الصيانة انتهى؛ المستخدمون يدخلون عادي." : "الصيانة شغالة الآن: المستخدم العادي يشوف رسالة الصيانة ومش يدخل حساباته، والمالك والمساعدون والدعم شغالين.";
   updateMaintenanceButtons(settings);
-  el("subscriptionsEnabled").checked = !!settings.subscriptions_enabled;
+  bindSubscriptionsEnabled(settings);
   el("trialDays").value = settings.trial_days ?? 14;
   el("trialPlanCode").value = settings.trial_plan_code || "pro";
   el("requireSubscription").checked = !!settings.require_subscription;

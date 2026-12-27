@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const rawAdminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8");
 const adminHtml = rawAdminHtml.replace(/<script[^>]*><\/script>/g, "");
-assert.ok(rawAdminHtml.includes('admin.js?v=20261227-subsave4') && fs.readFileSync(path.join(root,'admin/core.js'),'utf8').includes('admin-i18n.js?v=20261226-adminrefactor1') && !rawAdminHtml.includes('admin-i18n.js'), "bilingual scripts bypass stale cache");
+assert.ok(rawAdminHtml.includes('admin.js?v=20261227-subsave5') && fs.readFileSync(path.join(root,'admin/core.js'),'utf8').includes('admin-i18n.js?v=20261226-adminrefactor1') && !rawAdminHtml.includes('admin-i18n.js'), "bilingual scripts bypass stale cache");
 const adminJs = require("./admin-app-source").read(root);
 assert.ok(adminJs.includes("saveAllSubscriptionSettings(false)") && adminJs.includes("saveAllSubscriptionSettings(true)") && adminJs.includes("حالة تفعيل حدود الباقات لم تتغير") && adminJs.includes("band_admin_set_subscriptions_enabled") && adminJs.includes("subscriptions_enabled_not_saved") && adminJs.includes("enabledResult.data!==true") && require("./admin-app-source").readTemplates(root).includes("admin-check-row") && adminJs.includes("تعذر تحديث عرض اللوحة بعد الحفظ") && adminJs.includes("button.disabled=false") && !adminJs.includes("تفعيل حدود الاشتراكات قد يمنع"), "subscription settings save verifies enabled state");
 assert.ok(adminJs.includes("subscriptionRequestAmount") && adminJs.includes("data-subscription-review-confirm") && adminJs.includes("subscription_review_not_saved") && !adminJs.includes('confirm(tr("رفض طلب الاشتراك؟"))'), "payment review uses in-app confirmation and corrected amount fallback");
@@ -84,7 +84,7 @@ window.supabase = { createClient() {
           feedback:[{id:"f1",user_email:"zeta@example.com",rating:5,category:"rating",body:"ممتاز",created_at:new Date().toISOString()}],
           feedback_summary:{count:1,average_rating:5},
           page_stats:[{page:"home",total:3,last_7d:3,users:1}],
-          settings:{maintenance_enabled:false,maintenance_message:"صيانة",maintenance_message_en:"Maintenance",subscriptions_enabled:false},
+          settings:{maintenance_enabled:false,maintenance_message:"صيانة",maintenance_message_en:"Maintenance",subscriptions_enabled:true},
           assistants:[{email:"admin@example.com",role:"owner"},{email:"helper@example.com",role:"viewer_stats"}],
           feature_flags:[{key:"beta_preview",name:"معاينة",is_enabled:true,beta_only:true,rollout_percent:0}],
           beta_users:[{email:"zeta@example.com",created_at:new Date().toISOString()}],beta_join_code:"test-beta-code",beta_join_code_set:true,
@@ -206,7 +206,11 @@ async function login(dom, email) {
   a.d.querySelector('[data-errors-filter="all"]').click();
   a.d.querySelector('[data-assistant-edit="helper@example.com"]').click();
   assert.strictEqual(a.$("assistantEmail").value, "helper@example.com", "assistant edit fills form");
+  assert.strictEqual(a.$("subscriptionsEnabled").checked, true, "subscriptions checkbox binds true from DB on load");
+  a.$("subscriptionsEnabled").checked = false;
+  delete a.$("subscriptionsEnabled").dataset.subscriptionsBound;
   openTab(a, "packages");
+  assert.strictEqual(a.$("subscriptionsEnabled").checked, true, "packages render rebinds subscriptions checkbox true");
   a.d.querySelector('[data-plan-edit="free"]').click();
   assert.strictEqual(a.$("planCode").value, "free", "plan edit fills form");
   openTab(a, "promos");

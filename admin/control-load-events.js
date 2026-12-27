@@ -28,6 +28,7 @@ function renderTab(tab, force) {
     }
     if (typeof annotateUsers === "function") annotateUsers();
   } else if (tab === "packages") {
+    if (!s.settings) dirtyTabs.add(tab);
     if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "packages");
     if (typeof renderPlans === "function") renderPlans();
   } else if (tab === "promos") {

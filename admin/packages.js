@@ -88,6 +88,7 @@ async function loadSuite() {
     adminSuite = suiteResult.data || {};
     if (!requestsResult.error) adminSuite.subscription_requests = requestsResult.data || [];
     applyAdminRole(adminSuite);
+    if (typeof bindSubscriptionsEnabled === "function") bindSubscriptionsEnabled(adminSuite.settings);
     await controlPromise;
     if (window.BandAdminControl) {
       window.BandAdminControl.markAllDirty();
