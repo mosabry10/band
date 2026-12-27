@@ -66,6 +66,7 @@ async function ensureAdminMfa() {
     show("deniedView");
     return false;
   }
+  if (status.is_admin) rememberAdminRole(status.role);
   if (!status.is_admin) {
     el("deniedMsg").textContent =
       "هذا الحساب ليس حساب صاحب البرنامج، ولا يمكنه عرض إحصاءات الإدارة.";

@@ -3,14 +3,15 @@ function bindSubscriptionsEnabled(settings) {
   const box = el("subscriptionsEnabled");
   let row = Array.isArray(settings) ? settings[0] : settings;
   if (typeof row === "string") { try { row = JSON.parse(row); } catch (e) { row = null; } }
-  if (!box || !row || typeof row !== "object") return false;
+  if (!box) return false;
+  if (!row || typeof row !== "object") { box.disabled = true; return false; }
   const value = "subscriptions_enabled" in row ? row.subscriptions_enabled
     : "enabled" in row ? row.enabled
     : "subscriptionsEnabled" in row ? row.subscriptionsEnabled : undefined;
-  if (value === undefined) return false;
+  if (value === undefined) { box.disabled = true; return false; }
   box.checked = value === true || value === 1 || value === "true" || value === "t";
   box.dataset.subscriptionsBound = "1";
-  box.disabled = typeof canAdmin === "function" ? !canAdmin("owner") : false;
+  box.disabled = typeof canAdmin !== "function" || !canAdmin("owner");
   return true;
 }
 let subscriptionsEnabledRefresh = null;

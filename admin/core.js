@@ -63,7 +63,7 @@ let chartMode = "both";
 let supportFilter = "all";
 let errorsFilter = "all";
 let betaLinkValue = "";
-let adminRole = "viewer_stats";
+let adminRole = "";
 function applyAdminTheme(theme) {
   const next = theme === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = next;
@@ -83,6 +83,14 @@ const adminLocale = () => window.BandAdminI18n ? window.BandAdminI18n.locale : "
 const tr = value => window.BandAdminI18n ? window.BandAdminI18n.translateString(value) : value;
 const roleRank = role => ({viewer_stats:1,user_manager:2,owner:3}[role] || 0);
 const canAdmin = role => roleRank(adminRole) >= roleRank(role);
+function rememberAdminRole(role) {
+  if (!roleRank(role)) return false;
+  adminRole = role;
+  const box = el("subscriptionsEnabled");
+  if (box) box.disabled = !(box.dataset.subscriptionsBound === "1" && canAdmin("owner"));
+  if (el("saveSubscriptionsBtn")) el("saveSubscriptionsBtn").disabled = !canAdmin("owner");
+  return true;
+}
 function isMissingAdminFunction(error) {
   const message = String(error && error.message || error || "");
   return String(error && error.code || "") === "PGRST202" ||
@@ -102,13 +110,13 @@ function adminError(error, fallback) {
 }
 function applyAdminRole(suite) {
   const mine = (suite.assistants || []).find(a => currentUser && String(a.email||"").toLowerCase() === String(currentUser.email||"").toLowerCase());
-  adminRole = suite.my_role || (mine && mine.role) || "viewer_stats";
+  adminRole = suite.my_role || (mine && mine.role) || adminRole || "viewer_stats";
   const labels = {owner:"صلاحيتك: مالك كامل — تقدر تشوف وتتحكم في كل أقسام اللوحة.",user_manager:"صلاحيتك: مدير مستخدمين — تقدر تدير المستخدمين والاشتراكات والدعم والإشعارات والأخطاء، لكن الصيانة والباقات والمساعدين والبيتا للمالك فقط.",viewer_stats:"صلاحيتك: مشاهد إحصاءات فقط — تقدر تشوف وتنزّل التقارير، وأزرار التغيير مقفولة."};
   if (el("adminRoleNote")) el("adminRoleNote").textContent = labels[adminRole] || labels.viewer_stats;
   const ownerOnly = ["planForm","sourceForm","maintenanceForm","assistantForm","flagForm","betaForm","betaCodeForm"];
   ownerOnly.forEach(id => { const form = el(id); if (form) form.querySelectorAll("input,select,textarea,button").forEach(x => { x.disabled = !canAdmin("owner"); }); });
   if (el("saveSubscriptionsBtn")) el("saveSubscriptionsBtn").disabled = !canAdmin("owner");
-  if (el("subscriptionsEnabled")) el("subscriptionsEnabled").disabled = !canAdmin("owner");
+  if (el("subscriptionsEnabled")) el("subscriptionsEnabled").disabled = !(el("subscriptionsEnabled").dataset.subscriptionsBound === "1" && canAdmin("owner"));
   document.querySelectorAll("[data-plan-toggle],[data-source-toggle],[data-assistant-remove],[data-flag-toggle],[data-beta-remove]").forEach(x => { x.disabled = !canAdmin("owner"); });
   document.querySelectorAll("[data-user-action],[data-announcement-toggle],[data-announcement-delete],[data-error-toggle],[data-error-delete],[data-support-send],[data-support-status]").forEach(x => { x.disabled = !canAdmin("user_manager"); });
   if (el("announcementForm")) el("announcementForm").querySelectorAll("input,textarea,button").forEach(x => { x.disabled = !canAdmin("user_manager"); });
