@@ -146,16 +146,51 @@ async function saveAllSubscriptionSettings() {
   }
 }
 adminBindEl("saveSubscriptionSettingsBtn").onclick = saveAllSubscriptionSettings;
+let subscriptionReviewBusy=false;
 document.addEventListener("click",async event=>{
+  const cancel=event.target.closest("[data-subscription-review-cancel]");
+  if(cancel){
+    const box=cancel.closest(".admin-item");
+    const confirmBox=box&&box.querySelector("[data-subscription-review-confirm-box]");
+    if(confirmBox)confirmBox.remove();
+    box&&box.querySelectorAll("[data-subscription-approve],[data-subscription-reject]").forEach(button=>button.disabled=false);
+    return;
+  }
+  const confirmButton=event.target.closest("[data-subscription-review-confirm]");
+  if(confirmButton){
+    if(subscriptionReviewBusy)return;
+    subscriptionReviewBusy=true;
+    const box=confirmButton.closest(".admin-item");
+    const buttons=box?box.querySelectorAll("button"):[];
+    buttons.forEach(button=>button.disabled=true);
+    try{
+      const result=await sb.rpc("band_admin_review_subscription_request",{p_id:confirmButton.dataset.subscriptionReviewConfirm,p_approve:confirmButton.dataset.subscriptionReviewApprove==="true"});
+      if(result.error)throw result.error;
+      if(result.data!==true)throw new Error("subscription_review_not_saved");
+      const loaded=await loadSuite();
+      el("subscriptionSettingsMsg").textContent=(confirmButton.dataset.subscriptionReviewApprove==="true"?"تمت الموافقة وتفعيل الاشتراك.":"تم رفض طلب الاشتراك.")+(loaded?"":" تعذر تحديث عرض اللوحة بعد الحفظ.");
+    }catch(error){
+      buttons.forEach(button=>button.disabled=false);
+      el("subscriptionSettingsMsg").textContent=error&&error.message==="subscription_review_not_saved"?"الطلب لم يعد بانتظار المراجعة؛ حدّث الصفحة وراجع حالته.":adminError(error,"تعذر مراجعة طلب الاشتراك.")+(error&&error.code?" ("+error.code+")":"");
+    }finally{
+      subscriptionReviewBusy=false;
+    }
+    return;
+  }
   const approve=event.target.closest("[data-subscription-approve]");
   const reject=event.target.closest("[data-subscription-reject]");
-  if(!approve&&!reject)return;
-  const id=(approve||reject).dataset.subscriptionApprove||(approve||reject).dataset.subscriptionReject;
-  if(approve&&!confirm(tr("هل تأكدت أن الفلوس وصلت فعلًا في حسابك أو محفظتك؟ رقم العملية وحده لا يثبت الدفع، والموافقة ستفعّل الاشتراك فورًا.")))return;
-  if(reject&&!confirm(tr("رفض طلب الاشتراك؟")))return;
-  const {error}=await sb.rpc("band_admin_review_subscription_request",{p_id:id,p_approve:!!approve});
-  el("subscriptionSettingsMsg").textContent=error?adminError(error,"تعذر مراجعة طلب الاشتراك."):approve?"تمت الموافقة وتفعيل الاشتراك.":"تم رفض طلب الاشتراك.";
-  if(!error)await loadSuite();
+  if(!approve&&!reject||subscriptionReviewBusy)return;
+  const button=approve||reject;
+  const box=button.closest(".admin-item");
+  if(!box||box.querySelector("[data-subscription-review-confirm-box]"))return;
+  const id=button.dataset.subscriptionApprove||button.dataset.subscriptionReject;
+  box.querySelectorAll("[data-subscription-approve],[data-subscription-reject]").forEach(item=>item.disabled=true);
+  const confirmBox=document.createElement("div");
+  confirmBox.className="admin-item-actions";
+  confirmBox.dataset.subscriptionReviewConfirmBox="";
+  confirmBox.innerHTML=`<span>${approve?"هل تأكدت أن الفلوس وصلت فعلًا؟ رقم العملية وحده لا يثبت الدفع، والموافقة ستفعّل الاشتراك فورًا.":"تأكيد رفض طلب الاشتراك؟"}</span><button class="${approve?"primary":"danger"}" type="button" data-subscription-review-confirm="${esc(id)}" data-subscription-review-approve="${approve?"true":"false"}">${approve?"تأكيد الموافقة والتفعيل":"تأكيد الرفض"}</button><button type="button" data-subscription-review-cancel>إلغاء</button>`;
+  button.closest(".admin-item-actions").after(confirmBox);
+  confirmBox.querySelector("[data-subscription-review-confirm]").focus();
 });
 adminBindEl("saveSubscriptionsBtn").onclick = saveAllSubscriptionSettings;
 adminBindEl("assistantForm").onsubmit = async event => {

@@ -1,6 +1,6 @@
 "use strict";
 (function () {
-  const VERSION = "20261227-subsave3";
+  const VERSION = "20261227-payreview1";
   const script = name => name + "?v=" + VERSION;
   const DASHBOARD_CSS = [
     ["css/admin/control-shared.css", "adminDesignCss"],
