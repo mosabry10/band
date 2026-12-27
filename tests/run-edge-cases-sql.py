@@ -47,7 +47,7 @@ create table auth.users(id uuid primary key, email text, deleted_at timestamptz)
 create or replace function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claims',true)::jsonb->>'sub','')::uuid;
 $$;
-create table storage.objects(bucket_id text, name text);
+create table storage.objects(bucket_id text, name text, metadata jsonb);
 create or replace function storage.foldername(name text) returns text[]
   language sql immutable as $$ select string_to_array(name,'/') $$;
 create table public.band_admins(user_id uuid primary key);
@@ -151,8 +151,9 @@ def main():
             "insert into public.invoices(owner_user_id,person_id,amount_minor,"
             "file_path,file_name,file_mime,file_size) values (%s,%s,5000,%s,'a.jpg','image/jpeg',10)",
             (WITH_FILE, PERSON, f"{WITH_FILE}/{PERSON}/a.jpg"))
-        cur.execute("insert into storage.objects values ('band-invoices',%s)",
-                    (f"{WITH_FILE}/{PERSON}/a.jpg",))
+        cur.execute("insert into storage.objects values ('band-invoices',%s,%s::jsonb)",
+                    (f"{WITH_FILE}/{PERSON}/a.jpg",
+                     '{"size":10,"mimetype":"image/jpeg"}'))
         as_user(ADMIN)
         expect_error("BAND_USER_HAS_STORAGE_FILES",
                      "select public.band_admin_delete_user(%s,'withfile@example.invalid')",
@@ -213,8 +214,9 @@ def main():
         assert scalar("select count(*) from public.invoices") == 0
         cur.execute("delete from public.band_trash")
         # File still present -> restored with file.
-        cur.execute("insert into storage.objects values ('band-invoices',%s)",
-                    (f"{WITH_FILE}/{PERSON}/a.jpg",))
+        cur.execute("insert into storage.objects values ('band-invoices',%s,%s::jsonb)",
+                    (f"{WITH_FILE}/{PERSON}/a.jpg",
+                     '{"size":10,"mimetype":"image/jpeg"}'))
         tid = trash_invoice(None, f"{WITH_FILE}/{PERSON}/a.jpg")
         assert scalar("select public.restore_my_band_trash(%s)", (tid,)) == "restored"
         assert scalar("select file_path from public.invoices") == \

@@ -27,8 +27,8 @@ insert into public.person_shares (id, person_id, owner_user_id, viewer_email, vi
   ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1','11111111-1111-1111-1111-111111111111','viewer@example.invalid','22222222-2222-2222-2222-222222222222','active')
 on conflict (id) do nothing;
 
-insert into storage.objects (bucket_id, name, owner)
-values ('band-invoices','11111111-1111-1111-1111-111111111111/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1/ffffffff-ffff-4fff-8fff-fffffffffff1/photo.jpg','11111111-1111-1111-1111-111111111111')
+insert into storage.objects (bucket_id, name, owner, metadata)
+values ('band-invoices','11111111-1111-1111-1111-111111111111/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1/ffffffff-ffff-4fff-8fff-fffffffffff1/photo.jpg','11111111-1111-1111-1111-111111111111','{"size":1234,"mimetype":"image/jpeg"}'::jsonb)
 on conflict do nothing;
 
 insert into public.invoices
@@ -80,8 +80,8 @@ begin
   end;
 
   begin
-    insert into storage.objects (bucket_id, name, owner)
-    values ('band-invoices','11111111-1111-1111-1111-111111111111/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1/ffffffff-ffff-4fff-8fff-fffffffffff9/x.jpg','22222222-2222-2222-2222-222222222222');
+    insert into storage.objects (bucket_id, name, owner, metadata)
+    values ('band-invoices','11111111-1111-1111-1111-111111111111/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1/ffffffff-ffff-4fff-8fff-fffffffffff9/x.jpg','22222222-2222-2222-2222-222222222222','{"size":1234,"mimetype":"image/jpeg"}'::jsonb);
     raise exception 'TEST FAILED: viewer uploaded invoice file';
   exception when insufficient_privilege or check_violation then null;
   end;

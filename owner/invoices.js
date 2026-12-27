@@ -103,7 +103,7 @@ async function saveInvoiceAmount(inv,minor){
     inv.amount_minor=minor;
     toast("تم حفظ مبلغ الفاتورة");
     render();
-  }catch(err){toast("تعذر حفظ مبلغ الفاتورة الآن، حاول مرة أخرى.");}
+  }catch(err){toast(bandWriteErrorText(err,"تعذر حفظ مبلغ الفاتورة الآن، حاول مرة أخرى."));}
 }
 function invMenu(inv){
   const p=personById(inv.person_id);
@@ -219,6 +219,7 @@ function validateInvoiceFile(file){
   if(!file)return "";
   const allowed=["image/jpeg","image/png","image/webp","image/heic","image/heif","application/pdf"];
   if(!allowed.includes(file.type))return "اختر صورة JPG أو PNG أو WebP أو HEIC أو ملف PDF.";
+  if(!file.size)return "ملف الفاتورة فارغ؛ اختر ملفًا آخر.";
   if(file.size>INVOICE_MAX_FILE)return "حجم ملف الفاتورة أكبر من 10 ميغابايت.";
   return "";
 }
@@ -249,7 +250,7 @@ function invoiceModal(pid,invoice){
     </div>
     <label>وصف<textarea id="invDescription" data-no-translate rows="3" maxlength="1000">${esc(invoice?invoice.description:"")}</textarea></label>
     <div class="invoice-file-actions">
-      <label class="button-link accent">📷 صوّر الفاتورة<input id="invCamera" class="hidden-file" type="file" accept="image/*" capture="environment"></label>
+      <label class="button-link accent">📷 صوّر الفاتورة<input id="invCamera" class="hidden-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment"></label>
       <label class="button-link">اختر صورة أو ملف PDF<input id="invFile" class="hidden-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"></label>
       <span class="muted small" id="invFileName"></span>
     </div>
@@ -262,8 +263,10 @@ function invoiceModal(pid,invoice){
   $("invAmount").oninput=showParsed;showParsed();
   const showFileName=()=>{const f=$("invCamera").files[0]||$("invFile").files[0];$("invFileName").textContent=f?f.name:"";};
   $("invCamera").onchange=showFileName;$("invFile").onchange=showFileName;
+  let submitting=false;
   $("invoiceForm").onsubmit=async e=>{
     e.preventDefault();
+    if(submitting)return;
     const msg=$("invMsg");
     const amountText=$("invAmount").value.trim();
     const minor=amountText?parseAmountToMinor(amountText):null;
@@ -279,6 +282,7 @@ function invoiceModal(pid,invoice){
     if(!minor&&$("invLink").value!=="none"){msg.textContent="الفاتورة دون مبلغ لا تُربط بحركة مصروف ولا تؤثر في الحسابات.";return;}
     const invoiceId=invoice?invoice.id:(crypto.randomUUID?crypto.randomUUID():null);
     if(!invoiceId){msg.textContent="المتصفح لا يدعم إنشاء معرف الفاتورة؛ حدّث المتصفح وحاول مرة أخرى.";return;}
+    submitting=true;
     let uploadedPath=null,createdTxId=null;
     const saveBtn=$("invSaveBtn");
     if(saveBtn){saveBtn.disabled=true;saveBtn.textContent="جارٍ حفظ الفاتورة…";}
@@ -288,7 +292,7 @@ function invoiceModal(pid,invoice){
         file_path:invoice.file_path,file_name:invoice.file_name,file_mime:invoice.file_mime,file_size:invoice.file_size
       }:{file_path:null,file_name:"",file_mime:"",file_size:null};
       if(file){
-        uploadedPath=`${state.user.id}/${pid}/${invoiceId}/${safeInvoiceFileName(file.name)}`;
+        uploadedPath=`${state.user.id}/${pid}/${invoiceId}/${Date.now()}-${crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)}-${safeInvoiceFileName(file.name)}`;
         const up=await sb.storage.from(INVOICE_BUCKET).upload(uploadedPath,file,{contentType:file.type,upsert:false});
         if(up.error)throw up.error;
         fileFields={file_path:uploadedPath,file_name:file.name,file_mime:file.type,file_size:file.size};
@@ -326,6 +330,7 @@ function invoiceModal(pid,invoice){
     }catch(err){
       if(uploadedPath)await sb.storage.from(INVOICE_BUCKET).remove([uploadedPath]).catch(()=>{});
       if(createdTxId)await sb.from("transactions").delete().eq("id",createdTxId);
+      submitting=false;
       if(saveBtn){saveBtn.disabled=false;saveBtn.textContent="حفظ الفاتورة";}
       msg.textContent=bandWriteErrorText(err,"تعذر حفظ الفاتورة الآن، حاول مرة أخرى.");
     }

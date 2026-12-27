@@ -325,6 +325,7 @@ async function cloudBackupsModal(){
     tb.querySelectorAll("[data-trash-restore]").forEach(b=>b.onclick=async()=>{
       const{data,error}=await sb.rpc("restore_my_band_trash",{p_id:b.dataset.trashRestore});
       if(error&&/BAND_INVOICE_FILE_MISSING/.test(error.message||"")){toast("ملف هذه الفاتورة حُذف من التخزين، فلا يمكن استرجاعها كصورة فقط؛ بقيت في المحذوفات");return;}
+      if(error&&/BAND_INVOICE_FILE_INVALID|BAND_INVOICE_LIMIT_REACHED|BAND_STORAGE_LIMIT_REACHED/.test(error.message||"")){toast(bandWriteErrorText(error));return;}
       if(error||!data||data==="not_found"){toast("تعذر الاسترجاع؛ استرجع الحساب والبند أولًا إن كانا محذوفين");return;}
       toast(data==="restored_without_file"?"استرجعت الفاتورة من غير ملفها المحذوف؛ المبلغ والبيانات موجودة":"تم الاسترجاع");await loadAllKeepView();loadLists();
     });
@@ -565,8 +566,8 @@ function bindSubscriptionReadOnlyBanner(root){
 // One generic message for a database write rejection (expired
 // subscription / RLS). Never surface the raw database error.
 function bandWriteErrorText(error,fallback){
-  const message=String(error&&error.message||error||"");
   const code=String(error&&error.code||"");
+  const message=String(error&&error.message||error||"")+" "+code;
   if(message.includes("BAND_MAINTENANCE"))
     return "بند في صيانة مؤقتة الآن؛ لم يُحفظ التعديل. حاول بعد انتهاء الصيانة.";
   if(message.includes("BAND_ACCOUNT_DISABLED"))
@@ -579,6 +580,8 @@ function bandWriteErrorText(error,fallback){
     return "وصلت لحد الفواتير في باقتك الحالية؛ لم تُضف فاتورة جديدة. رقِّ باقتك من «الباقات والاشتراك».";
   if(message.includes("BAND_STORAGE_LIMIT_REACHED"))
     return "وصلت لحد مساحة الملفات في باقتك الحالية؛ لم يُحفظ الملف. رقِّ باقتك من «الباقات والاشتراك».";
+  if(message.includes("BAND_INVOICE_FILE_MISSING")||message.includes("BAND_INVOICE_FILE_INVALID"))
+    return "تعذر التحقق من ملف الفاتورة؛ أعد رفع الملف من جديد.";
   if(message.includes("BAND_SUBSCRIPTION_REQUIRED")||code==="42501"||/row-level security|permission denied/i.test(message))
     return "تعذر الحفظ الآن. راجع حالة اشتراكك من «الباقات والاشتراك» وحاول مرة أخرى.";
   return fallback||"تعذر الحفظ الآن، حاول مرة أخرى.";
