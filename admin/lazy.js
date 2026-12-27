@@ -1,6 +1,6 @@
 "use strict";
 (function () {
-  const VERSION = "20261227-subsave6";
+  const VERSION = "20261227-subsave7";
   const script = name => name + "?v=" + VERSION;
   const DASHBOARD_CSS = [
     ["css/admin/control-shared.css", "adminDesignCss"],
@@ -26,7 +26,7 @@
     },
     packages: {
       sections: ["plansSection", "subscriptionSection", "maintenanceSection"],
-      scripts: ["admin/templates/packages.js", "admin/control-packages.js", "admin/packages-events.js"],
+      scripts: ["admin/templates/packages.js", "admin/packages.js", "admin/control-packages.js", "admin/packages-events.js"],
       ready: () => !!el("plansSection") && typeof renderPlans === "function"
     },
     promos: {

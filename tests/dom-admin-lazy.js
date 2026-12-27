@@ -2,6 +2,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
+const vm = require("vm");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "admin.html"), "utf8");
 const lazy = fs.readFileSync(path.join(root, "admin/lazy.js"), "utf8");
@@ -42,4 +43,17 @@ for (const file of [
 }
 assert.ok(lazy.includes("prefetchAllIdle"), "sections prefetch while idle");
 assert.ok(lazy.includes("جارٍ تحميل القسم"), "section loading state");
+const packagesSource = fs.readFileSync(path.join(root, "admin/packages.js"), "utf8");
+const moreSource = fs.readFileSync(path.join(root, "admin/more.js"), "utf8");
+assert.ok(packagesSource.includes("function bindSubscriptionsEnabled"), "subscriptions checkbox binder lives in packages file");
+assert.ok(!moreSource.includes("function bindSubscriptionsEnabled"), "subscriptions checkbox binder does not depend on More file");
+const packagesBundle = lazy.match(/packages: \{[\s\S]*?scripts: \[([^\]]+)\]/)[1];
+assert.ok(packagesBundle.indexOf('"admin/packages.js"') > -1 && packagesBundle.indexOf('"admin/packages.js"') < packagesBundle.indexOf('"admin/packages-events.js"'), "direct packages bundle loads binder before events without More");
+const directBox = { checked: false, dataset: {} };
+const directContext = { el: id => id === "subscriptionsEnabled" ? directBox : null, console };
+vm.createContext(directContext);
+vm.runInContext(packagesSource, directContext);
+assert.strictEqual(vm.runInContext('bindSubscriptionsEnabled({ subscriptions_enabled: true })', directContext), true, "direct packages binder runs without More");
+assert.strictEqual(directBox.checked, true, "direct packages binder checks enabled subscriptions");
+assert.strictEqual(directBox.dataset.subscriptionsBound, "1", "direct packages binder marks checkbox bound");
 console.log("ADMIN_LAZY_OK");
