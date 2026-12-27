@@ -170,7 +170,7 @@ function renderInvoiceDetail(v){
     <section class="ivd-card ivd-check">
       ${checklist.map(c=>`<div class="ivd-check-row"><i class="${c.done?"is-done":""}" aria-hidden="true">${c.done?"✓":""}</i><span>${c.label}</span></div>`).join("")}
     </section>
-    ${!readOnly&&inv.review_status?`<section class="ivd-card"><strong>مراجعة فاتورة الموظف: ${invReviewText(inv)}</strong>${inv.review_reason?`<p data-no-translate>${esc(inv.review_reason)}</p>`:""}<div class="row"><button type="button" class="primary" id="ivdReviewAccept">قبول الفاتورة</button><button type="button" id="ivdReviewReupload">طلب إعادة الرفع</button></div></section>`:""}
+    ${!readOnly&&inv.uploaded_by_employee_id&&inv.review_status?`<section class="ivd-card"><strong>مراجعة فاتورة الموظف: ${invReviewText(inv)}</strong>${inv.review_reason?`<p data-no-translate>${esc(inv.review_reason)}</p>`:""}<div class="row"><button type="button" class="primary" id="ivdReviewAccept" ${inv.review_status==="accepted"?"disabled aria-disabled=\"true\"":""}>قبول الفاتورة</button><button type="button" id="ivdReviewReupload" ${inv.review_status==="reupload"?"disabled aria-disabled=\"true\"":""}>طلب إعادة الرفع</button></div></section>`:""}
     <div class="ivd-foot">
       <p>المطلوب: ${need.length?need.join(" و"):"مفيش، الفاتورة كاملة"}</p>
       <button type="button" class="ivd-cta" id="ivdCta">${readOnly?"عرض الفاتورة":need.length?"اربط الفاتورة بحركة":"تعديل الفاتورة"}</button>

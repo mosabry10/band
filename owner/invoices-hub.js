@@ -19,7 +19,7 @@ const invoiceReviewInFlight=new Set();
 async function refetchInvoiceReview(inv){
   try{
     const{data,error}=await sb.from("invoices")
-      .select("id,review_status,review_reason,issued_at,created_at,status,amount_minor,transaction_id")
+      .select("id,review_status,review_reason,uploaded_by_employee_id,issued_at,created_at,status,amount_minor,transaction_id")
       .eq("id",inv.id).maybeSingle();
     if(error||!data)return null;
     Object.assign(inv,data);
@@ -31,8 +31,17 @@ function reviewButtonsDisabled(disabled){
     const b=$(id);if(b)b.disabled=disabled;
   });
 }
+function invoiceReviewErrorText(error){
+  const text=String((error&&(error.message||error.code))||error||"");
+  if(text.includes("INVOICE_NOT_FOUND"))return "هذه ليست فاتورة موظف حالية، لذلك لا يمكن طلب إعادة رفعها.";
+  if(/reason|REASON/i.test(text))return "اكتب سبب إعادة الرفع أولًا.";
+  if(/permission|not allowed|42501|ADMIN|OWNER/i.test(text))return "ليست لديك صلاحية مراجعة هذه الفاتورة.";
+  if(/locked|LOCK/i.test(text))return "الحساب مقفول؛ افتح القفل أولًا ثم حاول مرة أخرى.";
+  return "تعذر حفظ قرار المراجعة الآن؛ لم تتغير حالة الفاتورة، حاول مرة أخرى.";
+}
 async function submitInvoiceReview(inv,decision,reason){
   if(invoiceReviewInFlight.has(inv.id))return;
+  if(!inv.uploaded_by_employee_id){toast("هذه ليست فاتورة موظف حالية، لذلك لا يمكن طلب إعادة رفعها.");render();return;}
   if(inv.review_status===decision){
     toast(decision==="accepted"?"الفاتورة مقبولة بالفعل":"إعادة الرفع مطلوبة بالفعل");
     render();return;
@@ -59,7 +68,7 @@ async function submitInvoiceReview(inv,decision,reason){
     render();return;
   }
   if(fresh){
-    toast("تعذر تأكيد نتيجة المراجعة؛ الحالة الحالية ظاهرة الآن، راجعها قبل إعادة المحاولة.");
+    toast(invoiceReviewErrorText(rpcError));
   }else{
     toast("نتيجة المراجعة غير مؤكدة بسبب الاتصال؛ حدّث الصفحة لترى الحالة الحالية قبل إعادة المحاولة.");
   }
