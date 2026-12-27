@@ -113,19 +113,34 @@ adminBindEl("maintenanceForm").onsubmit = async event => {
   el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ الصيانة.") : bilingualSqlMissing ? "حُفظت الرسالة العربية، ويلزم تشغيل ملف sql/band-bilingual-maintenance-announcements.sql في Supabase لحفظ الرسالة الإنجليزية." : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، هتظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يقدروا يدخلوا عادي.";
   if (!error) await loadSuite();
 };
-adminBindEl("saveSubscriptionSettingsBtn").onclick = async () => {
+async function saveAllSubscriptionSettings() {
   const days=Number(el("trialDays").value);
   if(!Number.isInteger(days)||days<0||days>365){el("subscriptionSettingsMsg").textContent="مدة التجربة لازم تكون من صفر إلى 365 يوم.";return;}
-  const settingsArgs={p_trial_days:days,p_trial_plan_code:el("trialPlanCode").value.trim().toLowerCase()||null,p_require_subscription:el("requireSubscription").checked,p_payment_instructions:el("paymentInstructions").value,p_payment_instructions_en:el("paymentInstructionsEn").value};
-  let {error}=await sb.rpc("band_admin_save_subscription_settings",{...settingsArgs,p_payment_instapay_destination:el("paymentInstapayDestination").value.trim(),p_payment_vodafone_cash_destination:el("paymentVodafoneDestination").value.trim()});
-  let destinationsMissing=false;
-  if(error&&(error.code==="PGRST202"||/could not find the function|schema cache/i.test(error.message||""))){
-    destinationsMissing=true;
-    ({error}=await sb.rpc("band_admin_save_subscription_settings",settingsArgs));
+  const enabled=el("subscriptionsEnabled").checked;
+  if(enabled&&!(adminSuite&&adminSuite.settings&&adminSuite.settings.subscriptions_enabled)&&!confirm(tr("تفعيل حدود الاشتراكات قد يمنع إضافة حسابات/فواتير فوق حدود الباقات. هل تؤكد؟")))return;
+  const buttons=[el("saveSubscriptionSettingsBtn"),el("saveSubscriptionsBtn")].filter(Boolean);
+  buttons.forEach(button=>button.disabled=true);
+  try {
+    const settingsArgs={p_trial_days:days,p_trial_plan_code:el("trialPlanCode").value.trim().toLowerCase()||null,p_require_subscription:el("requireSubscription").checked,p_payment_instructions:el("paymentInstructions").value,p_payment_instructions_en:el("paymentInstructionsEn").value};
+    let {error}=await sb.rpc("band_admin_save_subscription_settings",{...settingsArgs,p_payment_instapay_destination:el("paymentInstapayDestination").value.trim(),p_payment_vodafone_cash_destination:el("paymentVodafoneDestination").value.trim()});
+    let destinationsMissing=false;
+    if(error&&(error.code==="PGRST202"||/could not find the function|schema cache/i.test(error.message||""))){
+      destinationsMissing=true;
+      ({error}=await sb.rpc("band_admin_save_subscription_settings",settingsArgs));
+    }
+    if(error)throw error;
+    ({error}=await sb.rpc("band_admin_set_subscriptions_enabled",{p_enabled:enabled}));
+    if(error)throw error;
+    await loadSuite();
+    if(el("subscriptionsEnabled").checked!==enabled)throw new Error("subscriptions_enabled_not_saved");
+    el("subscriptionSettingsMsg").textContent=destinationsMissing?"حُفظت الإعدادات وحالة الاشتراكات، لكن أرقام استلام الفلوس لسه محتاجة خطوة SQL 38 على التجربة عشان تتحفظ وتظهر للمستخدم.":enabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحدود الباقات بقت مطبقة.":"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحدود الباقات موقوفة.";
+  } catch(e) {
+    el("subscriptionSettingsMsg").textContent=e&&e.message==="subscriptions_enabled_not_saved"?"تعذر تأكيد حفظ حالة الاشتراكات؛ راجع الحالة قبل إعادة المحاولة.":adminError(e,"تعذر حفظ إعدادات الاشتراك والتجربة؛ تأكد أن ملف SQL الخاص بنسخة التجربة اتشغل عند النقل.");
+  } finally {
+    buttons.forEach(button=>button.disabled=!canAdmin("owner"));
   }
-  el("subscriptionSettingsMsg").textContent=error?adminError(error,"تعذر حفظ إعدادات الاشتراك والتجربة؛ تأكد أن ملف SQL الخاص بنسخة التجربة اتشغل عند النقل."):destinationsMissing?"حُفظت الإعدادات، لكن أرقام استلام الفلوس لسه محتاجة خطوة SQL 38 على التجربة عشان تتحفظ وتظهر للمستخدم.":"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس.";
-  if(!error)await loadSuite();
-};
+}
+adminBindEl("saveSubscriptionSettingsBtn").onclick = saveAllSubscriptionSettings;
 document.addEventListener("click",async event=>{
   const approve=event.target.closest("[data-subscription-approve]");
   const reject=event.target.closest("[data-subscription-reject]");
@@ -137,11 +152,7 @@ document.addEventListener("click",async event=>{
   el("subscriptionSettingsMsg").textContent=error?adminError(error,"تعذر مراجعة طلب الاشتراك."):approve?"تمت الموافقة وتفعيل الاشتراك.":"تم رفض طلب الاشتراك.";
   if(!error)await loadSuite();
 });
-adminBindEl("saveSubscriptionsBtn").onclick = async () => {
-  if (el("subscriptionsEnabled").checked && !confirm(tr("تفعيل حدود الاشتراكات قد يمنع إضافة حسابات/فواتير فوق حدود الباقات. هل تؤكد؟"))) return;
-  const { error } = await sb.rpc("band_admin_set_subscriptions_enabled",{p_enabled:el("subscriptionsEnabled").checked});
-  el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ حالة الاشتراكات.") : el("subscriptionsEnabled").checked ? "حُفظت حالة الاشتراكات، وحدود الباقات بقت مطبقة." : "حُفظت حالة الاشتراكات، وحدود الباقات موقوفة."; if (!error) await loadSuite();
-};
+adminBindEl("saveSubscriptionsBtn").onclick = saveAllSubscriptionSettings;
 adminBindEl("assistantForm").onsubmit = async event => {
   event.preventDefault();
   if (!el("assistantEmail").value.trim()) { el("assistantMsg").textContent = "اكتب بريد المساعد الأول."; return; }

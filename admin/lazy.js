@@ -1,6 +1,6 @@
 "use strict";
 (function () {
-  const VERSION = "20261226-adminlazy1";
+  const VERSION = "20261227-subsave1";
   const script = name => name + "?v=" + VERSION;
   const DASHBOARD_CSS = [
     ["css/admin/control-shared.css", "adminDesignCss"],
