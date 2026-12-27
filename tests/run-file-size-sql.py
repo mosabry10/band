@@ -340,6 +340,11 @@ def main():
             cur.execute(migration.read_text())
             rows = cur.fetchall() if cur.description else []
             print(f"band-file-size-server-verify run{run}", rows)
+        storage_migration = ROOT / "sql" / "band-storage-expired-fallback.sql"
+        for run in (1, 2):
+            cur.execute(storage_migration.read_text())
+            rows = cur.fetchall() if cur.description else []
+            print(f"band-storage-expired-fallback run{run}", rows)
         cur.execute("select subscriptions_enabled from public.band_settings "
                     "where id=true")
         assert cur.fetchone()[0] is True
@@ -776,6 +781,117 @@ def main():
                 thread.join(timeout=10)
             monitor.close()
         print("CONCURRENCY_OK")
+
+        cur.execute(
+            "insert into public.band_plans(code,name,storage_mb_limit) "
+            "values('paid-storage','paid',10) "
+            "on conflict(code) do update set storage_mb_limit=10")
+        cur.execute("update public.band_plans set storage_mb_limit=1 "
+                    "where code='free'")
+
+        def storage_user(n, status, plan="paid-storage", trial_days=None,
+                         sub_days=None, override=None):
+            uid = f"55555555-5555-4555-8555-{n:012d}"
+            pid = f"aaaaaaaa-aaaa-4aaa-8aaa-{n:012d}"
+            cur.execute(
+                "insert into public.persons(id,owner_user_id,name) "
+                "values(%s,%s,'storage-test') on conflict(id) do nothing",
+                (pid, uid))
+            cur.execute(
+                "insert into public.band_user_limits(user_id,plan_code,"
+                "subscription_status,trial_ends_at,subscription_ends_at,"
+                "storage_mb_override,invoices_limit_override) values"
+                "(%s,%s,%s,case when %s is null then null else "
+                "now()+(%s||' days')::interval end,case when %s is null "
+                "then null else now()+(%s||' days')::interval end,%s,100) "
+                "on conflict(user_id) do update set "
+                "plan_code=excluded.plan_code,"
+                "subscription_status=excluded.subscription_status,"
+                "trial_ends_at=excluded.trial_ends_at,"
+                "subscription_ends_at=excluded.subscription_ends_at,"
+                "storage_mb_override=excluded.storage_mb_override,"
+                "invoices_limit_override=100",
+                (uid, plan, status, trial_days, trial_days, sub_days,
+                 sub_days, override))
+            return uid, pid
+
+        def effective_storage(uid):
+            return scalar(
+                "select public.band_effective_storage_limit_mb(%s)", (uid,))
+
+        cases = [
+            (1, "expired", {}, 1), (2, "cancelled", {}, 1),
+            (3, "past_due", {}, 1),
+            (4, "trial", {"trial_days": -1, "sub_days": 10}, 1),
+            (5, "trial", {"trial_days": 10, "sub_days": -1}, 10),
+            (6, "active", {"sub_days": -1}, 1),
+            (7, "active", {"sub_days": 10}, 10),
+            (8, "active", {}, 10),
+            (9, "free", {}, 1),
+            (10, "expired", {"override": 3}, 3),
+            (11, "active", {"plan": "missing-plan", "sub_days": 10}, 1),
+        ]
+        storage_users = {}
+        for n, status, kwargs, expected in cases:
+            uid, pid = storage_user(n, status, **kwargs)
+            storage_users[n] = (uid, pid)
+            assert effective_storage(uid) == expected, (n, status, expected)
+        cur.execute("update public.band_plans set storage_mb_limit=null "
+                    "where code='paid-storage'")
+        assert effective_storage(storage_users[7][0]) is None
+        cur.execute("update public.band_plans set storage_mb_limit=10 "
+                    "where code='paid-storage'")
+        cur.execute("delete from public.band_plans where code='free'")
+        assert effective_storage(storage_users[1][0]) == 0
+        cur.execute(
+            "insert into public.band_plans(code,name,storage_mb_limit) "
+            "values('free','free',1)")
+        print("EXPIRED_STORAGE_EFFECTIVE_LIMIT_OK")
+
+        expired_uid, expired_pid = storage_users[1]
+        cur.execute("update public.band_settings "
+                    "set subscriptions_enabled=false where id=true")
+        over = inv_id(500)
+        p = path(expired_uid, expired_pid, over, "over.jpg")
+        add_object(p, size=2000000, mime="image/jpeg")
+        insert_invoice(over, owner=expired_uid, person=expired_pid,
+                       amount=1000, file_path=p, file_name="over.jpg",
+                       file_mime="image/jpeg", file_size=1)
+        assert fetch(over)[3] == 2000000
+        cur.execute("update public.band_settings "
+                    "set subscriptions_enabled=true where id=true")
+        cur.execute("update public.invoices set supplier='legacy edited' "
+                    "where id=%s", (over,))
+        assert fetch(over)[7] == "legacy edited"
+        p2 = path(expired_uid, expired_pid, over, "still-over.jpg")
+        add_object(p2, size=1500000, mime="image/jpeg")
+        expect_error("BAND_STORAGE_LIMIT_REACHED", lambda: cur.execute(
+            "update public.invoices set file_path=%s,"
+            "file_name='still-over.jpg',file_size=1 where id=%s", (p2, over)))
+        p3 = path(expired_uid, expired_pid, over, "fits.jpg")
+        add_object(p3, size=900000, mime="image/jpeg")
+        cur.execute(
+            "update public.invoices set file_path=%s,file_name='fits.jpg',"
+            "file_size=1 where id=%s", (p3, over))
+        assert fetch(over)[3] == 900000
+        extra = inv_id(501)
+        p4 = path(expired_uid, expired_pid, extra, "extra.jpg")
+        add_object(p4, size=200000, mime="image/jpeg")
+        expect_error("BAND_STORAGE_LIMIT_REACHED", lambda: insert_invoice(
+            extra, owner=expired_uid, person=expired_pid, amount=1000,
+            file_path=p4, file_name="extra.jpg",
+            file_mime="image/jpeg", file_size=1))
+        print("EXPIRED_STORAGE_TRIGGER_OK")
+
+        active_uid, active_pid = storage_users[7]
+        active_inv = inv_id(502)
+        p = path(active_uid, active_pid, active_inv, "active.jpg")
+        add_object(p, size=2000000, mime="image/jpeg")
+        insert_invoice(active_inv, owner=active_uid, person=active_pid,
+                       amount=1000, file_path=p, file_name="active.jpg",
+                       file_mime="image/jpeg", file_size=1)
+        assert fetch(active_inv)[3] == 2000000
+        print("ACTIVE_STORAGE_PLAN_PRESERVED_OK")
         print("BAND_FILE_SIZE_SQL_OK")
     finally:
         if conn is not None:

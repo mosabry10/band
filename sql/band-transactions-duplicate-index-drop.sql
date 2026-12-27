@@ -1,0 +1,1 @@
+drop index concurrently public.transactions_owner_occurred_seq_idx;
