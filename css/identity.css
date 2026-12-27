@@ -15,7 +15,7 @@ html[data-theme=dark] .band-header-search{background:#1B2422}
 html[data-theme=dark] .band-header-add{background:#1E6B57}
 .band-header-add-move{background:transparent;color:#113B2F;border:1px solid #D8D6CC}
 html[data-theme=dark] .band-header-add-move{background:transparent;color:#ECF1EE;border-color:#2E3A35}
-.band-header-avatar{width:30px;height:30px;flex-basis:30px;background:#F0E4C8;color:#6B5426;font-size:12px}
+.band-header-avatar{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:50%;background:#123F31;color:#E8D7A8;font-weight:900;font-size:15px;line-height:1;overflow:hidden}
 .band-header-icons{border-color:var(--border);background:transparent}
 .bottom-nav{position:fixed;left:0;right:0;bottom:0;top:auto;transform:none;margin:0;z-index:60;display:grid;grid-template-columns:repeat(5,1fr);align-items:stretch;gap:0;height:calc(58px + env(safe-area-inset-bottom));padding:0 4px env(safe-area-inset-bottom);background:#FFFFFF;border-top:1px solid #EFEDE6;backdrop-filter:none;box-shadow:none}
 html[data-theme=dark] .bottom-nav{background:#151D1A;border-top-color:#232B28}

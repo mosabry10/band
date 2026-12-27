@@ -25,7 +25,7 @@ function dispatch(){
   const box=content();
   if(!box||!box.children.length)return;
   const name=A.state.view.name;
-  if(name==="home"&&!box.querySelector(".bp-home-title"))enhanceHome();
+  if(name==="home"&&!box.querySelector(".skeleton-wrap")&&!box.querySelector(".bp-home-title"))enhanceHome();
   else if(name==="persons"&&box.querySelector(".pl-card:not([data-bp-open])"))enhancePeople();
   else if(name==="person"){if(!box.querySelector(".bp-actions")&&!box.querySelector(".lock-gate"))enhancePerson(A.state.view.personId);refreshShareViewers(A.state.view.personId);}
   else if((name==="inventory"||name==="inventoryHub")&&needsInventory(box))enhanceInventory();
@@ -52,7 +52,7 @@ function icon(name){
     down:'<path d="M12 5v13M6.5 12.5 12 18l5.5-5.5"/>',
     up:'<path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/>'
   };
-  return `<svg class="bp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[name]||""}</svg>`;
+  return `<svg class="bp-ico" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[name]||""}</svg>`;
 }
 function depIcon(name,fallback){
   if(A&&A.mvIco)return A.mvIco(name);
@@ -213,7 +213,7 @@ function enhancePerson(personId){
 function enhanceHome(){
   if(!A)return false;
   const box=content();
-  if(!box||box.querySelector(".hm-desktop"))return false;
+  if(!box||box.querySelector(".hm-desktop")||box.querySelector(".skeleton-wrap"))return false;
   box.querySelectorAll("h1,h2,p,small,span,div").forEach(el=>{
     if(el.children.length||el.closest("button"))return;
     const text=el.textContent.trim();

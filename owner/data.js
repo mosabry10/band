@@ -21,7 +21,7 @@ function startLoad(user){
   if(state.loadedForUserId===user.id)return Promise.resolve(true);
   state.user=user;state.sessionUserId=user.id;loadingForUser=user.id;loadingGeneration=generation;
   state.lastLoadAttemptAt=Date.now();
-  document.body.classList.add("role-resolving");
+  document.body.dataset.page=(state.view&&state.view.name)||"home";document.body.classList.add("role-resolving");
   const likelyEmployee=!!(user.user_metadata&&user.user_metadata.band_employee_id);
   if(likelyEmployee){
     loadEmployeeScripts().catch(()=>{});
