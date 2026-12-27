@@ -85,7 +85,11 @@ async function loadSuite() {
       sb.rpc("band_admin_subscription_requests").catch(() => ({ data: null, error: true }))
     ]);
     if (suiteResult.error) throw suiteResult.error;
-    adminSuite = suiteResult.data || {};
+    adminSuite = Array.isArray(suiteResult.data) ? (suiteResult.data[0] || {}) : (suiteResult.data || {});
+    if (typeof adminSuite === "string") { try { adminSuite = JSON.parse(adminSuite); } catch (e) { adminSuite = {}; } }
+    if (Array.isArray(adminSuite.settings)) adminSuite.settings = adminSuite.settings[0] || {};
+    if (typeof adminSuite.settings === "string") { try { adminSuite.settings = JSON.parse(adminSuite.settings); } catch (e) { adminSuite.settings = {}; } }
+    if (adminSuite.settings && !("subscriptions_enabled" in adminSuite.settings) && "enabled" in adminSuite.settings) adminSuite.settings.subscriptions_enabled = adminSuite.settings.enabled;
     if (!requestsResult.error) adminSuite.subscription_requests = requestsResult.data || [];
     applyAdminRole(adminSuite);
     if (typeof bindSubscriptionsEnabled === "function") bindSubscriptionsEnabled(adminSuite.settings);

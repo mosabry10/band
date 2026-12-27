@@ -9,7 +9,14 @@ function applyRole() {
   if (annForm) annForm.querySelectorAll("input,select,textarea,button").forEach(x => { x.disabled = !can("user_manager"); });
 }
 function renderTab(tab, force) {
-  if (!force && !dirtyTabs.has(tab)) return;
+  if (!force && !dirtyTabs.has(tab)) {
+    if (tab === "packages") {
+      const s = suite();
+      const R = window.BandAdminRender || {};
+      if (typeof R.bindSubscriptionsEnabled === "function" && s.settings) R.bindSubscriptionsEnabled(s.settings);
+    }
+    return;
+  }
   dirtyTabs.delete(tab);
   const s = suite();
   const R = window.BandAdminRender || {};
@@ -30,6 +37,7 @@ function renderTab(tab, force) {
   } else if (tab === "packages") {
     if (!s.settings) dirtyTabs.add(tab);
     if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "packages");
+    if (typeof R.bindSubscriptionsEnabled === "function" && s.settings) R.bindSubscriptionsEnabled(s.settings);
     if (typeof renderPlans === "function") renderPlans();
   } else if (tab === "promos") {
     if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "promos");

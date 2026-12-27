@@ -1,8 +1,14 @@
 "use strict";
 function bindSubscriptionsEnabled(settings) {
   const box = el("subscriptionsEnabled");
-  if (!box || !settings || !("subscriptions_enabled" in settings)) return false;
-  box.checked = !!settings.subscriptions_enabled;
+  let row = Array.isArray(settings) ? settings[0] : settings;
+  if (typeof row === "string") { try { row = JSON.parse(row); } catch (e) { row = null; } }
+  if (!box || !row || typeof row !== "object") return false;
+  const value = "subscriptions_enabled" in row ? row.subscriptions_enabled
+    : "enabled" in row ? row.enabled
+    : "subscriptionsEnabled" in row ? row.subscriptionsEnabled : undefined;
+  if (value === undefined) return false;
+  box.checked = value === true || value === 1 || value === "true" || value === "t";
   box.dataset.subscriptionsBound = "1";
   return true;
 }
