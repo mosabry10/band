@@ -117,7 +117,6 @@ async function saveAllSubscriptionSettings() {
   const days=Number(el("trialDays").value);
   if(!Number.isInteger(days)||days<0||days>365){el("subscriptionSettingsMsg").textContent="مدة التجربة لازم تكون من صفر إلى 365 يوم.";return;}
   const enabled=el("subscriptionsEnabled").checked;
-  if(enabled&&!(adminSuite&&adminSuite.settings&&adminSuite.settings.subscriptions_enabled)&&!confirm(tr("تفعيل حدود الاشتراكات قد يمنع إضافة حسابات/فواتير فوق حدود الباقات. هل تؤكد؟")))return;
   const buttons=[el("saveSubscriptionSettingsBtn"),el("saveSubscriptionsBtn")].filter(Boolean);
   buttons.forEach(button=>button.disabled=true);
   try {
@@ -129,13 +128,14 @@ async function saveAllSubscriptionSettings() {
       ({error}=await sb.rpc("band_admin_save_subscription_settings",settingsArgs));
     }
     if(error)throw error;
-    ({error}=await sb.rpc("band_admin_set_subscriptions_enabled",{p_enabled:enabled}));
-    if(error)throw error;
-    await loadSuite();
-    if(el("subscriptionsEnabled").checked!==enabled)throw new Error("subscriptions_enabled_not_saved");
+    const enabledResult=await sb.rpc("band_admin_set_subscriptions_enabled",{p_enabled:enabled});
+    if(enabledResult.error)throw enabledResult.error;
+    if(enabledResult.data!==true)throw new Error("subscriptions_enabled_not_saved");
+    const loaded=await loadSuite();
+    if(!loaded||!adminSuite||!adminSuite.settings||!!adminSuite.settings.subscriptions_enabled!==enabled||el("subscriptionsEnabled").checked!==enabled)throw new Error("subscriptions_enabled_not_saved");
     el("subscriptionSettingsMsg").textContent=destinationsMissing?"حُفظت الإعدادات وحالة الاشتراكات، لكن أرقام استلام الفلوس لسه محتاجة خطوة SQL 38 على التجربة عشان تتحفظ وتظهر للمستخدم.":enabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحدود الباقات بقت مطبقة.":"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحدود الباقات موقوفة.";
   } catch(e) {
-    el("subscriptionSettingsMsg").textContent=e&&e.message==="subscriptions_enabled_not_saved"?"تعذر تأكيد حفظ حالة الاشتراكات؛ راجع الحالة قبل إعادة المحاولة.":adminError(e,"تعذر حفظ إعدادات الاشتراك والتجربة؛ تأكد أن ملف SQL الخاص بنسخة التجربة اتشغل عند النقل.");
+    el("subscriptionSettingsMsg").textContent=e&&e.message==="subscriptions_enabled_not_saved"?"تعذر تأكيد حفظ حالة الاشتراكات؛ راجع الحالة قبل إعادة المحاولة.":adminError(e,"تعذر حفظ إعدادات الاشتراك والتجربة؛ تأكد أن ملف SQL الخاص بنسخة التجربة اتشغل عند النقل.")+(e&&e.code?" ("+e.code+")":"");
   } finally {
     buttons.forEach(button=>button.disabled=!canAdmin("owner"));
   }
