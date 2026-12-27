@@ -1,11 +1,11 @@
 "use strict";
 let loadingForUser=null,loadingPromise=null,loadingGeneration=null;
 let loadSlots=3;const loadWaiters=[];
-async function withLoadSlot(run){
-  if(loadSlots<=0)await new Promise(resolve=>loadWaiters.push(resolve));
+async function withLoadSlot(run,priority=0){
+  if(loadSlots<=0)await new Promise(resolve=>{loadWaiters.push({resolve,priority});loadWaiters.sort((a,b)=>b.priority-a.priority);});
   else loadSlots--;
   try{return await run();}
-  finally{const next=loadWaiters.shift();if(next)next();else loadSlots++;}
+  finally{const next=loadWaiters.shift();if(next)next.resolve();else loadSlots++;}
 }
 function showLoadRetry(user,likelyEmployee){
   const box=likelyEmployee?$("employeeView"):$("content");
@@ -93,7 +93,7 @@ async function fetchAllPaged(makeQuery){
   const fetchPageInner=async(from,attempt=0)=>{
     try{
       const controller=typeof AbortController!=="undefined"?new AbortController():null;
-      let query=makeQuery().range(from,from+pageSize-1);
+      let query=makeQuery().range(from,from+pageSize);
       if(controller&&query.abortSignal)query=query.abortSignal(controller.signal);
       const timer=controller?setTimeout(()=>controller.abort(),12000):null;
       let result;
@@ -103,6 +103,7 @@ async function fetchAllPaged(makeQuery){
         if(attempt<2){await new Promise(r=>setTimeout(r,400*(attempt+1)));return fetchPageInner(from,attempt+1);}
         return{data:null,error:{message:"انتهت مهلة تحميل البيانات؛ تحقق من الاتصال وحاول مرة أخرى."}};
       }
+      if(result&&Array.isArray(result.data))return{data:result.data.slice(0,pageSize),error:null,hasMore:result.data.length>pageSize};
       return result;
     }catch(e){
       if((isAbortError(e)||isTransientLoadError(e))&&attempt<2){await new Promise(r=>setTimeout(r,400*(attempt+1)));return fetchPageInner(from,attempt+1);}
@@ -112,7 +113,7 @@ async function fetchAllPaged(makeQuery){
   const first=await fetchPage(0);
   if(first.error)return{data:null,error:first.error};
   let all=first.data||[];
-  if(all.length<pageSize)return{data:all,error:null};
+  if(!first.hasMore)return{data:all,error:null};
   let from=pageSize;
   for(;;){
     const starts=[0,1].map(i=>from+i*pageSize);
@@ -122,7 +123,7 @@ async function fetchAllPaged(makeQuery){
       if(done)break;
       if(page.error)return{data:null,error:page.error};
       all=all.concat(page.data||[]);
-      if(!page.data||page.data.length<pageSize)done=true;
+      if(!page.hasMore)done=true;
     }
     if(done)break;
     from+=2*pageSize;
@@ -196,7 +197,7 @@ async function fetchAggregatesPaged(){
   const fetchPage=async(offset)=>{
     let page=null;
     for(let attempt=0;attempt<3;attempt++){
-      page=await withLoadSlot(()=>rpcWithTimeout("band_person_aggregates_page",{p_limit:pageSize,p_offset:offset},15000)).catch(e=>({data:null,error:e}));
+      page=await withLoadSlot(()=>rpcWithTimeout("band_person_aggregates_page",{p_limit:pageSize+1,p_offset:offset},15000),1).catch(e=>({data:null,error:e}));
       if(!page.error&&Array.isArray(page.data))break;
       if(!isTransientLoadError(page.error)||attempt===2)break;
       await new Promise(r=>setTimeout(r,500*(attempt+1)));
@@ -205,16 +206,16 @@ async function fetchAggregatesPaged(){
   };
   const first=await fetchPage(0);
   if(first.error||!Array.isArray(first.data))return first.error?first:{data:null,error:{message:"تعذر تحميل مجاميع الحسابات"}};
-  let all=first.data;
-  if(all.length<pageSize)return{data:all,error:null};
+  let all=first.data.slice(0,pageSize);
+  if(first.data.length<=pageSize)return{data:all,error:null};
   for(let offset=pageSize;;offset+=2*pageSize){
     const pages=await Promise.all([0,1].map(i=>fetchPage(offset+i*pageSize)));
     let done=false;
     for(const page of pages){
       if(done)break;
       if(page.error||!Array.isArray(page.data))return page.error?page:{data:null,error:{message:"تعذر تحميل مجاميع الحسابات"}};
-      all=all.concat(page.data);
-      if(page.data.length<pageSize)done=true;
+      all=all.concat(page.data.slice(0,pageSize));
+      if(page.data.length<=pageSize)done=true;
     }
     if(done)return{data:all,error:null};
   }
@@ -237,7 +238,18 @@ async function fetchTransactionsLazy(){
   if(agg.error||!Array.isArray(agg.data)){
     return{data:null,error:agg.error||{message:"تعذر تحميل مجاميع الحسابات"}};
   }
-  const recent=await recentPromise;
+  const recent=await Promise.race([recentPromise,Promise.resolve(null)]);
+  if(!recent){
+    recentPromise.then(async result=>{
+      if(!result||result.error)return;
+      for(let i=0;i<100&&state.user&&state.loadedForUserId!==state.user.id;i++)await new Promise(r=>setTimeout(r,100));
+      if(state.user&&state.loadedForUserId===state.user.id){
+        mergeTxs((result.data||[]).slice().reverse());
+        if($("modal").classList.contains("hidden"))render();
+      }
+    }).catch(()=>{});
+    return{data:[],error:null,aggregates:agg.data||[],complete:false,recentDeferred:true};
+  }
   if(recent.error)return{data:[],error:null,aggregates:agg.data,complete:false,recentError:recent.error};
   const rows=(recent.data||[]).slice().reverse();
   return{data:rows,error:null,aggregates:agg.data||[],complete:false};
@@ -479,7 +491,7 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
       try{localStorage.setItem("band-theme",state.settings.theme);localStorage.setItem("band-low-stock-alert",lowAlert?"1":"0");localStorage.setItem("band-low-threshold",String(lowThreshold));if(hasDbLow)localStorage.setItem("band-low-stock-db","1");}catch(e){}
     }
     if(state.loadedForUserId===user.id&&$("modal").classList.contains("hidden"))render();}).catch(()=>{});
-    ["shares","inviteLinks","inventory","invoices"].forEach(scope=>staleRefreshScopes.add(scope));resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;render();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();const defer=window.requestIdleCallback||(fn=>setTimeout(fn,300));defer(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee"){fetchHomeAlertCounts(user);refreshStaleForView();}});return true;
+    ["shares","inviteLinks","inventory","invoices"].forEach(scope=>staleRefreshScopes.add(scope));resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;render();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();const defer=window.requestIdleCallback||(fn=>setTimeout(fn,300));defer(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee")refreshStaleForView();});setTimeout(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee")fetchHomeAlertCounts(user);},4000);return true;
   }catch(e){
     if(token!==state.loadToken||generation!==state.authGeneration)return false;
     if(state.loadedForUserId===user.id&&state.persons.length){toast("تعذر تحديث البيانات الآن؛ ما زالت آخر بيانات محملة ظاهرة.");render();return true;}
