@@ -113,7 +113,7 @@ adminBindEl("maintenanceForm").onsubmit = async event => {
   el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ الصيانة.") : bilingualSqlMissing ? "حُفظت الرسالة العربية، ويلزم تشغيل ملف sql/band-bilingual-maintenance-announcements.sql في Supabase لحفظ الرسالة الإنجليزية." : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، هتظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يقدروا يدخلوا عادي.";
   if (!error) await loadSuite();
 };
-async function saveAllSubscriptionSettings() {
+async function saveAllSubscriptionSettings(includeEnabled=false) {
   const days=Number(el("trialDays").value);
   if(!Number.isInteger(days)||days<0||days>365){el("subscriptionSettingsMsg").textContent="مدة التجربة لازم تكون من صفر إلى 365 يوم.";return;}
   const enabled=el("subscriptionsEnabled").checked;
@@ -128,16 +128,18 @@ async function saveAllSubscriptionSettings() {
       ({error}=await sb.rpc("band_admin_save_subscription_settings",settingsArgs));
     }
     if(error)throw error;
-    const enabledResult=await sb.rpc("band_admin_set_subscriptions_enabled",{p_enabled:enabled});
-    if(enabledResult.error)throw enabledResult.error;
-    if(enabledResult.data!==true)throw new Error("subscriptions_enabled_not_saved");
-    if(adminSuite&&adminSuite.settings)adminSuite.settings.subscriptions_enabled=enabled;
-    el("subscriptionsEnabled").checked=enabled;
+    if(includeEnabled){
+      const enabledResult=await sb.rpc("band_admin_set_subscriptions_enabled",{p_enabled:enabled});
+      if(enabledResult.error)throw enabledResult.error;
+      if(enabledResult.data!==true)throw new Error("subscriptions_enabled_not_saved");
+      if(adminSuite&&adminSuite.settings)adminSuite.settings.subscriptions_enabled=enabled;
+      el("subscriptionsEnabled").checked=enabled;
+    }
     const loaded=await loadSuite();
-    const confirmed=loaded&&adminSuite&&adminSuite.settings&&!!adminSuite.settings.subscriptions_enabled===enabled;
-    if(adminSuite&&adminSuite.settings)adminSuite.settings.subscriptions_enabled=enabled;
-    el("subscriptionsEnabled").checked=enabled;
-    el("subscriptionSettingsMsg").textContent=destinationsMissing?"حُفظت الإعدادات وحالة الاشتراكات، لكن أرقام استلام الفلوس لسه محتاجة خطوة SQL 38 على التجربة عشان تتحفظ وتظهر للمستخدم.":enabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحدود الباقات بقت مطبقة.":"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحدود الباقات موقوفة.";
+    const confirmed=loaded&&adminSuite&&adminSuite.settings&&(!includeEnabled||!!adminSuite.settings.subscriptions_enabled===enabled);
+    if(includeEnabled&&adminSuite&&adminSuite.settings)adminSuite.settings.subscriptions_enabled=enabled;
+    if(includeEnabled)el("subscriptionsEnabled").checked=enabled;
+    el("subscriptionSettingsMsg").textContent=destinationsMissing?"حُفظت الإعدادات، لكن أرقام استلام الفلوس لسه محتاجة خطوة SQL 38 على التجربة عشان تتحفظ وتظهر للمستخدم.":!includeEnabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحالة تفعيل حدود الباقات لم تتغير.":enabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحدود الباقات بقت مطبقة.":"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحدود الباقات موقوفة.";
     if(!confirmed)el("subscriptionSettingsMsg").textContent+=" تعذر تحديث عرض اللوحة بعد الحفظ، لكن حالة الاشتراكات اتحفظت.";
   } catch(e) {
     el("subscriptionSettingsMsg").textContent=e&&e.message==="subscriptions_enabled_not_saved"?"تعذر تأكيد حفظ حالة الاشتراكات؛ راجع الحالة قبل إعادة المحاولة.":adminError(e,"تعذر حفظ إعدادات الاشتراك والتجربة؛ تأكد أن ملف SQL الخاص بنسخة التجربة اتشغل عند النقل.")+(e&&e.code?" ("+e.code+")":"");
@@ -145,7 +147,7 @@ async function saveAllSubscriptionSettings() {
     buttons.forEach(button=>button.disabled=false);
   }
 }
-adminBindEl("saveSubscriptionSettingsBtn").onclick = saveAllSubscriptionSettings;
+adminBindEl("saveSubscriptionSettingsBtn").onclick = () => saveAllSubscriptionSettings(false);
 let subscriptionReviewBusy=false;
 document.addEventListener("click",async event=>{
   const cancel=event.target.closest("[data-subscription-review-cancel]");
@@ -192,7 +194,7 @@ document.addEventListener("click",async event=>{
   button.closest(".admin-item-actions").after(confirmBox);
   confirmBox.querySelector("[data-subscription-review-confirm]").focus();
 });
-adminBindEl("saveSubscriptionsBtn").onclick = saveAllSubscriptionSettings;
+adminBindEl("saveSubscriptionsBtn").onclick = () => saveAllSubscriptionSettings(true);
 adminBindEl("assistantForm").onsubmit = async event => {
   event.preventDefault();
   if (!el("assistantEmail").value.trim()) { el("assistantMsg").textContent = "اكتب بريد المساعد الأول."; return; }
