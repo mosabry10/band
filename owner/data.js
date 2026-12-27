@@ -12,7 +12,7 @@ function showLoadRetry(user,likelyEmployee){
   if(!box)return;
   box.innerHTML="<div class='card center'><p class='msg'>تعذر تحميل بياناتك الآن؛ تحقق من الاتصال وحاول مرة أخرى.</p><button class='primary' id='retryLoadBtn' type='button'>حاول مرة أخرى</button></div>";
   const b=$("retryLoadBtn");
-  if(b)b.onclick=()=>{loadingForUser=null;loadingPromise=null;loadingGeneration=null;state.authGeneration++;state.loadedForUserId=null;startLoad(user);};
+  if(b)b.onclick=async()=>{b.disabled=true;if(loadingPromise)await loadingPromise.catch(()=>false);if(state.loadedForUserId===user.id)return;state.authGeneration++;state.loadedForUserId=null;startLoad(user);};
 }
 function startLoad(user){
   if(!user)return Promise.resolve(false);
@@ -33,6 +33,7 @@ function startLoad(user){
     if(typeof renderBottomNav==="function")renderBottomNav();
     if(!$("content").children.length||$("content").querySelector(".skeleton-wrap"))$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
   }
+  const accessPromise=likelyEmployee?null:checkBandAccess(user);
   const promise=(async()=>{
    try{
     const role=await resolveBandRole(user);
@@ -40,8 +41,7 @@ function startLoad(user){
     if(generation!==state.authGeneration||!state.user||state.user.id!==user.id)return false;
     if(role.role==="employee")return startEmployeeInterface(user,role);
     state.role="owner";state.roleForUserId=user.id;
-    const accessPromise=checkBandAccess(user);
-    return await loadAll(user,generation,accessPromise);
+    return await loadAll(user,generation,accessPromise||checkBandAccess(user));
    }catch(error){
     document.body.classList.remove("role-resolving");
     if(generation===state.authGeneration&&state.user&&state.user.id===user.id)showLoadRetry(user,likelyEmployee);
@@ -220,7 +220,11 @@ async function fetchAggregatesPaged(){
   }
 }
 async function fetchTransactionsLazy(){
-  const recentPromise=Promise.resolve(sb.from("transactions").select(TX_COLS).order("occurred_at",{ascending:false}).order("seq",{ascending:false}).limit(TX_RECENT_LIMIT)).catch(e=>({data:null,error:e}));
+  const recentController=typeof AbortController!=="undefined"?new AbortController():null;
+  let recentQuery=sb.from("transactions").select(TX_COLS).order("occurred_at",{ascending:false}).order("seq",{ascending:false}).limit(TX_RECENT_LIMIT);
+  if(recentController&&recentQuery.abortSignal)recentQuery=recentQuery.abortSignal(recentController.signal);
+  const recentTimer=recentController?setTimeout(()=>recentController.abort(),8000):null;
+  const recentPromise=withTimeout(recentQuery,10000,"انتهت مهلة تحميل أحدث الحركات").catch(e=>({data:null,error:e})).finally(()=>{if(recentTimer)clearTimeout(recentTimer);});
   let agg=await fetchAggregatesPaged();
   if((agg.error&&/PGRST202|schema cache|could not find the function/i.test(String(agg.error.code||"")+" "+String(agg.error.message||"")))||!Array.isArray(agg.data)){
     for(let attempt=0;attempt<3;attempt++){

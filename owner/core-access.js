@@ -93,7 +93,7 @@ async function checkBandAccessOnce(user){
     state.maintenance=row&&row.maintenance||null;
     state.beta=row&&row.beta||null;
     state.subscription=row&&row.subscription||null;
-    loadSubscriptionCatalog();
+    setTimeout(()=>{if(state.user&&state.user.id===user.id)loadSubscriptionCatalog();},4000);
     // Expired subscription = read-only, never a full block: own data and
     // followed accounts stay visible; the database rejects writes and
     // the UI answers with one generic message (bandWriteErrorText).
