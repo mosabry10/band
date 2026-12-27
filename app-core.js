@@ -714,6 +714,55 @@ function inviteMessage(accountName,email,link){
   return `السلام عليكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإلكتروني الشخصي: ${email}\nأو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
 }
 
+
+function subscriptionPeriod(state,options={}){
+  const st=state&&typeof state==="object"?state:{};
+  const now=options.now instanceof Date?options.now.getTime():Number.isFinite(options.now)?options.now:Date.now();
+  const status=String(st.status||"").trim().toLowerCase();
+  const dateValue=v=>{const t=v?Date.parse(v):NaN;return Number.isFinite(t)?t:null;};
+  const trialEnd=dateValue(st.trial_ends_at);
+  const subscriptionEnd=dateValue(st.ends_at||st.subscription_ends_at);
+  const trialStart=dateValue(st.trial_started_at);
+  const subscriptionStart=dateValue(st.starts_at||st.subscription_started_at);
+  let kind="free",end=null,start=null,entitled=false,expired=false;
+  if(status==="trial"){
+    kind="trial";end=trialEnd;start=trialStart;entitled=end!=null&&end>now;expired=!entitled;
+  }else if(status==="active"){
+    kind="active";end=subscriptionEnd;start=subscriptionStart;entitled=end==null||end>now;expired=!entitled;
+  }else if(["expired","cancelled","canceled","past_due"].includes(status)){
+    kind="expired";end=subscriptionEnd??trialEnd;start=subscriptionStart??trialStart;expired=true;
+  }else if(status==="free"||status===""){
+    kind="free";
+  }else{
+    kind="expired";end=subscriptionEnd??trialEnd;start=subscriptionStart??trialStart;expired=true;
+  }
+  const daysLeft=entitled&&end!=null&&end>now?Math.max(1,Math.ceil((end-now)/864e5)):null;
+  let progress=null;
+  if(daysLeft!=null){
+    if(start!=null&&end>start&&start<=now)progress=Math.max(0,Math.min(100,Math.round((end-now)/(end-start)*100)));
+    else{
+      const total=kind==="trial"?Number(st.trial_days):Number(options.billingPeriodDays);
+      if(Number.isFinite(total)&&total>0)progress=Math.max(0,Math.min(100,Math.round(daysLeft/total*100)));
+    }
+  }
+  const assignedPlanCode=String(st.plan_code||"").trim().toLowerCase()||null;
+  const trialPlanCode=String(st.trial_plan_code||"").trim().toLowerCase()||null;
+  const effectivePlanCode=kind==="trial"&&entitled?(trialPlanCode||assignedPlanCode||"free"):kind==="active"&&entitled?(assignedPlanCode||"free"):"free";
+  return{status:status||null,kind,end:end==null?null:new Date(end).toISOString(),start:start==null?null:new Date(start).toISOString(),daysLeft,progress,entitled,expired,effectivePlanCode,assignedPlanCode};
+}
+function subscriptionEffectiveLimits(state,plan){
+  const st=state&&typeof state==="object"?state:{};
+  const source=st.effective_limits&&typeof st.effective_limits==="object"?st.effective_limits:{};
+  const pick=(...values)=>{
+    for(const value of values)if(value!==undefined&&value!==null&&value!=="")return Number.isFinite(Number(value))?Number(value):null;
+    return undefined;
+  };
+  const accounts=pick(source.accounts,source.accounts_limit,st.effective_accounts_limit,st.accounts_limit_override,plan&&plan.accounts_limit);
+  const invoices=pick(source.invoices,source.invoices_limit,st.effective_invoices_limit,st.invoices_limit_override,plan&&plan.invoices_limit);
+  const storageMb=pick(source.storage_mb,source.storage_mb_limit,st.effective_storage_mb_limit,st.storage_mb_override,plan&&plan.storage_mb_limit);
+  return{accounts:accounts===undefined?null:accounts,invoices:invoices===undefined?null:invoices,storageMb:storageMb===undefined?null:storageMb};
+}
+
 function loadBandNotifications(){
   if(typeof window==="undefined")return Promise.reject(new Error("notifications unavailable"));
   if(window.BandNotifications)return Promise.resolve(window.BandNotifications);
@@ -735,4 +784,4 @@ function loadBandReports(){
   return window.__bandReportsLoading;
 }
 if(typeof window!=="undefined"){window.loadBandNotifications=loadBandNotifications;window.loadBandReports=loadBandReports;}
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText,LARGE_AMOUNT_MINOR,cleanAppUrl,authRedirectUrl,restoreShareDecision,cleanOcrDescription,INVENTORY_UNITS,inventoryConvertQty,inventoryAvgCostMinor,inventoryLastPriceMinor,inventorySalePriceMinor,inventoryMovePreview,parsePercentValue,inventoryQtyText,inventoryTxCategoryName,inventoryTxDetailsText,inventoryTxDescription,inventoryBatchSalePriceMinor,inventorySortBatches,inventoryBatchAllocations,parseQuantityValue,INVENTORY_MAX_QTY,INVENTORY_MAX_MARGIN_PERCENT,inventoryProfitReport};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText,LARGE_AMOUNT_MINOR,cleanAppUrl,authRedirectUrl,restoreShareDecision,cleanOcrDescription,INVENTORY_UNITS,inventoryConvertQty,inventoryAvgCostMinor,inventoryLastPriceMinor,inventorySalePriceMinor,inventoryMovePreview,parsePercentValue,inventoryQtyText,inventoryTxCategoryName,inventoryTxDetailsText,inventoryTxDescription,inventoryBatchSalePriceMinor,inventorySortBatches,inventoryBatchAllocations,parseQuantityValue,INVENTORY_MAX_QTY,INVENTORY_MAX_MARGIN_PERCENT,inventoryProfitReport,subscriptionPeriod,subscriptionEffectiveLimits};}

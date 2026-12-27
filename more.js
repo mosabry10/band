@@ -133,27 +133,21 @@ function ensureCatalog(rerender){
   }).catch(()=>{catalogLoading=false;});
 }
 function subState(){return catalog().state||A.state.subscription||{};}
+function assignedPlan(){
+  const st=subState();
+  return (catalog().plans||[]).find(p=>p.code===st.plan_code)||null;
+}
+function subPeriod(){
+  const assigned=assignedPlan();
+  return subscriptionPeriod(subState(),{billingPeriodDays:assigned&&assigned.billing_period_days});
+}
 function currentPlan(){
-  const st=subState();
+  const period=subPeriod();
   const plans=catalog().plans||[];
-  return plans.find(p=>p.code===(st.plan_code||st.trial_plan_code))||plans.find(p=>p.code==="free")||null;
+  return plans.find(p=>p.code===period.effectivePlanCode)||plans.find(p=>p.code==="free")||null;
 }
-function daysLeft(end){
-  if(!end)return null;
-  const d=Math.ceil((new Date(end)-new Date())/864e5);
-  return d>0?d:null;
-}
-function subDays(){
-  const st=subState();
-  return daysLeft(st.trial_ends_at)||daysLeft(st.ends_at);
-}
-function subProgress(){
-  const st=subState();
-  const left=subDays();
-  const total=Number(st.trial_days)||30;
-  if(left==null)return null;
-  return pctOf(left,total);
-}
+function subDays(){return subPeriod().daysLeft;}
+function subProgress(){return subPeriod().progress;}
 function limitText(v){return v==null?"بلا حد":Number(v).toLocaleString("en-GB");}
 function usageRow(label,used,limit,unit){
   const pct=limit==null||Number(limit)<=0?null:pctOf(used,limit);
@@ -169,7 +163,7 @@ function priceText(p){
 function planCard(p,featured){
   const en=window.BandI18n&&window.BandI18n.lang==="en";
   const st=subState();
-  const current=st.plan_code===p.code&&st.access_allowed!==false;
+  const current=subPeriod().effectivePlanCode===p.code;
   const price=p.price_minor?`<span class="num" dir="ltr">${(Number(p.price_minor)/100).toLocaleString("en-GB")}</span> ${en?"EGP":"جنيه"}`:(p.is_paid?(en?"Price set by admin":"السعر يحدده المسؤول"):(en?"Free":"مجاني"));
   return `<article class="mr-plan${featured?" is-featured":""}">
     ${featured?`<span class="mr-plan-tag">الأكثر اختيارًا</span>`:""}
@@ -417,10 +411,15 @@ function renderSubscription(){
   const st=subState();
   const plans=(catalog().plans||[]).filter(p=>p.is_active!==false);
   const cur=currentPlan();
-  const days=subDays();
-  const progress=subProgress();
-  const trial=st.status==="trial"||!st.status;
-  const barLabel=trial?"الباقة الحالية: تجريبية":`الباقة الحالية: ${cur?A.esc(cur.name):"المجانية"}`;
+  const period=subPeriod();
+  const days=period.daysLeft;
+  const progress=period.progress;
+  const trial=period.kind==="trial"&&period.entitled;
+  const en=window.BandI18n&&window.BandI18n.lang==="en";
+  const curName=cur?(en&&cur.name_en?cur.name_en:cur.name):(en?"Free":"المجانية");
+  const barLabel=trial?(en?"Current plan: Trial":"الباقة الحالية: تجريبية"):period.expired?(en?"Current plan: Expired":"الباقة الحالية: منتهية"):`${en?"Current plan":"الباقة الحالية"}: ${A.esc(curName)}`;
+  const periodDate=period.kind==="trial"&&period.entitled?`<small>${en?"Free trial until":"فترة تجريبية حتى"} ${A.fmtDate(period.end)}</small>`:period.kind==="active"&&period.entitled&&period.end?`<small>${en?"Active subscription until":"اشتراك مفعّل حتى"} ${A.fmtDate(period.end)}</small>`:period.expired&&period.end?`<small>${en?"Ended on":"انتهى في"} ${A.fmtDate(period.end)}</small>`:"";
+  const limits=subscriptionEffectiveLimits(st,cur);
   const accounts=A.ownPersons().filter(p=>!p.is_archived).length;
   const invoices=(A.state.invoices||[]).filter(inv=>!A.state.user||!inv.owner_user_id||inv.owner_user_id===A.state.user.id).length;
   const storageUsed=A.state.storageUsedMb!=null?Number(A.state.storageUsedMb):null;
@@ -430,19 +429,19 @@ function renderSubscription(){
     <h1 class="mr-title">الباقات والاشتراك</h1>
     <p class="mr-sub">باقتك واستخدامك وباقات الاشتراك</p>
     <div class="mr-trial-bar">
-      <span class="mr-trial-chip">${barLabel}</span>${st.trial_ends_at?`<small>فترة تجريبية حتى ${A.fmtDate(st.trial_ends_at)}</small>`:""}
-      ${days!=null?`<div class="mr-trial-days"><small>${trial?"باقي من التجربة":"باقي من اشتراكك"}</small>
-        <span><b class="num" dir="ltr">${days}</b><i>يومًا</i></span></div>`:""}
+      <span class="mr-trial-chip">${barLabel}</span>${periodDate}
+      ${days!=null?`<div class="mr-trial-days"><small>${trial?(en?"Trial remaining":"باقي من التجربة"):(en?"Subscription remaining":"باقي من اشتراكك")}</small>
+        <span><b class="num" dir="ltr">${days}</b><i>${en?"days":"يومًا"}</i></span></div>`:""}
       ${progress!=null?`<span class="mr-hero-bar" aria-hidden="true"><i style="width:${progress}%"></i></span>`:""}
     </div>
     ${st.trial_available&&st.status!=="active"&&!(st.status==="trial"&&st.trial_ends_at&&new Date(st.trial_ends_at)>new Date())?`<button type="button" class="mr-plan-btn" id="startTrialBtn">ابدأ ${st.trial_days||14} يوم فترة تجريبية مجانية</button>`:""}
     <section class="mr-sec"><h2>استخدامك الآن</h2>
       <div class="mr-card mr-usage">
-        ${usageRow("الحسابات",accounts,cur?cur.accounts_limit:null,"")}
-        ${usageRow("الفواتير",invoices,cur?cur.invoices_limit:null,"")}
+        ${usageRow(en?"Accounts":"الحسابات",accounts,limits.accounts,"")}
+        ${usageRow(en?"Invoices":"الفواتير",invoices,limits.invoices,"")}
         ${storageUsed!=null
-          ?usageRow("مساحة الملفات",storageUsed,cur?cur.storage_mb_limit:null,"ميجا")
-          :`<div class="mr-usage-row"><div class="mr-usage-top"><span>مساحة الملفات</span><b>${cur?limitText(cur.storage_mb_limit)+(cur.storage_mb_limit!=null?" ميجا":""):"—"}</b></div></div>`}
+          ?usageRow(en?"File storage":"مساحة الملفات",storageUsed,limits.storageMb,en?"MB":"ميجا")
+          :`<div class="mr-usage-row"><div class="mr-usage-top"><span>${en?"File storage":"مساحة الملفات"}</span><b>${cur?limitText(limits.storageMb)+(limits.storageMb!=null?(en?" MB":" ميجا"):""):"—"}</b></div></div>`}
       </div>
     </section>
     <section class="mr-sec"><h2>الباقات</h2>

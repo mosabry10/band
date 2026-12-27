@@ -13,7 +13,7 @@ assert.ok(homeCss.includes(".bp-home-add-ico svg{width:25px;height:25px"),"home 
 assert.ok(identityCss.includes(".band-header-avatar{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:50%"),"avatar complete in initial CSS");
 assert.ok(index.includes("css/home.css?v=20261227-homefix1"),"home CSS version bumped");
 assert.ok(index.includes("person.js?v=20261227-homefix1"),"person version bumped");
-assert.ok(sw.includes("band-shell-v16-homefix1"),"service worker cache bumped");
+assert.ok(sw.includes("band-shell-v20-subdate1"),"service worker cache bumped");
 const dom=new JSDOM('<!doctype html><body data-page="home"><main id="content"><div class="skeleton-wrap"><div class="skeleton"></div></div></main></body>',{runScripts:"dangerously",pretendToBeVisual:true});
 const {window}=dom;
 window.eval(read("person.js"));

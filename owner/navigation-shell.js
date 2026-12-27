@@ -168,17 +168,22 @@ function renderAppSidebar(){
     ["الشغل",[["employees","shield","الموظفون",0],["inventoryHub","box","المخزون",lowCount],["invoices","invoice","الفواتير",invCount]]],
     ["الحساب",[["more","menu","المزيد",0]]]
   ];
-  const st=(state.subscriptionCatalog&&state.subscriptionCatalog.state)||state.subscription||{};
-  const planLabel=st.status==="trial"?"الباقة الحالية: تجريبية":st.status==="active"?"الباقة الحالية: مفعّلة":st.status==="expired"||st.access_allowed===false?"الباقة الحالية: منتهية":st.plan_code==="pro"?"الباقة الحالية: احترافية":"الباقة الحالية: مجانية";
-  const end=st.trial_ends_at||st.ends_at;
-  const daysLeft=end?Math.ceil((new Date(end)-new Date())/864e5):null;
-  const trialTotal=Number(st.trial_days)||30;
-  const progress=daysLeft!=null&&daysLeft>0?Math.max(0,Math.min(100,Math.round(daysLeft/trialTotal*100))):null;
+  const catalog=state.subscriptionCatalog||{};
+  const st=catalog.state||state.subscription||{};
+  const catalogPlans=catalog.plans||[];
+  const assignedPlan=catalogPlans.find(plan=>plan.code===st.plan_code)||null;
+  const period=subscriptionPeriod(st,{billingPeriodDays:assignedPlan&&assignedPlan.billing_period_days});
+  const effectivePlan=catalogPlans.find(plan=>plan.code===period.effectivePlanCode)||null;
+  const planName=effectivePlan?(currentBandLang()==="en"&&effectivePlan.name_en?effectivePlan.name_en:effectivePlan.name):null;
+  const en=currentBandLang()==="en";
+  const planLabel=period.kind==="trial"&&period.entitled?(en?"Current plan: Trial":"الباقة الحالية: تجريبية"):period.expired?(en?"Current plan: Expired":"الباقة الحالية: منتهية"):planName?`${en?"Current plan":"الباقة الحالية"}: ${planName}`:(en?"Current plan: Free":"الباقة الحالية: مجانية");
+  const daysLeft=period.daysLeft;
+  const progress=period.progress;
   box.innerHTML=`<div class="mv-brand"><img class="mv-logo" src="${BAND_LOGO_SRC}" alt="بند Band"><div class="mv-brand-text"><strong>بند</strong><small>BAND</small></div></div>
     <nav class="mv-nav">${groups.map(([label,items])=>`${label?`<p class="mv-side-label">${label}</p>`:""}${items.map(([key,icon,text,badge])=>`<button type="button" class="mv-nav-item ${key===active?"active":""}" data-mv-nav="${key}" ${key===active?'aria-current="page"':""}>${mvIco(icon)}<span>${text}</span>${badge?`<span class="mv-nav-badge num" dir="ltr">${badge}</span>`:""}</button>`).join("")}`).join("")}</nav>
     <div class="mv-side-plan">
       <strong>${planLabel}</strong>
-      ${daysLeft!=null&&daysLeft>0?`<small>باقي <span class="num" dir="ltr">${daysLeft}</span> يومًا على انتهاء ${st.status==="trial"?"التجربة":"الاشتراك"}</small>`:""}
+      ${daysLeft!=null?`<small>${en?"Remaining":"باقي"} <span class="num" dir="ltr">${daysLeft}</span> ${en?"days until the":"يومًا على انتهاء"} ${period.kind==="trial"?(en?"trial ends":"التجربة"):(en?"subscription ends":"الاشتراك")}</small>`:period.expired&&period.end?`<small>${en?"Ended on":"انتهى في"} ${fmtDate(period.end)}</small>`:""}
       ${progress!=null?`<span class="mv-side-plan-bar" aria-hidden="true"><i style="width:${progress}%"></i></span>`:""}
       <button type="button" class="mv-side-plan-btn" data-mv-plans>عرض الباقات</button>
     </div>
@@ -378,14 +383,15 @@ async function loadSubscriptionCatalog(){
 function subscriptionStatusText(st){
   const en=currentBandLang()==="en";
   if(!st)return en?"No subscription yet":"لا يوجد اشتراك بعد";
-  if(st.status==="trial")return (en?"Free trial until ":"فترة تجريبية حتى ")+(st.trial_ends_at?fmtDate(st.trial_ends_at):"");
-  if(st.status==="active")return (en?"Active subscription":"اشتراك مفعّل")+(st.ends_at?(en?" until ":" حتى ")+fmtDate(st.ends_at):"");
-  if(st.status==="expired"||st.access_allowed===false)return en?"Your trial or subscription has ended":"انتهت فترتك التجريبية أو اشتراكك";
+  const period=subscriptionPeriod(st);
+  if(period.kind==="trial"&&period.entitled)return (en?"Free trial until ":"فترة تجريبية حتى ")+(period.end?fmtDate(period.end):"");
+  if(period.kind==="active"&&period.entitled)return (en?"Active subscription":"اشتراك مفعّل")+(period.end?(en?" until ":" حتى ")+fmtDate(period.end):"");
+  if(period.expired)return en?"Your trial or subscription has ended":"انتهت فترتك التجريبية أو اشتراكك";
   return en?"Free plan":"الباقة المجانية";
 }
 function planLimitText(v,en){return v==null?(en?"Unlimited":"بلا حد"):v;}
 function subscriptionPlansHtml(catalog){
-  const en=currentBandLang()==="en",st=catalog.state||{};
+  const en=currentBandLang()==="en",st=catalog.state||{},period=subscriptionPeriod(st);
   return `<div class="subscription-status"><b>${esc(subscriptionStatusText(st))}</b><br>${en?"Choose a plan yourself. After the trial ends, choose a paid plan to continue.":"اختار باقتك بنفسك. بعد انتهاء التجربة اختار باقة مدفوعة علشان تكمل."}</div>
   ${st.trial_available&&st.status!=="active"&&!(st.status==="trial"&&st.trial_ends_at&&new Date(st.trial_ends_at)>new Date())?`<button class="primary big" id="startTrialBtn" type="button">${en?"Start":"ابدأ"} ${st.trial_days||14} ${en?"-day free trial":"يوم فترة تجريبية مجانية"}</button>`:""}
   <div class="subscription-grid">${(catalog.plans||[]).map(plan=>`<article class="plan-card ${plan.is_paid?"featured":""}">
@@ -393,7 +399,7 @@ function subscriptionPlansHtml(catalog){
     <div class="plan-price">${plan.price_minor?esc((plan.price_minor/100).toLocaleString(en?"en-GB":"ar-EG"))+" "+esc(plan.currency||"EGP"):(plan.is_paid?(en?"Price set by admin":"السعر يحدده المسؤول"):(en?"Free":"مجاني"))}${plan.billing_period_days?`<small> / ${plan.billing_period_days} ${en?"days":"يوم"}</small>`:""}</div>
     <p data-no-translate>${esc(en&&plan.description_en?plan.description_en:plan.description||"")}</p>
     <ul><li>${en?"Accounts":"الحسابات"}: ${planLimitText(plan.accounts_limit,en)}</li><li>${en?"Invoices":"الفواتير"}: ${planLimitText(plan.invoices_limit,en)}</li><li>${en?"Storage":"المساحة"}: ${plan.storage_mb_limit==null?planLimitText(null,en):plan.storage_mb_limit+" MB"}</li></ul>
-    ${st.plan_code===plan.code&&st.access_allowed!==false?`<button type="button" disabled>${en?"Current plan":"باقتك الحالية"}</button>`:`<button class="primary" type="button" data-subscribe-plan="${esc(plan.code)}">${plan.is_paid?(en?"Subscribe now":"اشترك الآن"):(en?"Choose free plan":"اختر المجانية")}</button>`}
+    ${period.effectivePlanCode===plan.code?`<button type="button" disabled>${en?"Current plan":"باقتك الحالية"}</button>`:`<button class="primary" type="button" data-subscribe-plan="${esc(plan.code)}">${plan.is_paid?(en?"Subscribe now":"اشترك الآن"):(en?"Choose free plan":"اختر المجانية")}</button>`}
   </article>`).join("")}</div>
   ${(catalog.requests||[]).length?`<div class="subscription-status"><b>${en?"Latest subscription request":"آخر طلب اشتراك"}</b><br>${esc(catalog.requests[0].plan_code)} · ${esc(catalog.requests[0].status)}</div>`:""}
   <p id="subscriptionMsg" class="msg" role="status"></p>`;
@@ -604,14 +610,15 @@ function bandIcon(name){
 function bandHeaderTrialText(){
   const st=(state.subscriptionCatalog&&state.subscriptionCatalog.state)||state.subscription||{};
   const en=currentBandLang()==="en",compact=window.innerWidth<=640;
-  const end=st.trial_ends_at?new Date(st.trial_ends_at):null;
-  if(st.status==="trial"&&end&&end>new Date()){
-    const days=Math.max(1,Math.ceil((end-new Date())/864e5));
+  if(!st.status)return en?(compact?"Trial":"Free trial"):(compact?"تجريبي":"نسخة تجريبية");
+  const period=subscriptionPeriod(st);
+  if(period.kind==="trial"&&period.entitled&&period.daysLeft!=null){
+    const days=period.daysLeft;
     return en?(compact?`Trial · ${days} days`:`Trial · ${days} days left`):(compact?`تجريبي · ${days} يوم`:`نسخة تجريبية · فاضل ${days} يوم`);
   }
-  if(st.status==="expired"||st.access_allowed===false)return en?"Trial ended":"انتهت التجربة";
-  if(st.status==="active")return en?"Subscribed":"اشتراك مفعّل";
-  return en?(compact?"Trial":"Free trial"):(compact?"تجريبي":"نسخة تجريبية");
+  if(period.expired)return en?"Subscription ended":"انتهى الاشتراك";
+  if(period.kind==="active"&&period.entitled)return en?"Subscribed":"اشتراك مفعّل";
+  return en?"Free plan":"الباقة المجانية";
 }
 function updateBandHeader(){
   const lang=$("langBtn"),avatar=$("userAvatar"),trial=$("headerTrialText"),logout=$("logoutBtn"),searchBtn=$("headerSearchBtn");
