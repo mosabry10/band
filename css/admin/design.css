@@ -228,3 +228,7 @@ html[data-theme=dark] .admin-page .topbar .logo,html[data-theme=dark] .admin-pag
 /* The RTL chart scroller must never widen the page itself. */
 body.admin-page{overflow-x:clip}
 .admin-page .admin-wrap{min-width:0;max-width:100%}
+
+.admin-page label.admin-check-row{display:flex;align-items:center;justify-content:flex-start;gap:10px;text-align:start}
+.admin-page label.admin-check-row>input[type="checkbox"]{flex:0 0 auto;width:20px;height:20px;margin:0}
+.admin-page label.admin-check-row>span{min-width:0}

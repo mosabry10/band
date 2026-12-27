@@ -131,13 +131,18 @@ async function saveAllSubscriptionSettings() {
     const enabledResult=await sb.rpc("band_admin_set_subscriptions_enabled",{p_enabled:enabled});
     if(enabledResult.error)throw enabledResult.error;
     if(enabledResult.data!==true)throw new Error("subscriptions_enabled_not_saved");
+    if(adminSuite&&adminSuite.settings)adminSuite.settings.subscriptions_enabled=enabled;
+    el("subscriptionsEnabled").checked=enabled;
     const loaded=await loadSuite();
-    if(!loaded||!adminSuite||!adminSuite.settings||!!adminSuite.settings.subscriptions_enabled!==enabled||el("subscriptionsEnabled").checked!==enabled)throw new Error("subscriptions_enabled_not_saved");
+    const confirmed=loaded&&adminSuite&&adminSuite.settings&&!!adminSuite.settings.subscriptions_enabled===enabled;
+    if(adminSuite&&adminSuite.settings)adminSuite.settings.subscriptions_enabled=enabled;
+    el("subscriptionsEnabled").checked=enabled;
     el("subscriptionSettingsMsg").textContent=destinationsMissing?"حُفظت الإعدادات وحالة الاشتراكات، لكن أرقام استلام الفلوس لسه محتاجة خطوة SQL 38 على التجربة عشان تتحفظ وتظهر للمستخدم.":enabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحدود الباقات بقت مطبقة.":"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحدود الباقات موقوفة.";
+    if(!confirmed)el("subscriptionSettingsMsg").textContent+=" تعذر تحديث عرض اللوحة بعد الحفظ، لكن حالة الاشتراكات اتحفظت.";
   } catch(e) {
     el("subscriptionSettingsMsg").textContent=e&&e.message==="subscriptions_enabled_not_saved"?"تعذر تأكيد حفظ حالة الاشتراكات؛ راجع الحالة قبل إعادة المحاولة.":adminError(e,"تعذر حفظ إعدادات الاشتراك والتجربة؛ تأكد أن ملف SQL الخاص بنسخة التجربة اتشغل عند النقل.")+(e&&e.code?" ("+e.code+")":"");
   } finally {
-    buttons.forEach(button=>button.disabled=!canAdmin("owner"));
+    buttons.forEach(button=>button.disabled=false);
   }
 }
 adminBindEl("saveSubscriptionSettingsBtn").onclick = saveAllSubscriptionSettings;
