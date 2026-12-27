@@ -14,6 +14,7 @@ function renderTab(tab, force) {
       const s = suite();
       const R = window.BandAdminRender || {};
       if (typeof R.bindSubscriptionsEnabled === "function" && s.settings) R.bindSubscriptionsEnabled(s.settings);
+      if (typeof R.refreshSubscriptionsEnabled === "function") R.refreshSubscriptionsEnabled();
     }
     return;
   }
@@ -36,6 +37,8 @@ function renderTab(tab, force) {
     if (typeof annotateUsers === "function") annotateUsers();
   } else if (tab === "packages") {
     if (!s.settings) dirtyTabs.add(tab);
+    if (typeof R.bindSubscriptionsEnabled === "function" && s.settings) R.bindSubscriptionsEnabled(s.settings);
+    if (typeof R.refreshSubscriptionsEnabled === "function") R.refreshSubscriptionsEnabled();
     if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "packages");
     if (typeof R.bindSubscriptionsEnabled === "function" && s.settings) R.bindSubscriptionsEnabled(s.settings);
     if (typeof renderPlans === "function") renderPlans();

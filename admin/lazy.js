@@ -1,6 +1,6 @@
 "use strict";
 (function () {
-  const VERSION = "20261227-subsave7";
+  const VERSION = "20261227-subsave8";
   const script = name => name + "?v=" + VERSION;
   const DASHBOARD_CSS = [
     ["css/admin/control-shared.css", "adminDesignCss"],
@@ -66,6 +66,7 @@
     if (typeof renderChart === "function") registry.renderChart = renderChart;
     if (typeof renderAdminExtras === "function") registry.renderAdminExtras = renderAdminExtras;
     if (typeof bindSubscriptionsEnabled === "function") registry.bindSubscriptionsEnabled = bindSubscriptionsEnabled;
+    if (typeof refreshSubscriptionsEnabled === "function") registry.refreshSubscriptionsEnabled = refreshSubscriptionsEnabled;
     if (typeof renderErrors === "function") registry.renderErrors = renderErrors;
     if (typeof auditActionLabel === "function") registry.auditActionLabel = auditActionLabel;
     if (typeof auditDetailsSummary === "function") registry.auditDetailsSummary = auditDetailsSummary;
@@ -76,7 +77,8 @@
 
   function afterBundle() {
     flushAdminBindings();
-    if (typeof bindSubscriptionsEnabled === "function" && typeof adminSuite !== "undefined" && adminSuite) bindSubscriptionsEnabled(adminSuite.settings);
+    if (typeof refreshSubscriptionsEnabled === "function") refreshSubscriptionsEnabled();
+    else if (typeof bindSubscriptionsEnabled === "function" && typeof adminSuite !== "undefined" && adminSuite) bindSubscriptionsEnabled(adminSuite.settings);
     updateRenderRegistry();
     if (window.BandAdminDesign) window.BandAdminDesign.apply();
     if (window.BandAdminI18n) window.BandAdminI18n.apply(document.body);

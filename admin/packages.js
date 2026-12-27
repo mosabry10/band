@@ -10,7 +10,32 @@ function bindSubscriptionsEnabled(settings) {
   if (value === undefined) return false;
   box.checked = value === true || value === 1 || value === "true" || value === "t";
   box.dataset.subscriptionsBound = "1";
+  box.disabled = typeof canAdmin === "function" ? !canAdmin("owner") : false;
   return true;
+}
+let subscriptionsEnabledRefresh = null;
+async function refreshSubscriptionsEnabled() {
+  const box = el("subscriptionsEnabled");
+  if (!box) return false;
+  if (adminSuite && bindSubscriptionsEnabled(adminSuite.settings)) return true;
+  box.disabled = true;
+  if (!subscriptionsEnabledRefresh) subscriptionsEnabledRefresh = (async () => {
+    try {
+      const { data, error } = await sb.rpc("get_my_band_access");
+      if (error) throw error;
+      const row = Array.isArray(data) ? data[0] : data;
+      const subscription = row && row.subscription;
+      if (!subscription || !("enabled" in subscription)) return false;
+      if (!adminSuite) adminSuite = {};
+      adminSuite.settings = Object.assign({}, adminSuite.settings || {}, { subscriptions_enabled: !!subscription.enabled });
+      return bindSubscriptionsEnabled(adminSuite.settings);
+    } catch (e) {
+      return false;
+    } finally {
+      subscriptionsEnabledRefresh = null;
+    }
+  })();
+  return subscriptionsEnabledRefresh;
 }
 function subscriptionRequestAmount(r) {
   const finalAmount=Number(r.final_price_minor);
