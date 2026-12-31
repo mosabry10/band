@@ -85,7 +85,9 @@ async function loadUsers() {
   } catch (error) {
     if (el("usersRows")) el("usersRows").innerHTML = "";
     if (el("usersCount")) el("usersCount").textContent = "";
-    if (isMissingAdminFunction(error)) {
+    if (/BAND_ADMIN_MFA_REQUIRED|BAND_ADMIN_LOCKED/i.test(String(error && error.message || error))) {
+      await ensureAdminMfa();
+    } else if (isMissingAdminFunction(error)) {
       if (msg) msg.textContent = "قائمة المستخدمين غير مفعّلة بعد. يلزم تشغيل ملف sql/band-admin-suite.sql في Supabase مرة واحدة بموافقة صاحب البرنامج.";
     } else if (/BAND_ADMIN_ONLY|42501|permission denied/i.test(String(error && (error.code + " " + error.message) || error))) {
       el("deniedMsg").textContent = "هذا الحساب ليس حساب صاحب البرنامج، ولا يمكنه عرض قائمة المستخدمين.";

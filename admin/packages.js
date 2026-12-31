@@ -216,6 +216,10 @@ async function loadSuite() {
     applyAdminRole(adminSuite);
     bindSubscriptionsEnabled(BandAdminSettings.get(adminSuite));
   } catch (error) {
+    if (/BAND_ADMIN_MFA_REQUIRED|BAND_ADMIN_LOCKED/i.test(String(error && error.message || error))) {
+      await ensureAdminMfa();
+      return false;
+    }
     loadError = error;
     const previousRequests = adminSuite && adminSuite.subscription_requests;
     adminSuite = deriveAdminSuiteFallback(adminSuite);

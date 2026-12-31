@@ -20,6 +20,7 @@ function open(mode, hash = "") {
   w.HTMLElement.prototype.scrollIntoView = function() {};
   w.__actions = [];
   w.__approved = false;
+  w.__expiredAal2 = mode === "expired";
   w.fetch = async (url, init) => {
     const body = JSON.parse(init.body);
     w.__actions.push(body.action);
@@ -47,14 +48,14 @@ return{auth:{
  async updateUser(){window.__updateUser=(window.__updateUser||0)+1;return{data:{user},error:window.__updateError?{message:window.__updateError}:null};},
  async resetPasswordForEmail(){return{error:null};},
  mfa:{
-  async listFactors(){return{data:${mode === "challenge"
+  async listFactors(){return{data:${(mode === "challenge" || mode === "expired")
     ? '{all:[{id:"11111111-1111-4111-8111-111111111111",factor_type:"totp",status:"verified"}],totp:[{id:"11111111-1111-4111-8111-111111111111",status:"verified"}]}'
     : '{all:[],totp:[]}'} ,error:null};},
   async enroll(){return{data:{id:"22222222-2222-4222-8222-222222222222",totp:{qr_code:"data:image/svg+xml;utf8,%3Csvg%3E%3C/svg%3E",secret:"TESTSECRET"}},error:null};},
   async unenroll(){return{data:{},error:null};}
  }},
 async rpc(name){
- if(name==="band_admin_security_status")return{data:{is_admin:true,role:"owner",aal:window.__approved?"aal2":"aal1",has_trusted_factor:${mode === "challenge" ? "true" : "window.__approved"},approved_session:window.__approved},error:null};
+ if(name==="band_admin_security_status")return{data:{is_admin:true,role:"owner",aal:(window.__approved || window.__expiredAal2)?"aal2":"aal1",has_trusted_factor:${(mode === "challenge" || mode === "expired") ? "true" : "window.__approved"},approved_session:window.__approved},error:null};
  if(name==="get_band_admin_stats")return{data:[{total_users:1,confirmed_users:1,unconfirmed_users:0,new_users_today:0,new_users_7d:0,new_users_30d:0,active_users_7d:0,active_users_30d:0,generated_at:new Date().toISOString()}],error:null};
  if(name==="get_band_admin_users")return{data:[],error:null};
  if(name==="get_band_admin_suite")return{data:{my_role:"owner",daily:[],latest_users:[],errors:[],announcements:[],alerts:{},health:{},audit_log:[],plans:[],signup_sources:[],tool_stats:[],governorates:[],support:[],feedback:[],page_stats:[],settings:{},assistants:[],feature_flags:[],beta_users:[],subscription_requests:[]},error:null};
@@ -99,6 +100,18 @@ async function login(dom) {
   x.$("mfaCode").value = "123456";
   x.$("mfaForm").dispatchEvent(new x.w.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => !x.$("dashboardView").classList.contains("hidden"), "dashboard after challenge");
+  assert.deepStrictEqual(x.w.__actions, ["password_login", "mfa_verify"]);
+  dom.window.close();
+
+  // Expired approved session (aal2 token, approval lapsed): MFA prompt
+  // must return and a fresh code must renew approval before dashboard.
+  dom = open("expired");
+  x = await login(dom);
+  await waitFor(() => !x.$("mfaView").classList.contains("hidden"), "expired approval MFA gate");
+  assert.ok(x.$("dashboardView").classList.contains("hidden"), "dashboard blocked with expired approval");
+  x.$("mfaCode").value = "123456";
+  x.$("mfaForm").dispatchEvent(new x.w.Event("submit", { bubbles: true, cancelable: true }));
+  await waitFor(() => !x.$("dashboardView").classList.contains("hidden"), "dashboard after approval renewal");
   assert.deepStrictEqual(x.w.__actions, ["password_login", "mfa_verify"]);
   dom.window.close();
 

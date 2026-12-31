@@ -161,6 +161,8 @@ el("enrollForm").onsubmit = async event => {
   try {
     await adminAuthFunction("enroll_verify",
       { factor_id: adminEnrollFactorId, code }, true);
+    const enrollStatus = await adminSecurityStatus();
+    if (!enrollStatus.approved_session || enrollStatus.aal !== "aal2") throw new Error("BAND_ADMIN_MFA_REQUIRED");
     el("enrollCode").value = "";
     el("enrollSecret").textContent = "";
     el("enrollQr").removeAttribute("src");
@@ -186,6 +188,8 @@ el("mfaForm").onsubmit = async event => {
   try {
     await adminAuthFunction("mfa_verify",
       { factor_id: adminMfaFactorId, code }, true);
+    const mfaStatus = await adminSecurityStatus();
+    if (!mfaStatus.approved_session || mfaStatus.aal !== "aal2") throw new Error("BAND_ADMIN_MFA_REQUIRED");
     el("mfaCode").value = "";
     await loadStats();
   } catch (error) {
