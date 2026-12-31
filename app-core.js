@@ -656,13 +656,16 @@ function normalizeSearchText(value){
     .replace(/[إأآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه")
     .replace(/\s+/g," ").trim();
 }
+let txQueryCache={raw:null,q:'',amount:null};
 function txMatchesSearch(tx,query){
-  const q=normalizeSearchText(query);
+  if(txQueryCache.raw!==query){const qq=normalizeSearchText(query);txQueryCache={raw:query,q:qq,amount:/^[\d.,\s]+$/.test(qq)?parseAmountToMinor(qq):null};}
+  const q=txQueryCache.q;
   if(!q)return true;
-  if(normalizeSearchText((tx.description||"")+" "+(tx.notes||"")).includes(q))return true;
-  const amount=parseAmountToMinor(q.replace(/ج\.?م/g,""));
+  if(tx._snDesc!==tx.description||tx._snNotes!==tx.notes){tx._snDesc=tx.description;tx._snNotes=tx.notes;tx._sn=normalizeSearchText((tx.description||"")+" "+(tx.notes||""));}
+  if(tx._sn.includes(q))return true;
+  const amount=txQueryCache.amount;
   if(amount!==null&&Number(tx.amount_minor)===amount)return true;
-  const d=new Date(tx.occurred_at);
+  const d=/\d/.test(q)&&/[\/.\-]/.test(q)?new Date(tx.occurred_at):new Date(NaN);
   if(!isNaN(d)){
     const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");
     const dates=[`${y}-${m}-${day}`,`${day}/${m}/${y}`,`${Number(day)}/${Number(m)}/${y}`,`${day}-${m}-${y}`,`${day}.${m}.${y}`];
