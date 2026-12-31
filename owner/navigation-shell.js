@@ -648,7 +648,7 @@ function offlineQueueModal(){
   document.querySelectorAll("[data-offline-delete]").forEach(b=>b.onclick=()=>{if(confirm("حذف هذه الحركة من الانتظار نهائيًا؟ لن تُسجل في الحساب.")){BandOfflineOutbox.remove(b.dataset.offlineDelete);updateOfflineBadge();offlineQueueModal();}});
 }
 function updateCompanyHeader(){
-  const boxes=[$("companySwitcherHome"),$("companySwitcherSide")].filter(Boolean);const onHome=!state.view||state.view.name==="home";if(!boxes.length)return;
+  const side=$("companySwitcherSide");if(side){side.classList.add("hidden");side.innerHTML="";}const boxes=[$("companySwitcherHome")].filter(Boolean);const onHome=!state.view||state.view.name==="home";if(!boxes.length)return;
   const companies=state.companies||[],c=typeof currentCompany==="function"?currentCompany():null;
   if(!state.user||!c||!onHome){boxes.forEach(box=>{box.classList.add("hidden");box.innerHTML="";});updateOfflineBadge();return;}
   const logo=c.logo_url?`<img class="company-logo" src="${esc(c.logo_url)}" alt="">`:`<span class="company-logo company-logo-fallback" aria-hidden="true">${esc(window.BandCompanyIdentity?BandCompanyIdentity.initials(c):(c.name||"ب")[0])}</span>`;

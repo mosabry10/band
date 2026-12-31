@@ -14,4 +14,4 @@ assert.ok(lazy.includes("prefetchIdle")&&lazy.includes("saveData")&&fs.readFileS
 assert.ok(!sw.includes('"more.js?')&&!sw.includes('"employees-access.js?')&&/band-shell-v\d+-/.test(sw),"service worker precaches shell only");
 console.log("OWNER_LAZY_OK");
 
-assert.ok(html.includes('id="installBtn"'),"install button in shell");
+assert.ok(!html.includes('id="installBtn"')&&fs.readFileSync(path.join(root,"home.js"),"utf8").includes("data-install-home"),"install card home only, not shell header");

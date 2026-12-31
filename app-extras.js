@@ -4,20 +4,30 @@ if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
 const isStandalone=()=>window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 const isIos=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-function installEnv(){
-  const ua=navigator.userAgent||"";
-  const ios=isIos(),android=/android/i.test(ua);
-  const edge=/edg\//i.test(ua),chrome=/chrome|crios/i.test(ua)&&!edge,firefox=/firefox|fxios/i.test(ua);
-  const safari=/safari/i.test(ua)&&!chrome&&!edge&&!firefox&&!/android/i.test(ua);
-  if(ios&&safari)return"ios-safari";
-  if(ios)return"ios-other";
-  if(android&&chrome)return"android-chrome";
-  if(android)return"android-other";
-  if(edge)return"desktop-edge";
-  if(chrome)return"desktop-chrome";
-  if(safari)return"desktop-safari";
-  if(firefox)return"firefox";
+function installEnv(ua,platform,maxTouch){
+  ua=ua==null?(navigator.userAgent||""):ua;
+  platform=platform==null?(navigator.platform||""):platform;
+  maxTouch=maxTouch==null?(navigator.maxTouchPoints||0):maxTouch;
+  const ios=/iphone|ipad|ipod/i.test(ua)||(platform==="MacIntel"&&maxTouch>1);
+  const android=/android/i.test(ua);
+  if(ios)return /crios|fxios|edgios|opios|mercury/i.test(ua)?"ios-other":"ios-safari";
+  if(android){
+    if(/edga\//i.test(ua))return"android-edge";
+    if(/samsungbrowser/i.test(ua))return"android-samsung";
+    if(/opr\//i.test(ua))return"android-opera";
+    if(/firefox/i.test(ua))return"android-firefox";
+    if(/chrome/i.test(ua))return"android-chrome";
+    return"android-other";
+  }
+  if(/edg\//i.test(ua))return"desktop-edge";
+  if(/opr\//i.test(ua))return"desktop-opera";
+  if(/firefox/i.test(ua))return"firefox";
+  if(/chrome|chromium/i.test(ua))return"desktop-chrome";
+  if(/safari/i.test(ua))return"desktop-safari";
   return"other";
+}
+function installEnvLabel(env){
+  return {"ios-safari":"آيفون — سفاري","ios-other":"آيفون — متصفح آخر","android-chrome":"أندرويد — كروم","android-edge":"أندرويد — إيدج","android-samsung":"أندرويد — متصفح سامسونج","android-opera":"أندرويد — أوبرا","android-firefox":"أندرويد — فايرفوكس","android-other":"أندرويد","desktop-chrome":"لاب — كروم","desktop-edge":"لاب — إيدج","desktop-opera":"لاب — أوبرا","desktop-safari":"ماك — سفاري","firefox":"لاب — فايرفوكس","other":"هذا الجهاز"}[env]||"هذا الجهاز";
 }
 function installSteps(){
   const env=installEnv();
@@ -25,9 +35,14 @@ function installSteps(){
     "ios-safari":[["اضغط زر المشاركة","المربع اللي طالع منه سهم لفوق، تحت الشاشة."],["اختر «إضافة إلى الشاشة الرئيسية»","انزل في القائمة لحد ما تلاقيها واضغطها."],["اضغط «إضافة»","هتلاقي بند بأيقونته على شاشة جهازك زي أي تطبيق."]],
     "ios-other":[["افتح نفس الرابط في سفاري","على الآيفون التثبيت على الشاشة الرئيسية بيتم من سفاري."],["اضغط زر المشاركة","المربع اللي طالع منه سهم لفوق."],["اختر «إضافة إلى الشاشة الرئيسية» ثم «إضافة»","هتلاقي بند بأيقونته على شاشة جهازك."]],
     "android-chrome":[["افتح قائمة كروم","النقط التلاتة فوق على جنب."],["اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»","حسب اللي يظهر عندك."],["أكّد التثبيت","هتلاقي بند بأيقونته على شاشة جهازك زي أي تطبيق."]],
+    "android-edge":[["افتح قائمة إيدج","النقط التلاتة تحت على جنب."],["اختر «إضافة إلى الهاتف» أو «تثبيت التطبيق»","حسب اللي يظهر عندك."],["أكّد التثبيت","هتلاقي بند بأيقونته على شاشة جهازك."]],
+    "android-samsung":[["افتح قائمة متصفح سامسونج","الخطوط التلاتة تحت على جنب."],["اختر «إضافة الصفحة إلى» ثم «الشاشة الرئيسية»","وبعدها أكّد الإضافة."],["افتح بند من الشاشة الرئيسية","هيفتح بأيقونته زي أي تطبيق."]],
+    "android-opera":[["افتح قائمة أوبرا","حرف O أو النقط اللي على جنب."],["اختر «إضافة إلى الشاشة الرئيسية»","لو مش موجودة افتح نفس الرابط في كروم."],["أكّد الإضافة","هتلاقي بند بأيقونته على شاشة جهازك."]],
+    "android-firefox":[["افتح قائمة فايرفوكس","النقط التلاتة فوق على جنب."],["اختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»","حسب اللي يظهر عندك."],["أكّد التثبيت","هتلاقي بند بأيقونته على شاشة جهازك."]],
     "android-other":[["افتح قائمة المتصفح","النقط أو الخطوط اللي فوق على جنب."],["اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»","لو مش موجودة، افتح نفس الرابط في كروم وكرر الخطوة."],["أكّد التثبيت","هتلاقي بند بأيقونته على شاشة جهازك."]],
     "desktop-chrome":[["اضغط أيقونة التثبيت في شريط العنوان","على يمين أو شمال رابط الموقع فوق، أو افتح قائمة كروم."],["اختر «تثبيت بند»","من القائمة أو من نافذة التثبيت."],["أكّد التثبيت","هيتثبت بند على اللاب ويفتح في نافذة لوحده زي أي برنامج."]],
     "desktop-edge":[["افتح قائمة إيدج","النقط التلاتة فوق على جنب."],["اختر «التطبيقات» ثم «تثبيت هذا الموقع كتطبيق»","وبعدها أكّد التثبيت."],["افتح بند من سطح المكتب أو قائمة ابدأ","هيفتح في نافذة لوحده زي أي برنامج."]],
+    "desktop-opera":[["افتح نفس الرابط في كروم أو إيدج","أوبرا ما بيدعمش تثبيت بند كتطبيق على اللاب."],["اضغط أيقونة التثبيت في شريط العنوان","أو اختر «تثبيت بند» من قائمة المتصفح."],["أكّد التثبيت","هيتثبت بند على اللاب ويفتح زي أي برنامج."]],
     "desktop-safari":[["افتح قائمة «ملف»","من الشريط اللي فوق على الماك."],["اختر «إضافة إلى Dock»","لو مش موجودة حدّث سفاري أو افتح الرابط في كروم."],["أكّد الإضافة","هتلاقي بند في الشريط السفلي ويفتح زي أي تطبيق."]],
     "firefox":[["افتح نفس الرابط في كروم أو إيدج","فايرفوكس ما بيدعمش تثبيت بند كتطبيق على الجهاز ده."],["اضغط أيقونة التثبيت في شريط العنوان","أو اختر «تثبيت بند» من قائمة المتصفح."],["أكّد التثبيت","هيتثبت بند على جهازك ويفتح زي أي تطبيق."]],
     "other":[["افتح قائمة المتصفح","النقط أو الخطوط اللي فوق على جنب."],["اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»","لو مش موجودة، افتح نفس الرابط في كروم."],["أكّد التثبيت","هتلاقي بند بأيقونته على جهازك زي أي تطبيق."]]
@@ -37,7 +52,7 @@ function installSteps(){
 function installGuide(){
   if(document.getElementById("bandInstallGuide"))return;
   const box=document.createElement("div");box.id="bandInstallGuide";box.className="band-onboarding";box.setAttribute("role","dialog");box.setAttribute("aria-label","تثبيت بند على هذا الجهاز");
-  box.innerHTML=`<div class="band-onboarding-card"><h2>تثبيت بند على هذا الجهاز</h2><ol>${installSteps().map(([t,d])=>`<li><strong>${t}</strong><span>${d}</span></li>`).join("")}</ol>
+  box.innerHTML=`<div class="band-onboarding-card"><h2>تثبيت بند — ${installEnvLabel(installEnv())}</h2><ol>${installSteps().map(([t,d])=>`<li><strong>${t}</strong><span>${d}</span></li>`).join("")}</ol>
   <div class="band-onboarding-actions"><button type="button" class="primary" data-install-close>تمام</button></div></div>`;
   document.body.appendChild(box);
   box.querySelector("[data-install-close]").onclick=()=>box.remove();
@@ -64,7 +79,7 @@ function notify(title,body){
     if("Notification" in window&&Notification.permission==="granted")new Notification(title,{body});
   }catch(e){}
 }
-window.BandExtras={notify};
+window.BandExtras={notify,installEnv,installEnvLabel};
 function showOnboarding(){
   if(typeof document==="undefined"||!document.body)return;
   try{if(localStorage.getItem("band-onboarding-v1")==="done")return;}catch(e){return;}
