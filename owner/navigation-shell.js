@@ -179,7 +179,7 @@ function renderAppSidebar(){
   const planLabel=period.kind==="trial"&&period.entitled?(en?"Current plan: Trial":"الباقة الحالية: تجريبية"):period.expired?(en?"Current plan: Expired":"الباقة الحالية: منتهية"):planName?`${en?"Current plan":"الباقة الحالية"}: ${planName}`:(en?"Current plan: Free":"الباقة الحالية: مجانية");
   const daysLeft=period.daysLeft;
   const progress=period.progress;
-  box.innerHTML=`<div class="mv-brand"><img class="mv-logo" src="${BAND_LOGO_SRC}" alt="بند Band"><div class="mv-brand-text"><strong>بند</strong><small>BAND</small></div></div><div id="companySwitcherSide" class="company-switcher company-switcher-side hidden" aria-label="الشركة الحالية"></div><button id="installBtnSide" class="install-btn install-btn-side" type="button">تثبيت التطبيق</button>
+  box.innerHTML=`<div class="mv-brand"><img class="mv-logo" src="${BAND_LOGO_SRC}" alt="بند Band"><div class="mv-brand-text"><strong>بند</strong><small>BAND</small></div></div><div id="companySwitcherSide" class="company-switcher company-switcher-side hidden" aria-label="الشركة الحالية"></div>
     <nav class="mv-nav">${groups.map(([label,items])=>`${label?`<p class="mv-side-label">${label}</p>`:""}${items.map(([key,icon,text,badge])=>`<button type="button" class="mv-nav-item ${key===active?"active":""}" data-mv-nav="${key}" ${key===active?'aria-current="page"':""}>${mvIco(icon)}<span>${text}</span>${badge?`<span class="mv-nav-badge num" dir="ltr">${badge}</span>`:""}</button>`).join("")}`).join("")}</nav>
     <div class="mv-side-plan">
       <strong>${planLabel}</strong>
@@ -648,9 +648,9 @@ function offlineQueueModal(){
   document.querySelectorAll("[data-offline-delete]").forEach(b=>b.onclick=()=>{if(confirm("حذف هذه الحركة من الانتظار نهائيًا؟ لن تُسجل في الحساب.")){BandOfflineOutbox.remove(b.dataset.offlineDelete);updateOfflineBadge();offlineQueueModal();}});
 }
 function updateCompanyHeader(){
-  const boxes=[$("companySwitcher"),$("companySwitcherSide")].filter(Boolean);if(!boxes.length)return;
+  const boxes=[$("companySwitcherHome"),$("companySwitcherSide")].filter(Boolean);const onHome=!state.view||state.view.name==="home";if(!boxes.length)return;
   const companies=state.companies||[],c=typeof currentCompany==="function"?currentCompany():null;
-  if(!state.user||!c){boxes.forEach(box=>{box.classList.add("hidden");box.innerHTML="";});updateOfflineBadge();return;}
+  if(!state.user||!c||!onHome){boxes.forEach(box=>{box.classList.add("hidden");box.innerHTML="";});updateOfflineBadge();return;}
   const logo=c.logo_url?`<img class="company-logo" src="${esc(c.logo_url)}" alt="">`:`<span class="company-logo company-logo-fallback" aria-hidden="true">${esc(window.BandCompanyIdentity?BandCompanyIdentity.initials(c):(c.name||"ب")[0])}</span>`;
   const switcher=(window.BandCompanyIdentity?BandCompanyIdentity.showSwitcher(companies):companies.length>1)
     ?`<select class="company-select" aria-label="تبديل الشركة">${companies.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(c.id)?"selected":""} data-no-translate>${esc(x.name)}</option>`).join("")}</select>`

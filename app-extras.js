@@ -4,12 +4,40 @@ if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
 const isStandalone=()=>window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 const isIos=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function installEnv(){
+  const ua=navigator.userAgent||"";
+  const ios=isIos(),android=/android/i.test(ua);
+  const edge=/edg\//i.test(ua),chrome=/chrome|crios/i.test(ua)&&!edge,firefox=/firefox|fxios/i.test(ua);
+  const safari=/safari/i.test(ua)&&!chrome&&!edge&&!firefox&&!/android/i.test(ua);
+  if(ios&&safari)return"ios-safari";
+  if(ios)return"ios-other";
+  if(android&&chrome)return"android-chrome";
+  if(android)return"android-other";
+  if(edge)return"desktop-edge";
+  if(chrome)return"desktop-chrome";
+  if(safari)return"desktop-safari";
+  if(firefox)return"firefox";
+  return"other";
+}
+function installSteps(){
+  const env=installEnv();
+  const steps={
+    "ios-safari":[["اضغط زر المشاركة","المربع اللي طالع منه سهم لفوق، تحت الشاشة."],["اختر «إضافة إلى الشاشة الرئيسية»","انزل في القائمة لحد ما تلاقيها واضغطها."],["اضغط «إضافة»","هتلاقي بند بأيقونته على شاشة جهازك زي أي تطبيق."]],
+    "ios-other":[["افتح نفس الرابط في سفاري","على الآيفون التثبيت على الشاشة الرئيسية بيتم من سفاري."],["اضغط زر المشاركة","المربع اللي طالع منه سهم لفوق."],["اختر «إضافة إلى الشاشة الرئيسية» ثم «إضافة»","هتلاقي بند بأيقونته على شاشة جهازك."]],
+    "android-chrome":[["افتح قائمة كروم","النقط التلاتة فوق على جنب."],["اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»","حسب اللي يظهر عندك."],["أكّد التثبيت","هتلاقي بند بأيقونته على شاشة جهازك زي أي تطبيق."]],
+    "android-other":[["افتح قائمة المتصفح","النقط أو الخطوط اللي فوق على جنب."],["اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»","لو مش موجودة، افتح نفس الرابط في كروم وكرر الخطوة."],["أكّد التثبيت","هتلاقي بند بأيقونته على شاشة جهازك."]],
+    "desktop-chrome":[["اضغط أيقونة التثبيت في شريط العنوان","على يمين أو شمال رابط الموقع فوق، أو افتح قائمة كروم."],["اختر «تثبيت بند»","من القائمة أو من نافذة التثبيت."],["أكّد التثبيت","هيتثبت بند على اللاب ويفتح في نافذة لوحده زي أي برنامج."]],
+    "desktop-edge":[["افتح قائمة إيدج","النقط التلاتة فوق على جنب."],["اختر «التطبيقات» ثم «تثبيت هذا الموقع كتطبيق»","وبعدها أكّد التثبيت."],["افتح بند من سطح المكتب أو قائمة ابدأ","هيفتح في نافذة لوحده زي أي برنامج."]],
+    "desktop-safari":[["افتح قائمة «ملف»","من الشريط اللي فوق على الماك."],["اختر «إضافة إلى Dock»","لو مش موجودة حدّث سفاري أو افتح الرابط في كروم."],["أكّد الإضافة","هتلاقي بند في الشريط السفلي ويفتح زي أي تطبيق."]],
+    "firefox":[["افتح نفس الرابط في كروم أو إيدج","فايرفوكس ما بيدعمش تثبيت بند كتطبيق على الجهاز ده."],["اضغط أيقونة التثبيت في شريط العنوان","أو اختر «تثبيت بند» من قائمة المتصفح."],["أكّد التثبيت","هيتثبت بند على جهازك ويفتح زي أي تطبيق."]],
+    "other":[["افتح قائمة المتصفح","النقط أو الخطوط اللي فوق على جنب."],["اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»","لو مش موجودة، افتح نفس الرابط في كروم."],["أكّد التثبيت","هتلاقي بند بأيقونته على جهازك زي أي تطبيق."]]
+  };
+  return steps[env]||steps.other;
+}
 function installGuide(){
   if(document.getElementById("bandInstallGuide"))return;
-  const box=document.createElement("div");box.id="bandInstallGuide";box.className="band-onboarding";box.setAttribute("role","dialog");box.setAttribute("aria-label","تثبيت بند على الجوال");
-  box.innerHTML=`<div class="band-onboarding-card"><h2>تثبيت بند على الجوال</h2>
-  ${isIos()?`<ol><li><strong>افتح بند في سفاري</strong><span>لازم يكون المتصفح سفاري على الآيفون.</span></li><li><strong>اضغط زر المشاركة</strong><span>المربع اللي طالع منه سهم لفوق، تحت الشاشة.</span></li><li><strong>اختر «إضافة إلى الشاشة الرئيسية»</strong><span>انزل في القائمة لحد ما تلاقيها واضغطها.</span></li><li><strong>اضغط «إضافة»</strong><span>هتلاقي بند بأيقونته على شاشة الجوال زي أي تطبيق.</span></li></ol>`
-  :`<ol><li><strong>افتح قائمة المتصفح</strong><span>النقط اللي فوق على جنب.</span></li><li><strong>اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»</strong><span>حسب نوع متصفحك.</span></li><li><strong>أكّد التثبيت</strong><span>هتلاقي بند بأيقونته على شاشة الجوال زي أي تطبيق.</span></li></ol>`}
+  const box=document.createElement("div");box.id="bandInstallGuide";box.className="band-onboarding";box.setAttribute("role","dialog");box.setAttribute("aria-label","تثبيت بند على هذا الجهاز");
+  box.innerHTML=`<div class="band-onboarding-card"><h2>تثبيت بند على هذا الجهاز</h2><ol>${installSteps().map(([t,d])=>`<li><strong>${t}</strong><span>${d}</span></li>`).join("")}</ol>
   <div class="band-onboarding-actions"><button type="button" class="primary" data-install-close>تمام</button></div></div>`;
   document.body.appendChild(box);
   box.querySelector("[data-install-close]").onclick=()=>box.remove();
@@ -21,15 +49,15 @@ async function doInstall(){
   installGuide();
 }
 function updateInstallBtn(){
-  if(typeof document==="undefined"||!document.getElementById)return;
-  ["installBtn","installBtnSide"].forEach(id=>{const b=document.getElementById(id);if(!b)return;
-  const hide=isStandalone(),label=installPrompt?"تثبيت التطبيق":"تثبيت على الجوال";
-  if(b.classList.contains("hidden")!==hide)b.classList.toggle("hidden",hide);
-  if(b.textContent!==label)b.textContent=label;
-  if(!b.onclick)b.onclick=doInstall;});
+  if(typeof document==="undefined"||!document.querySelector)return;
+  const slot=document.querySelector("[data-install-home]");
+  if(!slot||isStandalone()||(document.body&&document.body.dataset.page&&document.body.dataset.page!=="home")){if(slot)slot.innerHTML="";return;}
+  if(slot.querySelector("[data-install-btn]"))return;
+  slot.innerHTML=`<section class="install-home-card"><span><strong>ثبّت بند على هذا الجهاز</strong><small>يفتح بأيقونته زي أي تطبيق، ويسجل من غير نت ويزامن بعدها.</small></span><button type="button" class="install-btn" data-install-btn>تثبيت بند</button></section>`;
+  slot.querySelector("[data-install-btn]").onclick=doInstall;
 }
 window.addEventListener("appinstalled",()=>{installPrompt=null;updateInstallBtn();});
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;updateInstallBtn();injectMore();});
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;updateInstallBtn();});
 function notify(title,body){
   try{
     if(localStorage.getItem("band-notifications")!=="1")return;
@@ -141,14 +169,12 @@ function injectMore(){
   sec.className="mr-sec band-extras";
   sec.innerHTML=`<h2>البرنامج والمساعدة</h2><div class="mr-card">
     <button type="button" class="mr-row" data-extra="share"><span class="mr-row-txt"><strong>مشاركة البرنامج</strong><small>إرسال الرابط أو نسخه</small></span><span class="mr-chev" aria-hidden="true">‹</span></button>
-    <button type="button" class="mr-row" data-extra="install"><span class="mr-row-txt"><strong>تثبيت على شاشة الجوال</strong><small>${installPrompt?"تثبيت بند باسمه وأيقونته":"من قائمة المتصفح اختر إضافة إلى الشاشة الرئيسية"}</small></span><span class="mr-chev" aria-hidden="true">‹</span></button>
     <a class="mr-row band-extra-link" href="faq.html"><span class="mr-row-txt"><strong>الأسئلة الشائعة</strong><small>إجابات قصيرة عن الاستخدام</small></span><span class="mr-chev" aria-hidden="true">‹</span></a>
     <a class="mr-row band-extra-link" href="privacy.html"><span class="mr-row-txt"><strong>سياسة الخصوصية</strong><small>مسودة للمراجعة قبل الإطلاق</small></span><span class="mr-chev" aria-hidden="true">‹</span></a>
     <a class="mr-row band-extra-link" href="terms.html"><span class="mr-row-txt"><strong>شروط الاستخدام</strong><small>مسودة للمراجعة قبل الإطلاق</small></span><span class="mr-chev" aria-hidden="true">‹</span></a>
   </div>`;
   content.querySelector(".mr-page").appendChild(sec);
   sec.querySelector('[data-extra="share"]').onclick=e=>shareApp(e.currentTarget.querySelector("strong"),e.currentTarget);
-  sec.querySelector('[data-extra="install"]').onclick=()=>doInstall();
 }
 function registerServiceWorker(){
   if("serviceWorker" in navigator&&location.protocol.startsWith("http")){

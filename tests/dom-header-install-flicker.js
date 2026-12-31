@@ -1,0 +1,13 @@
+"use strict";
+const fs=require("fs"),assert=require("assert");
+const read=f=>fs.readFileSync(f,"utf8");
+const extras=read("app-extras.js"),more=read("more.js"),css=read("css/more.css"),identity=read("css/identity.css"),index=read("index.html"),nav=read("owner/navigation-shell.js"),home=read("home.js");
+assert(!extras.includes("تثبيت على الجوال")&&!extras.includes("تثبيت على شاشة الجوال"),"mobile-only wording removed");
+for(const env of["ios-safari","ios-other","android-chrome","android-other","desktop-chrome","desktop-edge","desktop-safari","firefox"])assert(extras.includes(env),"guide "+env);
+assert(!index.includes('id="installBtn"')&&!nav.includes("installBtnSide"),"install not in header/sidebar");
+assert(extras.includes("data-install-home")&&home.includes("data-install-home"),"install card in home body");
+assert(home.includes("companySwitcherHome")&&nav.includes("companySwitcherHome")&&nav.includes('state.view.name==="home"'),"switcher home only");
+assert(identity.includes(".band-header>*:not(.band-header-brand):not(#offlineBadge):not(.band-header-avatar)"),"mobile topbar decluttered all pages");
+assert(more.includes("renderMore._sig")&&more.includes('document.getElementById("mrEmployeesHero")'),"more rerender guard");
+assert(!/^\.mr-hero,/.test(css.split("\n").find(l=>l.includes("animation:v43-in"))||""),"hero animation removed");
+console.log("header-install-flicker ok");

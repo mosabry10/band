@@ -358,6 +358,9 @@ function renderMore(){
     rowHtml({key:"support",icon:"help",tone:"green",title:"الدعم والمساعدة",sub:"أسئلة شائعة وطلب مساعدة"}),
     rowHtml({key:"logout",icon:"logout",tone:"rose",title:"تسجيل الخروج",sub:"الخروج من الحساب على هذا الجهاز",danger:true})
   ].join("");
+  const mrSig=JSON.stringify([empSum,low,review,followers,days,progress,backupBadge,langLabel(),numeralsLabel(),isDark(),window.BandNotifications?window.BandNotifications.unread():0]);
+  if(renderMore._sig===mrSig&&document.getElementById("mrEmployeesHero"))return;
+  renderMore._sig=mrSig;
   A.$("content").innerHTML=`<div class="mr-page">
     <div class="mr-head">${brandHtml()}</div>
     <h1 class="mr-title">المزيد</h1>

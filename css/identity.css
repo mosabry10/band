@@ -132,3 +132,10 @@ html[data-theme=dark] .mv-side-plan{background:#101714;border-color:#27312D}
 
 .company-switcher-side{width:100%;max-width:none;margin:0 0 12px}
 .company-switcher-side .company-switcher-main{flex:1}
+@media(max-width:1099px){.band-header{height:56px;min-height:56px;padding-inline:14px;gap:10px;overflow:hidden}.band-header>*:not(.band-header-brand):not(#offlineBadge):not(.band-header-avatar){display:none!important}.band-header-brand{flex:1;min-width:0}}
+.company-home-slot{margin:12px 0}
+.company-home-slot .company-switcher{max-width:none;width:100%;padding:10px 12px;border-radius:16px}
+.install-home-card{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:14px 16px;border:1px solid var(--border);border-radius:18px;background:var(--surface)}
+.install-home-card strong{display:block;font-size:15px}
+.install-home-card small{display:block;color:var(--muted);margin-top:3px;line-height:1.5}
+.install-home-card .install-btn{flex:0 0 auto;padding:10px 16px;font-size:13px}

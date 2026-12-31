@@ -247,7 +247,7 @@ function renderHome(){
         <div class="hm-desktop-head"><h1>الرئيسية</h1><p>ملخص عهدتك وتنبيهاتك فقط</p></div>
         ${searchHtml(true)}
         ${inviteNoticeHtml}
-        ${desktopHeroHtml(tot)}
+        <div id="companySwitcherHome" class="company-switcher company-home-slot hidden" aria-label="الشركة الحالية"></div>${desktopHeroHtml(tot)}<div data-install-home></div>
         <div class="hm-dgrid">
           ${desktopAlertsHtml({invCount,catCount,lowCount,spendCount:spendReqCache.count,reviewCount:items.length})}
           ${desktopSummaryHtml(mine,week)}
@@ -262,7 +262,7 @@ function renderHome(){
     <div class="hm-brand"><img class="band-page-logo" src="${BAND_LOGO_SRC}" alt="بند Band"></div>
     ${searchHtml()}
     ${inviteNoticeHtml}
-    ${heroHtml(tot)}
+    <div id="companySwitcherHome" class="company-switcher company-home-slot hidden" aria-label="الشركة الحالية"></div>${heroHtml(tot)}<div data-install-home></div>
     ${emptyHtml}
     ${alertsHtml({invCount,catCount,lowCount,reviewCount:items.length})}
     ${followingHtml}

@@ -196,7 +196,7 @@ function loadAdminScript(src) {
   return adminScriptLoads[src];
 }
 async function loadAdminI18n() {
-  if (!window.BandAdminI18n) await loadAdminScript("admin-i18n.js?v=20270101-company-switcher2");
+  if (!window.BandAdminI18n) await loadAdminScript("admin-i18n.js?v=20270101-header-home1");
   return window.BandAdminI18n;
 }
 const adminLangButton = el("adminLangBtn");

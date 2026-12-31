@@ -246,7 +246,7 @@ html[data-theme=dark] .mr-method-note{color:#A8B4AF}
 .mr-pay-btn{display:block;width:100%;min-height:60px;margin-top:24px;border:0;border-radius:17px;background:linear-gradient(135deg,#0B4A38,#12805C);color:#FFFFFF;font:inherit;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 14px 30px rgba(11,74,56,.25)}
 .mr-pay-foot{text-align:center;font-size:12px;color:#66736C;margin:14px 0 0}
 html[data-theme=dark] .mr-pay-foot{color:#A8B4AF}
-.mr-hero,.mr-emp-card,.mr-trial-bar,.mr-plan{animation:v43-in 220ms cubic-bezier(.22,.8,.28,1) both}
+.mr-emp-card,.mr-trial-bar,.mr-plan{animation:v43-in 220ms cubic-bezier(.22,.8,.28,1) both}
 @media(max-width:700px){
   .mr-title{font-size:30px}
   .mr-hero{padding:18px 16px}
