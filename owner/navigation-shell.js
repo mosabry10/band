@@ -430,7 +430,7 @@ async function subscriptionModal(){
 function subscriptionCheckoutModal(planCode,prefill){
   const catalog=state.subscriptionCatalog||demoSubscriptionCatalog(),plan=(catalog.plans||[]).find(p=>p.code===planCode),st=catalog.state||{},en=currentBandLang()==="en";
   const destinations={"InstaPay":String(st.payment_instapay_destination||"").trim(),"محفظة كاش":String(st.payment_vodafone_cash_destination||"").trim()};
-  const amount=plan&&plan.price_minor?mvMoney(plan.price_minor)+(en?" EGP":" جنيه"):(en?"the plan price":"قيمة الباقة");
+  const amount=prefill&&prefill.amountText?prefill.amountText:plan&&plan.price_minor?mvMoney(plan.price_minor)+(en?" EGP":" جنيه"):(en?"the plan price":"قيمة الباقة");
   modal(`<h3>${en?"Subscribe to":"الاشتراك في"} <span data-no-translate>${esc(en&&plan&&plan.name_en?plan.name_en:plan?plan.name:planCode)}</span></h3>
   <p data-no-translate>${esc(en&&st.payment_instructions_en?st.payment_instructions_en:st.payment_instructions||"")}</p>
   <form id="subscriptionCheckoutForm">
@@ -482,7 +482,7 @@ function subscriptionCheckoutModal(planCode,prefill){
         localStorage.setItem("band-experiment-subscription-request",JSON.stringify({id:"demo",plan_code:planCode,status:"pending",payment_method:method,payment_reference:reference,created_at:new Date().toISOString()}));
       }else{
         let promoCode="";
-        try{promoCode=(localStorage.getItem("band-promo-code")||"").trim();}catch(e){}
+        try{promoCode=(sessionStorage.getItem("band-promo-code")||"").trim();}catch(e){}
         const requestArgs={p_plan_code:planCode,p_payment_method:method,p_payment_reference:reference,p_note:$("subscriptionNote").value,p_promo_code:promoCode||null,p_receipt_path:null};
         const receiptFile=$("subscriptionReceipt")&&$("subscriptionReceipt").files[0];
         if(receiptFile){if(receiptFile.size>5242880)throw new Error("receipt-large");const ext=(receiptFile.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");const path=state.user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;const up=await sb.storage.from("band-payment-receipts").upload(path,receiptFile,{contentType:receiptFile.type,upsert:false});if(up.error)throw up.error;requestArgs.p_receipt_path=path;}
@@ -498,7 +498,7 @@ function subscriptionCheckoutModal(planCode,prefill){
             :"كود الخصم غير صالح لهذا الاشتراك، راجعه أو احذفه ثم أعد الإرسال.";
           return;
         }
-        if(promoCode)try{localStorage.removeItem("band-promo-code");}catch(e){}
+        if(promoCode)try{sessionStorage.removeItem("band-promo-code");}catch(e){}
       }
       const wasSubscriptionReadOnly=state.subscriptionReadOnly;
     await loadSubscriptionCatalog();

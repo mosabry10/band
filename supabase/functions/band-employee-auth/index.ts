@@ -250,9 +250,16 @@ Deno.serve(async (req) => {
         const { data: authUser } = await admin.auth.admin.getUserById(profiles[0].user_id);
         const email = authUser?.user?.email;
         if (!email) return fail(origin, "invalid_credentials", 401);
+        const guardKey = "phone:" + await sha256(local);
+        const guard = await admin.rpc("band_admin_guard_status", { p_keys: [guardKey] });
+        if (guard.data?.locked) return fail(origin, "login_locked", 423);
         const client = createClient(url, anonKey, { auth: { persistSession: false } });
         const { data, error: signError } = await client.auth.signInWithPassword({ email, password });
-        if (signError || !data.session) return fail(origin, "invalid_credentials", 401);
+        if (signError || !data.session) {
+          const failed = await admin.rpc("band_admin_guard_failure", { p_keys: [guardKey] });
+          return fail(origin, failed.data?.locked ? "login_locked" : "invalid_credentials", failed.data?.locked ? 423 : 401);
+        }
+        await admin.rpc("band_admin_guard_clear", { p_keys: [guardKey] });
         return json(origin, { session: { access_token: data.session.access_token, refresh_token: data.session.refresh_token } });
       }
       const { data: employee, error } = await admin.from("band_employees")
@@ -276,8 +283,8 @@ Deno.serve(async (req) => {
       }
       const deviceHash = deviceId ? await sha256(deviceId) : "";
       if (
-        c.one_device && employee.device_hash && deviceHash &&
-        employee.device_hash !== deviceHash
+        c.one_device && employee.device_hash && (!deviceHash ||
+        employee.device_hash !== deviceHash)
       ) {
         await log(employee, "employee_new_device_blocked");
         return fail(origin, "invalid_credentials", 401);
@@ -295,8 +302,8 @@ Deno.serve(async (req) => {
       });
       if (signError || !data.session) {
         const failures = Number(employee.login_failed_count || 0) + 1;
-        const max = Number(c.max_failed_attempts || 5);
-        const locked = max > 0 && failures >= max;
+        const max = Number(c.max_failed_attempts) > 0 ? Number(c.max_failed_attempts) : 5;
+        const locked = failures >= max;
         await admin.from("band_employees").update({
           login_failed_count: locked ? 0 : failures,
           login_locked_until: locked

@@ -1,0 +1,12 @@
+begin;
+alter table public.organizations add column if not exists logo_path text;
+alter table public.transactions add column if not exists client_mutation_id uuid;
+create unique index if not exists transactions_owner_client_mutation_uidx on public.transactions(owner_user_id,client_mutation_id) where client_mutation_id is not null;
+create or replace function public.band_company_identity_guard() returns trigger language plpgsql set search_path=public as $$ begin if new.logo_path is not null and new.logo_path !~ ('^'||new.id::text||'/[A-Za-z0-9._-]+$') then raise exception 'BAND_COMPANY_LOGO_PATH_INVALID' using errcode='22023'; end if; return new; end $$;
+drop trigger if exists band_company_identity_guard_trg on public.organizations;
+create trigger band_company_identity_guard_trg before insert or update of logo_path on public.organizations for each row execute function public.band_company_identity_guard();
+create or replace function public.band_cleanup_orphan_files(p_limit int default 100) returns int language plpgsql security definer set search_path=public,storage as $$ declare n int; begin if not public.band_admin_mfa_ok('owner') then raise exception 'BAND_ADMIN_ONLY' using errcode='42501'; end if; with orphans as (select o.id from storage.objects o where o.bucket_id in ('band-invoices','band-documents','band-employee-photos') and o.created_at<now()-interval '30 days' and not exists(select 1 from public.invoices i where i.file_path=o.name) limit greatest(1,least(p_limit,500))) delete from storage.objects where id in (select id from orphans); get diagnostics n=row_count; return n; end $$;
+revoke all on function public.band_cleanup_orphan_files(int) from public,anon; grant execute on function public.band_cleanup_orphan_files(int) to authenticated;
+commit;
+notify pgrst,'reload schema';
+select true as band_remaining_work_2026_12_31_ready;

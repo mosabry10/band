@@ -89,7 +89,7 @@ async function boot(){
     $("setupView").innerHTML=`<h2>سجّل دخولك أولًا</h2><p>افتح بند وسجّل دخولك، ثم ارجع لصفحة المحاسبة في نسخة التجربة والتعديلات.</p><a class="button-link" href="index.html">فتح بند</a>`;return;}
   state.user=session.user;
   try{
-    const inviteToken=new URLSearchParams(location.search).get("workspace_invite");if(inviteToken)await must(sb.rpc("band_accept_organization_invite",{p_token:inviteToken}));
+    const inviteToken=new URLSearchParams(location.search).get("workspace_invite");if(inviteToken){history.replaceState(null,"",location.pathname);await must(sb.rpc("band_accept_organization_invite",{p_token:inviteToken}));}
     let personal=null,personalError=null;
     try{personal=await must(sb.rpc("ensure_my_workspace",{p_name:"مساحة عملي"}));}
     catch(err){

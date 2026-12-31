@@ -11,3 +11,10 @@ Thumbs.db
 band-*.xlsx
 
 __pycache__/
+*.dump
+*.dump.age
+*.age
+*.gpg
+*.pem
+*.key
+supabase/.temp/

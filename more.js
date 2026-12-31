@@ -43,7 +43,7 @@ function realEmployeeSummary(){
     empSummaryLoading=true;
     Promise.resolve(window.BandEmployees.load()).catch(()=>{}).finally(()=>{
       empSummaryLoading=false;
-      if(A.state.view&&A.state.view.name==="more")renderMore();
+      if(A.state.view&&A.state.view.name==="more"){const hero=document.getElementById("mrEmployeesHero");const loaded=window.BandEmployees.summary();if(hero&&loaded.loaded){const slot=hero.querySelector("[data-emp-hero-slot]");if(slot)slot.innerHTML=employeeHeroHtml(loaded);}else renderMore();}
     });
   }
   return sum;
@@ -366,7 +366,7 @@ function renderMore(){
       <span class="mr-hero-top"><span class="mr-hero-ico">${ico("people")}</span>
         <span class="mr-hero-head"><strong>الموظفون</strong><small>صلاحيات تحددها بنفسك لكل موظف</small></span>
         <span class="mr-hero-chev" aria-hidden="true">‹</span></span>
-      ${employeeHeroHtml(empSum)}
+      <span data-emp-hero-slot>${employeeHeroHtml(empSum)}</span>
     </button>
     ${sectionHtml("الشغل",work)}
     ${sectionHtml("البيانات",data)}
@@ -469,7 +469,7 @@ function brandMarks(method){
   return `<span class="mr-marks"><span class="mr-mark is-cash">محفظة كاش</span></span>`;
 }
 function storedPromoCode(){
-  try{return localStorage.getItem("band-promo-code")||"";}catch(e){return "";}
+  try{return sessionStorage.getItem("band-promo-code")||"";}catch(e){return "";}
 }
 function promoErrorText(error){
   const messages={
@@ -600,7 +600,7 @@ function renderPayment(planCode){
     b.onclick=()=>{payMethod=b.dataset.mrMethod;renderPayment(planCode);};
   });
   document.querySelectorAll("[data-copy-pay]").forEach(b=>{
-    b.onclick=()=>copyPayText(b.dataset.copyPay,b.dataset.copyLabel||"النص");
+    b.onclick=()=>copyPayText(b.dataset.copyLabel==="المبلغ"&&A.$("mrPayTotal")?A.$("mrPayTotal").textContent:b.dataset.copyPay,b.dataset.copyLabel||"النص");
   });
   const bindField=(id,key)=>{const el=A.$(id);if(el)el.oninput=()=>{payFields[key]=el.value;};};
   bindField("mrPayReference","reference");bindField("mrPaySender","sender");bindField("mrPayMobile","mobile");
@@ -619,7 +619,7 @@ function renderPayment(planCode){
       const {data,error}=await A.sb.rpc("band_preview_promo",{p_code:code,p_plan_code:planCode});
       if(error)throw error;
       if(data&&data.valid){
-        try{localStorage.setItem("band-promo-code",code);}catch(e){}
+        try{sessionStorage.setItem("band-promo-code",code);localStorage.removeItem("band-promo-code");}catch(e){}
         const discount=Number(data.discount_minor)||0,finalPrice=Number(data.final_price_minor)||0;
         const row=A.$("mrPromoDiscountRow");
         if(row){row.hidden=discount<=0;A.$("mrPromoDiscount").textContent="− "+A.mvMoney(discount)+" جنيه";}
@@ -630,13 +630,13 @@ function renderPayment(planCode){
             ?"تم تطبيق الكود: "+data.granted_days+" يومًا إضافيًا بعد الموافقة على الاشتراك."
             :"تم تطبيق الكود، وستُفعَّل مزاياه بعد الموافقة على الاشتراك.");
       }else{
-        try{localStorage.removeItem("band-promo-code");}catch(e){}
+        try{sessionStorage.removeItem("band-promo-code");localStorage.removeItem("band-promo-code");}catch(e){}
         const row=A.$("mrPromoDiscountRow");if(row)row.hidden=true;
         if(A.$("mrPayTotal"))A.$("mrPayTotal").textContent=priceText(plan);
         msg.textContent=promoErrorText(data&&data.error);
       }
     }catch(e){
-      try{localStorage.setItem("band-promo-code",code);}catch(err){}
+      try{sessionStorage.removeItem("band-promo-code");localStorage.removeItem("band-promo-code");}catch(err){}
       msg.textContent="سيُتحقق من الكود عند إتمام الدفع، ويظهر الخصم قبل تأكيد الاشتراك.";
     }finally{btn.disabled=false;}
   };
@@ -677,7 +677,7 @@ function bindSwipe(plan,price,planCode,pay){
       osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+0.18);
     }catch(e){}
     const note="كود الطلب: "+pay.orderCode+" · حوّل من: "+String(payFields.sender).trim()+(payFields.receiptName?" · إيصال: "+payFields.receiptName:"");
-    setTimeout(()=>{A.subscriptionCheckoutModal(planCode,{method:payMethod==="instapay"?"InstaPay":"محفظة كاش",reference:String(payFields.reference).trim(),note});done=false;label.textContent=idleLabel;thumb.textContent="←";bar.classList.remove("is-done");reset();},650);
+    setTimeout(()=>{A.subscriptionCheckoutModal(planCode,{method:payMethod==="instapay"?"InstaPay":"محفظة كاش",reference:String(payFields.reference).trim(),note,amountText:A.$("mrPayTotal")?A.$("mrPayTotal").textContent:""});done=false;label.textContent=idleLabel;thumb.textContent="←";bar.classList.remove("is-done");reset();},650);
   }
   thumb.addEventListener("pointerdown",e=>{
     if(done)return;
