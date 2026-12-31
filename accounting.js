@@ -5,7 +5,7 @@ const SUPABASE_PUBLISHABLE_KEY=BAND_EXPERIMENT_CONFIG.publishableKey;
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const core=window.BandAccountingCore;
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const esc=globalThis.BandShared.esc;
 const today=()=>new Date().toISOString().slice(0,10);
 const storage={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
 const state={user:null,lang:storage.get("band-lang")==="en"?"en":"ar",tab:"dashboard",orgId:storage.get("band-accounting-org")||"",orgs:[],members:[],permissions:new Set(),role:"",data:{},report:null,budgets:[],advances:[]};
@@ -21,9 +21,9 @@ function money(minor,code){const c=(state.data.currencies||[]).find(x=>x.code===
 function baseCurrency(){const o=state.orgs.find(x=>x.id===state.orgId);return (state.data&&state.data.settings&&state.data.settings.base_currency_code)||"EGP";}
 function options(rows,value,label,selected){return rows.map(r=>`<option value="${esc(r[value])}" ${String(r[value])===String(selected)?"selected":""}>${esc(typeof label==="function"?label(r):r[label])}</option>`).join("");}
 function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.join(""):`<tr><td colspan="${headers.length}">—</td></tr>`}</tbody></table></div>`;}
-function csvCell(v){let s=String(v??"");if(/^-?\d+(\.\d+)?$/.test(s))return '"'+s+'"';if(/^\s*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
+function csvCell(v){return globalThis.BandShared.csvCell(v);}
 function downloadCsv(name,rows){const csv=rows.map(r=>r.map(csvCell).join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
-function printHtml(title,body){$("printArea").innerHTML=`<div class="print-brand"><img src="assets/logo.png?v=20261226-logo1" alt=""><div><div class="print-brand-name">بند <span>Band</span></div><h1>${esc(title)}</h1><p>نسخة تجربة وتعديلات — ${esc((state.orgs.find(o=>o.id===state.orgId)||{}).name||"")} — ${new Date().toLocaleString(state.lang==="en"?"en-GB":"ar-EG")}</p></div></div>${body}<div class="print-footer">بند Band</div>`;window.print();}
+function printHtml(title,body){$("printArea").innerHTML=`<div class="print-brand"><img src="assets/logo.png?v=20261231-gate1" alt=""><div><div class="print-brand-name">بند <span>Band</span></div><h1>${esc(title)}</h1><p>نسخة تجربة وتعديلات — ${esc((state.orgs.find(o=>o.id===state.orgId)||{}).name||"")} — ${new Date().toLocaleString(state.lang==="en"?"en-GB":"ar-EG")}</p></div></div>${body}<div class="print-footer">بند Band</div>`;window.print();}
 async function must(promise){const{data,error}=await promise;if(error)throw error;return data;}
 function writeErrorText(err){
   const m=String(err&&err.message||err||"");
@@ -33,7 +33,7 @@ function writeErrorText(err){
   if(m.includes("BAND_SUBSCRIPTION_REQUIRED")||String(err&&err.code||"")==="42501"||/row-level security|permission denied/i.test(m))return en?"Could not save. The workspace subscription may have ended; data stays read-only until it is renewed.":"تعذر الحفظ. ربما انتهى اشتراك مساحة العمل؛ البيانات للقراءة فقط حتى التجديد.";
   return m;
 }
-function withTimeout(promise,ms,message){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message)),ms);})]).finally(()=>clearTimeout(timer));}
+function withTimeout(promise,ms,message){return globalThis.BandShared.withTimeout(promise,ms,message);}
 const referenceCache=new Map();let loadAllInFlight=null,loadAllOrg="";
 function invalidateReferenceCache(){referenceCache.clear();}
 document.addEventListener("submit",invalidateReferenceCache,true);

@@ -11,6 +11,14 @@ function bindSubscriptionsEnabled(settings) {
   if (value === undefined) { box.disabled = true; return false; }
   box.checked = value === true || value === 1 || value === "true" || value === "t";
   box.dataset.subscriptionsBound = "1";
+  const limitsLabel = el("subscriptionsEnabledLabel");
+  if (limitsLabel) limitsLabel.textContent = box.checked
+    ? "حدود الاشتراكات مفعّلة الآن"
+    : "تفعيل حدود الاشتراكات";
+  const limitsNote = el("plansLimitsNote");
+  if (limitsNote) limitsNote.textContent = box.checked
+    ? "حدود الاشتراكات مفعّلة الآن، فحدود كل باقة مطبقة على المستخدمين."
+    : "حدود الاشتراكات موقوفة الآن، فالحفظ هنا لا يقفل على أي مستخدم حتى تُفعّل الحدود.";
   box.disabled = typeof canAdmin !== "function" || !canAdmin("owner");
   return true;
 }
@@ -18,7 +26,7 @@ let subscriptionsEnabledRefresh = null;
 async function refreshSubscriptionsEnabled() {
   const box = el("subscriptionsEnabled");
   if (!box) return false;
-  if (adminSuite && bindSubscriptionsEnabled(adminSuite.settings)) return true;
+  if (adminSuite && bindSubscriptionsEnabled(BandAdminSettings.get(adminSuite))) return true;
   box.disabled = true;
   if (!subscriptionsEnabledRefresh) subscriptionsEnabledRefresh = (async () => {
     try {
@@ -28,8 +36,8 @@ async function refreshSubscriptionsEnabled() {
       const subscription = row && row.subscription;
       if (!subscription || !("enabled" in subscription)) return false;
       if (!adminSuite) adminSuite = {};
-      adminSuite.settings = Object.assign({}, adminSuite.settings || {}, { subscriptions_enabled: !!subscription.enabled });
-      return bindSubscriptionsEnabled(adminSuite.settings);
+      BandAdminSettings.setSubscriptionsEnabled(adminSuite, !!subscription.enabled);
+      return bindSubscriptionsEnabled(BandAdminSettings.get(adminSuite));
     } catch (e) {
       return false;
     } finally {
@@ -114,11 +122,88 @@ function startSubscriptionRequestsPolling() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshSubscriptionRequests(true); });
   window.addEventListener("focus", () => refreshSubscriptionRequests(true));
 }
+function deriveAdminAlerts(users) {
+  const cutoff = Date.now() - 30 * 86400000;
+  const list = Array.isArray(users) ? users : [];
+  return {
+    unconfirmed: list.filter(u => !u.email_confirmed)
+      .map(u => ({ email: u.email, created_at: u.created_at })),
+    inactive_30d: list.filter(u => !u.last_sign_in_at || new Date(u.last_sign_in_at).getTime() < cutoff)
+      .map(u => ({ email: u.email, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at || null }))
+  };
+}
+function deriveAdminSuiteFallback(previous) {
+  const suite = Object.assign({}, previous || {});
+  const users = adminUsersComplete ? (adminUsers || []) : [];
+  const dayKey = value => {
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+  };
+  const redo = !!suite.__fallback && adminUsersComplete;
+  if (redo || !Array.isArray(suite.daily) || !suite.daily.length) {
+    suite.daily = Array.from({ length: 30 }, (_, i) => {
+      const day = new Date(Date.now() - (29 - i) * 86400000).toISOString().slice(0, 10);
+      return {
+        day,
+        registrations: users.filter(u => dayKey(u.created_at) === day).length,
+        logins: 0,
+        last_sign_in_users: users.filter(u => dayKey(u.last_sign_in_at) === day).length
+      };
+    });
+    suite.login_events_available = false;
+  }
+  if (redo || !Array.isArray(suite.latest_users) || !suite.latest_users.length) {
+    suite.latest_users = users.slice()
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 10)
+      .map(u => ({ email: u.email, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at, email_confirmed: !!u.email_confirmed }));
+  }
+  if (redo || !suite.alerts || (!Array.isArray(suite.alerts.unconfirmed) && !Array.isArray(suite.alerts.inactive_30d))) {
+    suite.alerts = deriveAdminAlerts(users);
+  }
+  if (redo || !suite.weekly_report || suite.weekly_report.new_users == null) {
+    const weekAgo = Date.now() - 7 * 86400000;
+    suite.weekly_report = Object.assign({}, suite.weekly_report || {}, {
+      from: new Date(weekAgo).toISOString(),
+      to: new Date().toISOString(),
+      new_users: users.filter(u => new Date(u.created_at).getTime() >= weekAgo).length,
+      active_users: users.filter(u => u.last_sign_in_at && new Date(u.last_sign_in_at).getTime() >= weekAgo).length,
+      support_open: suite.weekly_report && suite.weekly_report.support_open != null ? suite.weekly_report.support_open : null,
+      errors_open: suite.open_errors != null ? suite.open_errors : null,
+      feedback_count: suite.feedback_summary && suite.feedback_summary.count != null ? suite.feedback_summary.count : null,
+      average_rating: suite.feedback_summary && suite.feedback_summary.average_rating != null ? suite.feedback_summary.average_rating : null,
+      tool_events: null,
+      page_events: null
+    });
+  }
+  if (!suite.health || suite.health.database_ok == null) {
+    suite.health = Object.assign({}, suite.health || {}, {
+      database_ok: !!lastStats,
+      checked_at: new Date().toISOString(),
+      storage_bucket_ready: suite.health && suite.health.storage_bucket_ready != null ? suite.health.storage_bucket_ready : null
+    });
+  }
+  if ((!Array.isArray(suite.assistants) || !suite.assistants.length) && currentUser && currentUser.email && adminRole) {
+    suite.assistants = [{ email: currentUser.email, role: adminRole }];
+  }
+  suite.settings = BandAdminSettings.normalize(suite.settings);
+  suite.__fallback = true;
+  return suite;
+}
+function refreshSuiteFallback() {
+  if (!adminSuite || !adminSuite.__fallback) return false;
+  adminSuite = deriveAdminSuiteFallback(adminSuite);
+  if (window.BandAdminControl) {
+    window.BandAdminControl.markDirty("overview", "more", "packages");
+    window.BandAdminControl.renderTab(window.BandAdminControl.activeTab(), true);
+  }
+  return true;
+}
 async function loadSuite() {
+  const controlPromise = window.BandAdminControl
+    ? window.BandAdminControl.load({ render: false }).catch(() => false)
+    : Promise.resolve(false);
+  let loadError = null;
   try {
-    const controlPromise = window.BandAdminControl
-      ? window.BandAdminControl.load({ render: false })
-      : Promise.resolve(false);
     const [suiteResult, requestsResult] = await Promise.all([
       sb.rpc("get_band_admin_suite"),
       sb.rpc("band_admin_subscription_requests").catch(() => ({ data: null, error: true }))
@@ -126,28 +211,43 @@ async function loadSuite() {
     if (suiteResult.error) throw suiteResult.error;
     adminSuite = Array.isArray(suiteResult.data) ? (suiteResult.data[0] || {}) : (suiteResult.data || {});
     if (typeof adminSuite === "string") { try { adminSuite = JSON.parse(adminSuite); } catch (e) { adminSuite = {}; } }
-    if (Array.isArray(adminSuite.settings)) adminSuite.settings = adminSuite.settings[0] || {};
-    if (typeof adminSuite.settings === "string") { try { adminSuite.settings = JSON.parse(adminSuite.settings); } catch (e) { adminSuite.settings = {}; } }
-    if (adminSuite.settings && !("subscriptions_enabled" in adminSuite.settings) && "enabled" in adminSuite.settings) adminSuite.settings.subscriptions_enabled = adminSuite.settings.enabled;
+    adminSuite.settings = BandAdminSettings.normalize(adminSuite.settings);
     if (!requestsResult.error) adminSuite.subscription_requests = requestsResult.data || [];
     applyAdminRole(adminSuite);
-    if (typeof bindSubscriptionsEnabled === "function") bindSubscriptionsEnabled(adminSuite.settings);
-    await controlPromise;
+    bindSubscriptionsEnabled(BandAdminSettings.get(adminSuite));
+  } catch (error) {
+    loadError = error;
+    const previousRequests = adminSuite && adminSuite.subscription_requests;
+    adminSuite = deriveAdminSuiteFallback(adminSuite);
+    if (previousRequests) adminSuite.subscription_requests = previousRequests;
+    try {
+      const requestsResult = await sb.rpc("band_admin_subscription_requests");
+      if (!requestsResult.error) adminSuite.subscription_requests = requestsResult.data || [];
+    } catch (e) {}
+    bindSubscriptionsEnabled(BandAdminSettings.get(adminSuite));
+  }
+  await controlPromise;
+  try {
     if (window.BandAdminControl) {
       window.BandAdminControl.markAllDirty();
       window.BandAdminControl.renderTab(window.BandAdminControl.activeTab(), true);
-    } else {
+    } else if (typeof renderAdminExtras === "function") {
       renderAdminExtras(adminSuite);
     }
-    if (el("suiteMsg")) el("suiteMsg").textContent = "";
-    return true;
-  } catch (error) {
-    const message = isMissingAdminFunction(error)
+  } catch (renderError) {
+    if (el("dashboardMsg")) el("dashboardMsg").textContent = "وصلت بيانات الإدارة لكن تعذر عرض جزء منها. حدّث الصفحة وحاول مرة أخرى.";
+  }
+  if (loadError) {
+    const code = loadError && (loadError.code || loadError.message) ? " (" + [loadError.code, loadError.message].filter(Boolean).join(": ") + ")" : "";
+    const message = isMissingAdminFunction(loadError)
       ? "أدوات الإدارة الجديدة غير مفعّلة بعد. يلزم تشغيل ملف sql/band-admin-suite.sql في Supabase مرة واحدة بموافقة صاحب البرنامج."
-      : "تعذر تحميل أدوات الإدارة الآن.";
+      : "تعذر تحميل أدوات الإدارة الآن" + code + ". تظهر الأرقام المحسوبة من قائمة المستخدمين حتى ينجح التحديث.";
     if (el("suiteMsg")) el("suiteMsg").textContent = message;
-    if (el("announcementMsg")) el("announcementMsg").textContent = message;
-    if (el("errorsMsg")) el("errorsMsg").textContent = message;
     return false;
   }
+  if (el("suiteMsg")) el("suiteMsg").textContent = "";
+  ["announcementMsg", "errorsMsg"].forEach(id => {
+    if (el(id) && /تعذر تحميل أدوات الإدارة|أدوات الإدارة الجديدة غير مفعّلة/.test(el(id).textContent)) el(id).textContent = "";
+  });
+  return true;
 }

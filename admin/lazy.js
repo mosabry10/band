@@ -1,6 +1,6 @@
 "use strict";
 (function () {
-  const VERSION = "20261227-subsave9";
+  const VERSION = "20261231-gate1";
   const script = name => name + "?v=" + VERSION;
   const DASHBOARD_CSS = [
     ["css/admin/control-shared.css", "adminDesignCss"],
@@ -78,7 +78,7 @@
   function afterBundle() {
     flushAdminBindings();
     if (typeof refreshSubscriptionsEnabled === "function") refreshSubscriptionsEnabled();
-    else if (typeof bindSubscriptionsEnabled === "function" && typeof adminSuite !== "undefined" && adminSuite) bindSubscriptionsEnabled(adminSuite.settings);
+    else if (typeof bindSubscriptionsEnabled === "function" && typeof adminSuite !== "undefined" && adminSuite) bindSubscriptionsEnabled(BandAdminSettings.get(adminSuite));
     updateRenderRegistry();
     if (window.BandAdminDesign) window.BandAdminDesign.apply();
     if (window.BandAdminI18n) window.BandAdminI18n.apply(document.body);

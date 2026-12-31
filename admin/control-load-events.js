@@ -27,7 +27,7 @@ function renderTab(tab, force) {
       overviewVisitMarked = true;
     }
     if (typeof R.renderChart === "function" && s.daily) R.renderChart(s.daily, !!s.login_events_available);
-    if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "overview");
+    if (typeof R.renderAdminExtras === "function" && (s.settings || s.__fallback || s.daily)) R.renderAdminExtras(s, "overview");
     if (typeof renderOverview === "function") renderOverview();
   } else if (tab === "users") {
     if (usersTableDirty && typeof R.renderUsers === "function") {
@@ -39,21 +39,21 @@ function renderTab(tab, force) {
     if (!s.settings) dirtyTabs.add(tab);
     if (typeof R.bindSubscriptionsEnabled === "function" && s.settings) R.bindSubscriptionsEnabled(s.settings);
     if (typeof R.refreshSubscriptionsEnabled === "function") R.refreshSubscriptionsEnabled();
-    if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "packages");
+    if (typeof R.renderAdminExtras === "function" && (s.settings || s.__fallback || s.daily)) R.renderAdminExtras(s, "packages");
     if (typeof R.bindSubscriptionsEnabled === "function" && s.settings) R.bindSubscriptionsEnabled(s.settings);
     if (typeof renderPlans === "function") renderPlans();
   } else if (tab === "promos") {
-    if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "promos");
+    if (typeof R.renderAdminExtras === "function" && (s.settings || s.__fallback || s.daily)) R.renderAdminExtras(s, "promos");
     if (typeof renderPromoPanel === "function") renderPromoPanel("p");
     if (typeof renderAudit === "function") renderAudit();
   } else if (tab === "announcements") {
     if (typeof renderControlAnnouncements === "function") renderControlAnnouncements();
   } else if (tab === "features") {
-    if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "features");
+    if (typeof R.renderAdminExtras === "function" && (s.settings || s.__fallback || s.daily)) R.renderAdminExtras(s, "features");
     if (typeof renderFeatures === "function") renderFeatures();
   } else if (tab === "more") {
-    if (typeof R.renderAdminExtras === "function" && s.settings) R.renderAdminExtras(s, "more");
-    if (typeof R.renderErrors === "function" && s.errors) R.renderErrors(s.errors, s.open_errors || 0);
+    if (typeof R.renderAdminExtras === "function" && (s.settings || s.__fallback || s.daily)) R.renderAdminExtras(s, "more");
+    if (typeof R.renderErrors === "function" && (s.errors || s.__fallback)) R.renderErrors(s.errors || [], s.open_errors || 0);
   }
   applyRole();
   const note = acEl("adminControlSqlNote");

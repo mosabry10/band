@@ -12,7 +12,7 @@ const manifest=JSON.parse(read("manifest.webmanifest"));
 assert.equal(manifest.display,"standalone");
 assert.ok(manifest.icons.some(i=>i.sizes==="512x512"));
 assert.match(read("index.html"),/rel="manifest"/);
-assert.match(read("index.html"),/app-extras\.js/);
+assert.match(read("owner/lazy.js"),/app-extras\.js/);
 assert.match(require("./owner-app-source").read("."),/function toastUndo/);
 assert.match(require("./owner-app-source").read("."),/الأسئلة الشائعة/);
 assert.match(read("account-settings.js"),/scope:"global"/);

@@ -24,7 +24,7 @@ assert.deepStrictEqual(core.budgetProgress(1000,1200),{remaining:-200,percent:12
 assert.strictEqual(core.runningLedger([{entry_date:"2026-01-02",journal_number:2,base_debit_minor:0,base_credit_minor:30},{entry_date:"2026-01-01",journal_number:1,base_debit_minor:100,base_credit_minor:0}])[1].running_balance_minor,70);
 const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"accounting.html"),"utf8");
-const js=fs.readFileSync(path.join(root,"accounting.js"),"utf8");
+const js=fs.readFileSync(path.join(root,"shared/helpers.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"accounting.js"),"utf8");
 assert.ok(html.includes("نسخة تجربة وتعديلات")&&html.includes("accounting-core.js"),"experiment accounting page labelled");
 const mainFiles=["index.html","app-core.js","person.js","movements.js","reports.js","more.js",...require("./owner-app-source").files].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n");
 assert.ok(!/accounting\.html|accountingBtn|المحاسبة ومساحات العمل/.test(mainFiles),"accounting dashboard is separate from main Band site");

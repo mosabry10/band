@@ -5,7 +5,7 @@ const path=require("path");
 const {JSDOM}=require("jsdom");
 const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8").replace(/<script[^>]*><\/script>/g,"");
-const files=["app-core.js","login.js","home.js","people.js","person.js","movements.js","reports.js","more.js","account-settings.js","employees-access.js",...require("./owner-app-source").files];
+const files=["shared/helpers.js","app-core.js","login.js","home.js","people.js","person.js","movements.js","reports.js","more.js","account-settings.js","employees/defaults.js","employees-access.js",...require("./owner-app-source").files];
 const appJs=files.map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n");
 const stub=`
 window.__rpc=[];window.__employees=[{employee_id:"e1",email:null,username:"emp.one",display_name:"موظف أول",status:"active",controls:{},activity:[],grants:[]}];
@@ -57,7 +57,7 @@ window.supabase={createClient(){
     else if(name==="band_owner_create_employee_profile"){data={employee_id:"e2",display_name:args.p_display_name,note:args.p_note,status:"pending_account",username:null,controls:{},grants:[],activity:[]};window.__employees.push(data);}
     else if(name==="band_owner_update_employee_controls")data={employee_id:args.p_employee_id,controls:args.p_controls};
     else if(name==="band_employee_workspace")data={employee_id:"e9",owner_user_id:"u9",persons:[]};
-    else if(name==="get_my_subscription_catalog")data={state:{status:"trial",trial_days:14,trial_ends_at:"2027-01-08",trial_plan_code:"pro",plan_code:"free",payment_instapay_destination:"01001234567",payment_vodafone_cash_destination:"01007654321"},
+    else if(name==="get_my_subscription_catalog")data={state:{status:"free",trial_days:14,trial_ends_at:"2027-01-08",trial_plan_code:"pro",plan_code:"free",payment_instapay_destination:"01001234567",payment_vodafone_cash_destination:"01007654321"},
       plans:[{code:"free",name:"مجانية",price_minor:0,is_paid:false,is_active:true,accounts_limit:3,invoices_limit:20,storage_mb_limit:50},
              {code:"pro",name:"احترافية",price_minor:10000,is_paid:true,is_active:true,billing_period_days:30,accounts_limit:null,invoices_limit:null,storage_mb_limit:null}],requests:[]};
     return Promise.resolve({data,error:null}).then(res,rej);

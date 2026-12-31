@@ -6,7 +6,7 @@ const { JSDOM } = require("jsdom");
 
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"person.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"movements.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"reports.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"more.js"),"utf8")+"\n"+require("./owner-app-source").read(root));
+const appJs = (fs.readFileSync(path.join(root,"shared/helpers.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"person.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"movements.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"reports.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"more.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"account-settings.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"employees/defaults.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"employees-access.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app-extras.js"),"utf8")+"\n"+require("./owner-app-source").read(root));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(fn, label, timeout = 5000) {
   const start = Date.now();
@@ -36,9 +36,9 @@ window.__rows = {
   categories: [{id:"c1",owner_user_id:"owner1",person_id:"p1",name:"المصروفات",color:null,sort_order:0,created_at:"2026-12-20"}],
   transactions: [{id:"t1",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:250000,description:"أسمنت",notes:"",occurred_at:"2026-12-20T12:00:00",seq:1,source:"manual"}],
   person_shares: ${mode === "owner" ? `[
-    {id:"s-active",person_id:"p1",owner_user_id:"owner1",viewer_email:"active@example.com",viewer_user_id:"viewer-active",status:"active",created_at:"2026-12-20"},
-    {id:"s-pending",person_id:"p1",owner_user_id:"owner1",viewer_email:"pending@example.com",viewer_user_id:null,status:"pending",created_at:"2026-12-20"},
-    {id:"s-other",person_id:"p2",owner_user_id:"owner1",viewer_email:"other@example.com",viewer_user_id:"viewer-other",status:"active",created_at:"2026-12-20"}
+    {id:"s-active",person_id:"p1",owner_user_id:"owner1",viewer_email:"active@band-fixture.com",viewer_user_id:"viewer-active",status:"active",created_at:"2026-12-20"},
+    {id:"s-pending",person_id:"p1",owner_user_id:"owner1",viewer_email:"pending@band-fixture.com",viewer_user_id:null,status:"pending",created_at:"2026-12-20"},
+    {id:"s-other",person_id:"p2",owner_user_id:"owner1",viewer_email:"other@band-fixture.com",viewer_user_id:"viewer-other",status:"active",created_at:"2026-12-20"}
   ]` : `[]`},
   person_invite_links: ${mode === "owner" ? `[
     {id:"link-valid",person_id:"p1",owner_user_id:"owner1",expires_at:"2027-12-27T12:00:00",max_uses:1,used_count:0,revoked_at:null,last_used_at:null,created_at:"2026-12-20"},
@@ -50,8 +50,8 @@ window.__rows = {
 };
 window.supabase = { createClient() {
   const user = ${mode === "owner"
-    ? `{id:"owner1",email:"owner@example.com",user_metadata:{}}`
-    : `{id:"viewer1",email:"viewer@example.com",user_metadata:${JSON.stringify(opts.metadata || {})}}`};
+    ? `{id:"owner1",email:"owner@band-fixture.com",user_metadata:{}}`
+    : `{id:"viewer1",email:"viewer@band-fixture.com",user_metadata:${JSON.stringify(opts.metadata || {})}}`};
   let session = null, cb = null;
   function builder(table) {
     let inserted = null, deleteId = null;
@@ -90,13 +90,13 @@ window.supabase = { createClient() {
       async getSession(){ return {data:{session},error:null}; },
       async refreshSession(){ window.__refreshCalls++; return {data:{session,user},error:null}; },
       async signInWithPassword({email}){
-        if (email !== user.email && email !== "another@example.com") return {data:null,error:{message:"Invalid login credentials"}};
+        if (email !== user.email && email !== "another@band-fixture.com") return {data:null,error:{message:"Invalid login credentials"}};
         session = {user}; setTimeout(()=>cb && cb("SIGNED_IN",session),0);
         return {data:{user,session},error:null};
       },
       async signUp({email,options}){
         window.__signUpOptions = options || {};
-        if (email !== user.email && email !== "another@example.com") return {data:null,error:{message:"unexpected email"}};
+        if (email !== user.email && email !== "another@band-fixture.com") return {data:null,error:{message:"unexpected email"}};
         if (${opts.signupNoSession ? "true" : "false"}) return {data:{user,session:null},error:null};
         session = {user}; setTimeout(()=>cb && cb("SIGNED_IN",session),0);
         return {data:{user,session},error:null};
@@ -191,7 +191,7 @@ function openApp(url, mode, opts) {
   const ow = ownerDom.window, od = ow.document;
   const o$ = id => od.getElementById(id);
   await waitFor(() => !o$("authView").classList.contains("hidden"), "owner auth");
-  o$("authEmail").value = "owner@example.com";
+  o$("authEmail").value = "owner@band-fixture.com";
   o$("authPassword").value = "12345678";
   o$("authForm").dispatchEvent(new ow.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => od.body.textContent.includes("الباقي من عهدتك"), "owner home");
@@ -204,9 +204,9 @@ function openApp(url, mode, opts) {
   assert.ok(od.body.textContent.includes("دعوة ببريد المتابع"), "owner sees email invite option");
   const viewers = od.querySelector("[data-account-viewers]");
   assert.ok(viewers && viewers.textContent.includes("متابعو الحساب"), "owner sees Account Viewers section");
-  assert.ok(viewers.querySelector("[data-account-viewer='active']").textContent.includes("active@example.com"), "active viewer email listed");
-  assert.ok(viewers.querySelector("[data-account-viewer='pending']").textContent.includes("pending@example.com"), "pending viewer email listed separately");
-  assert.ok(!viewers.textContent.includes("other@example.com"), "viewers of another account are not listed");
+  assert.ok(viewers.querySelector("[data-account-viewer='active']").textContent.includes("active@band-fixture.com"), "active viewer email listed");
+  assert.ok(viewers.querySelector("[data-account-viewer='pending']").textContent.includes("pending@band-fixture.com"), "pending viewer email listed separately");
+  assert.ok(!viewers.textContent.includes("other@band-fixture.com"), "viewers of another account are not listed");
   for (const status of ["valid","used","revoked","expired"]) {
     assert.ok(viewers.querySelector(`[data-invite-link-status='${status}']`), "invite link status " + status);
   }
@@ -218,10 +218,10 @@ function openApp(url, mode, opts) {
   {const c=od.querySelector("[data-close-modal]");if(c)c.click();await sleep(150);od.querySelector("[data-bp-act='share']").click();await sleep(150);}
   await waitFor(() => {
     const v = od.querySelector("[data-account-viewers]");
-    return v && v.querySelector("[data-account-viewer='active']")?.textContent.includes("pending@example.com") && !v.textContent.includes("active@example.com");
+    return v && v.querySelector("[data-account-viewer='active']")?.textContent.includes("pending@band-fixture.com") && !v.textContent.includes("active@band-fixture.com");
   }, "viewers list auto-updates on acceptance and access loss");
   od.querySelector("[data-revoke-share='s-pending']").click();
-  await waitFor(() => !od.querySelector("[data-account-viewers]").textContent.includes("pending@example.com"), "owner revoke removes viewer from list");
+  await waitFor(() => !od.querySelector("[data-account-viewers]").textContent.includes("pending@band-fixture.com"), "owner revoke removes viewer from list");
   o$("createInviteLink").click();
   await waitFor(() => od.querySelector("[data-token-invite-ready]"), "token invite ready");
   const tokenLink = od.querySelector("[data-token-invite-link]").value;
@@ -234,34 +234,34 @@ function openApp(url, mode, opts) {
   od.querySelector("[data-copy-token-invite]").click();
   await waitFor(() => ow.__copied === tokenLink, "copy token invite link");
   assert.ok(od.body.textContent.includes("صالح حتى"), "token expiry status shown");
-  o$("shareEmail").value = "viewer@example.com";
+  o$("shareEmail").value = "viewer@band-fixture.com";
   o$("shareForm").dispatchEvent(new ow.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => od.querySelector("[data-invite-ready='viewer@example.com']"), "invite ready panel");
+  await waitFor(() => od.querySelector("[data-invite-ready='viewer@band-fixture.com']"), "invite ready panel");
   const link = od.querySelector("[data-invite-link]").value;
   const parsed = new URL(link);
   assert.strictEqual(parsed.searchParams.get("invite"), "1");
-  assert.strictEqual(parsed.searchParams.get("email"), "viewer@example.com");
+  assert.strictEqual(parsed.searchParams.get("email"), "viewer@band-fixture.com");
   assert.strictEqual(parsed.searchParams.get("account"), "شخص تجريبي");
   assert.strictEqual(parsed.searchParams.get("share"), "11111111-1111-4111-8111-111111111111", "email invite link identifies only its own share");
-  assert.ok(!link.includes("owner@example.com"), "owner email absent from invite link");
+  assert.ok(!link.includes("owner@band-fixture.com"), "owner email absent from invite link");
   assert.ok(!/amount|balance|token|2500/i.test(link), "no financial data or token in invite link");
   const message = od.querySelector("[data-invite-message]").value;
-  assert.ok(message.includes("شخص تجريبي") && message.includes("viewer@example.com") && message.includes(link), "ready message complete");
+  assert.ok(message.includes("شخص تجريبي") && message.includes("viewer@band-fixture.com") && message.includes(link), "ready message complete");
   assert.ok(message.includes("السلام عليكم") && message.includes("بريدك الإلكتروني الشخصي") && message.includes("للمتابعة فقط دون تعديل") && message.includes("إذا واجهتك أي مشكلة، تواصل معي"), "polite invite message complete");
   assert.ok(!/2500|جنيه|EGP/.test(message), "no financial data in invite message");
-  assert.ok(!message.includes("owner@example.com"), "owner email absent from message");
-  od.querySelector("[data-copy-invite='viewer@example.com']").click();
+  assert.ok(!message.includes("owner@band-fixture.com"), "owner email absent from message");
+  od.querySelector("[data-copy-invite='viewer@band-fixture.com']").click();
   await waitFor(() => ow.__copied === link, "copy invite link");
-  const wa = [...od.querySelectorAll("a")].find(a => a.textContent.includes("واتساب") && decodeURIComponent(a.href).includes("viewer@example.com"));
-  assert.ok(wa && decodeURIComponent(wa.href).includes("viewer@example.com"), "WhatsApp invite link");
+  const wa = [...od.querySelectorAll("a")].find(a => a.textContent.includes("واتساب") && decodeURIComponent(a.href).includes("viewer@band-fixture.com"));
+  assert.ok(wa && decodeURIComponent(wa.href).includes("viewer@band-fixture.com"), "WhatsApp invite link");
   {const c=od.querySelector("[data-close-modal]");if(c)c.click();await sleep(100);}
   od.querySelector("[data-bottom-nav='more']").click(); await sleep(150);
   od.querySelector("[data-mr-row='followers']").click(); await sleep(150);
   assert.ok(od.querySelector(".fl-page"), "followers opens its own page, not a person account");
   assert.ok(!o$("addExpense") && !od.body.textContent.includes("الباقي النقدي في العهدة"), "followers page is not the person page");
   const flText=od.querySelector(".fl-page").textContent;
-  assert.ok(flText.includes("other@example.com") && flText.includes("الحج رمضان"), "follower listed with the account they follow");
-  assert.ok(flText.includes("viewer@example.com") && flText.includes("شخص تجريبي") && flText.includes("دعوة معلقة لحساب"), "pending invite listed with its account");
+  assert.ok(flText.includes("other@band-fixture.com") && flText.includes("الحج رمضان"), "follower listed with the account they follow");
+  assert.ok(flText.includes("viewer@band-fixture.com") && flText.includes("شخص تجريبي") && flText.includes("دعوة معلقة لحساب"), "pending invite listed with its account");
   assert.ok(flText.includes("روابط الدعوة"), "invite links listed on followers page");
   assert.ok(od.querySelector("[data-fl-revoke-share='s-other']"), "revoke follower from followers page");
   ownerDom.window.close();
@@ -270,7 +270,7 @@ function openApp(url, mode, opts) {
   const vw = viewerDom.window, vd = vw.document;
   const v$ = id => vd.getElementById(id);
   await waitFor(() => !v$("authView").classList.contains("hidden"), "viewer auth");
-  assert.strictEqual(v$("authEmail").value, "viewer@example.com", "invite fills viewer email");
+  assert.strictEqual(v$("authEmail").value, "viewer@band-fixture.com", "invite fills viewer email");
   assert.ok(vd.body.textContent.includes("سجّل ببريدك الإلكتروني الشخصي"), "viewer banner own email");
   assert.ok(vd.body.textContent.includes("ليس بريد صاحب الحساب"), "viewer banner not owner email");
   assert.ok(vd.querySelector("[data-auth-tab='signup']").classList.contains("active"), "signup tab active");
@@ -284,7 +284,7 @@ function openApp(url, mode, opts) {
   assert.strictEqual(v$("addExpense"), null, "viewer cannot add expense");
   assert.strictEqual(v$("shareForm"), null, "viewer cannot share further");
   assert.strictEqual(vd.querySelector("[data-account-viewers]"), null, "viewer cannot see Account Viewers list");
-  assert.ok(!vd.body.textContent.includes("active@example.com"), "viewer does not see other viewer emails");
+  assert.ok(!vd.body.textContent.includes("active@band-fixture.com"), "viewer does not see other viewer emails");
   assert.ok(v$("refreshBtn"), "viewer refresh button");
   assert.ok(vd.body.textContent.includes("أسمنت"), "initial shared movement");
   assert.ok(!vd.body.textContent.includes("permission denied for table persons"), "viewer permission denial handled via shared_persons");
@@ -347,11 +347,11 @@ function openApp(url, mode, opts) {
   assert.strictEqual(t$("authEmail").value, "", "token invite does not prefill email");
   assert.ok(td.body.textContent.includes("سجّل ببريدك الإلكتروني الشخصي"), "token viewer banner");
   assert.ok(td.querySelector("[data-auth-tab='signup']").classList.contains("active"), "token signup tab active");
-  t$("authEmail").value = "another@example.com";
+  t$("authEmail").value = "another@band-fixture.com";
   t$("authPassword").value = "12345678";
   tw.__rows.shared_persons = [{id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",is_archived:false,created_at:"2026-12-20"}];
   t$("authForm").dispatchEvent(new tw.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => t$("confirmStoredInviteBtn") && td.body.textContent.includes("viewer@example.com"), "account email differing from typed email asks confirmation");
+  await waitFor(() => t$("confirmStoredInviteBtn") && td.body.textContent.includes("viewer@band-fixture.com"), "account email differing from typed email asks confirmation");
   assert.strictEqual(tw.__tokenClaimCalls, 0, "no claim before confirmation when account email differs");
   t$("confirmStoredInviteBtn").click();
   await waitFor(() => td.body.textContent.includes("دفتر الحركات") && td.body.textContent.includes("متابعة فقط"), "token viewer lands on shared person after confirmation");
@@ -368,7 +368,7 @@ function openApp(url, mode, opts) {
   const gmailDom = openApp(tokenLink, "viewer", {signupNoSession:true});
   const gw = gmailDom.window, gd = gw.document, g$ = id => gd.getElementById(id);
   await waitFor(() => !g$("authView").classList.contains("hidden"), "gmail token auth");
-  g$("authEmail").value = "viewer@example.com";
+  g$("authEmail").value = "viewer@band-fixture.com";
   g$("authPassword").value = "12345678";
   g$("authForm").dispatchEvent(new gw.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => gw.__signUpOptions && gw.__signUpOptions.data, "token stored in signup metadata");
@@ -382,10 +382,10 @@ function openApp(url, mode, opts) {
   const cw = confirmDom.window, cd = cw.document, c$ = id => cd.getElementById(id);
   cw.__rows.shared_persons = [];
   await waitFor(() => !c$("authView").classList.contains("hidden"), "confirmation browser auth");
-  c$("authEmail").value = "viewer@example.com";
+  c$("authEmail").value = "viewer@band-fixture.com";
   c$("authPassword").value = "12345678";
   c$("authForm").dispatchEvent(new cw.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => c$("confirmStoredInviteBtn") && cd.body.textContent.includes("viewer@example.com"), "stored metadata invite asks confirmation showing account email");
+  await waitFor(() => c$("confirmStoredInviteBtn") && cd.body.textContent.includes("viewer@band-fixture.com"), "stored metadata invite asks confirmation showing account email");
   assert.strictEqual(cw.__tokenClaimCalls, 0, "stored metadata invite never auto-claims");
   c$("confirmStoredInviteBtn").click();
   await waitFor(() => cd.body.textContent.includes("دفتر الحركات") && cd.body.textContent.includes("متابعة فقط"), "metadata token claims after confirmation and lands on shared account");
@@ -401,17 +401,17 @@ function openApp(url, mode, opts) {
   e$("authPassword").value = "12345678";
   e$("authForm").dispatchEvent(new ew.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => ew.__signUpOptions && ew.__signUpOptions.data, "email invite stored in signup metadata");
-  assert.strictEqual(ew.__signUpOptions.data.band_pending_invite_email, "viewer@example.com");
+  assert.strictEqual(ew.__signUpOptions.data.band_pending_invite_email, "viewer@band-fixture.com");
   assert.strictEqual(ew.__signUpOptions.data.band_pending_invite_share_id, "11111111-1111-4111-8111-111111111111", "scoped share id bridged via metadata");
   const bridgedEmailData = ew.__signUpOptions.data;
   emailGmailDom.window.close();
   const emailConfirmDom = openApp("https://mosabry10.github.io/band/", "viewer", {metadata:bridgedEmailData});
   const ecw = emailConfirmDom.window, ecd = ecw.document, ec$ = id => ecd.getElementById(id);
   await waitFor(() => !ec$("authView").classList.contains("hidden"), "email confirmation browser auth");
-  ec$("authEmail").value = "viewer@example.com";
+  ec$("authEmail").value = "viewer@band-fixture.com";
   ec$("authPassword").value = "12345678";
   ec$("authForm").dispatchEvent(new ecw.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => ec$("confirmStoredInviteBtn") && ecd.body.textContent.includes("viewer@example.com"), "stored email invite asks confirmation showing account email");
+  await waitFor(() => ec$("confirmStoredInviteBtn") && ecd.body.textContent.includes("viewer@band-fixture.com"), "stored email invite asks confirmation showing account email");
   assert.strictEqual(ecw.__scopedClaimCalls.length, 0, "stored email invite never auto-claims");
   ec$("confirmStoredInviteBtn").click();
   await waitFor(() => ecd.body.textContent.includes("دفتر الحركات") && ecd.body.textContent.includes("شخص تجريبي"), "email invite lands on shared account after confirmation");
@@ -424,7 +424,7 @@ function openApp(url, mode, opts) {
   ow2.__rows.shared_persons = [];
   await waitFor(() => !o2$("authView").classList.contains("hidden"), "existing viewer auth");
   od2.querySelector("[data-auth-tab='login']").click();
-  o2$("authEmail").value = "viewer@example.com";
+  o2$("authEmail").value = "viewer@band-fixture.com";
   o2$("authPassword").value = "12345678";
   o2$("authForm").dispatchEvent(new ow2.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => od2.body.textContent.includes("دفتر الحركات") && od2.body.textContent.includes("متابعة فقط"), "existing viewer lands on shared account");
@@ -439,7 +439,7 @@ function openApp(url, mode, opts) {
   const xw = expiredDom.window, xd = xw.document, x$ = id => xd.getElementById(id);
   xw.__rows.shared_persons = [];
   await waitFor(() => !x$("authView").classList.contains("hidden"), "expired token auth");
-  x$("authEmail").value = "viewer@example.com";
+  x$("authEmail").value = "viewer@band-fixture.com";
   x$("authPassword").value = "12345678";
   x$("authForm").dispatchEvent(new xw.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => xd.querySelector("[data-invite-notice]") && xd.body.textContent.includes("انتهت صلاحية رابط الدعوة"), "expired token notice");
@@ -451,7 +451,7 @@ function openApp(url, mode, opts) {
   const usedDom = openApp(tokenLink, "viewer", {claimError:"INVITE_USED: Invitation link has already been used"});
   const uw = usedDom.window, ud = uw.document, u$ = id => ud.getElementById(id);
   await waitFor(() => !u$("authView").classList.contains("hidden"), "used token auth");
-  u$("authEmail").value = "viewer@example.com";
+  u$("authEmail").value = "viewer@band-fixture.com";
   u$("authPassword").value = "12345678";
   u$("authForm").dispatchEvent(new uw.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => ud.body.textContent.includes("دفتر الحركات") && ud.body.textContent.includes("متابعة فقط"), "used token with existing access lands on shared account");
@@ -459,7 +459,7 @@ function openApp(url, mode, opts) {
 
   // Two invites for the same viewer: opening Ali's invite must not
   // activate Ramadan's; opening Ramadan's later adds only Ramadan.
-  const aliLink = "https://mosabry10.github.io/band/?invite=1&email=viewer%40example.com&account=" + encodeURIComponent("الحج علي") + "&share=22222222-2222-4222-8222-222222222222";
+  const aliLink = "https://mosabry10.github.io/band/?invite=1&email=viewer%40band-fixture.com&account=" + encodeURIComponent("الحج علي") + "&share=22222222-2222-4222-8222-222222222222";
   const aliDom = openApp(aliLink, "viewer");
   const aw = aliDom.window, ad = aw.document, a$ = id => ad.getElementById(id);
   aw.__rows.shared_persons = [];
@@ -474,13 +474,13 @@ function openApp(url, mode, opts) {
   assert.ok(!ad.body.textContent.includes("الحج رمضان"), "Ramadan hidden until his invite is opened");
   aliDom.window.close();
 
-  const ramadanLink = "https://mosabry10.github.io/band/?invite=1&email=viewer%40example.com&account=" + encodeURIComponent("الحج رمضان") + "&share=33333333-3333-4333-8333-333333333333";
+  const ramadanLink = "https://mosabry10.github.io/band/?invite=1&email=viewer%40band-fixture.com&account=" + encodeURIComponent("الحج رمضان") + "&share=33333333-3333-4333-8333-333333333333";
   const ramadanDom = openApp(ramadanLink, "viewer");
   const rw = ramadanDom.window, rd = rw.document, r$ = id => rd.getElementById(id);
   rw.__rows.shared_persons = [{id:"p1",owner_user_id:"owner1",name:"الحج علي",is_archived:false,created_at:"2026-12-20"}];
   await waitFor(() => !r$("authView").classList.contains("hidden"), "Ramadan invite auth");
   rd.querySelector("[data-auth-tab='login']").click();
-  r$("authEmail").value = "viewer@example.com";
+  r$("authEmail").value = "viewer@band-fixture.com";
   r$("authPassword").value = "12345678";
   r$("authForm").dispatchEvent(new rw.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => rd.body.textContent.includes("الحج رمضان") && rd.body.textContent.includes("متابعة فقط"), "Ramadan invite lands on Ramadan");
@@ -496,10 +496,10 @@ function openApp(url, mode, opts) {
   await waitFor(() => !s$("authView").classList.contains("hidden"), "stored invite auth");
   sw.localStorage.setItem("band-pending-invite-token", "B".repeat(43));
   sd.querySelector("[data-auth-tab='login']").click();
-  s$("authEmail").value = "viewer@example.com";
+  s$("authEmail").value = "viewer@band-fixture.com";
   s$("authPassword").value = "12345678";
   s$("authForm").dispatchEvent(new sw.Event("submit", { bubbles: true, cancelable: true }));
-  await waitFor(() => s$("confirmStoredInviteBtn") && sd.body.textContent.includes("viewer@example.com"), "browser-stored invite asks confirmation showing account email");
+  await waitFor(() => s$("confirmStoredInviteBtn") && sd.body.textContent.includes("viewer@band-fixture.com"), "browser-stored invite asks confirmation showing account email");
   assert.strictEqual(sw.__tokenClaimCalls, 0, "browser-stored invite never auto-claims under signed-in account");
   s$("ignoreStoredInviteBtn").click();
   await sleep(150);

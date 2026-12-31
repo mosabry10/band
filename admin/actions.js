@@ -92,7 +92,8 @@ document.addEventListener("click", async event => {
   const suite = adminSuite || {};
   const planEdit = event.target.closest("[data-plan-edit]");
   if (planEdit) {
-    const plan = (suite.plans || []).find(x => x.code === planEdit.dataset.planEdit);
+    const planList = typeof mergedPlans === "function" ? mergedPlans() : (suite.plans || []);
+    const plan = planList.find(x => x.code === planEdit.dataset.planEdit);
     if (!plan) return;
     el("planCode").value = plan.code || "";
     el("planName").value = plan.name || "";
@@ -108,7 +109,8 @@ document.addEventListener("click", async event => {
   }
   const planToggle = event.target.closest("[data-plan-toggle]");
   if (planToggle) {
-    const plan = (suite.plans || []).find(x => x.code === planToggle.dataset.planToggle);
+    const planList = typeof mergedPlans === "function" ? mergedPlans() : (suite.plans || []);
+    const plan = planList.find(x => x.code === planToggle.dataset.planToggle);
     if (!plan) return;
     planToggle.disabled = true;
     try { await savePlanObject(plan, !plan.is_active); await loadSuite(); }
@@ -253,7 +255,7 @@ adminBindEl("copyWeeklyBtn").onclick = async () => {
   if (await copyAdminText(weeklySummaryText())) el("dashboardMsg").textContent = "نُسخ ملخص التقرير الأسبوعي.";
 };
 adminBindEl("clearPlanBtn").onclick = () => {
-  clearAdminForm(["planCode","planName","planAccounts","planInvoices","planPrice","planPeriod","planStorage"], {planPaid:false,planActive:true});
+  clearAdminForm(["planCode","planName","planAccounts","planInvoices","planPrice","planPeriod","planStorage","planSort","planFollowers","planFeatures","planOperatingNotes"], {planPaid:false,planActive:true,planHidden:false});
   el("planMsg").textContent = "";
   el("planCode").focus();
 };

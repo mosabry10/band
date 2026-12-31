@@ -28,7 +28,7 @@ const designs = [
 
 const money = value => new Intl.NumberFormat("en-US").format(value);
 const signedMoney = value => (value > 0 ? "+" : "") + money(value);
-const esc = value => String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+const esc=globalThis.BandShared.esc;
 
 function screenTop(context) {
   return `<div class="screen-top"><div class="screen-brand">بند</div><div class="screen-context">${esc(context)}</div></div>`;

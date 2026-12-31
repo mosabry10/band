@@ -3,6 +3,8 @@
 let A=null;
 let homePeriod="week";
 let spendReqCache={at:0,count:0,loading:false};
+const searchTextCache=new WeakMap();
+function cachedSearchText(obj,text){let v=searchTextCache.get(obj);if(v===undefined||v.src!==text){v={src:text,norm:A.normalizeSearchText(text)};searchTextCache.set(obj,v);}return v.norm;}
 function init(deps){A=deps;}
 function isDesktopHome(){return !!(window.matchMedia&&window.matchMedia("(min-width:1100px)").matches);}
 function startOfDay(d){const x=new Date(d);x.setHours(0,0,0,0);return x;}
@@ -228,7 +230,8 @@ function renderHome(){
         const ty=Number(y.min_quantity)>0?Number(y.min_quantity):lowThreshold;
         return (Number(x.quantity)/Math.max(tx,1))-(Number(y.quantity)/Math.max(ty,1));
       }):[];
-  const lowCount=lowItems.length||((!A.state.inventoryReady&&A.state.homeAlertCounts)?A.state.homeAlertCounts.low:0);
+  const lowCount=lowItems.length||((!A.state.inventoryReady&&A.state.homeAlertCounts&&(!A.state.settings||A.state.settings.lowStockAlert!==false))?A.state.homeAlertCounts.low:0);
+  const lowItem=lowItems[0]||((!A.state.inventoryReady&&A.state.homeAlertCounts)?A.state.homeAlertCounts.lowItem:null);
   const invCount=(A.state.invoices||[]).filter(i=>A.state.user&&i.owner_user_id===A.state.user.id&&(i.amount_minor==null||!i.transaction_id)).length||((!(A.state.invoices||[]).length&&A.state.homeAlertCounts)?A.state.homeAlertCounts.inv:0);
   const ownIds=new Set(mine.map(p=>p.id));
   const catCount=A.uncategorizedCount?A.uncategorizedCount():A.ownTxs().filter(t=>t.tx_type==="expense"&&!t.category_id&&ownIds.has(t.person_id)&&!(A.personLocked(t.person_id)&&!A.personUnlocked(t.person_id))).length;
@@ -251,7 +254,7 @@ function renderHome(){
         </div>
         ${desktopChartsHtml(week)}
       </div>`;
-    bindHome(items,lowItems[0]);
+    bindHome(items,lowItem);
     ensureDesktopHomeData();
     return;
   }
@@ -264,7 +267,7 @@ function renderHome(){
     ${alertsHtml({invCount,catCount,lowCount,reviewCount:items.length})}
     ${followingHtml}
   `;
-  bindHome(items,lowItems[0]);
+  bindHome(items,lowItem);
 }
 function reviewModal(items){
   const rows=items.length?items.map(it=>`<article class="ht-row ${it.urgent?"urgent":""}" data-review-item="${A.esc(it.key)}">
@@ -284,13 +287,18 @@ function bindSearch(){
   input.addEventListener("input",()=>{
     const q=A.normalizeSearchText(input.value.trim());
     if(!q){close();return;}
-    const persons=A.state.persons.filter(p=>!p.is_archived&&A.normalizeSearchText(p.name).includes(q)).slice(0,5)
+    const personHits=[];for(const p of A.state.persons){if(personHits.length>=5)break;if(!p.is_archived&&cachedSearchText(p,p.name).includes(q))personHits.push(p);}
+    const persons=personHits
       .map(p=>`<button type="button" class="hm-result" data-search-person="${p.id}"><span data-no-translate>${A.esc(p.name)}</span><small>شخص</small></button>`);
-    const cats=(A.state.categories||[]).filter(c=>A.normalizeSearchText(c.name||"").includes(q)).slice(0,5)
+    const catHits=[];for(const c of (A.state.categories||[])){if(catHits.length>=5)break;if(cachedSearchText(c,c.name||"").includes(q))catHits.push(c);}
+    const cats=catHits
       .map(c=>{const p=A.state.persons.find(x=>x.id===c.person_id);return `<button type="button" class="hm-result" data-search-category="${c.id}" data-search-category-person="${c.person_id}"><span data-no-translate>${A.esc(c.name)}</span><small>بند${p?" · "+A.esc(p.name):""}</small></button>`;});
-    const txs=A.state.transactions.filter(t=>{const c=(A.state.categories||[]).find(x=>x.id===t.category_id);return A.normalizeSearchText([t.description||"",c?c.name:""].join(" ")).includes(q);}).slice(0,5)
-      .map(t=>{const p=A.state.persons.find(x=>x.id===t.person_id);return `<button type="button" class="hm-result" data-search-tx="${t.person_id}"><span data-no-translate>${A.esc(t.description||"حركة")}</span><small data-no-translate>${A.esc(p?p.name:"")}</small></button>`;});
-    const invs=(A.state.invoices||[]).filter(i=>A.normalizeSearchText([i.supplier||"",i.invoice_number||"",i.description||""].join(" ")).includes(q)).slice(0,5)
+    const catById=new Map((A.state.categories||[]).map(c=>[c.id,c]));
+    const personByIdMap=new Map(A.state.persons.map(p=>[p.id,p]));
+    const txHits=[];for(const t of A.state.transactions){if(txHits.length>=5)break;const c=catById.get(t.category_id);if(cachedSearchText(t,(t.description||"")+" "+(c?c.name:"")).includes(q))txHits.push(t);}
+    const txs=txHits.map(t=>{const p=personByIdMap.get(t.person_id);return `<button type="button" class="hm-result" data-search-tx="${t.person_id}"><span data-no-translate>${A.esc(t.description||"حركة")}</span><small data-no-translate>${A.esc(p?p.name:"")}</small></button>`;});
+    const invHits=[];for(const i of (A.state.invoices||[])){if(invHits.length>=5)break;if(cachedSearchText(i,[i.supplier||"",i.invoice_number||"",i.description||""].join(" ")).includes(q))invHits.push(i);}
+    const invs=invHits
       .map(i=>`<button type="button" class="hm-result" data-search-invoice="${i.person_id}"><span data-no-translate>${A.esc(i.supplier||i.invoice_number||"فاتورة")}</span><small>فاتورة</small></button>`);
     const all=[...persons,...cats,...txs,...invs];
     box.innerHTML=all.length?all.join(""):`<div class="hm-result-none">لا نتائج مطابقة.</div>`;

@@ -6,7 +6,7 @@ const {JSDOM}=require("jsdom");
 const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8").replace(/<script[^>]*><\/script>/g,"");
 const i18nJs=fs.readFileSync(path.join(root,"i18n.js"),"utf8");
-const appJs=["app-core.js","login.js","home.js","people.js","person.js","movements.js","reports.js","more.js","account-settings.js","employees-access.js","app-extras.js"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n")+"\n"+require("./owner-app-source").read(root);
+const appJs=["shared/helpers.js","app-core.js","login.js","home.js","people.js","person.js","movements.js","reports.js","more.js","account-settings.js","employees/defaults.js","employees-access.js","app-extras.js"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n")+"\n"+require("./owner-app-source").read(root);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function waitFor(fn,label,document){const start=Date.now();while(Date.now()-start<5000){if(fn())return;await sleep(20);}throw new Error("timeout "+label+" :: "+(document?document.body.textContent.slice(0,1000):""));}
 const day=864e5;

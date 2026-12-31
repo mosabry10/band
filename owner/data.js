@@ -1,4 +1,5 @@
 "use strict";
+const ownerData=globalThis.BandOwnerData.create(sb);
 let loadingForUser=null,loadingPromise=null,loadingGeneration=null;
 let loadSlots=3;const loadWaiters=[];
 async function withLoadSlot(run,priority=0){
@@ -141,10 +142,10 @@ function isMissingRelation(error,name){
   return String(error&&error.code||"")==="PGRST205"||message.includes(name);
 }
 async function fetchOwnPersons(userId){
-  const visible=await fetchAllPaged(()=>sb.from("band_persons_visible").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at").order("id"));
+  const visible=await fetchAllPaged(()=>ownerData.from("band_persons_visible").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at").order("id"));
   if(!visible.error&&(visible.data||[]).length)return visible;
   if(visible.error&&!isMissingRelation(visible.error,"band_persons_visible"))return visible;
-  const legacy=await fetchAllPaged(()=>sb.from("persons").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at").order("id"));
+  const legacy=await fetchAllPaged(()=>ownerData.from("persons").select("id,owner_user_id,name,note,is_archived,created_at").eq("owner_user_id",userId).order("created_at").order("id"));
   if(!visible.error){
     if(legacy.error)return isPermissionDenied(legacy.error)?visible:legacy;
     return (legacy.data||[]).length?legacy:visible;
@@ -154,7 +155,7 @@ async function fetchOwnPersons(userId){
 async function fetchPersons(userId){
   const[own,shared]=await Promise.all([
     fetchOwnPersons(userId),
-    fetchAllPaged(()=>sb.from("shared_persons").select("id,owner_user_id,name,is_archived,created_at").order("created_at").order("id"))
+    fetchAllPaged(()=>ownerData.from("shared_persons").select("id,owner_user_id,name,is_archived,created_at").order("created_at").order("id"))
   ]);
   if(shared.error&&!isMissingSharedPersons(shared.error))return shared;
   if(shared.error)state.shareReady=false;
@@ -171,7 +172,7 @@ async function fetchPersons(userId){
 }
 async function rpcWithTimeout(name,args,timeout=8000){
   const controller=typeof AbortController!=="undefined"?new AbortController():null;
-  let query=args?sb.rpc(name,args):sb.rpc(name);
+  let query=args?ownerData.rpc(name,args):ownerData.rpc(name);
   if(controller&&query.abortSignal)query=query.abortSignal(controller.signal);
   const timer=controller?setTimeout(()=>controller.abort(),Math.max(1000,timeout-2000)):null;
   try{return await withTimeout(query,timeout,"انتهت مهلة ربط دعوات المتابعة");}
@@ -222,7 +223,7 @@ async function fetchAggregatesPaged(){
 }
 async function fetchTransactionsLazy(){
   const recentController=typeof AbortController!=="undefined"?new AbortController():null;
-  let recentQuery=sb.from("transactions").select(TX_COLS).order("occurred_at",{ascending:false}).order("seq",{ascending:false}).limit(TX_RECENT_LIMIT);
+  let recentQuery=ownerData.from("transactions").select(TX_COLS).order("occurred_at",{ascending:false}).order("seq",{ascending:false}).limit(TX_RECENT_LIMIT);
   if(recentController&&recentQuery.abortSignal)recentQuery=recentQuery.abortSignal(recentController.signal);
   const recentTimer=recentController?setTimeout(()=>recentController.abort(),8000):null;
   const recentPromise=withTimeout(recentQuery,10000,"انتهت مهلة تحميل أحدث الحركات").catch(e=>({data:null,error:e})).finally(()=>{if(recentTimer)clearTimeout(recentTimer);});
@@ -236,7 +237,11 @@ async function fetchTransactionsLazy(){
     }
   }
   if(agg.error||!Array.isArray(agg.data)){
-    return{data:null,error:agg.error||{message:"تعذر تحميل مجاميع الحسابات"}};
+    const full=await fetchAllPaged(()=>ownerData.from("transactions").select(TX_COLS).order("occurred_at").order("seq").order("id"));
+    if(full.error||!Array.isArray(full.data)){
+      return{data:null,error:full.error||agg.error||{message:"تعذر تحميل مجاميع الحسابات"}};
+    }
+    return{data:full.data,error:null,aggregates:aggregatesFromTxs(full.data),complete:true};
   }
   const recent=await Promise.race([recentPromise,Promise.resolve(null)]);
   if(!recent){
@@ -279,7 +284,7 @@ async function ensurePersonTxs(pid){
   if(!pid||state.txComplete||state.txLoadedPersons[pid])return true;
   if(txLoadInFlight[pid])return txLoadInFlight[pid];
   txLoadInFlight[pid]=(async()=>{
-    const r=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).eq("person_id",pid).order("occurred_at").order("seq").order("id"));
+    const r=await fetchAllPaged(()=>ownerData.from("transactions").select(TX_COLS).eq("person_id",pid).order("occurred_at").order("seq").order("id"));
     if(r.error){toast("تعذر تحميل حركات الحساب الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return false;}
     state.transactions=state.transactions.filter(t=>t.person_id!==pid);mergeTxs(r.data);
     state.txLoadedPersons[pid]=true;return true;
@@ -291,7 +296,7 @@ async function ensureRangeTxs(from,to){
   if(state.txComplete||state.txLoadedRanges[key])return true;
   if(txLoadInFlight[key])return txLoadInFlight[key];
   txLoadInFlight[key]=(async()=>{
-    const r=await fetchAllPaged(()=>sb.from("transactions").select(TX_COLS).gte("occurred_at",from.toISOString()).lt("occurred_at",to.toISOString()).order("occurred_at").order("seq").order("id"));
+    const r=await fetchAllPaged(()=>ownerData.from("transactions").select(TX_COLS).gte("occurred_at",from.toISOString()).lt("occurred_at",to.toISOString()).order("occurred_at").order("seq").order("id"));
     if(r.error){toast("تعذر تحميل حركات الفترة الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return false;}
     mergeTxs(r.data);state.txLoadedRanges[key]=true;return true;
   })().finally(()=>delete txLoadInFlight[key]);
@@ -340,10 +345,10 @@ function uncategorizedCount(){
 
 async function fetchInvoicesWithReview(){
   const base="id,owner_user_id,person_id,category_id,transaction_id,invoice_number,supplier,description,amount_minor,issued_at,due_at,status,file_path,file_name,file_mime,file_size,created_at,updated_at";
-  const full=await fetchAllPaged(()=>sb.from("invoices").select(base+",review_status,review_reason,uploaded_by_employee_id").order("issued_at",{ascending:false}).order("created_at",{ascending:false}).order("id",{ascending:false}));
+  const full=await fetchAllPaged(()=>ownerData.from("invoices").select(base+",review_status,review_reason,uploaded_by_employee_id").order("issued_at",{ascending:false}).order("created_at",{ascending:false}).order("id",{ascending:false}));
   if(!full.error)return full;
   if(!/review_status|review_reason|uploaded_by_employee_id|column/i.test(String(full.error.message||"")))return full;
-  return fetchAllPaged(()=>sb.from("invoices").select(base).order("issued_at",{ascending:false}).order("created_at",{ascending:false}).order("id",{ascending:false}));
+  return fetchAllPaged(()=>ownerData.from("invoices").select(base).order("issued_at",{ascending:false}).order("created_at",{ascending:false}).order("id",{ascending:false}));
 }
 async function fetchCoreDataOnce(user,scopes){
   const userId=user&&user.id;
@@ -411,14 +416,14 @@ async function fetchCoreDataOnce(user,scopes){
   const jobs=[];
   const job=(key,scope,run)=>{if(want(scope))jobs.push([key,run()]);};
   job("p","persons",()=>fetchPersons(userId));
-  job("c","categories",()=>fetchAllPaged(()=>sb.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at").order("id")));
+  job("c","categories",()=>fetchAllPaged(()=>ownerData.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at").order("id")));
   job("t","transactions",()=>fetchTransactionsLazy());
-  job("sh","shares",()=>fetchAllPaged(()=>sb.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at").order("id")));
-  job("links","inviteLinks",()=>fetchAllPaged(()=>sb.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at").order("id")));
-  job("invItems","inventory",()=>fetchAllPaged(()=>sb.from("inventory_items").select("id,owner_user_id,person_id,name,unit,quantity,min_quantity,purchase_price_minor,avg_cost_minor,last_purchase_price_minor,margin_type,margin_percent,margin_amount_minor,is_archived,opening_batch_date,created_at,updated_at").order("created_at").order("id")));
-  job("invMoves","inventory",()=>fetchAllPaged(()=>sb.from("inventory_movements").select("id,owner_user_id,person_id,item_id,kind,qty_entered,unit_entered,qty_delta,qty_after,unit_price_minor,total_minor,cost_minor,profit_minor,avg_cost_after_minor,client_request_id,supplier,reason,note,transaction_id,created_at").order("created_at",{ascending:false}).order("id",{ascending:false})));
-  job("invBatches","inventory",()=>fetchAllPaged(()=>sb.from("inventory_batches").select("id,owner_user_id,person_id,item_id,batch_date,qty_initial,qty_remaining,purchase_price_minor,margin_type,margin_percent,margin_amount_minor,supplier,created_at,updated_at").order("batch_date").order("created_at").order("id")));
-  job("invAllocs","inventory",()=>fetchAllPaged(()=>sb.from("inventory_batch_allocations").select("id,owner_user_id,person_id,item_id,movement_id,batch_id,qty,purchase_price_minor,sale_price_minor,created_at").order("created_at").order("id")));
+  job("sh","shares",()=>fetchAllPaged(()=>ownerData.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at").order("id")));
+  job("links","inviteLinks",()=>fetchAllPaged(()=>ownerData.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at").order("id")));
+  job("invItems","inventory",()=>fetchAllPaged(()=>ownerData.from("inventory_items").select("id,owner_user_id,person_id,name,unit,quantity,min_quantity,purchase_price_minor,avg_cost_minor,last_purchase_price_minor,margin_type,margin_percent,margin_amount_minor,is_archived,opening_batch_date,created_at,updated_at").order("created_at").order("id")));
+  job("invMoves","inventory",()=>fetchAllPaged(()=>ownerData.from("inventory_movements").select("id,owner_user_id,person_id,item_id,kind,qty_entered,unit_entered,qty_delta,qty_after,unit_price_minor,total_minor,cost_minor,profit_minor,avg_cost_after_minor,client_request_id,supplier,reason,note,transaction_id,created_at").order("created_at",{ascending:false}).order("id",{ascending:false})));
+  job("invBatches","inventory",()=>fetchAllPaged(()=>ownerData.from("inventory_batches").select("id,owner_user_id,person_id,item_id,batch_date,qty_initial,qty_remaining,purchase_price_minor,margin_type,margin_percent,margin_amount_minor,supplier,created_at,updated_at").order("batch_date").order("created_at").order("id")));
+  job("invAllocs","inventory",()=>fetchAllPaged(()=>ownerData.from("inventory_batch_allocations").select("id,owner_user_id,person_id,item_id,movement_id,batch_id,qty,purchase_price_minor,sale_price_minor,created_at").order("created_at").order("id")));
   job("inv","invoices",()=>fetchInvoicesWithReview());
   const out={};
   (await Promise.all(jobs.map(j=>j[1]))).forEach((r,i)=>{out[jobs[i][0]]=r;});
@@ -452,9 +457,9 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
   const token=++state.loadToken;$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
   try{
     const settingsPromise=(async()=>{
-      const full=await withTimeout(sb.from("user_settings").select("numerals,theme,low_stock_alert,low_stock_threshold").eq("owner_user_id",user.id).maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات").catch(e=>({data:null,error:e}));
+      const full=await withTimeout(ownerData.from("user_settings").select("numerals,theme,low_stock_alert,low_stock_threshold").eq("owner_user_id",user.id).maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات").catch(e=>({data:null,error:e}));
       if(!full.error)return full;
-      return withTimeout(sb.from("user_settings").select("numerals,theme").eq("owner_user_id",user.id).maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات").catch(()=>({data:null}));
+      return withTimeout(ownerData.from("user_settings").select("numerals,theme").eq("owner_user_id",user.id).maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات").catch(()=>({data:null}));
     })();
     const locksPromise=loadPersonLocks();
     const core=unpackCoreData(await fetchCoreData(user,new Set(["persons","categories","transactions"])));const{p,c,t,sh,links,inv}=core;
@@ -482,7 +487,7 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
         const localThreshold=localStorage.getItem("band-low-threshold");
         if(localAlert==="0"||(localThreshold!=null&&Number(localThreshold)!==10)){
           lowAlert=localAlert!=="0";lowThreshold=Number(localThreshold||10);
-          sb.from("user_settings").upsert({owner_user_id:user.id,numerals:s.data.numerals,theme:s.data.theme,currency:"EGP",decimals:2,low_stock_alert:lowAlert,low_stock_threshold:lowThreshold})
+          ownerData.from("user_settings").upsert({owner_user_id:user.id,numerals:s.data.numerals,theme:s.data.theme,currency:"EGP",decimals:2,low_stock_alert:lowAlert,low_stock_threshold:lowThreshold})
             .then(({error})=>{if(!error)try{localStorage.setItem("band-low-stock-db","1");}catch(e){}},()=>{});
         }
       }
@@ -504,17 +509,18 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
 async function fetchHomeAlertCounts(user){
   try{
     const[inv,items]=await Promise.all([
-      Promise.resolve(sb.from("invoices").select("id,amount_minor,transaction_id",{count:"exact",head:true}).eq("owner_user_id",user.id).or("amount_minor.is.null,transaction_id.is.null")).catch(()=>null),
-      fetchAllPaged(()=>sb.from("inventory_items").select("id,person_id,quantity,min_quantity,is_archived").eq("owner_user_id",user.id).order("id"))
+      Promise.resolve(ownerData.from("invoices").select("id,amount_minor,transaction_id",{count:"exact",head:true}).eq("owner_user_id",user.id).or("amount_minor.is.null,transaction_id.is.null")).catch(()=>null),
+      fetchAllPaged(()=>ownerData.from("inventory_items").select("id,person_id,quantity,min_quantity,is_archived").eq("owner_user_id",user.id).order("id"))
     ]);
     const threshold=Number(state.settings&&state.settings.lowStockThreshold!=null?state.settings.lowStockThreshold:10);
-    const low=items&&!items.error?(items.data||[]).filter(i=>!i.is_archived&&!(personLocked(i.person_id)&&!personUnlocked(i.person_id))&&Number(i.quantity)<=(Number(i.min_quantity)>0?Number(i.min_quantity):threshold)).length:0;
+    const lowItems=items&&!items.error?(items.data||[]).filter(i=>!i.is_archived&&!(personLocked(i.person_id)&&!personUnlocked(i.person_id))&&Number(i.quantity)<=(Number(i.min_quantity)>0?Number(i.min_quantity):threshold)).sort((x,y)=>(Number(x.quantity)/Math.max(Number(x.min_quantity)>0?Number(x.min_quantity):threshold,1))-(Number(y.quantity)/Math.max(Number(y.min_quantity)>0?Number(y.min_quantity):threshold,1))):[];
+    const low=lowItems.length;
     let invCount=inv&&typeof inv.count==="number"?inv.count:null;
     if(invCount==null&&inv&&Array.isArray(inv.data))invCount=inv.data.filter(i=>i.amount_minor==null||!i.transaction_id).length;
-    const next={inv:invCount||0,low};
+    const next={inv:invCount||0,low,lowItem:lowItems[0]?{id:lowItems[0].id,person_id:lowItems[0].person_id}:null};
     const prev=state.homeAlertCounts||{};
     state.homeAlertCounts=next;
-    if((prev.inv!==next.inv||prev.low!==next.low)&&state.view.name==="home"&&state.loadedForUserId===user.id)render();
+    if((prev.inv!==next.inv||prev.low!==next.low||(prev.lowItem&&prev.lowItem.id)!==(next.lowItem&&next.lowItem.id))&&state.view.name==="home"&&state.loadedForUserId===user.id)render();
   }catch(e){}
 }
 function inviteNoticeOnce(msg){

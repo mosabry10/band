@@ -2,7 +2,7 @@
 const assert=require("assert"),fs=require("fs"),path=require("path"),{JSDOM}=require("jsdom");
 const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8").replace(/<script[^>]*><\/script>/g,"");
-const appJs=["app-core.js","login.js","home.js","people.js","person.js","movements.js","reports.js","more.js"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n")+"\n"+require("./owner-app-source").read(root);
+const appJs=["shared/helpers.js","app-core.js","login.js","home.js","people.js","person.js","movements.js","reports.js","more.js"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n")+"\n"+require("./owner-app-source").read(root);
 const stub=`
 window.__failOnce={persons:1,categories:1};
 window.supabase={createClient(){

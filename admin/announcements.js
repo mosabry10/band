@@ -26,6 +26,7 @@ function renderAnnouncements(items) {
 }
 
 function renderErrors(items, openCount) {
+  if (el("errorsMsg") && /تعذر تحميل أدوات الإدارة|أدوات الإدارة الجديدة غير مفعّلة/.test(el("errorsMsg").textContent)) el("errorsMsg").textContent = "";
   document.querySelectorAll("[data-errors-filter]").forEach(b => b.classList.toggle("active", b.dataset.errorsFilter === errorsFilter));
   const visible = errorsFilter === "all" ? items : items.filter(e => e.status === errorsFilter);
   if (!el("errorsList")) return;

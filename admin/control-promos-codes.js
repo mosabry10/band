@@ -39,10 +39,25 @@ function promoFormData(panel) {
     note: val("note")
   };
 }
+function promoValidationError(p) {
+  if (p.discount_percent != null && (!Number.isFinite(p.discount_percent) || p.discount_percent < 0 || p.discount_percent > 100)) {
+    return "نسبة الخصم غير صحيحة؛ اكتب نسبة بين 0 و100.";
+  }
+  const nonNegative = [
+    [p.discount_amount, "مبلغ الخصم"], [p.granted_days, "الأيام المجانية"],
+    [p.max_uses, "أقصى مرات استخدام"], [p.max_uses_per_user, "مرات الاستخدام لكل مستخدم"]
+  ];
+  for (const [value, label] of nonNegative) {
+    if (value != null && (!Number.isFinite(value) || value < 0)) return label + " غير صحيح؛ اكتب رقمًا غير سالب أو اتركه فارغًا.";
+  }
+  return "";
+}
 function promoPreview(panel) {
   const box = acEl("promoPreview_" + panel);
   if (!box) return;
   const p = promoFormData(panel);
+  const validationError = promoValidationError(p);
+  if (validationError) { box.textContent = "معاينة: " + validationError; return; }
   box.textContent = "معاينة: " + (p.title || "بدون عنوان") + " — " + (PROMO_KINDS[p.kind] || p.kind) + " — " + promoValue(p) +
     " — الجمهور: " + (AUDIENCES[p.audience] || p.audience) + (p.specific_email ? " (" + p.specific_email + ")" : "") +
     " — مرات الاستخدام: " + (p.max_uses == null ? "بلا حد" : num(p.max_uses)) +
@@ -51,7 +66,18 @@ function promoPreview(panel) {
 }
 function resetPromoForm(panel, keepOnce) {
   const form = acEl("promoForm_" + panel);
-  if (form) form.reset();
+  if (form) {
+    form.reset();
+    form.querySelectorAll("input, textarea").forEach(input => {
+      if (input.type === "checkbox" || input.type === "radio") input.checked = false;
+      else input.value = "";
+    });
+    const defaults = { kind: "discount", audience: "all", status: "active" };
+    Object.entries(defaults).forEach(([name, value]) => {
+      const input = acEl("pf_" + panel + "_" + name);
+      if (input) input.value = value;
+    });
+  }
   if (acEl("pf_" + panel + "_id")) acEl("pf_" + panel + "_id").value = "";
   const codeInput = acEl("pf_" + panel + "_code");
   if (codeInput) { codeInput.value = ""; codeInput.placeholder = "اكتبه أو أنشئ كودًا عشوائيًا"; }
@@ -164,6 +190,8 @@ function plainCodeFrom(data) {
 async function savePromo(panel) {
   const msg = acEl("promoMsg_" + panel);
   const payload = promoFormData(panel);
+  const validationError = promoValidationError(payload);
+  if (validationError) { msg.textContent = validationError; promoPreview(panel); return; }
   if (!payload.title) { msg.textContent = "اكتب عنوان العرض أو الكود أولًا."; return; }
   if (payload.audience === "specific" && !payload.specific_email) { msg.textContent = "اكتب البريد المحدد أو غيّر الجمهور."; return; }
   if (payload.discount_percent && payload.discount_fixed_minor) { msg.textContent = "اختر نسبة خصم أو مبلغ خصم، لا الاثنين معًا."; return; }

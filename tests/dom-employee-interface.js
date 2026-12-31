@@ -5,7 +5,7 @@ const path=require("path");
 const {JSDOM}=require("jsdom");
 const root=path.join(__dirname,"..");
 const initialFiles=["emp-core.js","emp-home.js","emp-waiting.js"];
-const src=initialFiles.map(f=>fs.readFileSync(path.join(root,"employee",f),"utf8")).join("\n");
+const src=fs.readFileSync(path.join(root,"shared/helpers.js"),"utf8")+"\n"+initialFiles.map(f=>fs.readFileSync(path.join(root,"employee",f),"utf8")).join("\n");
 const pageFiles={accounts:"emp-accounts.js",account:"emp-account.js",movements:"emp-movements.js",invoices:"emp-invoices.js",expense:"emp-expense.js",inventory:"emp-inventory.js",myaccount:"emp-myaccount.js"};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function waitFor(fn,label){for(let i=0;i<200;i++){if(fn())return;await sleep(20);}throw new Error("timeout "+label);}

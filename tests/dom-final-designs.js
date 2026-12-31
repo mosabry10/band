@@ -6,7 +6,7 @@ const path = require("path");
 const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"person.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"movements.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"reports.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"more.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"account-settings.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"employees-access.js"),"utf8")+"\n"+require("./owner-app-source").read(root));
+const appJs = (fs.readFileSync(path.join(root,"shared/helpers.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"person.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"movements.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"reports.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"more.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"account-settings.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"employees/defaults.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"employees-access.js"),"utf8")+"\n"+require("./owner-app-source").read(root));
 const stub = `
 window.supabase = { createClient() {
   const user = { id: "u1", email: "test@example.com" };
@@ -126,7 +126,7 @@ async function waitFor(fn, label, timeout = 5000) {
   await waitFor(() => !$("modal").classList.contains("hidden"), "add person modal");
   window.document.querySelector("[data-close-modal]").click();
   window.document.querySelector("[data-pp-filter='closed']").click();
-  await waitFor(() => text().includes("لا شخص مطابق"), "closed filter empty");
+  await waitFor(() => text().includes("عرض كل الأشخاص"), "closed filter empty");
   window.document.querySelector("[data-pp-filter='custody']").click();
   await waitFor(() => window.document.querySelectorAll(".pl-card").length===3, "custody filter");
   window.document.querySelector("[data-pp-filter='all']").click();

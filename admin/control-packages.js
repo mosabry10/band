@@ -2,7 +2,9 @@
 function mergedPlans() {
   const controls = {};
   planControls().forEach(p => { controls[p.code || p.plan_code] = p; });
-  return arr(suite().plans).map(p => Object.assign({}, p, controls[p.code] || {}))
+  const base = arr(suite().plans).length ? arr(suite().plans)
+    : planControls().map(p => Object.assign({}, p, { code: p.code || p.plan_code, name: p.name || p.code || p.plan_code }));
+  return base.map(p => Object.assign({}, p, controls[p.code] || {}))
     .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
 }
 function planFeatures(p) {
@@ -14,7 +16,10 @@ function renderPlans() {
   const box = acEl("plansList");
   if (!box) return;
   const plans = mergedPlans();
-  if (!plans.length) return;
+  if (!plans.length) {
+    box.innerHTML = '<p class="ac-muted">لا توجد باقات معروضة الآن لأن بيانات الباقات لم تصل. حدّث اللوحة لعرض الباقات الموجودة وأزرار تعديلها.</p><div class="ac-actions"><button type="button" data-refresh-admin>تحديث الباقات</button></div>';
+    return;
+  }
   box.innerHTML = plans.map(p => {
     const feats = planFeatures(p);
     const followers = p.followers_limit != null ? p.followers_limit : p.followers;
@@ -25,7 +30,7 @@ function renderPlans() {
         : !p.is_paid && !(Number(p.price_minor) > 0) ? '<span class="ac-badge">مجانية</span>'
         : '<span class="ac-badge warn">السعر والتصنيف غير متطابقين — عدّل الباقة</span>'}</span>
       <span class="ac-muted">الترتيب: <b class="num">${num(p.sort_order || 0)}</b></span></div>
-      <p>السعر: <b class="num">${p.price_minor ? num(p.price_minor / 100) : "٠"}</b> جنيه · المدة: <b class="num">${p.billing_period_days ? num(p.billing_period_days) : "—"}</b> يوم ·
+      <p>السعر: <b class="num">${num((Number(p.price_minor) || 0) / 100)}</b> جنيه · المدة: <b class="num">${p.billing_period_days ? num(p.billing_period_days) : "—"}</b> يوم ·
       الحسابات: ${p.accounts_limit == null ? "بلا حد" : num(p.accounts_limit)} · الفواتير: ${p.invoices_limit == null ? "بلا حد" : num(p.invoices_limit)} ·
       المتابعون: ${followers == null ? "بلا حد" : num(followers)} · المساحة: ${p.storage_mb_limit == null ? "بلا حد" : num(p.storage_mb_limit) + " MB"}</p>
       ${feats.length ? `<p>مزايا الباقة:</p><ul>${feats.map(f => `<li data-no-translate>${acEsc(f)}</li>`).join("")}</ul>`

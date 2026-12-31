@@ -2,7 +2,7 @@
 (function(){
 const Pages=window.BandEmployeePages=window.BandEmployeePages||{};
 let ctx=null;
-const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const esc=globalThis.BandShared.esc;
 const num=v=>{const n=Number(v);return Number.isFinite(n)?n:0;};
 const has=v=>v!==null&&v!==undefined&&v!=="";
 function digits(s){return String(s);}

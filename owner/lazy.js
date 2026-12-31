@@ -1,15 +1,15 @@
 "use strict";
 (function(){
-const VERSION="20261227-subdate1";
+const VERSION="20261231-gate1";
 const url=name=>name+"?v="+VERSION;
 const BUNDLES={
-  people:{css:["css/people-person-legacy.css","css/people.css","css/person.css"],scripts:["people.js"],ready:()=>!!window.BandPeople&&!!window.BandPerson},
-  person:{css:["css/people-person-legacy.css","css/person.css","css/inventory-header-legacy.css","css/inventory.css","css/invoices-reports-legacy.css","css/invoices.css"],scripts:["owner/category-movements.js","owner/inventory.js","owner/invoices.js","owner/backup-scan.js"],ready:()=>!!window.BandPerson&&typeof renderCategory==="function"&&typeof renderInventory==="function"&&typeof renderInvoices==="function"&&typeof scanModal==="function"},
-  movements:{css:["css/people-person-legacy.css","css/movements.css"],scripts:["movements.js","owner/category-movements.js"],ready:()=>!!window.BandMovements&&typeof txModal==="function"},
-  reports:{css:["css/invoices-reports-legacy.css","css/reports.css"],scripts:["reports.js","owner/category-movements.js","owner/backup-scan.js"],ready:()=>!!window.BandReports&&typeof exportExcel==="function"&&typeof exportBackup==="function"},
-  invoices:{css:["css/invoices-reports-legacy.css","css/invoices.css","css/person.css"],scripts:["owner/invoices.js"],ready:()=>!!window.BandPerson&&typeof renderInvoices==="function"},
-  inventory:{css:["css/inventory-header-legacy.css","css/inventory.css","css/person.css"],scripts:["owner/inventory.js"],ready:()=>!!window.BandPerson&&typeof renderInventory==="function"},
-  more:{css:["css/more.css","css/app-extras.css"],scripts:["more.js","account-settings.js","employees-access.js","owner/backup-scan.js","app-extras.js"],ready:()=>!!window.BandMore&&!!window.BandEmployees&&!!window.BandAccountSettings&&typeof exportBackup==="function"},
+  people:{css:["css/people-person.css","css/people.css","css/person.css"],scripts:["people.js"],ready:()=>!!window.BandPeople&&!!window.BandPerson},
+  person:{css:["css/people-person.css","css/person.css","css/inventory-header.css","css/inventory.css","css/invoices-reports.css","css/invoices.css"],scripts:["owner/category-movements.js","owner/inventory.js","owner/invoices.js","owner/backup-scan.js"],ready:()=>!!window.BandPerson&&typeof renderCategory==="function"&&typeof renderInventory==="function"&&typeof renderInvoices==="function"&&typeof scanModal==="function"},
+  movements:{css:["css/people-person.css","css/movements.css"],scripts:["movements.js","owner/category-movements.js"],ready:()=>!!window.BandMovements&&typeof txModal==="function"},
+  reports:{css:["css/invoices-reports.css","css/reports.css"],scripts:["reports.js","owner/category-movements.js","owner/backup-scan.js"],ready:()=>!!window.BandReports&&typeof exportExcel==="function"&&typeof exportBackup==="function"},
+  invoices:{css:["css/invoices-reports.css","css/invoices.css","css/person.css"],scripts:["owner/invoices.js"],ready:()=>!!window.BandPerson&&typeof renderInvoices==="function"},
+  inventory:{css:["css/inventory-header.css","css/inventory.css","css/person.css"],scripts:["owner/inventory.js"],ready:()=>!!window.BandPerson&&typeof renderInventory==="function"},
+  more:{css:["css/more.css","css/app-extras.css"],scripts:["more.js","account-settings.js","employees/defaults.js","employees-access.js","owner/backup-scan.js","app-extras.js"],ready:()=>!!window.BandMore&&!!window.BandEmployees&&!!window.BandAccountSettings&&typeof exportBackup==="function"},
   notifications:{css:["css/notifications.css"],scripts:["notifications.js"],ready:()=>!!window.BandNotifications},
   actions:{css:[],scripts:["owner/category-movements.js"],ready:()=>typeof txModal==="function"}
 };

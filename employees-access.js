@@ -27,21 +27,9 @@ function scheduleCredentialsClear(employeeId){
 }
 function reset(){data=null;dataOwnerId=null;sqlMissing=false;detailId=null;clearCredentials();permDraft=null;personFilterId=null;filter="all";query="";}
 function esc(s){return A.esc(s==null?"":String(s));}
-function defaults(){
-  return {balance_mode:"hidden",balance_amount_minor:null,balance_category_id:"",
-    tx_scope:"none",show_invoices:false,invoice_mode:"none",
-    spend_mode:"none",edit_choice:"none",invoice_choice:"none",
-    daily_limit_minor:null,validity_mode:"none",validity_days:null,valid_until_date:""};
-}
-function defaultControls(){
-  return {can_change_password:false,login_days:[],login_from_hour:null,login_to_hour:null,
-    one_device:false,can_fingerprint:false,idle_minutes:null,max_failed_attempts:5,
-    validity_mode:"none",validity_days:null,valid_until:null};
-}
-function withTimeout(promise,ms,code){
-  let timer;const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(code||"request_timeout")),ms);});
-  return Promise.race([Promise.resolve(promise),timeout]).finally(()=>clearTimeout(timer));
-}
+function defaults(){return globalThis.BandEmployeeDefaults.defaults.apply(null,arguments);}
+function defaultControls(){return globalThis.BandEmployeeDefaults.defaultControls.apply(null,arguments);}
+function withTimeout(promise,ms,code){return globalThis.BandShared.withTimeout(promise,ms,code||"request_timeout");}
 function rpcTimed(name,args,ms){
   let query=A.sb.rpc(name,args);
   const controller=typeof AbortController!=="undefined"?new AbortController():null;
@@ -130,14 +118,7 @@ function grantsOf(id){return grants().filter(g=>g.employee_id===id);}
 function empPhotoHtml(e,cls){return e.photo_path?`<span class="own-emp-photo ${cls||""}" data-owner-emp-photo="${esc(e.photo_path)}" data-owner-emp-photo-updated="${esc(e.photo_updated_at||"")}" aria-hidden="true">${A.mvIco("people")}</span>`:`<span class="own-emp-photo ${cls||""}" aria-hidden="true">${A.mvIco("people")}</span>`;}
 const ownerPhotoCache=new Map();
 function hydrateOwnerPhotos(root){(root||document).querySelectorAll("[data-owner-emp-photo]:not([data-owner-photo-bound])").forEach(el=>{el.dataset.ownerPhotoBound="1";const path=el.dataset.ownerEmpPhoto,key=path+"|"+(el.dataset.ownerEmpPhotoUpdated||"");const show=url=>{el.innerHTML=`<img src="${esc(url)}" alt="">`;};const cached=ownerPhotoCache.get(key);if(cached&&cached.expires>Date.now()){show(cached.url);return;}A.sb.storage.from("band-employee-photos").createSignedUrl(path,300).then(res=>{if(res.error||!res.data||!res.data.signedUrl)return;ownerPhotoCache.set(key,{url:res.data.signedUrl,expires:Date.now()+270000});show(res.data.signedUrl);}).catch(()=>{});});}
-function statusText(s){return {active:"نشط",pending:"دعوة معلقة",pending_account:"بانتظار إنشاء الحساب",suspended:"موقوف مؤقتًا",revoked:"ملغي"}[s]||s;}
-function itemLabel(g){
-  if(g.item_type==="section")return "قسم: "+({home:"الرئيسية",ledger:"السجلات",categories:"البنود",reports:"التقارير",invoices:"الفواتير",inventory:"المخزون",spend_requests:"طلبات الصرف",activity:"سجل النشاط"}[g.section_key]||g.section_key);
-  const pools={person:A.state.persons,category:A.state.categories,invoice:A.state.invoices,inventory_item:A.state.inventoryItems};
-  const row=(pools[g.item_type]||[]).find(x=>x.id===g.item_id);
-  const kind={person:"سجل",category:"بند",invoice:"فاتورة",inventory_item:"صنف مخزون"}[g.item_type]||g.item_type;
-  return kind+": "+(row?(row.name||row.supplier||row.invoice_number||"بدون اسم"):"عنصر محذوف");
-}
+function statusText(){return globalThis.BandEmployeeDefaults.statusText.apply(null,arguments);}
 function money(minor){return A.mvMoney(Number(minor||0));}
 function render(){
   document.body.classList.add("page-warm");

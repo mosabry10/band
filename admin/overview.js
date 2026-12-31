@@ -69,6 +69,9 @@ async function loadUsers() {
     if (error) throw error;
     const users = Array.isArray(data) ? data : [];
     adminUsers = users;
+    adminUsersComplete = !(el("usersSearch") && el("usersSearch").value.trim())
+      && (!el("usersFilter") || el("usersFilter").value === "all");
+    if (typeof refreshSuiteFallback === "function") refreshSuiteFallback();
     if (window.BandAdminControl) {
       window.BandAdminControl.usersChanged();
       const tab = window.BandAdminControl.activeTab();

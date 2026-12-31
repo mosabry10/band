@@ -56,6 +56,7 @@ async function ensureAdminClient() {
 let currentUser = null;
 let checking = false;
 let adminUsers = [];
+let adminUsersComplete = false;
 let adminSuite = null;
 let lastStats = null;
 let newUsersState = null;
@@ -79,7 +80,7 @@ function applyAdminTheme(theme) {
 }
 applyAdminTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
 if (el("adminThemeBtn")) el("adminThemeBtn").onclick = () => applyAdminTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
-const adminLocale = () => window.BandAdminI18n ? window.BandAdminI18n.locale : "ar-EG";
+const adminLocale = () => window.BandAdminI18n ? window.BandAdminI18n.locale : "ar-EG-u-nu-latn";
 const tr = value => window.BandAdminI18n ? window.BandAdminI18n.translateString(value) : value;
 const roleRank = role => ({viewer_stats:1,user_manager:2,owner:3}[role] || 0);
 const canAdmin = role => roleRank(adminRole) >= roleRank(role);
@@ -123,21 +124,14 @@ function applyAdminRole(suite) {
   if (el("deleteResolvedErrorsBtn")) el("deleteResolvedErrorsBtn").disabled = !canAdmin("user_manager");
 }
 
-function esc(value) {
-  return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
+function esc(value){return globalThis.BandShared.esc(value);}
 
 function cardHelp(text) {
   return `<small class="admin-card-help">${text}</small>`;
 }
 // Same formula-injection guard as app.js csvCell: user-written text
 // (feedback, governorate) must never become a spreadsheet formula.
-function csvCell(v) {
-  let s = String(v ?? "");
-  if (/^-?\d+(\.\d+)?$/.test(s)) return '"' + s + '"';
-  if (/^\s*[=+\-@\t\r]/.test(s)) s = "'" + s;
-  return '"' + s.replace(/"/g, '""') + '"';
-}
+function csvCell(v){return globalThis.BandShared.csvCell(v);}
 function downloadCsv(name, headers, rows) {
   const csv = "\ufeff" + [headers.map(tr), ...rows].map(r => r.map(csvCell).join(",")).join("\r\n");
   downloadBlob(name, new Blob([csv], {type:"text/csv;charset=utf-8"}));
@@ -174,6 +168,7 @@ function show(view) {
 }
 
 function statValue(value) {
+  if (value == null || value === "") return "—";
   const n = Number(value);
   return Number.isFinite(n) ? n.toLocaleString(adminLocale()) : "—";
 }
@@ -201,7 +196,7 @@ function loadAdminScript(src) {
   return adminScriptLoads[src];
 }
 async function loadAdminI18n() {
-  if (!window.BandAdminI18n) await loadAdminScript("admin-i18n.js?v=20261226-adminrefactor1");
+  if (!window.BandAdminI18n) await loadAdminScript("admin-i18n.js?v=20261231-gate1");
   return window.BandAdminI18n;
 }
 const adminLangButton = el("adminLangBtn");

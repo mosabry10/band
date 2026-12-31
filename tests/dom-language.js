@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/<script[^>]*><\/script>/g, "");
 const i18nJs = fs.readFileSync(path.join(root, "i18n.js"), "utf8");
-const appJs = (fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"person.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"movements.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"reports.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"more.js"),"utf8")+"\n"+require("./owner-app-source").read(root));
+const appJs = (fs.readFileSync(path.join(root,"shared/helpers.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"app-core.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"login.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"home.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"people.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"person.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"movements.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"reports.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"more.js"),"utf8")+"\n"+require("./owner-app-source").read(root));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(fn, label, timeout = 5000) {
   const start = Date.now();
@@ -71,6 +71,18 @@ window.supabase = { createClient() {
       const q = {abortSignal(){return q;}, then(res,rej){
         let result = {data:1,error:null};
         if (name === "get_my_band_access") result = {data:[{is_disabled:false,announcements:[{id:"a1",title:"تنبيه عربي",body:"نص عربي",title_en:"English notice",body_en:"English announcement body",starts_at:new Date().toISOString(),ends_at:null}],governorate:"",maintenance:window.__maintenance||{enabled:false},beta:{},subscription:{}}],error:null};
+        if (name === "band_person_aggregates_page" || name === "band_person_aggregates") {
+          const agg = {};
+          (window.__rows.transactions || []).forEach(t => {
+            const a = agg[t.person_id] || (agg[t.person_id] = {person_id:t.person_id,owner_user_id:t.owner_user_id,received_minor:0,expenses_minor:0,balance_minor:0,tx_count:0,uncategorized_expense_count:0,last_occurred_at:t.occurred_at,category_totals:{}});
+            a.tx_count++;
+            if (t.tx_type === "cash_in") a.received_minor += t.amount_minor;
+            else { a.expenses_minor += t.amount_minor; if (t.category_id) a.category_totals[t.category_id] = (a.category_totals[t.category_id] || 0) + t.amount_minor; else a.uncategorized_expense_count++; }
+            a.balance_minor = a.received_minor - a.expenses_minor;
+            if (t.occurred_at > a.last_occurred_at) a.last_occurred_at = t.occurred_at;
+          });
+          result = {data:Object.values(agg),error:null};
+        }
         if (name === "create_person_invite_link") {
           const row = {id:"link1",person_id:args.p_person_id,owner_user_id:"owner1",expires_at:"2026-12-27T12:00:00",max_uses:1,used_count:0,revoked_at:null,last_used_at:null,created_at:"2026-12-20"};
           window.__rows.person_invite_links.push(row);

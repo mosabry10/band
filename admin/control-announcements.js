@@ -68,6 +68,8 @@ async function saveAnnouncementV2() {
   return { handled: true };
 }
 function renderControlAnnouncements() {
+  const staleMsg = acEl("announcementMsg");
+  if (staleMsg && /تعذر تحميل أدوات الإدارة|أدوات الإدارة الجديدة غير مفعّلة/.test(staleMsg.textContent)) staleMsg.textContent = "";
   const box = acEl("announcementsList");
   if (!box) return;
   const all = announcements();
