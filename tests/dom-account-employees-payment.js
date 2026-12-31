@@ -115,7 +115,7 @@ async function waitFor(fn,label){
   await click("[data-acct-row='login-alerts']","login alerts toggle");
 
   await click("[data-bottom-nav='more']","more again");
-  await click("[data-mr-row='employees']","employees row");
+  await click("#mrEmployeesHero","employees hero");
   for(const t of ["الموظفون والصلاحيات","التحكم كله في يدك","موظف أول","طلبات صرف بانتظار إذنك","اعتماد الصرف"])
     assert.ok(text().includes(t),"employees "+t);
   assert.ok(!text().includes("الباقي مع الموظفين"),"employees not custody copy");

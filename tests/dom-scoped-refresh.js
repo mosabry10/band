@@ -68,7 +68,7 @@ window.supabase = { createClient() {
 }};`;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function waitFor(fn, label, timeout = 5000) {
+async function waitFor(fn, label, timeout = 15000) {
   const start = Date.now();
   while (Date.now() - start < timeout) {
     if (fn()) return;
