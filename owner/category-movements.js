@@ -259,7 +259,7 @@ function catModal(pid,cat){if(!canManagePerson(personById(pid))){denyReadOnly();
   $("cf").onsubmit=async e=>{e.preventDefault();
     const row={name:$("cName").value.trim()};
     const q=cat?sb.from("categories").update(row).eq("id",cat.id)
-               :sb.from("categories").insert({person_id:pid,...row,sort_order:personCats(pid).length});
+               :sb.from("categories").insert({person_id:pid,...row,organization_id:state.companyId||null,sort_order:personCats(pid).length});
     const{error}=await q;if(error){$("cMsg").textContent=bandWriteErrorText(error);return;}
     closeModal();toast("تم الحفظ");await loadAllKeepView({scopes:["categories"]});};
   const del=$("cDelete");if(del)del.onclick=async()=>{
@@ -334,8 +334,21 @@ function txModal(pid,type,tx,pinnedCat){if(tx&&isInventoryTx(tx)){denyInventoryT
       notes:$("tNotes")?$("tNotes").value.trim():(tx?tx.notes||"":""),
       category_id:type==="expense"?($("tCat").value||null):(tx?tx.category_id||null:null),
       occurred_at:occurredAtForDate($("tDate").value)};
+    if(!tx&&state.companyId)row.organization_id=state.companyId;
+    const queueOffline=()=>{
+      const mutationId=(crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&0x3|0x8)).toString(16)}));
+      BandOfflineOutbox.enqueue({client_mutation_id:mutationId,kind:"tx_insert",user_id:state.user.id,row});
+      state.transactions=[...(state.transactions||[]),{...row,id:"pending:"+mutationId,owner_user_id:state.user.id,seq:Date.now(),pending_offline:true}];
+      if(state.companyData)state.companyData.transactions=state.transactions;
+      updateOfflineBadge();closeModal();toast("اتسجلت من غير نت، وهتتزامن مرة واحدة أول ما النت يرجع");render();
+    };
+    if(!tx&&!navigator.onLine){queueOffline();return;}
     const q=tx?sb.from("transactions").update(row).eq("id",tx.id):sb.from("transactions").insert(row);
-    const{error}=await q;if(error){$("tMsg").textContent=bandWriteErrorText(error);return;}
+    const{error}=await q;
+    if(error){
+      if(!tx&&/failed to fetch|network|load failed|abort/i.test(String(error.message||error))){queueOffline();return;}
+      $("tMsg").textContent=bandWriteErrorText(error);return;
+    }
     closeModal();toast("تم الحفظ وتحديث الرصيد");await loadAllKeepView({scopes:["transactions"]});};
 }
 
@@ -344,7 +357,7 @@ function loadXlsx(){
   if(window.BandXlsx)return Promise.resolve(window.BandXlsx);
   if(!xlsxLoadPromise)xlsxLoadPromise=new Promise((resolve,reject)=>{
     const script=document.createElement("script");
-    script.src="xlsx.js?v=20261231-mfa1";
+    script.src="xlsx.js?v=20270101-company-offline1";
     script.onload=()=>window.BandXlsx?resolve(window.BandXlsx):reject(new Error("xlsx"));
     script.onerror=()=>{xlsxLoadPromise=null;script.remove();reject(new Error("xlsx"));};
     document.head.appendChild(script);
@@ -361,7 +374,7 @@ async function exportExcel(pid,txs){
   try{xlsx=await loadXlsx();}
   catch(e){toast("تعذر تحميل أداة Excel الآن؛ تحقق من الاتصال وحاول مرة أخرى");return null;}
   let logoBytes=null;
-  for(const src of ["assets/logo.png?v=20261231-mfa1","assets/favicon-192.png?v=20261231-mfa1"]){
+  for(const src of ["assets/logo.png?v=20270101-company-offline1","assets/favicon-192.png?v=20270101-company-offline1"]){
     try{
       const response=await fetch(src);
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}
@@ -404,10 +417,7 @@ function printCategoryStatement(pid,cid,txs,filter){recordToolUse("print");
     :`<table><tr><th>إجمالي البند</th><th>عدد الحركات</th></tr>
       <tr><td><b>${fmt(categoryTotal)}</b></td><td>${allCategoryTxs.length}</td></tr></table>`;
   $("printArea").innerHTML=`
-    <div class="print-brand">
-      <img src="${BAND_LOGO_SRC}" alt="بند Band">
-      <div><div class="print-brand-name">بند <span>Band</span></div><h1>كشف بند</h1></div>
-    </div>
+    ${companyPrintBrand("كشف بند")}
     <p>الحساب: <b data-no-translate>${esc(p.name)}</b> · البند: <b data-no-translate>${esc(c.name)}</b> · تاريخ الطباعة: ${fmtDate(new Date().toISOString())}</p>
     <p>الفترة: <span>${rangeLabel}</span>${customRange}${search?` · بحث: <span data-no-translate>${esc(search)}</span>`:""}</p>
     ${summary}
@@ -434,10 +444,7 @@ function printStatement(pid,txs){
     const sum=ct.reduce((s,t)=>s+Number(t.amount_minor),0);
     return `<tr><td data-no-translate>${esc(c.name)}</td><td>${ct.length}</td><td>${fmt(sum)}</td><td>${period.expenses?Math.round(sum/period.expenses*100):0}%</td></tr>`;}).join("");
   $("printArea").innerHTML=`
-    <div class="print-brand">
-      <img src="${BAND_LOGO_SRC}" alt="بند Band">
-      <div><div class="print-brand-name">بند <span>Band</span></div><h1>كشف حساب</h1></div>
-    </div>
+    ${companyPrintBrand("كشف حساب")}
     <p>الحساب: <b data-no-translate>${esc(p?p.name:"")}</b> · تاريخ الطباعة: ${fmtDate(new Date().toISOString())}</p>
     <table><tr><th>مستلم الفترة</th><th>مصروفات الفترة</th><th>صافي الفترة</th><th>الرصيد الحالي الكلي</th><th>عدد البنود</th></tr>
     <tr><td>${fmt(period.received)}</td><td>${fmt(period.expenses)}</td><td>${period.balance<0?"عجز ":""}${fmt(Math.abs(period.balance))}</td><td><b>${tot.balance<0?"عجز ":""}${fmt(Math.abs(tot.balance))}</b></td><td>${cats.length}</td></tr></table>

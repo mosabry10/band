@@ -168,7 +168,9 @@ async function fetchPersons(userId){
     return own;
   }
   state.ownPersonsUnavailable=false;
-  return{data:[...own.data,...sharedRows.map(x=>({...x,note:""}))],error:null};
+  let orgMap={};
+  try{const orgRows=await fetchAllPaged(()=>ownerData.from("persons").select("id,organization_id").eq("owner_user_id",userId).order("id"));if(!orgRows.error)for(const r of orgRows.data||[])orgMap[r.id]=r.organization_id;}catch(e){}
+  return{data:[...own.data.map(x=>({...x,organization_id:orgMap[x.id]||x.organization_id||null})),...sharedRows.map(x=>({...x,note:""}))],error:null};
 }
 async function rpcWithTimeout(name,args,timeout=8000){
   const controller=typeof AbortController!=="undefined"?new AbortController():null;
@@ -179,7 +181,7 @@ async function rpcWithTimeout(name,args,timeout=8000){
   finally{if(timer)clearTimeout(timer);}
 }
 
-const TX_COLS="id,owner_user_id,person_id,category_id,draft_id,tx_type,amount_minor,description,notes,occurred_at,seq,source";
+const TX_COLS="id,owner_user_id,person_id,category_id,draft_id,tx_type,amount_minor,description,notes,occurred_at,seq,source,organization_id";
 const TX_RECENT_LIMIT=300;
 function aggregatesFromTxs(txs){
   const map=new Map();
@@ -344,7 +346,7 @@ function uncategorizedCount(){
 }
 
 async function fetchInvoicesWithReview(){
-  const base="id,owner_user_id,person_id,category_id,transaction_id,invoice_number,supplier,description,amount_minor,issued_at,due_at,status,file_path,file_name,file_mime,file_size,created_at,updated_at";
+  const base="id,owner_user_id,person_id,category_id,organization_id,transaction_id,invoice_number,supplier,description,amount_minor,issued_at,due_at,status,file_path,file_name,file_mime,file_size,created_at,updated_at";
   const full=await fetchAllPaged(()=>ownerData.from("invoices").select(base+",review_status,review_reason,uploaded_by_employee_id").order("issued_at",{ascending:false}).order("created_at",{ascending:false}).order("id",{ascending:false}));
   if(!full.error)return full;
   if(!/review_status|review_reason|uploaded_by_employee_id|column/i.test(String(full.error.message||"")))return full;
@@ -416,7 +418,7 @@ async function fetchCoreDataOnce(user,scopes){
   const jobs=[];
   const job=(key,scope,run)=>{if(want(scope))jobs.push([key,run()]);};
   job("p","persons",()=>fetchPersons(userId));
-  job("c","categories",()=>fetchAllPaged(()=>ownerData.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at").order("sort_order").order("created_at").order("id")));
+  job("c","categories",()=>fetchAllPaged(()=>ownerData.from("categories").select("id,owner_user_id,person_id,name,color,sort_order,created_at,organization_id").order("sort_order").order("created_at").order("id")));
   job("t","transactions",()=>fetchTransactionsLazy());
   job("sh","shares",()=>fetchAllPaged(()=>ownerData.from("person_shares").select("id,person_id,owner_user_id,viewer_email,viewer_user_id,status,created_at").order("created_at").order("id")));
   job("links","inviteLinks",()=>fetchAllPaged(()=>ownerData.from("person_invite_links").select("id,person_id,owner_user_id,expires_at,max_uses,used_count,revoked_at,last_used_at,created_at").eq("owner_user_id",userId).order("created_at").order("id")));
@@ -452,6 +454,83 @@ async function fetchCoreData(user,scopes){
   if(!state.claimedInvitePersonId&&claimedBefore)state.claimedInvitePersonId=claimedBefore;
   return second;
 }
+
+async function loadCompanies(user){
+  try{
+    let personalId=null;
+    try{const r=await rpcWithTimeout("ensure_my_workspace",{p_name:"مساحة عملي"},8000);if(!r.error)personalId=Array.isArray(r.data)?(r.data[0]&&r.data[0].id||r.data[0]):r.data;}catch(e){}
+    const mem=await fetchAllPaged(()=>ownerData.from("organization_members").select("organization_id,role_code,status").eq("user_id",user.id).eq("status","active").order("organization_id"));
+    const ids=[...new Set((mem.data||[]).map(m=>m.organization_id))];
+    let rows=[];
+    if(ids.length){const orgs=await fetchAllPaged(()=>ownerData.from("organizations").select("id,owner_user_id,name,is_personal,created_at").in("id",ids).order("created_at").order("id"));rows=orgs.data||[];}
+    if(!rows.length&&personalId)rows=[{id:personalId,owner_user_id:user.id,name:"مساحة عملي",is_personal:true}];
+    let logos={};try{logos=JSON.parse(localStorage.getItem("band-company-logos")||"{}");}catch(e){}
+    state.companies=rows.map(c=>({...c,logo_url:logos[c.id]||c.logo_url||""}));
+    const personal=state.companies.find(c=>c.is_personal)||state.companies[0];
+    state.companyPersonalId=personal?personal.id:null;
+    let saved=null;try{saved=localStorage.getItem("band-company-"+user.id);}catch(e){}
+    const cur=window.BandCompanyIdentity?BandCompanyIdentity.current(state.companies,saved):personal;
+    state.companyId=cur?cur.id:null;
+  }catch(e){state.companies=[];state.companyId=null;state.companyPersonalId=null;}
+  updateCompanyHeader();
+}
+function currentCompany(){return (state.companies||[]).find(c=>String(c.id)===String(state.companyId))||null;}
+function captureCompanyData(){
+  if(!state.companyData)state.companyData={};
+  const d=state.companyData;
+  if(!d.persons||state.persons.length>=d.persons.length)d.persons=state.persons;
+  if(!d.categories||state.categories.length>=d.categories.length)d.categories=state.categories;
+  if(!d.transactions||state.transactions.length>=d.transactions.length)d.transactions=state.transactions;
+  if(!d.invoices||state.invoices.length>=d.invoices.length)d.invoices=state.invoices;
+  if(!d.aggregates||(state.aggregates||[]).length>=d.aggregates.length)d.aggregates=state.aggregates||[];
+}
+function applyCompanyScope(){
+  captureCompanyData();
+  const d=state.companyData,uid=state.user&&state.user.id,ci=window.BandCompanyIdentity;
+  if(!ci||!state.companyId||(state.companies||[]).length<2){updateCompanyHeader();return;}
+  state.persons=ci.scope(d.persons||[],state.companyId,state.companyPersonalId,uid);
+  const pids=state.persons.map(p=>p.id);
+  state.categories=ci.scopeByPersons(ci.scope(d.categories||[],state.companyId,state.companyPersonalId,uid),pids);
+  state.transactions=ci.scopeByPersons(ci.scope(d.transactions||[],state.companyId,state.companyPersonalId,uid),pids);
+  state.invoices=ci.scopeByPersons(ci.scope(d.invoices||[],state.companyId,state.companyPersonalId,uid),pids);
+  state.aggregates=ci.scopeByPersons(d.aggregates||[],pids);
+  updateCompanyHeader();
+}
+function switchCompany(id){
+  if(!state.companies.some(c=>String(c.id)===String(id)))return;
+  state.companyId=id;
+  try{localStorage.setItem("band-company-"+state.user.id,id);}catch(e){}
+  if(state.companyData){const d=state.companyData;state.persons=d.persons||[];state.categories=d.categories||[];state.transactions=d.transactions||[];state.invoices=d.invoices||[];state.aggregates=d.aggregates||[];}
+  applyCompanyScope();resetNavigation();render();
+  toast("أنت الآن في شركة: "+(currentCompany()?currentCompany().name:""));
+}
+function companyPrintBrand(title){
+  const c=currentCompany();
+  const logo=c&&c.logo_url?`<img src="${esc(c.logo_url)}" alt="">`:`<img src="${BAND_LOGO_SRC}" alt="بند Band">`;
+  const name=c?esc(c.name):"بند";
+  return `<div class="print-brand company-print-brand">${logo}<div><div class="print-brand-name" data-no-translate>${name}</div><small>بند Band</small><h1>${esc(title)}</h1></div></div>`;
+}
+async function syncOfflineQueue(){
+  if(!state.user||!window.BandOfflineOutbox||!navigator.onLine)return;
+  const mine=BandOfflineOutbox.all().filter(e=>!e.user_id||e.user_id===state.user.id);
+  if(!mine.length){updateOfflineBadge();return;}
+  await BandOfflineOutbox.sync(async e=>{
+    if(e.user_id&&e.user_id!==state.user.id)return;
+    if(e.kind!=="tx_insert")throw new Error("BAND_OFFLINE_KIND");
+    const row={...e.row,client_mutation_id:e.client_mutation_id};
+    let r=await sb.from("transactions").insert(row);
+    if(r.error&&/client_mutation_id|organization_id|column|schema cache/i.test(String(r.error.message||""))){
+      const clean={...e.row};delete clean.organization_id;
+      r=await sb.from("transactions").insert(clean);
+    }
+    if(r.error)throw r.error;
+  });
+  updateOfflineBadge();
+  const left=BandOfflineOutbox.all().filter(e=>!e.user_id||e.user_id===state.user.id);
+  if(!left.length){toast("تمت مزامنة الحركات المسجلة من غير نت");await loadAllKeepView({silent:true,scopes:["transactions"]});}
+  else if(left.some(e=>e.status==="conflict"))toast("فيه حركة مسجلة من غير نت محتاجة مراجعة؛ افتح شارة الانتظار فوق");
+}
+window.addEventListener("online",()=>{syncOfflineQueue();});
 async function loadAll(user,generation=state.authGeneration,accessPromise=null){
   state.user=user;state.sessionUserId=user.id;resetNavigation();show("mainView");crumbs();
   const token=++state.loadToken;$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
@@ -461,7 +540,7 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
       if(!full.error)return full;
       return withTimeout(ownerData.from("user_settings").select("numerals,theme").eq("owner_user_id",user.id).maybeSingle(),8000,"انتهت مهلة تحميل الإعدادات").catch(()=>({data:null}));
     })();
-    const locksPromise=loadPersonLocks();
+    const locksPromise=loadPersonLocks();const companiesPromise=loadCompanies(user);
     const core=unpackCoreData(await fetchCoreData(user,new Set(["persons","categories","transactions"])));const{p,c,t,sh,links,inv}=core;
     if(accessPromise&&!(await accessPromise))return false;
     if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return false;
@@ -473,7 +552,7 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
     state.inventoryBatchesReady=!!(core.invBatches&&!core.invBatches.error);
     state.inventoryBatches=state.inventoryBatchesReady?(core.invBatches.data||[]):[];
     state.inventoryAllocations=(core.invAllocs&&!core.invAllocs.error)?(core.invAllocs.data||[]):[];
-    await locksPromise;
+    await locksPromise;await companiesPromise;state.companyData=null;applyCompanyScope();syncOfflineQueue();
     state.shares=sh&&!sh.error?(sh.data||[]):[];
     state.inviteLinks=links&&!links.error?(links.data||[]):[];
     settingsPromise.then(s=>{if(!state.user||state.user.id!==user.id)return;
@@ -661,6 +740,7 @@ async function executeRefresh(user,scopes,silent){
   if(scopes.has("inviteLinks")&&core.links&&!core.links.error)state.inviteLinks=core.links.data||[];
   scopes.forEach(scope=>staleRefreshScopes.delete(scope));
   if(silent)ALL_REFRESH_SCOPES.forEach(scope=>{if(!scopes.has(scope))staleRefreshScopes.add(scope);});
+  state.companyData=null;applyCompanyScope();
   state.lastRefreshAt=new Date();state.loadedForUserId=user.id;
   if(state.view.personId&&!personById(state.view.personId))resetNavigation();
   pruneNavHistory();

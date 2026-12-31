@@ -22,7 +22,7 @@ function personModal(person,options){if(person&&!canManagePerson(person)){denyRe
     ${person?`<button type="button" id="pArchive">${person.is_archived?"إلغاء الأرشفة":"أرشفة الشخص"}</button><button type="button" class="danger" id="pDelete">حذف الشخص وكل حركاته</button>`:""}</div>
     <p class="msg" id="pMsg"></p></form>`);
   $("pf").onsubmit=async e=>{e.preventDefault();
-    const row={name:$("pName").value.trim(),note:$("pNote").value.trim()};
+    const row={name:$("pName").value.trim(),note:$("pNote").value.trim()};if(!person&&state.companyId)row.organization_id=state.companyId;
     if(person){
       const{error}=await sb.from("persons").update(row).eq("id",person.id);
       if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}

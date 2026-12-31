@@ -625,12 +625,84 @@ function bandHeaderTrialText(){
   if(period.kind==="active"&&period.entitled)return en?"Subscribed":"اشتراك مفعّل";
   return en?"Free plan":"الباقة المجانية";
 }
+
+function updateOfflineBadge(){
+  const b=$("offlineBadge");if(!b||!window.BandOfflineOutbox)return;
+  const uid=state.user&&state.user.id;
+  const rows=BandOfflineOutbox.all().filter(e=>!e.user_id||e.user_id===uid);
+  b.classList.toggle("hidden",!rows.length||!state.user);
+  const conflicts=rows.filter(e=>e.status==="conflict").length;
+  b.textContent=conflicts?("⚠ "+rows.length+" بانتظار المراجعة"):("⏳ "+rows.length+" بانتظار المزامنة");
+  b.onclick=()=>offlineQueueModal();
+}
+function offlineQueueModal(){
+  const uid=state.user&&state.user.id;
+  const rows=window.BandOfflineOutbox?BandOfflineOutbox.all().filter(e=>!e.user_id||e.user_id===uid):[];
+  modal(`<div class="row spread"><h3>حركات مسجلة من غير نت</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+  ${rows.length?rows.map(e=>`<div class="card"><b data-no-translate>${esc(e.row&&e.row.description||"حركة")}</b>
+    <p class="muted">${e.status==="conflict"?"محتاجة مراجعة: تعذر إرسالها لأن الحساب أو البند تغير. لن تُرسل تلقائيًا حتى تراجعها.":"بانتظار المزامنة، وستُرسل مرة واحدة عند رجوع النت."}</p>
+    <div class="row"><button type="button" data-offline-retry="${esc(e.client_mutation_id)}">إعادة المحاولة</button>
+    <button type="button" class="danger" data-offline-delete="${esc(e.client_mutation_id)}">حذف من الانتظار</button></div></div>`).join(""):'<p class="muted">لا توجد حركات بانتظار المزامنة.</p>'}`);
+  document.querySelectorAll("[data-offline-retry]").forEach(b=>b.onclick=async()=>{BandOfflineOutbox.mark(b.dataset.offlineRetry,{status:"pending"});closeModal();await syncOfflineQueue();updateOfflineBadge();});
+  document.querySelectorAll("[data-offline-delete]").forEach(b=>b.onclick=()=>{if(confirm("حذف هذه الحركة من الانتظار نهائيًا؟ لن تُسجل في الحساب.")){BandOfflineOutbox.remove(b.dataset.offlineDelete);updateOfflineBadge();offlineQueueModal();}});
+}
+function updateCompanyHeader(){
+  const box=$("companySwitcher");if(!box)return;
+  const companies=state.companies||[],c=typeof currentCompany==="function"?currentCompany():null;
+  if(!state.user||!c){box.classList.add("hidden");box.innerHTML="";updateOfflineBadge();return;}
+  box.classList.remove("hidden");
+  const logo=c.logo_url?`<img class="company-logo" src="${esc(c.logo_url)}" alt="">`:`<span class="company-logo company-logo-fallback" aria-hidden="true">${esc(window.BandCompanyIdentity?BandCompanyIdentity.initials(c):(c.name||"ب")[0])}</span>`;
+  const switcher=(window.BandCompanyIdentity?BandCompanyIdentity.showSwitcher(companies):companies.length>1)
+    ?`<select id="companySelect" aria-label="تبديل الشركة">${companies.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(c.id)?"selected":""} data-no-translate>${esc(x.name)}</option>`).join("")}</select>`
+    :`<strong data-no-translate>${esc(c.name)}</strong>`;
+  box.innerHTML=`${logo}<span class="company-switcher-main"><small>الشركة</small>${switcher}</span><button type="button" id="companyManageBtn" aria-label="إدارة الشركات" title="إدارة الشركات">＋</button>`;
+  const sel=$("companySelect");if(sel)sel.onchange=()=>switchCompany(sel.value);
+  const btn=$("companyManageBtn");if(btn)btn.onclick=()=>companyManageModal();
+  updateOfflineBadge();
+}
+function companyManageModal(){
+  const c=currentCompany();
+  modal(`<div class="row spread"><h3>الشركات</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+  <p class="muted">كل شركة أشخاصها وحركاتها وفواتيرها وتقاريرها لوحدها. الاسم واللوجو بيظهروا فوق وفي الطباعة.</p>
+  <form id="companyForm">
+    <label>اسم الشركة الحالية<input id="companyName" data-no-translate required maxlength="160" value="${esc(c?c.name:"")}"></label>
+    <label>لوجو الشركة<input id="companyLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <div class="row"><button class="primary" type="submit">حفظ الاسم واللوجو</button></div>
+    <p class="msg" id="companyMsg"></p>
+  </form>
+  <hr><form id="companyNewForm">
+    <label>شركة جديدة<input id="companyNewName" data-no-translate required maxlength="160" placeholder="اسم الشركة"></label>
+    <button class="primary" type="submit">إضافة شركة والتبديل لها</button>
+    <p class="msg" id="companyNewMsg"></p>
+  </form>`);
+  $("companyForm").onsubmit=async e=>{e.preventDefault();if(!c)return;
+    const name=$("companyName").value.trim();if(!name)return;
+    const{error}=await sb.from("organizations").update({name}).eq("id",c.id);
+    if(error){$("companyMsg").textContent=bandWriteErrorText(error);return;}
+    c.name=name;
+    const file=$("companyLogo").files&&$("companyLogo").files[0];
+    if(file){
+      if(file.size>512000){$("companyMsg").textContent="اللوجو أكبر من نصف ميجا؛ اختر صورة أصغر.";return;}
+      const url=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>res("");r.readAsDataURL(file);});
+      if(url){c.logo_url=url;try{const logos=JSON.parse(localStorage.getItem("band-company-logos")||"{}");logos[c.id]=url;localStorage.setItem("band-company-logos",JSON.stringify(logos));}catch(err){}}
+    }
+    updateCompanyHeader();closeModal();toast("تم حفظ هوية الشركة");render();};
+  $("companyNewForm").onsubmit=async e=>{e.preventDefault();
+    const name=$("companyNewName").value.trim();if(!name)return;
+    const{data,error}=await sb.rpc("create_band_workspace",{p_name:name});
+    if(error){$("companyNewMsg").textContent=bandWriteErrorText(error);return;}
+    const id=Array.isArray(data)?(data[0]&&data[0].id||data[0]):data;
+    await loadCompanies(state.user);closeModal();
+    if(id)switchCompany(id);else render();
+    toast("أُضيفت الشركة: "+name);};
+}
 function updateBandHeader(){
   const lang=$("langBtn"),avatar=$("userAvatar"),trial=$("headerTrialText"),logout=$("logoutBtn"),searchBtn=$("headerSearchBtn");
   if(lang){const en=currentBandLang()==="en";lang.textContent=en?"ع":"EN";lang.title=en?"التبديل للعربية":"Switch to English";lang.setAttribute("aria-label",lang.title);}
   if(logout&&!logout.innerHTML)logout.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>';
   if(searchBtn&&!searchBtn.innerHTML)searchBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
   if(trial)trial.textContent=bandHeaderTrialText();
+  updateCompanyHeader();
   if(avatar){
     const meta=state.user&&state.user.user_metadata||{};
     const name=String(meta.full_name||meta.name||(state.user&&state.user.email)||"ب").trim();

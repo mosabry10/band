@@ -305,7 +305,7 @@ function invoiceModal(pid,invoice){
         const txRow={person_id:pid,tx_type:"expense",amount_minor:minor,
           description:($("invSupplier").value.trim()||"فاتورة")+($("invNumber").value.trim()?" — "+$("invNumber").value.trim():""),
           notes:$("invDescription").value.trim(),
-          category_id:$("invCategory").value||null,
+          category_id:$("invCategory").value||null,organization_id:state.companyId||null,
           occurred_at:occurredAtForDate(issued||todayInput()),source:"invoice"};
         const txInsert=await sb.from("transactions").insert(txRow).select("id").single();
         if(txInsert.error)throw txInsert.error;
@@ -315,7 +315,7 @@ function invoiceModal(pid,invoice){
       }else{
         transactionId=link;
       }
-      const row={id:invoiceId,owner_user_id:state.user.id,person_id:pid,
+      const row={id:invoiceId,owner_user_id:state.user.id,person_id:pid,organization_id:state.companyId||null,
         category_id:$("invCategory").value||null,transaction_id:transactionId,
         invoice_number:$("invNumber").value.trim(),supplier:$("invSupplier").value.trim(),
         description:$("invDescription").value.trim(),amount_minor:minor,
@@ -364,8 +364,7 @@ function printInvoices(pid,list){recordToolUse("print");
   const total=list.reduce((a,i)=>a+Number(i.amount_minor||0),0);
   const paid=list.filter(i=>i.status==="paid").reduce((a,i)=>a+Number(i.amount_minor||0),0);
   $("printArea").innerHTML=`
-    <div class="print-brand"><img src="${BAND_LOGO_SRC}" alt="بند Band">
-      <div><div class="print-brand-name">بند <span>Band</span></div><h1>قائمة الفواتير</h1></div></div>
+    ${companyPrintBrand("قائمة الفواتير")}
     <p>الحساب: <b data-no-translate>${esc(p.name)}</b> · تاريخ الطباعة: ${fmtDate(new Date().toISOString())}</p>
     <table><tr><th>عدد الفواتير</th><th>الإجمالي</th><th>مدفوعة</th><th>غير مدفوعة</th></tr>
     <tr><td>${list.length}</td><td><b>${fmt(total)}</b></td><td>${fmt(paid)}</td><td>${fmt(total-paid)}</td></tr></table>
