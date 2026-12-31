@@ -1,7 +1,35 @@
 "use strict";
 (function(){
+if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;injectMore();});
+const isStandalone=()=>window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const isIos=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function installGuide(){
+  if(document.getElementById("bandInstallGuide"))return;
+  const box=document.createElement("div");box.id="bandInstallGuide";box.className="band-onboarding";box.setAttribute("role","dialog");box.setAttribute("aria-label","تثبيت بند على الجوال");
+  box.innerHTML=`<div class="band-onboarding-card"><h2>تثبيت بند على الجوال</h2>
+  ${isIos()?`<ol><li><strong>افتح بند في سفاري</strong><span>لازم يكون المتصفح سفاري على الآيفون.</span></li><li><strong>اضغط زر المشاركة</strong><span>المربع اللي طالع منه سهم لفوق، تحت الشاشة.</span></li><li><strong>اختر «إضافة إلى الشاشة الرئيسية»</strong><span>انزل في القائمة لحد ما تلاقيها واضغطها.</span></li><li><strong>اضغط «إضافة»</strong><span>هتلاقي بند بأيقونته على شاشة الجوال زي أي تطبيق.</span></li></ol>`
+  :`<ol><li><strong>افتح قائمة المتصفح</strong><span>النقط اللي فوق على جنب.</span></li><li><strong>اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»</strong><span>حسب نوع متصفحك.</span></li><li><strong>أكّد التثبيت</strong><span>هتلاقي بند بأيقونته على شاشة الجوال زي أي تطبيق.</span></li></ol>`}
+  <div class="band-onboarding-actions"><button type="button" class="primary" data-install-close>تمام</button></div></div>`;
+  document.body.appendChild(box);
+  box.querySelector("[data-install-close]").onclick=()=>box.remove();
+  box.addEventListener("click",e=>{if(e.target===box)box.remove();});
+}
+async function doInstall(){
+  if(isStandalone())return;
+  if(installPrompt){const ev=installPrompt;installPrompt=null;try{ev.prompt();await ev.userChoice;updateInstallBtn();return;}catch(e){}}
+  installGuide();
+}
+function updateInstallBtn(){
+  if(typeof document==="undefined"||!document.getElementById)return;
+  ["installBtn","installBtnSide"].forEach(id=>{const b=document.getElementById(id);if(!b)return;
+  const hide=isStandalone(),label=installPrompt?"تثبيت التطبيق":"تثبيت على الجوال";
+  if(b.classList.contains("hidden")!==hide)b.classList.toggle("hidden",hide);
+  if(b.textContent!==label)b.textContent=label;
+  if(!b.onclick)b.onclick=doInstall;});
+}
+window.addEventListener("appinstalled",()=>{installPrompt=null;updateInstallBtn();});
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;updateInstallBtn();injectMore();});
 function notify(title,body){
   try{
     if(localStorage.getItem("band-notifications")!=="1")return;
@@ -120,37 +148,17 @@ function injectMore(){
   </div>`;
   content.querySelector(".mr-page").appendChild(sec);
   sec.querySelector('[data-extra="share"]').onclick=e=>shareApp(e.currentTarget.querySelector("strong"),e.currentTarget);
-  sec.querySelector('[data-extra="install"]').onclick=async e=>{
-    const label=e.currentTarget.querySelector("strong");
-    const sub=e.currentTarget.querySelector("small");
-    if(!installPrompt){
-      if(sub)sub.textContent="من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».";
-      if(label){const original=label.textContent;label.textContent="التثبيت من قائمة المتصفح";
-        setTimeout(()=>{label.textContent=original;},4000);}
-      return;
-    }
-    const promptEvent=installPrompt;installPrompt=null;
-    try{
-      promptEvent.prompt();
-      const choice=await promptEvent.userChoice;
-      if(label)label.textContent=choice&&choice.outcome==="accepted"?"جارٍ تثبيت بند":"أُلغي التثبيت";
-      if(sub)sub.textContent=choice&&choice.outcome==="accepted"
-        ?"ستجد بند على شاشة الجوال بعد اكتمال التثبيت."
-        :"يمكنك التثبيت لاحقًا من قائمة المتصفح.";
-    }catch(err){
-      if(sub)sub.textContent="تعذر فتح نافذة التثبيت؛ جرّب من قائمة المتصفح.";
-    }
-  };
+  sec.querySelector('[data-extra="install"]').onclick=()=>doInstall();
 }
 function registerServiceWorker(){
   if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
     navigator.serviceWorker.register("sw.js").catch(()=>{});
   }
 }
-const observer=new MutationObserver(()=>{showOnboarding();injectMore();});
+const observer=new MutationObserver(()=>{showOnboarding();injectMore();updateInstallBtn();});
 document.addEventListener("DOMContentLoaded",()=>{
   registerServiceWorker();
   observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
-  showOnboarding();injectMore();
+  showOnboarding();injectMore();updateInstallBtn();
 });
 })();

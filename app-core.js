@@ -658,7 +658,7 @@ function normalizeSearchText(value){
 }
 let txQueryCache={raw:null,q:'',amount:null};
 function txMatchesSearch(tx,query){
-  if(txQueryCache.raw!==query){const qq=normalizeSearchText(query);txQueryCache={raw:query,q:qq,amount:/^[\d.,\s]+$/.test(qq)?parseAmountToMinor(qq):null};}
+  if(txQueryCache.raw!==query){const qq=normalizeSearchText(query);txQueryCache={raw:query,q:qq,amount:/^[\d.,\s\u066b\u066c]+$/.test(qq)?parseAmountToMinor(qq.replace(/\u066c/g,',').replace(/\u066b/g,'.')):null};}
   const q=txQueryCache.q;
   if(!q)return true;
   if(tx._snDesc!==tx.description||tx._snNotes!==tx.notes){tx._snDesc=tx.description;tx._snNotes=tx.notes;tx._sn=normalizeSearchText((tx.description||"")+" "+(tx.notes||""));}
@@ -798,8 +798,8 @@ function loadBandNotifications(){
   if(window.BandNotifications)return Promise.resolve(window.BandNotifications);
   if(window.__bandNotificationsLoading)return window.__bandNotificationsLoading;
   window.__bandNotificationsLoading=new Promise((resolve,reject)=>{
-    if(!document.querySelector('link[href^="css/notifications.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/notifications.css?v=20270101-company-offline1";document.head.appendChild(css);}
-    const script=document.createElement("script");script.src="notifications.js?v=20270101-company-offline1";script.onload=()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));return;}if(window.__bandDeps)window.BandNotifications.init(window.__bandDeps);resolve(window.BandNotifications);};script.onerror=()=>{window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));};setTimeout(()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications timeout"));}},15000);document.head.appendChild(script);
+    if(!document.querySelector('link[href^="css/notifications.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/notifications.css?v=20270101-company-switcher2";document.head.appendChild(css);}
+    const script=document.createElement("script");script.src="notifications.js?v=20270101-company-switcher2";script.onload=()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));return;}if(window.__bandDeps)window.BandNotifications.init(window.__bandDeps);resolve(window.BandNotifications);};script.onerror=()=>{window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));};setTimeout(()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications timeout"));}},15000);document.head.appendChild(script);
   });
   return window.__bandNotificationsLoading;
 }
@@ -808,8 +808,8 @@ function loadBandReports(){
   if(window.BandReports){if(window.__bandDeps)window.BandReports.init(window.__bandDeps);return Promise.resolve(window.BandReports);}
   if(window.__bandReportsLoading)return window.__bandReportsLoading;
   window.__bandReportsLoading=new Promise((resolve,reject)=>{
-    if(!document.querySelector('link[href^="css/reports.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/reports.css?v=20270101-company-offline1";css.onload=()=>start();css.onerror=()=>start();document.head.appendChild(css);let started=false;const start=()=>{if(started)return;started=true;const script=document.createElement("script");script.src="reports.js?v=20270101-company-offline1";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);};setTimeout(start,1500);return;}
-    const script=document.createElement("script");script.src="reports.js?v=20270101-company-offline1";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);
+    if(!document.querySelector('link[href^="css/reports.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/reports.css?v=20270101-company-switcher2";css.onload=()=>start();css.onerror=()=>start();document.head.appendChild(css);let started=false;const start=()=>{if(started)return;started=true;const script=document.createElement("script");script.src="reports.js?v=20270101-company-switcher2";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);};setTimeout(start,1500);return;}
+    const script=document.createElement("script");script.src="reports.js?v=20270101-company-switcher2";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);
   });
   return window.__bandReportsLoading;
 }

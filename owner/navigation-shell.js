@@ -179,7 +179,7 @@ function renderAppSidebar(){
   const planLabel=period.kind==="trial"&&period.entitled?(en?"Current plan: Trial":"الباقة الحالية: تجريبية"):period.expired?(en?"Current plan: Expired":"الباقة الحالية: منتهية"):planName?`${en?"Current plan":"الباقة الحالية"}: ${planName}`:(en?"Current plan: Free":"الباقة الحالية: مجانية");
   const daysLeft=period.daysLeft;
   const progress=period.progress;
-  box.innerHTML=`<div class="mv-brand"><img class="mv-logo" src="${BAND_LOGO_SRC}" alt="بند Band"><div class="mv-brand-text"><strong>بند</strong><small>BAND</small></div></div>
+  box.innerHTML=`<div class="mv-brand"><img class="mv-logo" src="${BAND_LOGO_SRC}" alt="بند Band"><div class="mv-brand-text"><strong>بند</strong><small>BAND</small></div></div><div id="companySwitcherSide" class="company-switcher company-switcher-side hidden" aria-label="الشركة الحالية"></div><button id="installBtnSide" class="install-btn install-btn-side" type="button">تثبيت التطبيق</button>
     <nav class="mv-nav">${groups.map(([label,items])=>`${label?`<p class="mv-side-label">${label}</p>`:""}${items.map(([key,icon,text,badge])=>`<button type="button" class="mv-nav-item ${key===active?"active":""}" data-mv-nav="${key}" ${key===active?'aria-current="page"':""}>${mvIco(icon)}<span>${text}</span>${badge?`<span class="mv-nav-badge num" dir="ltr">${badge}</span>`:""}</button>`).join("")}`).join("")}</nav>
     <div class="mv-side-plan">
       <strong>${planLabel}</strong>
@@ -204,6 +204,7 @@ function renderAppSidebar(){
   if(plans)plans.onclick=()=>navigate({name:"subscription"});
   const logout=box.querySelector("[data-mv-logout]");
   if(logout)logout.onclick=()=>requestLogout();
+  updateCompanyHeader();
 }
 function remainingPct(t){
   if(!t.received)return t.balance<0?0:100;
@@ -647,17 +648,16 @@ function offlineQueueModal(){
   document.querySelectorAll("[data-offline-delete]").forEach(b=>b.onclick=()=>{if(confirm("حذف هذه الحركة من الانتظار نهائيًا؟ لن تُسجل في الحساب.")){BandOfflineOutbox.remove(b.dataset.offlineDelete);updateOfflineBadge();offlineQueueModal();}});
 }
 function updateCompanyHeader(){
-  const box=$("companySwitcher");if(!box)return;
+  const boxes=[$("companySwitcher"),$("companySwitcherSide")].filter(Boolean);if(!boxes.length)return;
   const companies=state.companies||[],c=typeof currentCompany==="function"?currentCompany():null;
-  if(!state.user||!c){box.classList.add("hidden");box.innerHTML="";updateOfflineBadge();return;}
-  box.classList.remove("hidden");
+  if(!state.user||!c){boxes.forEach(box=>{box.classList.add("hidden");box.innerHTML="";});updateOfflineBadge();return;}
   const logo=c.logo_url?`<img class="company-logo" src="${esc(c.logo_url)}" alt="">`:`<span class="company-logo company-logo-fallback" aria-hidden="true">${esc(window.BandCompanyIdentity?BandCompanyIdentity.initials(c):(c.name||"ب")[0])}</span>`;
   const switcher=(window.BandCompanyIdentity?BandCompanyIdentity.showSwitcher(companies):companies.length>1)
-    ?`<select id="companySelect" aria-label="تبديل الشركة">${companies.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(c.id)?"selected":""} data-no-translate>${esc(x.name)}</option>`).join("")}</select>`
+    ?`<select class="company-select" aria-label="تبديل الشركة">${companies.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(c.id)?"selected":""} data-no-translate>${esc(x.name)}</option>`).join("")}</select>`
     :`<strong data-no-translate>${esc(c.name)}</strong>`;
-  box.innerHTML=`${logo}<span class="company-switcher-main"><small>الشركة</small>${switcher}</span><button type="button" id="companyManageBtn" aria-label="إدارة الشركات" title="إدارة الشركات">＋</button>`;
-  const sel=$("companySelect");if(sel)sel.onchange=()=>switchCompany(sel.value);
-  const btn=$("companyManageBtn");if(btn)btn.onclick=()=>companyManageModal();
+  boxes.forEach(box=>{box.classList.remove("hidden");box.innerHTML=`${logo}<span class="company-switcher-main"><small>الشركة</small>${switcher}</span><button type="button" class="company-manage-btn" aria-label="إدارة الشركات" title="إدارة الشركات">＋</button>`;
+    const sel=box.querySelector("select");if(sel)sel.onchange=()=>switchCompany(sel.value);
+    const btn=box.querySelector(".company-manage-btn");if(btn)btn.onclick=()=>companyManageModal();});
   updateOfflineBadge();
 }
 function companyManageModal(){

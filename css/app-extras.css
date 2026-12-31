@@ -9,3 +9,7 @@
 .toast-action{margin-inline-start:12px;text-decoration:underline;font-weight:700}
 html[data-theme="dark"] .band-onboarding-card{background:#17231e;color:#f4f7f5}
 html[data-theme="dark"] .band-onboarding-card li span{color:#b9c6bf}
+
+.install-btn{border:1px solid #0E6B4F;background:#0E6B4F;color:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}
+@media(max-width:700px){.install-btn{font-size:10px;padding:5px 9px}}
+.install-btn-side{width:100%;margin:0 0 12px;padding:9px}

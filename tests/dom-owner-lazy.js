@@ -4,7 +4,7 @@ const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
 const lazy=fs.readFileSync(path.join(root,"owner/lazy.js"),"utf8");
 const sw=fs.readFileSync(path.join(root,"sw.js"),"utf8");
-for(const file of ["i18n.js","people.js","movements.js","reports.js","more.js","account-settings.js","employees/defaults.js","employees/auth-client.js","employees-access.js","owner/inventory.js","owner/category-movements.js","owner/invoices.js","owner/backup-scan.js","app-extras.js"])
+for(const file of ["i18n.js","people.js","movements.js","reports.js","more.js","account-settings.js","employees/defaults.js","employees/auth-client.js","employees-access.js","owner/inventory.js","owner/category-movements.js","owner/invoices.js","owner/backup-scan.js"])
   assert.ok(!html.includes('src="'+file),"initial HTML excludes "+file);
 for(const file of ["css/people.css","css/person.css","css/inventory.css","css/invoices.css","css/movements.css","css/more.css","css/reports.css"])
   assert.ok(!html.includes('href="'+file),"initial HTML excludes "+file);
@@ -13,3 +13,5 @@ for(const bundle of ["people","person","movements","reports","invoices","invento
 assert.ok(lazy.includes("prefetchIdle")&&lazy.includes("saveData")&&fs.readFileSync(path.join(root,"owner/navigation-shell.js"),"utf8").includes("جارٍ تحميل الشاشة"),"idle prefetch respects data saver with loading state");
 assert.ok(!sw.includes('"more.js?')&&!sw.includes('"employees-access.js?')&&/band-shell-v\d+-/.test(sw),"service worker precaches shell only");
 console.log("OWNER_LAZY_OK");
+
+assert.ok(html.includes('id="installBtn"'),"install button in shell");

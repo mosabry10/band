@@ -336,7 +336,6 @@ function renderMore(){
     ?(new Date(A.state.lastBackupAt).toDateString()===new Date().toDateString()?"اليوم":A.fmtDate(A.state.lastBackupAt))
     :"";
   const work=[
-    rowHtml({key:"employees",icon:"people",tone:"green",title:"الموظفون",sub:"تعيين موظفين وصلاحيات على حسابات الأشخاص",badge:empSum&&empSum.loaded&&empSum.total?`${empSum.total} موظف`:""}),
     rowHtml({key:"inventory",icon:"box",tone:"green",title:"المخزون",sub:"الأصناف والدفعات والمرتجع والآجل",badge:low?`${low} صنف منخفض`:"",badgeTone:"gold"}),
     rowHtml({key:"invoices",icon:"invoice",tone:"gold",title:"الفواتير",sub:"فواتير الشراء والمصروفات",badge:review?`${review} تحتاج مراجعة`:"",badgeTone:"rose"}),
     rowHtml({key:"followers",icon:"eye",tone:"blue",title:"المتابعون",sub:"يشاهدون حساباتهم قراءة فقط",badge:followers?`${followers} متابعين`:""})

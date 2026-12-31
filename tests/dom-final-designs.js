@@ -149,7 +149,7 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.ok(text().indexOf("تصدير Excel")<text().indexOf("الصرف حسب البند"),"export above category");
   await clickNav("more");
   for(const t of ["المزيد","الموظفون","المخزون","الفواتير","الباقات والاشتراك"])assert.ok(text().includes(t),"more "+t);
-  window.document.querySelector("[data-mr-row='employees']").click(); await waitFor(() => text().includes("إضافة موظف"), "employees page");
+  window.document.querySelector("#mrEmployeesHero").click(); await waitFor(() => text().includes("إضافة موظف"), "employees page");
   for(const t of ["الموظفون","إضافة موظف"])assert.ok(text().includes(t),"employees "+t);
   assert.ok(![...window.document.querySelectorAll("button")].some(b=>b.textContent.trim()==="إضافة حركة"),"no add movement on employee cards");
   await clickNav("more"); await clickText("الباقات والاشتراك");

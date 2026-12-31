@@ -36,9 +36,9 @@ async function wait(fn,label){for(let i=0;i<250;i++){if(fn())return;await sleep(
  $('authForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
  await wait(()=>d.body.textContent.includes('الباقي من عهدتك'),'owner home');
   const more=d.querySelector("[data-bottom-nav='more']");more.click();
- await wait(()=>d.querySelector("[data-mr-row='employees']"),'more employees row');
+ await wait(()=>d.querySelector("#mrEmployeesHero"),'more employees hero');
  
- const row=d.querySelector("[data-mr-row='employees']");row.click();
+ const row=d.querySelector("#mrEmployeesHero");row.click();
  await sleep(1500);
  const ownerEmployeesOk=d.getElementById('content').textContent.includes('الموظفون والصلاحيات')&&d.getElementById('content').textContent.includes('موظف تجريبي');
   // logout via header
