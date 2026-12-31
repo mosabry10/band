@@ -164,6 +164,7 @@ function planCard(p,featured){
   const en=window.BandI18n&&window.BandI18n.lang==="en";
   const st=subState();
   const current=subPeriod().effectivePlanCode===p.code;
+  const renewal=current&&typeof subscriptionRenewal==="function"?subscriptionRenewal(subState(),p):null;
   const price=p.price_minor?`<span class="num" dir="ltr">${(Number(p.price_minor)/100).toLocaleString("en-GB")}</span> ${en?"EGP":"جنيه"}`:(p.is_paid?(en?"Price set by admin":"السعر يحدده المسؤول"):(en?"Free":"مجاني"));
   return `<article class="mr-plan${featured?" is-featured":""}">
     ${featured?`<span class="mr-plan-tag">الأكثر اختيارًا</span>`:""}
@@ -175,7 +176,7 @@ function planCard(p,featured){
       <li>${ico("check")}الفواتير: ${limitText(p.invoices_limit)}</li>
       <li>${ico("check")}مساحة الملفات: ${limitText(p.storage_mb_limit)}${p.storage_mb_limit!=null?" ميجا":""}</li>
     </ul>
-    ${current?`<button type="button" class="mr-plan-btn is-current" disabled>${en?"Current plan":"باقتك الحالية"}</button>`:`<button type="button" class="mr-plan-btn" data-mr-subscribe="${A.esc(p.code)}">${p.is_paid?(en?"Subscribe now":"اشترك الآن"):(en?"Choose free plan":"اختر المجانية")}</button>`}
+    ${renewal?`<button type="button" class="mr-plan-btn" data-mr-subscribe="${A.esc(p.code)}" data-mr-renew="${A.esc(p.code)}">${renewal.kind==="renewal"?(en?"Renew subscription":"جدّد الاشتراك"):(en?"Subscribe now":"اشترك الآن")}</button><small class="mr-plan-renew-note">${en?"Extends from":"يُمدَّد من"} ${A.fmtDate(renewal.baseEnd)} ${en?"to":"إلى"} ${A.fmtDate(renewal.newEnd)} ${en?"after payment approval":"بعد الموافقة على الدفع"}</small>`:current?`<button type="button" class="mr-plan-btn is-current" disabled>${en?"Current plan":"باقتك الحالية"}</button>`:`<button type="button" class="mr-plan-btn" data-mr-subscribe="${A.esc(p.code)}">${p.is_paid?(en?"Subscribe now":"اشترك الآن"):(en?"Choose free plan":"اختر المجانية")}</button>`}
   </article>`;
 }
 function rowHtml(o){
@@ -517,6 +518,8 @@ function renderPayment(planCode){
   const instapayDest=String(payState.payment_instapay_destination||"").trim();
   const cashDest=String(payState.payment_vodafone_cash_destination||"").trim();
   const orderCode=payOrderCode(planCode);
+  const renewal=plan&&typeof subscriptionRenewal==="function"?subscriptionRenewal(payState,plan):null;
+  const isRenewal=!!(renewal&&renewal.kind==="renewal");
   const amountText=priceText(plan);
   const methods=[
     {key:"card",title:"بطاقة",sub:"فوري وآمن"},
@@ -558,14 +561,17 @@ function renderPayment(planCode){
   const swipeLabels={card:"اسحب لفتح صفحة الدفع الآمنة",fawry:"اسحب لإنشاء كود فوري",instapay:"اسحب لإرسال طلب الدفع",cash:"اسحب لإرسال طلب الدفع"};
   A.$("content").innerHTML=`<div class="mr-page">
     <button type="button" class="mr-back-link" id="mrPayBack">رجوع للباقات <span aria-hidden="true">→</span></button>
-    <h1 class="mr-title">إتمام الاشتراك</h1>
-    <p class="mr-sub">أكمل اشتراكك في الباقة ${plan?A.esc(plan.name):""}</p>
+    <h1 class="mr-title">${isRenewal?"تجديد الاشتراك":"إتمام الاشتراك"}</h1>
+    <p class="mr-sub">${isRenewal?"جدّد اشتراكك في الباقة":"أكمل اشتراكك في الباقة"} ${plan?A.esc(plan.name):""}</p>
     <div class="mr-pay-steps" aria-hidden="true">
       <span class="is-now"><b>١</b> الطريقة</span><i></i><span class="is-now"><b>٢</b> البيانات</span><i></i><span><b>٣</b> التأكيد</span>
     </div>
     <section class="mr-sec"><div class="mr-card mr-summary">
         <div class="mr-summary-row"><span>الباقة المختارة</span><b data-no-translate>${plan?A.esc(plan.name):A.esc(planCode||"")}</b></div>
         <div class="mr-summary-row"><span>المدة</span><b>${plan&&plan.billing_period_days?`${plan.billing_period_days} يومًا`:"حسب الباقة"}</b></div>
+        ${renewal?`<div class="mr-summary-row"><span>${isRenewal?"اشتراكك الحالي ينتهي في":"فترتك التجريبية تنتهي في"}</span><b>${A.fmtDate(renewal.baseEnd)}</b></div>
+        <div class="mr-summary-row"><span>بعد الموافقة على الدفع يمتد إلى</span><b>${A.fmtDate(renewal.newEnd)}</b></div>
+        <p class="mr-pay-note">التجديد يُحسب من تاريخ انتهاء اشتراكك الحالي، فلا تخسر الأيام المتبقية.</p>`:""}
         <div class="mr-summary-row" id="mrPromoDiscountRow" hidden><span>الخصم</span><b id="mrPromoDiscount"></b></div>
         <div class="mr-summary-row is-total"><span>المبلغ المطلوب</span><b id="mrPayTotal">${amountText}</b></div>
         <button type="button" class="mr-change-plan" id="mrChangePlan">تغيير الباقة</button>

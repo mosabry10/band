@@ -434,7 +434,7 @@ function parseOcrText(text,lineConfidences,meta){
     if(totalWord&&!date){
       const totalNums=[...withoutDate.matchAll(/\d{1,3}(?:[.,٬]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,٫]\d{1,2})?/g)]
         .map(m=>parseAmountToMinor(m[0])).filter(Boolean);
-      if(totalNums.length)statedTotalMinor=Math.max(...totalNums);
+      if(totalNums.length)statedTotalMinor=Math.max(statedTotalMinor||0,...totalNums);
       filtered++;return;
     }
     const headerWords=(norm.match(/الوصف|البيان|المبلغ|التاريخ|البند|النوع|description|amount|date|type/gi)||[]).length;
@@ -544,6 +544,15 @@ function parseOcrData(data){
   candidates.sort((a,b)=>scoreOcrResult(b)-scoreOcrResult(a));
   return candidates[0];
 }
+function ocrTotalCheck(items,statedTotalMinor){
+  const list=Array.isArray(items)?items:[];
+  const readTotalMinor=list.reduce((sum,it)=>sum+(Number(it&&it.amountMinor)||0),0);
+  const stated=Number(statedTotalMinor)>0?Number(statedTotalMinor):null;
+  if(stated==null)return{statedTotalMinor:null,readTotalMinor,diffMinor:null,matches:null,status:"no_stated_total"};
+  const diffMinor=readTotalMinor-stated;
+  return{statedTotalMinor:stated,readTotalMinor,diffMinor,matches:diffMinor===0,
+    status:diffMinor===0?"match":diffMinor<0?"read_less":"read_more"};
+}
 function scoreOcrResult(result){
   const items=result&&Array.isArray(result.items)?result.items:[];
   const itemScore=items.reduce((sum,it)=>{
@@ -554,7 +563,7 @@ function scoreOcrResult(result){
   },0);
   const stated=result&&result.statedTotalMinor;
   const total=items.reduce((sum,it)=>sum+it.amountMinor,0);
-  const totalScore=stated&&total===stated?8:0;
+  const totalScore=!stated?0:total===stated?8:-Math.min(8,Math.abs(total-stated)/stated*16);
   return itemScore+totalScore+((result&&result.confidence)||0)/20-((result&&result.filteredCount)||0)*0.35;
 }
 
@@ -725,6 +734,8 @@ function subscriptionPeriod(state,options={}){
   let kind="free",end=null,start=null,entitled=false,expired=false;
   if(status==="trial"){
     kind="trial";end=trialEnd;start=trialStart;entitled=end!=null&&end>now;expired=!entitled;
+  }else if(status==="active"&&(st.ends_at||st.subscription_ends_at)&&subscriptionEnd==null){
+    kind="expired";end=null;start=subscriptionStart;expired=true;
   }else if(status==="active"){
     kind="active";end=subscriptionEnd;start=subscriptionStart;entitled=end==null||end>now;expired=!entitled;
   }else if(["expired","cancelled","canceled","past_due"].includes(status)){
@@ -747,6 +758,24 @@ function subscriptionPeriod(state,options={}){
   const trialPlanCode=String(st.trial_plan_code||"").trim().toLowerCase()||null;
   const effectivePlanCode=kind==="trial"&&entitled?(trialPlanCode||assignedPlanCode||"free"):kind==="active"&&entitled?(assignedPlanCode||"free"):"free";
   return{status:status||null,kind,end:end==null?null:new Date(end).toISOString(),start:start==null?null:new Date(start).toISOString(),daysLeft,progress,entitled,expired,effectivePlanCode,assignedPlanCode};
+}
+function subscriptionRenewal(state,plan,options={}){
+  const period=subscriptionPeriod(state,options);
+  const days=Number(plan&&plan.billing_period_days);
+  if(!plan||!plan.is_paid||!Number.isFinite(days)||days<=0)return null;
+  const samePlan=String(plan.code||"").toLowerCase()===period.effectivePlanCode;
+  if(period.kind==="active"&&period.entitled&&samePlan){
+    if(!period.end)return null;
+    const base=Date.parse(period.end);
+    return{kind:"renewal",planCode:plan.code,baseEnd:period.end,days,
+      newEnd:new Date(base+days*864e5).toISOString()};
+  }
+  if(period.kind==="trial"&&period.entitled&&samePlan&&period.end){
+    const base=Date.parse(period.end);
+    return{kind:"trial_to_paid",planCode:plan.code,baseEnd:period.end,days,
+      newEnd:new Date(base+days*864e5).toISOString()};
+  }
+  return null;
 }
 function subscriptionEffectiveLimits(state,plan){
   const st=state&&typeof state==="object"?state:{};
@@ -782,4 +811,4 @@ function loadBandReports(){
   return window.__bandReportsLoading;
 }
 if(typeof window!=="undefined"){window.loadBandNotifications=loadBandNotifications;window.loadBandReports=loadBandReports;}
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText,LARGE_AMOUNT_MINOR,cleanAppUrl,authRedirectUrl,restoreShareDecision,cleanOcrDescription,INVENTORY_UNITS,inventoryConvertQty,inventoryAvgCostMinor,inventoryLastPriceMinor,inventorySalePriceMinor,inventoryMovePreview,parsePercentValue,inventoryQtyText,inventoryTxCategoryName,inventoryTxDetailsText,inventoryTxDescription,inventoryBatchSalePriceMinor,inventorySortBatches,inventoryBatchAllocations,parseQuantityValue,INVENTORY_MAX_QTY,INVENTORY_MAX_MARGIN_PERCENT,inventoryProfitReport,subscriptionPeriod,subscriptionEffectiveLimits};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText,LARGE_AMOUNT_MINOR,cleanAppUrl,authRedirectUrl,restoreShareDecision,cleanOcrDescription,INVENTORY_UNITS,inventoryConvertQty,inventoryAvgCostMinor,inventoryLastPriceMinor,inventorySalePriceMinor,inventoryMovePreview,parsePercentValue,inventoryQtyText,inventoryTxCategoryName,inventoryTxDetailsText,inventoryTxDescription,inventoryBatchSalePriceMinor,inventorySortBatches,inventoryBatchAllocations,parseQuantityValue,INVENTORY_MAX_QTY,INVENTORY_MAX_MARGIN_PERCENT,inventoryProfitReport,subscriptionPeriod,subscriptionEffectiveLimits,subscriptionRenewal,ocrTotalCheck};}

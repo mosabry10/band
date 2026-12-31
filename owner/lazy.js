@@ -9,7 +9,7 @@ const BUNDLES={
   reports:{css:["css/invoices-reports.css","css/reports.css"],scripts:["reports.js","owner/category-movements.js","owner/backup-scan.js"],ready:()=>!!window.BandReports&&typeof exportExcel==="function"&&typeof exportBackup==="function"},
   invoices:{css:["css/invoices-reports.css","css/invoices.css","css/person.css"],scripts:["owner/invoices.js"],ready:()=>!!window.BandPerson&&typeof renderInvoices==="function"},
   inventory:{css:["css/inventory-header.css","css/inventory.css","css/person.css"],scripts:["owner/inventory.js"],ready:()=>!!window.BandPerson&&typeof renderInventory==="function"},
-  more:{css:["css/more.css","css/app-extras.css"],scripts:["more.js","account-settings.js","employees/defaults.js","employees-access.js","owner/backup-scan.js","app-extras.js"],ready:()=>!!window.BandMore&&!!window.BandEmployees&&!!window.BandAccountSettings&&typeof exportBackup==="function"},
+  more:{css:["css/more.css","css/app-extras.css"],scripts:["more.js","account-settings.js","employees/defaults.js","employees/auth-client.js","employees-access.js","owner/backup-scan.js","app-extras.js"],ready:()=>!!window.BandMore&&!!window.BandEmployees&&!!window.BandAccountSettings&&typeof exportBackup==="function"},
   notifications:{css:["css/notifications.css"],scripts:["notifications.js"],ready:()=>!!window.BandNotifications},
   actions:{css:[],scripts:["owner/category-movements.js"],ready:()=>typeof txModal==="function"}
 };

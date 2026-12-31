@@ -210,6 +210,23 @@ function deleteModal(){
       await A.sb.auth.signOut({scope:"global"});
       return;
     }
+    const immediateMsg=String((immediate.error&&immediate.error.message)||"");
+    if(/BAND_REAUTH_REQUIRED/.test(immediateMsg)){
+      msg.textContent="انتهت مهلة تأكيد كلمة المرور؛ سجّل دخولك من جديد ثم كرر الحذف.";
+      btn.disabled=false;return;
+    }
+    if(/BAND_USER_HAS_STORAGE_FILES/.test(immediateMsg)){
+      msg.textContent="عندك ملفات محفوظة (فواتير أو إيصالات أو صور)؛ احذفها أولًا ثم كرر حذف الحساب.";
+      btn.disabled=false;return;
+    }
+    if(/BAND_ADMIN_PROTECTED/.test(immediateMsg)){
+      msg.textContent="حساب الإدارة محمي ولا يُحذف من هنا.";
+      btn.disabled=false;return;
+    }
+    if(!/PGRST202|schema cache|Could not find the function/i.test(immediateMsg)){
+      msg.textContent="تعذر حذف الحساب الآن؛ حاول مرة أخرى.";
+      btn.disabled=false;return;
+    }
     const {error}=await A.sb.rpc("band_request_my_account_deletion",{p_reason:""});
     if(error){msg.textContent="حذف الحساب يحتاج خطوة قاعدة البيانات على نسخة التجربة.";btn.disabled=false;return;}
     A.closeModal();A.toast("سُجّل طلب حذف الحساب");render();

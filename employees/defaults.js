@@ -12,12 +12,12 @@ function defaultControls(){
     validity_mode:"none",validity_days:null,valid_until:null};
 }
 function statusText(s){return {active:"نشط",pending:"دعوة معلقة",pending_account:"بانتظار إنشاء الحساب",suspended:"موقوف مؤقتًا",revoked:"ملغي"}[s]||s;}
-function itemLabel(g){
+function itemLabel(g,state){
   if(g.item_type==="section")return "قسم: "+({home:"الرئيسية",ledger:"السجلات",categories:"البنود",reports:"التقارير",invoices:"الفواتير",inventory:"المخزون",spend_requests:"طلبات الصرف",activity:"سجل النشاط"}[g.section_key]||g.section_key);
-  const pools={person:A.state.persons,category:A.state.categories,invoice:A.state.invoices,inventory_item:A.state.inventoryItems};
+  const st=state||{};const pools={person:st.persons,category:st.categories,invoice:st.invoices,inventory_item:st.inventoryItems};
   const row=(pools[g.item_type]||[]).find(x=>x.id===g.item_id);
   const kind={person:"سجل",category:"بند",invoice:"فاتورة",inventory_item:"صنف مخزون"}[g.item_type]||g.item_type;
   return kind+": "+(row?(row.name||row.supplier||row.invoice_number||"بدون اسم"):"عنصر محذوف");
 }
-const api={defaults,defaultControls,statusText};root.BandEmployeeDefaults=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
+const api={defaults,defaultControls,statusText,itemLabel};root.BandEmployeeDefaults=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(typeof globalThis!=="undefined"?globalThis:this);

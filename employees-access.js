@@ -119,6 +119,7 @@ function empPhotoHtml(e,cls){return e.photo_path?`<span class="own-emp-photo ${c
 const ownerPhotoCache=new Map();
 function hydrateOwnerPhotos(root){(root||document).querySelectorAll("[data-owner-emp-photo]:not([data-owner-photo-bound])").forEach(el=>{el.dataset.ownerPhotoBound="1";const path=el.dataset.ownerEmpPhoto,key=path+"|"+(el.dataset.ownerEmpPhotoUpdated||"");const show=url=>{el.innerHTML=`<img src="${esc(url)}" alt="">`;};const cached=ownerPhotoCache.get(key);if(cached&&cached.expires>Date.now()){show(cached.url);return;}A.sb.storage.from("band-employee-photos").createSignedUrl(path,300).then(res=>{if(res.error||!res.data||!res.data.signedUrl)return;ownerPhotoCache.set(key,{url:res.data.signedUrl,expires:Date.now()+270000});show(res.data.signedUrl);}).catch(()=>{});});}
 function statusText(){return globalThis.BandEmployeeDefaults.statusText.apply(null,arguments);}
+function itemLabel(g){return globalThis.BandEmployeeDefaults.itemLabel(g,A.state);}
 function money(minor){return A.mvMoney(Number(minor||0));}
 function render(){
   document.body.classList.add("page-warm");
@@ -299,53 +300,13 @@ function openEmployee(id,fallback,tab){
   renderDetail();scrollEmployeeTop();
 }
 function currentEmployee(){return employees().find(e=>e.id===detailId);}
-function generatePassword(){
-  const chars="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-  const bytes=new Uint8Array(14);crypto.getRandomValues(bytes);
-  return [...bytes].map(b=>chars[b%chars.length]).join("");
+let authClient=null;
+function employeeAuth(){
+  if(!authClient)authClient=globalThis.BandEmployeeAuth.create({sb:()=>A.sb,currentUserId,withTimeout});
+  return authClient;
 }
-async function freshAccessToken(forceRefresh){
-  try{
-    if(!A.sb.auth||!A.sb.auth.getSession)return "";
-    const {data}=await withTimeout(A.sb.auth.getSession(),8000,"request_timeout");
-    let session=data&&data.session;
-    if(session&&session.user&&currentUserId()&&session.user.id!==currentUserId()){
-      const refreshed=A.sb.auth.refreshSession?await withTimeout(A.sb.auth.refreshSession(),8000,"request_timeout"):null;
-      session=refreshed&&refreshed.data?refreshed.data.session:null;
-      if(!session||!session.user||session.user.id!==currentUserId())return "";
-    }
-    const expiresAt=session&&session.expires_at?session.expires_at*1000:0;
-    if((forceRefresh||!session||(expiresAt&&expiresAt-Date.now()<120000))&&A.sb.auth.refreshSession){
-      const refreshed=await withTimeout(A.sb.auth.refreshSession(),8000,"request_timeout");
-      if(refreshed&&refreshed.data&&refreshed.data.session)session=refreshed.data.session;
-      else if(forceRefresh)session=null;
-    }
-    return session&&session.access_token||"";
-  }catch(err){return "";}
-}
-async function invokeEmployeeAuth(body,retried){
-  if(!A.sb.functions||!A.sb.functions.invoke)throw new Error("function_missing");
-  const token=await freshAccessToken(false);
-  const opts={body};
-  if(token)opts.headers={Authorization:`Bearer ${token}`};
-  let invokeResult;try{invokeResult=await withTimeout(A.sb.functions.invoke("band-employee-auth",opts),20000,"invoke_timeout");}catch(err){throw new Error(String(err&&err.message||err)==="invoke_timeout"?"invoke_timeout":"function_error");}
-  const {data:d,error}=invokeResult;
-  if(error){
-    let code="";
-    try{const j=await error.context.clone().json();code=j&&j.error||"";}catch(err){}
-    if((code==="session_required"||code==="not_owner")&&!retried){
-      const renewed=await freshAccessToken(true);
-      if(renewed&&renewed!==token)return invokeEmployeeAuth(body,true);
-    }
-    if(/^employee_lookup_failed/.test(code)&&!retried){
-      await new Promise(r=>setTimeout(r,800));
-      return invokeEmployeeAuth(body,true);
-    }
-    throw new Error(code||error.message||"function_error");
-  }
-  if(d&&d.error)throw new Error(d.error);
-  return d;
-}
+function generatePassword(){return employeeAuth().generatePassword();}
+function invokeEmployeeAuth(body){return employeeAuth().invoke(body);}
 function controlCheck(name,label,sub){
   const e=currentEmployee();const on=!!(e&&e.controls&&e.controls[name]);
   return `<button type="button" class="emp-check ${on?"active":""}" data-control-check="${name}" aria-pressed="${on}">

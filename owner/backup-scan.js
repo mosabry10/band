@@ -281,13 +281,13 @@ function scanModal(pid,pinnedCat){recordToolUse("scan");if(!canManagePerson(pers
     $("scanRead").disabled=!files.length;
     $("scanMsg").textContent=files.length?`تم اختيار ${files.length} صورة.`:"";};
   $("scanFiles").onchange=onPick;$("scanCamera").onchange=onPick;
-  const showReview=(items,note)=>reviewTable(pid,pinnedCat,cats,items,note);
+  const showReview=(items,note,statedTotalMinor)=>reviewTable(pid,pinnedCat,cats,items,note,statedTotalMinor);
   $("scanManual").onclick=()=>showReview([{description:"",amountMinor:"",confirmed:true}],
     "إدخال يدوي: اكتب البنود من الصور بنفسك، وراجعها، ثم أكّد الحفظ.");
   $("scanRead").onclick=async()=>{
     if($("scanRead").disabled)return;$("scanRead").disabled=true;
     const msg=$("scanMsg");msg.className="msg";
-    let all=[],filtered=0,failed=0;
+    let all=[],filtered=0,failed=0,statedTotalMinor=null;
     try{
       msg.className="msg info";msg.textContent="جارٍ تحميل محرك القراءة (المرة الأولى فقط)…";
       await loadTesseract();
@@ -299,6 +299,7 @@ function scanModal(pid,pinnedCat){recordToolUse("scan");if(!canManagePerson(pers
           });
           all=all.concat(result.items);
           filtered+=result.filteredCount||0;
+          if(result.statedTotalMinor)statedTotalMinor=(statedTotalMinor||0)+result.statedTotalMinor;
         }catch(e){failed++;}
       }
     }catch(e){
@@ -318,15 +319,15 @@ function scanModal(pid,pinnedCat){recordToolUse("scan");if(!canManagePerson(pers
       (filtered?`، واستُبعد ${filtered} سطر غير واضح أو بلا مبلغ`:"")+
       (failed?`، ولم تُقرأ ${failed} صورة`:"")+
       ". البنود غير محددة؛ راجع كل بطاقة وحدّد ما تريد حفظه فقط.";
-    showReview(all,"");
+    showReview(all,"",statedTotalMinor);
   };
 }
-function reviewTable(pid,pinnedCat,cats,items,note){
+function reviewTable(pid,pinnedCat,cats,items,note,statedTotalMinor){
   const area=$("reviewArea");if(!area)return;
   const today=todayInput();
   const categoryOptions=selected=>`<option value="">بدون بند</option>`+
     cats.map(c=>`<option data-no-translate value="${c.id}" ${selected===c.id?"selected":""}>${esc(c.name)}</option>`).join("");
-  const cardHtml=it=>`<article class="review-card" data-confidence="${it.confidence||0}" data-quality="${it.descriptionQuality||0}">
+  const cardHtml=it=>`<article class="review-card" data-confidence="${it.confidence||0}" data-quality="${it.descriptionQuality||0}" data-warning="${it.warning?"1":""}">
       <div class="review-card-head">
         <label class="review-check"><input type="checkbox" class="rConf" ${it.confirmed!==false?"checked":""}> <span>حفظ هذا البند</span></label>
         <span class="conf">${it.confidence?("ثقة القراءة "+Math.round(it.confidence*100)+"%"):"يدوي"}</span>
@@ -357,6 +358,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
       <div class="review-stat"><span>مجموع المحدد للحفظ</span><strong class="num" id="rTotal">0</strong><small id="rSelectedCount"></small></div>
       <div class="review-stat"><span>الرصيد الحالي</span><strong class="num" id="rCurrent"></strong><small>قبل حفظ نتيجة المسح</small></div>
       <div class="review-stat"><span>الرصيد بعد حفظ المحدد</span><strong class="num" id="rAfter"></strong><small id="rAfterNote"></small></div>
+      ${statedTotalMinor?`<div class="review-stat"><span>الإجمالي المكتوب في الورقة</span><strong class="num" id="rStatedTotal">${fmt(statedTotalMinor)}</strong><small id="rStatedNote"></small></div>`:""}
       <p class="review-zero-note" id="rZeroNote"></p>
       <div class="review-summary-actions">
         <button type="button" class="primary" id="rSelectValid">حدّد الصحيح كله</button>
@@ -402,6 +404,13 @@ function reviewTable(pid,pinnedCat,cats,items,note){
       :"إجمالي المحدد صفر لأنه لا يوجد بند محدد بعد. حدّد البنود الصحيحة أو اضغط «حدّد الصحيح كله»، ولن يُحفظ أي شيء إلا بعد الضغط على «تأكيد».";
     if(area.querySelector(".review-card.duplicate"))
       $("rZeroNote").textContent="توجد بنود محددة شبه مكررة؛ فراجعها قبل الحفظ.";
+    if(statedTotalMinor&&typeof ocrTotalCheck==="function"){
+      const check=ocrTotalCheck(cards().map(card=>({amountMinor:parseAmountToMinor(card.querySelector(".rAmount").value)||0})),statedTotalMinor);
+      const noteEl=$("rStatedNote");
+      if(noteEl)noteEl.textContent=check.matches
+        ?"مطابق لمجموع كل المقروء ✓"
+        :"مجموع المقروء "+fmt(check.readTotalMinor)+" والفرق "+fmt(Math.abs(check.diffMinor))+(check.diffMinor<0?" ناقص؛ قد يكون سطر لم يُقرأ":" زائد؛ قد يكون سطر مكرر أو مبلغ مقروء غلط")+" — راجع قبل التحديد";
+    }
     return total;};
   const bindDelete=card=>{
     card.querySelector(".rDel").onclick=()=>{card.remove();recalc();};
@@ -415,7 +424,7 @@ function reviewTable(pid,pinnedCat,cats,items,note){
       const confidence=Number(card.dataset.confidence||0);
       const quality=Number(card.dataset.quality||0);
       const manual=!confidence;
-      card.querySelector(".rConf").checked=!!(amount&&amount<=MAX_OCR_MINOR&&date&&(manual||(confidence>=0.5&&quality>=0.35)));
+      card.querySelector(".rConf").checked=!!(amount&&amount<=MAX_OCR_MINOR&&date&&(manual||(confidence>=0.5&&quality>=0.35&&!card.dataset.warning)));
     });
     recalc();
   };

@@ -399,7 +399,9 @@ function subscriptionPlansHtml(catalog){
     <div class="plan-price">${plan.price_minor?esc((plan.price_minor/100).toLocaleString(en?"en-GB":"ar-EG"))+" "+esc(plan.currency||"EGP"):(plan.is_paid?(en?"Price set by admin":"السعر يحدده المسؤول"):(en?"Free":"مجاني"))}${plan.billing_period_days?`<small> / ${plan.billing_period_days} ${en?"days":"يوم"}</small>`:""}</div>
     <p data-no-translate>${esc(en&&plan.description_en?plan.description_en:plan.description||"")}</p>
     <ul><li>${en?"Accounts":"الحسابات"}: ${planLimitText(plan.accounts_limit,en)}</li><li>${en?"Invoices":"الفواتير"}: ${planLimitText(plan.invoices_limit,en)}</li><li>${en?"Storage":"المساحة"}: ${plan.storage_mb_limit==null?planLimitText(null,en):plan.storage_mb_limit+" MB"}</li></ul>
-    ${period.effectivePlanCode===plan.code?`<button type="button" disabled>${en?"Current plan":"باقتك الحالية"}</button>`:`<button class="primary" type="button" data-subscribe-plan="${esc(plan.code)}">${plan.is_paid?(en?"Subscribe now":"اشترك الآن"):(en?"Choose free plan":"اختر المجانية")}</button>`}
+    ${(()=>{const renewal=period.effectivePlanCode===plan.code&&typeof subscriptionRenewal==="function"?subscriptionRenewal(st,plan):null;
+      if(renewal)return `<button class="primary" type="button" data-subscribe-plan="${esc(plan.code)}" data-renew-plan="${esc(plan.code)}">${renewal.kind==="renewal"?(en?"Renew subscription":"جدّد الاشتراك"):(en?"Subscribe now":"اشترك الآن")}</button><small>${en?"Extends from":"يُمدَّد من"} ${fmtDate(renewal.baseEnd)} ${en?"to":"إلى"} ${fmtDate(renewal.newEnd)} ${en?"after payment approval":"بعد الموافقة على الدفع"}</small>`;
+      return period.effectivePlanCode===plan.code?`<button type="button" disabled>${en?"Current plan":"باقتك الحالية"}</button>`:`<button class="primary" type="button" data-subscribe-plan="${esc(plan.code)}">${plan.is_paid?(en?"Subscribe now":"اشترك الآن"):(en?"Choose free plan":"اختر المجانية")}</button>`;})()}
   </article>`).join("")}</div>
   ${(catalog.requests||[]).length?`<div class="subscription-status"><b>${en?"Latest subscription request":"آخر طلب اشتراك"}</b><br>${esc(catalog.requests[0].plan_code)} · ${esc(catalog.requests[0].status)}</div>`:""}
   <p id="subscriptionMsg" class="msg" role="status"></p>`;
@@ -431,7 +433,10 @@ function subscriptionCheckoutModal(planCode,prefill){
   const catalog=state.subscriptionCatalog||demoSubscriptionCatalog(),plan=(catalog.plans||[]).find(p=>p.code===planCode),st=catalog.state||{},en=currentBandLang()==="en";
   const destinations={"InstaPay":String(st.payment_instapay_destination||"").trim(),"محفظة كاش":String(st.payment_vodafone_cash_destination||"").trim()};
   const amount=prefill&&prefill.amountText?prefill.amountText:plan&&plan.price_minor?mvMoney(plan.price_minor)+(en?" EGP":" جنيه"):(en?"the plan price":"قيمة الباقة");
-  modal(`<h3>${en?"Subscribe to":"الاشتراك في"} <span data-no-translate>${esc(en&&plan&&plan.name_en?plan.name_en:plan?plan.name:planCode)}</span></h3>
+  const renewal=plan&&typeof subscriptionRenewal==="function"?subscriptionRenewal(st,plan):null;
+  const isRenewal=!!(renewal&&renewal.kind==="renewal");
+  modal(`<h3>${isRenewal?(en?"Renew":"تجديد"):(en?"Subscribe to":"الاشتراك في")} <span data-no-translate>${esc(en&&plan&&plan.name_en?plan.name_en:plan?plan.name:planCode)}</span></h3>
+  ${renewal?`<p class="muted">${isRenewal?(en?"Your current subscription ends on":"اشتراكك الحالي ينتهي في"):(en?"Your trial ends on":"فترتك التجريبية تنتهي في")} ${fmtDate(renewal.baseEnd)}. ${en?"After payment approval it extends to":"بعد الموافقة على الدفع يمتد إلى"} ${fmtDate(renewal.newEnd)}${isRenewal?(en?", so you keep your remaining days.":"، فلا تخسر الأيام المتبقية."):""}</p>`:""}
   <p data-no-translate>${esc(en&&st.payment_instructions_en?st.payment_instructions_en:st.payment_instructions||"")}</p>
   <form id="subscriptionCheckoutForm">
     <label>${en?"Payment method":"طريقة الدفع"}<select id="subscriptionPaymentMethod"><option>InstaPay</option><option>محفظة كاش</option><option>${en?"Cash":"نقدي"}</option><option>${en?"Other":"أخرى"}</option></select></label>
@@ -440,7 +445,7 @@ function subscriptionCheckoutModal(planCode,prefill){
     <small class="muted">${en?"This is the reference shown on your transfer receipt after you send the money. Writing any number does not activate the subscription; the owner matches it with the money actually received, then approves.":"ده الرقم اللي بيظهر في إيصال التحويل بعد ما تبعت الفلوس. كتابة أي رقم لوحدها لا تفعّل الاشتراك؛ المسؤول بيطابق الرقم مع الفلوس اللي وصلت عنده فعلًا، وبعدها يوافق ويفعّل."}</small></label>
     <label>${en?"Receipt image (optional)":"صورة الإيصال اختيارية"}<input id="subscriptionReceipt" type="file" accept="image/jpeg,image/png,image/webp"></label>
     <label>${en?"Note (optional)":"ملاحظة اختيارية"}<textarea id="subscriptionNote" data-no-translate rows="3"></textarea></label>
-    <button class="primary big" type="submit">${en?"Send subscription request":"إرسال طلب الاشتراك"}</button>
+    <button class="primary big" type="submit">${isRenewal?(en?"Send renewal request":"إرسال طلب التجديد"):(en?"Send subscription request":"إرسال طلب الاشتراك")}</button>
     <p id="subscriptionCheckoutMsg" class="msg" role="status"></p>
   </form><button type="button" id="backToPlansBtn">${en?"Back to plans":"رجوع للباقات"}</button>`);
   const destinationBox=$("subscriptionDestination"),methodSelect=$("subscriptionPaymentMethod");

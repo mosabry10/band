@@ -6,7 +6,7 @@ const {JSDOM}=require("jsdom");
 const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8").replace(/<script[^>]*><\/script>/g,"");
 const i18nJs=fs.readFileSync(path.join(root,"i18n.js"),"utf8");
-const appJs=["shared/helpers.js","app-core.js","login.js","home.js","people.js","person.js","movements.js","reports.js","more.js","account-settings.js","employees/defaults.js","employees-access.js","app-extras.js"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n")+"\n"+require("./owner-app-source").read(root);
+const appJs=["shared/helpers.js","app-core.js","login.js","home.js","people.js","person.js","movements.js","reports.js","more.js","account-settings.js","employees/defaults.js","employees/auth-client.js","employees-access.js","app-extras.js"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n")+"\n"+require("./owner-app-source").read(root);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function waitFor(fn,label,document){const start=Date.now();while(Date.now()-start<5000){if(fn())return;await sleep(20);}throw new Error("timeout "+label+" :: "+(document?document.body.textContent.slice(0,1000):""));}
 const day=864e5;
@@ -51,11 +51,21 @@ async function scenario(state,width=390,lang="ar"){
 }
 (async()=>{
  let r=await scenario({status:"trial",plan_code:"free",trial_plan_code:"pro",trial_days:14,trial_started_at:iso(-7),trial_ends_at:iso(7),ends_at:iso(60),trial_available:false,access_allowed:true});
- assert.match(r.header,/تجريبي · 7 يوم/);assert.match(r.bar,/فترة تجريبية حتى/);assert.match(r.bar,/باقي من التجربة/);assert.match(r.text,/الحسابات\s*1 \/ بلا حد/);assert.match(r.sidebar,/باقي 7 يومًا على انتهاء التجربة/);r.window.close();
+ assert.match(r.header,/تجريبي · 7 يوم/);assert.match(r.bar,/فترة تجريبية حتى/);assert.match(r.bar,/باقي من التجربة/);assert.match(r.text,/الحسابات\s*1 \/ بلا حد/);assert.match(r.sidebar,/باقي 7 يومًا على انتهاء التجربة/);
+ assert.ok(r.document.querySelector("[data-mr-renew='pro']"),"trial plan can be bought before trial ends");
+ assert.match(r.text,/يُمدَّد من/);r.window.close();
 
  r=await scenario({status:"active",plan_code:"mnb",trial_days:14,trial_ends_at:iso(-30),starts_at:iso(-15),ends_at:iso(15),trial_available:false,access_allowed:true,accounts_limit_override:7},1280);
  assert.match(r.header,/اشتراك مفعّل/);assert.match(r.bar,/اشتراك مفعّل حتى/);assert.doesNotMatch(r.bar,/فترة تجريبية حتى/);assert.match(r.bar,/باقي من اشتراكك/);assert.match(r.bar,/15/);assert.match(r.text,/الحسابات\s*1 \/ 7/);assert.match(r.text,/الفواتير\s*0 \/ 80/);assert.match(r.sidebar,/الباقة الحالية: الأساسية/);assert.match(r.sidebar,/باقي 15 يومًا على انتهاء الاشتراك/);
- const width=Number((r.barHtml.match(/width:(\d+)%/)||[])[1]);assert.ok(width>=45&&width<=55,"active progress uses subscription period, got "+width);r.window.close();
+ const width=Number((r.barHtml.match(/width:(\d+)%/)||[])[1]);assert.ok(width>=45&&width<=55,"active progress uses subscription period, got "+width);
+ const renewBtn=r.document.querySelector("[data-mr-renew='mnb']");
+ assert.ok(renewBtn&&/جدّد الاشتراك/.test(renewBtn.textContent),"active plan offers renewal instead of disabled current");
+ renewBtn.click();
+ await waitFor(()=>r.document.body.textContent.includes("تجديد الاشتراك"),"renewal payment",r.document);
+ assert.match(r.document.body.textContent,/اشتراكك الحالي ينتهي في/);
+ assert.match(r.document.body.textContent,/بعد الموافقة على الدفع يمتد إلى/);
+ assert.match(r.document.body.textContent,/لا تخسر الأيام المتبقية/);
+ r.window.close();
 
  r=await scenario({status:"active",plan_code:"mnb",trial_days:14,trial_ends_at:iso(-60),starts_at:iso(-40),ends_at:iso(-10),trial_available:false,access_allowed:true});
  assert.match(r.header,/انتهى الاشتراك/);assert.match(r.bar,/الباقة الحالية: منتهية/);assert.match(r.bar,/انتهى في/);assert.doesNotMatch(r.bar,/باقي من اشتراكك/);assert.match(r.text,/الحسابات\s*1 \/ 3/);assert.match(r.text,/الفواتير\s*0 \/ 20/);assert.match(r.sidebar,/الباقة الحالية: منتهية/);r.window.close();
@@ -68,5 +78,14 @@ async function scenario(state,width=390,lang="ar"){
 
  r=await scenario({status:"expired",plan_code:"mnb",trial_ends_at:iso(-50),ends_at:iso(-5),trial_available:false,access_allowed:false},390,"en");
  assert.match(r.header,/Subscription ended/);assert.match(r.bar,/Current plan: Expired/);assert.match(r.bar,/Ended on/);assert.match(r.text,/Accounts\s*1 \/ 3/);r.window.close();
+ r=await scenario({status:"weird",plan_code:"pro",ends_at:iso(20),trial_available:false,access_allowed:true});
+ assert.match(r.header,/انتهى الاشتراك/);assert.match(r.text,/الحسابات\s*1 \/ 3/,"unknown status falls back to free limits");r.window.close();
+
+ r=await scenario({status:"active",plan_code:"pro",starts_at:iso(-5),ends_at:"not-a-date",trial_available:false,access_allowed:true});
+ assert.match(r.header,/انتهى الاشتراك/);assert.match(r.text,/الحسابات\s*1 \/ 3/,"invalid ends_at is not lifetime");r.window.close();
+
+ r=await scenario({status:"trial",plan_code:"free",trial_plan_code:"pro",trial_days:14,trial_available:false,access_allowed:true});
+ assert.match(r.header,/انتهى الاشتراك/);assert.match(r.text,/الحسابات\s*1 \/ 3/,"trial without end date falls back");r.window.close();
+
  console.log("DOM_SUBSCRIPTION_EXPIRY_OK");
 })().catch(e=>{console.error(e);process.exit(1);});

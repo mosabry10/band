@@ -10,7 +10,7 @@
 - `people.js` + `person.js`: الأشخاص وصفحة الشخص.
 - `movements.js` + `owner/category-movements.js`: الحركات وإضافة وتعديل حركة.
 - `reports.js` + `xlsx.js`: التقارير والتصدير والطباعة.
-- `more.js` + `account-settings.js` + `employees-access.js` + `app-extras.js`: المزيد والإعدادات والموظفون من جهة المالك.
+- `more.js` + `account-settings.js` + `employees/defaults.js` + `employees/auth-client.js` (استدعاء دالة مصادقة الموظف وتجديد الجلسة) + `employees-access.js` + `app-extras.js`: المزيد والإعدادات والموظفون من جهة المالك.
 - `i18n.js`: الترجمة إنجليزي/عربي من غير ترجمة بيانات المستخدم.
 
 ## أجزاء المالك الداخلية `owner/`

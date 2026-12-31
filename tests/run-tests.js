@@ -102,12 +102,13 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.strictEqual((fn.match(/\{/g)||[]).length,(fn.match(/\}/g)||[]).length,"employee auth function braces balanced");
   assert.ok(!fn.includes("}} const owner"),"no duplicated closing braces before owner check");
   assert.ok(fn.includes("const owner = await ownerFromRequest(req);"),"employee auth owner check present");
-  assert.ok(emp.includes("freshAccessToken(true)")&&emp.includes("Authorization:`Bearer ${token}`"),"employee create renews an expired session and retries once with a fresh token");
-  assert.ok(emp.includes("/session_required/")&&emp.includes("/not_owner/"),"employee create separates expired session from employee not in account");
+  const empAuth=fs.readFileSync("employees/auth-client.js","utf8");
+  assert.ok(empAuth.includes("freshAccessToken(true)")&&empAuth.includes("Authorization:`Bearer ${token}`"),"employee create renews an expired session and retries once with a fresh token");
+  assert.ok(empAuth.includes('code==="session_required"')&&empAuth.includes('code==="not_owner"'),"employee create separates expired session from employee not in account");
   assert.ok(fn.includes("employee_lookup_failed")&&fn.includes("SUPABASE_SECRET_KEYS"),"employee auth lookup errors are not disguised as not_owner and new secret keys are read");
   assert.ok(fn.indexOf("keysFromJsonEnv(\"SUPABASE_SECRET_KEYS\")")<fn.indexOf("SUPABASE_SERVICE_ROLE_KEY")&&fn.includes("async function ensureAdmin()")&&fn.includes("employee-owner-6"),"employee auth prefers new secret keys and falls back to a working server key instead of failing lookup on a revoked legacy key");
   assert.ok(emp.includes("dataOwnerId")&&emp.includes("window.BandEmployees={init,render,load,reset")&&!emp.includes("claimAndMerge")&&!emp.includes("band_employee_workspace"),"employee data resets when the signed-in account changes");
-  assert.ok(emp.includes("جارٍ التأكد أن الموظف في حسابك الحالي")&&emp.includes("verifyEmployee(e.id)")&&emp.includes("rpcTimed(\"band_owner_list_employees\",undefined,8000)")&&emp.includes("verify_timeout")&&emp.includes("invoke_timeout")&&!emp.includes("await load(true);\n    const fresh"),"employee account creation verifies with a timed single RPC and retry instead of hanging on a full reload");
+  assert.ok(emp.includes("جارٍ التأكد أن الموظف في حسابك الحالي")&&emp.includes("verifyEmployee(e.id)")&&emp.includes("rpcTimed(\"band_owner_list_employees\",undefined,8000)")&&emp.includes("verify_timeout")&&empAuth.includes("invoke_timeout")&&!emp.includes("await load(true);\n    const fresh"),"employee account creation verifies with a timed single RPC and retry instead of hanging on a full reload");
   {const grants=fs.readFileSync("sql/band-employee-service-grants.txt","utf8");
    assert.ok(grants.includes("grant select, insert, update on table public.band_employees to service_role")&&grants.includes("band_employee_service_grants_ready")&&!grants.includes("to anon")&&!grants.includes("to authenticated"),"step 41 grants employee tables to the server role only, fixing 42501 without opening them to clients");}
   assert.ok(fn.includes("FUNCTION_VERSION")&&fn.includes("server_not_configured")&&fn.includes("owner_mismatch"),"employee auth function reports its deployed version and separates missing server key from owner mismatch");
@@ -1078,4 +1079,53 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(owner.includes('st.trial_available&&st.status!=="active"'),"trial button hidden while paid subscription active");
   assert.ok(fs.readFileSync("more.js","utf8").includes('st.trial_available&&st.status!=="active"'),"more trial button hidden while paid subscription active");
   console.log("PROMO_RECEIPT_SUBSCRIPTION_FIX_OK");
+}
+
+{ // renewal from ends_at, expiry fallbacks, scan total check, employee auth split
+  const fs=require("fs");
+  const plan={code:"pro",is_paid:true,billing_period_days:30};
+  const now=Date.parse("2027-01-01T00:00:00Z");
+  const active={status:"active",plan_code:"pro",starts_at:"2026-12-17T00:00:00Z",ends_at:"2027-01-16T00:00:00Z"};
+  const renewal=m.subscriptionRenewal(active,plan,{now});
+  assert.strictEqual(renewal.kind,"renewal");
+  assert.strictEqual(renewal.baseEnd,"2027-01-16T00:00:00.000Z","renewal extends from ends_at, not from today");
+  assert.strictEqual(renewal.newEnd,"2027-02-15T00:00:00.000Z","remaining days are kept");
+  assert.strictEqual(m.subscriptionRenewal({...active,ends_at:null},plan,{now}),null,"lifetime plan needs no renewal");
+  assert.strictEqual(m.subscriptionRenewal({...active,ends_at:"2026-12-01T00:00:00Z"},plan,{now}),null,"expired plan subscribes fresh, no renewal");
+  assert.strictEqual(m.subscriptionRenewal(active,{code:"mnb",is_paid:true,billing_period_days:30},{now}),null,"different plan is a switch, not renewal");
+  assert.strictEqual(m.subscriptionRenewal(active,{code:"free",is_paid:false,billing_period_days:null},{now}),null);
+  const trialRenewal=m.subscriptionRenewal({status:"trial",plan_code:"free",trial_plan_code:"pro",trial_ends_at:"2027-01-08T00:00:00Z"},plan,{now});
+  assert.strictEqual(trialRenewal.kind,"trial_to_paid");
+  assert.strictEqual(trialRenewal.newEnd,"2027-02-07T00:00:00.000Z","paid plan starts after trial end");
+  // Expiry fallbacks: unknown/garbage state never grants entitlement.
+  for(const st of [{status:"weird",plan_code:"pro",ends_at:"2027-02-01T00:00:00Z"},
+                   {status:"active",plan_code:"pro",ends_at:"not-a-date"},
+                   {status:"trial",plan_code:"pro",trial_plan_code:"pro"},
+                   {status:"past_due",plan_code:"pro",ends_at:"2027-02-01T00:00:00Z"}]){
+    const period=m.subscriptionPeriod(st,{now});
+    assert.strictEqual(period.entitled,false,JSON.stringify(st));
+    assert.strictEqual(period.effectivePlanCode,"free","fallback limits are the free plan");
+  }
+  // Scan draft-only total check.
+  assert.deepStrictEqual(m.ocrTotalCheck([{amountMinor:12000000},{amountMinor:3000000}],15000000),
+    {statedTotalMinor:15000000,readTotalMinor:15000000,diffMinor:0,matches:true,status:"match"});
+  assert.strictEqual(m.ocrTotalCheck([{amountMinor:100}],15000000).status,"read_less");
+  assert.strictEqual(m.ocrTotalCheck([{amountMinor:200}],100).status,"read_more");
+  assert.strictEqual(m.ocrTotalCheck([{amountMinor:200}],null).matches,null);
+  const meta={};
+  const scanned=m.parseOcrText("أسمنت 120000\nحديد 30000\nالمجموع 100000\nالإجمالي 150000",null,meta);
+  assert.strictEqual(scanned.length,2,"total lines are not draft items");
+  assert.strictEqual(meta.statedTotalMinor,15000000,"grand total wins over subtotal line");
+  assert.ok(scanned.every(it=>it.confirmed===false),"scan stays draft-only, nothing pre-confirmed");
+  const exact=m.scoreOcrResult({items:scanned,statedTotalMinor:15000000,confidence:80,filteredCount:2});
+  const off=m.scoreOcrResult({items:scanned,statedTotalMinor:9000000,confidence:80,filteredCount:2});
+  assert.ok(exact>off,"candidate matching the stated total scores higher");
+  // Module split wiring.
+  const emp=fs.readFileSync("employees-access.js","utf8");
+  const auth=fs.readFileSync("employees/auth-client.js","utf8");
+  assert.ok(auth.includes('sb().functions.invoke("band-employee-auth"')&&auth.includes("session_required"),"auth invoke+retry lives in auth-client");
+  assert.ok(!emp.includes('functions.invoke("band-employee-auth"')&&emp.includes("BandEmployeeAuth.create"),"employees-access delegates auth");
+  assert.ok(fs.readFileSync("owner/lazy.js","utf8").includes('"employees/auth-client.js","employees-access.js"'),"lazy bundle loads auth-client first");
+  assert.ok(emp.includes("BandEmployeeDefaults.itemLabel(g,A.state)"),"grant labels resolve through defaults export");
+  console.log("RENEWAL_EXPIRY_SCAN_SPLIT_OK");
 }

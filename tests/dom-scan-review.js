@@ -121,6 +121,7 @@ async function waitFor(fn, label, timeout = 5000) {
           return {data:{confidence:76,lines:[
             {text:"أسمنت 120000",confidence:88},
             {text:"ودع و الوب | N 30000",confidence:35},
+            {text:"الإجمالي 150000",confidence:90},
             {text:"سطر من غير مبلغ",confidence:20}
           ]}};
         }
@@ -184,7 +185,9 @@ async function waitFor(fn, label, timeout = 5000) {
       assert.ok(card.querySelector(sel), "visible review field "+sel);
     assert.strictEqual(card.querySelector(".rConf").checked, false, "OCR items start unchecked");
   }
-  assert.ok(text().includes("واستُبعد 1 سطر"), "filtered line count is explained");
+  assert.ok(text().includes("واستُبعد 2 سطر"), "filtered line count is explained");
+  assert.ok($("rStatedTotal").textContent.includes("150,000"), "stated total from the paper is shown");
+  assert.ok($("rStatedNote").textContent.includes("مطابق"), "read total matches stated total");
   assert.ok($("rReadTotal").textContent.includes("150,000"), "read total includes every parsed amount");
   assert.ok($("rReadCount").textContent.includes("2 بند"), "read count is explicit");
   assert.ok($("rTotal").textContent.includes("0"), "selected total starts at zero");
@@ -207,6 +210,7 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.ok($("rReadTotal").textContent.includes("39,000"), "read total updates after edit");
   assert.ok($("rTotal").textContent.includes("9,000"), "selected total updates after edit");
   assert.ok($("rAfter").textContent.includes("0.00"), "after balance updates after edit");
+  assert.ok($("rStatedNote").textContent.includes("ناقص"), "total check flags the shortfall after edit, draft-only");
 
   // Clear selection returns selected total to explained zero; delete updates read total.
   click($("rClearSelection"));
