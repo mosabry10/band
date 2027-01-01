@@ -301,16 +301,25 @@ Deno.serve(async (req) => {
         password,
       });
       if (signError || !data.session) {
-        const failures = Number(employee.login_failed_count || 0) + 1;
         const max = Number(c.max_failed_attempts) > 0 ? Number(c.max_failed_attempts) : 5;
-        const locked = failures >= max;
-        await admin.from("band_employees").update({
-          login_failed_count: locked ? 0 : failures,
-          login_locked_until: locked
-            ? new Date(Date.now() + 15 * 60000).toISOString()
-            : null,
-          updated_at: new Date().toISOString(),
-        }).eq("id", employee.id);
+        let locked = false;
+        const { data: lockState, error: lockError } = await admin.rpc(
+          "band_employee_record_login_failure",
+          { p_employee_id: employee.id, p_max_attempts: max },
+        );
+        if (!lockError && lockState) {
+          locked = lockState.locked === true;
+        } else {
+          const failures = Number(employee.login_failed_count || 0) + 1;
+          locked = failures >= max;
+          await admin.from("band_employees").update({
+            login_failed_count: locked ? 0 : failures,
+            login_locked_until: locked
+              ? new Date(Date.now() + 15 * 60000).toISOString()
+              : null,
+            updated_at: new Date().toISOString(),
+          }).eq("id", employee.id);
+        }
         await log(
           employee,
           locked ? "employee_login_locked" : "employee_login_failed",
