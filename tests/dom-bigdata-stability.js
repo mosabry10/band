@@ -53,7 +53,7 @@ async function waitFor(fn,label,timeout=15000){const t=Date.now();while(Date.now
     assert.ok(btn,"nav "+key+" "+width);btn.click();await sleep(250);
     assert.ok(!text().includes("تعذر تحميل"),"no load failure "+key+" round "+round+" width "+width);
     if(key==="persons")assert.ok(window.document.querySelectorAll(".pl-card").length<=60,"people paginated "+width);
-    if(key==="reports")assert.ok(window.document.querySelectorAll(".rpx-person-row,.rpx-row").length<=130,"reports paginated "+width);
+    if(key==="reports")assert.ok(window.document.querySelectorAll(".rpx-cat-row").length<=130,"reports top categories only "+width);
     if(key==="movements"&&round===0){
       await waitFor(()=>window.document.querySelectorAll(".mvx-row").length===60,"movements first page "+width,20000);
       window.document.getElementById("mvxViewAll").click();await sleep(100);

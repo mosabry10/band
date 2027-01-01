@@ -132,8 +132,8 @@ async function waitFor(fn, label, timeout = 5000) {
 
   // bottom nav: reports opens 6 timeline, 7 month categories, 11 calendar
   click(window.document.querySelector("[data-bottom-nav='reports']"));
-  await waitFor(() => text().includes("المصروفات حسب البند"), "reports view");
-  assert.ok(text().includes("المصروفات حسب الشخص"), "reports by person");
+  await waitFor(() => text().includes("أكبر بنود الصرف"), "reports view");
+  assert.ok(!text().includes("المصروفات حسب الشخص"), "no persons section");
   assert.ok(text().includes("مواد بناء"), "month category");
   assert.ok(!text().includes("تقويم العهدة"), "calendar removed");
 

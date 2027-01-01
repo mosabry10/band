@@ -100,73 +100,42 @@ function barsHtml(txs,range){
     if(!buckets[4].value&&!buckets[4].current)buckets=buckets.slice(0,4);
   }
   const max=Math.max.apply(null,buckets.map(b=>b.value).concat([1]));
-  return `<div class="rpx-bars" aria-hidden="true">${buckets.map(b=>`
-    <span class="rpx-bar-col"><i class="${b.current?"is-current":""}" style="height:${Math.max(10,Math.round(b.value/max*100))}%"></i><small>${b.label}</small></span>`).join("")}</div>`;
+  const html=`<div class="rpx-bars">${buckets.map(b=>`
+    <span class="rpx-bar-col"><i class="${b.current?"is-current":""}" style="height:${b.value?Math.max(12,Math.round(b.value/max*100)):4}%"></i><small>${b.label}</small><b class="rpx-bar-value num" dir="ltr">−${A.mvMoney(b.value)}</b></span>`).join("")}</div>`;
+  return{html,count:buckets.length};
 }
-function categoryRows(txs,prevTxs,totalExpense){
-  const cur=new Map(),prev=new Map();
-  const add=(map,t)=>{
+function categoryRows(txs,range,totalExpense){
+  const cur=new Map();
+  const txIds=new Set(txs.map(t=>t.id));
+  const invoices=(A.state.invoices||[]).filter(inv=>{
+    const d=inv.issued_at?new Date(inv.issued_at+"T00:00:00"):(inv.created_at?new Date(inv.created_at):null);
+    return (d&&!Number.isNaN(d.getTime())&&d>=range.from&&d<range.to)||(inv.transaction_id&&txIds.has(inv.transaction_id));
+  });
+  for(const t of txs.filter(t=>t.tx_type==="expense")){
     const c=categoryOf(t.category_id);
-    const name=c?c.name:"دون بند";
-    const row=map.get(name)||{name,amount:0,color:c&&/^#[0-9a-f]{6}$/i.test(String(c.color||""))?c.color:null};
-    row.amount+=Number(t.amount_minor||0);
-    map.set(name,row);
-  };
-  txs.filter(t=>t.tx_type==="expense").forEach(t=>add(cur,t));
-  prevTxs.filter(t=>t.tx_type==="expense").forEach(t=>add(prev,t));
-  const rows=Array.from(cur.values()).sort((a,b)=>b.amount-a.amount);
+    const key=c?c.id:"__none__";
+    const row=cur.get(key)||{id:key,name:c?c.name:"دون بند",amount:0,count:0,invoices:0};
+    row.amount+=Number(t.amount_minor||0);row.count++;
+    cur.set(key,row);
+  }
+  for(const inv of invoices){
+    const key=inv.category_id||"__none__";
+    const row=cur.get(key);
+    if(row)row.invoices++;
+  }
+  const rows=Array.from(cur.values()).sort((a,b)=>b.amount-a.amount).slice(0,3);
   if(!rows.length)return `<div class="rpx-empty">لا توجد مصروفات في هذه الفترة.</div>`;
   const max=rows[0].amount||1;
-  return rows.slice(0,100).map((r,i)=>{
+  return rows.map(r=>{
     const pct=totalExpense?Math.round(r.amount/totalExpense*100):0;
-    const before=prev.has(r.name)?prev.get(r.name).amount:0;
-    let delta;
-    if(!before)delta=`<span class="rpx-delta is-new">جديد</span>`;
-    else{
-      const d=Math.round((r.amount-before)/before*100);
-      if(d===0)delta=`<span class="rpx-delta is-flat">ثابت</span>`;
-      else delta=`<span class="rpx-delta ${d>0?"is-up":"is-down"}"><b class="num" dir="ltr">${Math.abs(d)}%</b> ${d>0?"▲":"▼"}</span>`;
-    }
-    const color=r.color||PALETTE[i%PALETTE.length];
+    const txLabel=r.count===1?"حركة واحدة":r.count===2?"حركتان":r.count+" حركة";
+    const invLabel=r.invoices===1?"فاتورة واحدة":r.invoices===2?"فاتورتان":r.invoices+" فاتورة";
     return `<div class="rpx-cat-row">
-      <span class="rpx-cat-name"><i style="background:${color}"></i><strong data-no-translate>${A.esc(r.name)}</strong></span>
-      <span class="rpx-cat-bar" aria-hidden="true"><i style="width:${Math.max(3,Math.round(r.amount/max*100))}%;background:${color}"></i></span>
-      ${delta}
-      <span class="rpx-cat-amount"><b class="num" dir="ltr">${A.mvMoney(r.amount)}</b><small class="num" dir="ltr">${pct}%</small></span>
+      <div class="rpx-cat-head"><strong data-no-translate>${A.esc(r.name)}</strong><b class="rpx-cat-amount num" dir="ltr">${A.mvMoney(r.amount)} · ${pct}%</b></div>
+      <span class="rpx-cat-bar" aria-hidden="true"><i style="width:${Math.max(3,Math.round(r.amount/max*100))}%"></i></span>
+      <small class="rpx-cat-meta">${txLabel} · ${invLabel}</small>
     </div>`;
   }).join("");
-}
-function personRows(txs,totalExpense){
-  const byPerson=new Map();
-  for(const t of txs){
-    let r=byPerson.get(t.person_id);
-    if(!r){r={count:0,expense:0,byCat:new Map()};byPerson.set(t.person_id,r);}
-    r.count++;
-    if(t.tx_type==="expense"){
-      const amt=Number(t.amount_minor||0);r.expense+=amt;
-      const c=categoryOf(t.category_id);const name=c?c.name:"دون بند";
-      r.byCat.set(name,(r.byCat.get(name)||0)+amt);
-    }
-  }
-  const rows=visiblePersons().map((p,i)=>{
-    const r=byPerson.get(p.id);if(!r||!r.expense)return null;
-    const top=Array.from(r.byCat.entries()).sort((a,b)=>b[1]-a[1])[0];
-    return{person:p,count:r.count,expense:r.expense,top:top?top[0]:null,color:PALETTE[i%PALETTE.length]};
-  }).filter(Boolean).sort((a,b)=>b.expense-a.expense);
-  if(!rows.length)return `<div class="rpx-empty">لا توجد مصروفات لأي شخص في هذه الفترة.</div>`;
-  const limit=typeof view.personLimit==="number"?view.personLimit:60;
-  const shown=rows.slice(0,limit);
-  return shown.map(r=>{
-    const pct=totalExpense?Math.round(r.expense/totalExpense*100):0;
-    return `<button type="button" class="rpx-person-row" data-rpx-person="${A.esc(r.person.id)}" aria-label="فتح حساب ${A.esc(r.person.name)}">
-      <span class="rpx-person-main">
-        <strong data-no-translate>${A.esc(r.person.name)}</strong>
-        <small>${r.count===1?"حركة واحدة":r.count===2?"حركتان":r.count<=10?r.count+" حركات":r.count+" حركة"}${r.top?` · أكبر بند: <span data-no-translate>${A.esc(r.top)}</span>`:""}</small>
-      </span>
-      <span class="rpx-person-amount"><b class="num" dir="ltr">${A.mvMoney(r.expense)}</b><small class="num" dir="ltr">${pct}%</small></span>
-      <span class="rpx-person-bar" aria-hidden="true"><i style="width:${pct}%;background:${r.color}"></i></span>
-    </button>`;
-  }).join("")+(rows.length>shown.length?`<button type="button" class="rpx-more" id="rpxMorePersons">عرض المزيد من الأشخاص (${shown.length} من ${rows.length})</button>`:"");
 }
 function renderReports(personId){
   if(typeof document==="undefined"||!document.body)return;
@@ -188,28 +157,25 @@ function renderReports(personId){
   const all=scopedTxs();
   const txs=all.filter(t=>inRange(t,range));
   const prevTxs=all.filter(t=>inRange(t,prev));
-  const tot=A.computeTotals(txs);
+  const expenses=expenseOf(txs);
   const prevExpense=expenseOf(prevTxs);
-  const net=tot.received-tot.expenses;
-  let diffHtml=`<b>—</b>`;
-  if(prevExpense>0){
-    const d=Math.round((tot.expenses-prevExpense)/prevExpense*100);
-    diffHtml=d===0?`<b>ثابت</b>`:`<b class="${d<0?"is-less":"is-more"}">${d<0?"أقل":"أكثر"} <span class="num" dir="ltr">${Math.abs(d)}%</span></b>`;
-  }
-  const prevLabel=view.period==="monthly"?"الشهر السابق":view.period==="yearly"?"العام السابق":"الفترة السابقة";
+  const diff=expenses-prevExpense;
+  const diffHtml=diff===0?`<b class="num" dir="ltr">— 0</b>`:`<b class="num ${diff<0?"is-less":"is-more"}" dir="ltr">${diff<0?"−":"+"}${A.mvMoney(Math.abs(diff))}</b>`;
+  const bars=barsHtml(txs,range);
+  const weeks=view.period==="yearly"?52:view.period==="custom"?Math.max(1,Math.ceil((range.to-range.from)/(7*864e5))):bars.count;
+  const weeklyAverage=Math.round(expenses/weeks);
   const periods=[["monthly","شهري"],["yearly","سنوي"],["custom","نطاق مخصص"]];
   const exportPerson=view.exportPersonId?personOf(view.exportPersonId):null;
   const anchor=anchorDate();
   const rangeEnd=new Date(range.to.getFullYear(),range.to.getMonth(),range.to.getDate()-1);
-  const rangeText="من "+dateLabel(range.from)+" إلى "+dateLabel(rangeEnd);
-  const isCurrentAnchor=anchor.getFullYear()===now.getFullYear()&&anchor.getMonth()===now.getMonth();
+  const txCountLabel=txs.length===1?"حركة واحدة":txs.length===2?"حركتان":txs.length+" حركة";
+  const rangeText=(view.period==="monthly"?range.from.getDate()+" إلى "+rangeEnd.getDate()+" "+MONTHS[range.from.getMonth()]:dateLabel(range.from)+" إلى "+dateLabel(rangeEnd))+" · "+txCountLabel;
   const periodBar=view.period==="custom"?`<div class="rpx-custom">
       <label>من تاريخ<input type="date" id="rpxFrom" value="${A.esc(view.from)}"></label>
       <label>إلى تاريخ<input type="date" id="rpxTo" value="${A.esc(view.to)}"></label>
     </div>`:`<div class="rpx-period-bar">
       <button type="button" class="rpx-period-nav" data-rpx-shift="-1" aria-label="${view.period==="yearly"?"العام السابق":"الشهر السابق"}">›</button>
       <div class="rpx-period-main"><strong>${A.esc(range.label)}</strong><span>${A.esc(rangeText)}</span></div>
-      <button type="button" class="rpx-period-current" data-rpx-current ${isCurrentAnchor?"disabled":""}>الحالي</button>
       <button type="button" class="rpx-period-nav" data-rpx-shift="1" aria-label="${view.period==="yearly"?"العام التالي":"الشهر التالي"}">‹</button>
     </div>`;
   A.$("content").innerHTML=`${A.subscriptionReadOnlyBannerHtml()}
@@ -221,19 +187,16 @@ function renderReports(personId){
       ${periods.map(([key,label])=>`<button type="button" role="tab" data-rpx-period="${key}" class="${view.period===key?"active":""}" aria-selected="${view.period===key}">${label}</button>`).join("")}
     </div>
     ${periodBar}
-    <section class="rpx-hero" aria-label="ملخص الفترة">
-      <div class="rpx-hero-lbl">صافي الفترة · ${A.esc(range.label)}</div>
-      <div class="rpx-hero-big"><span class="num" dir="ltr">${net<0?"−":""}${A.mvMoney(Math.abs(net))}</span><i>جنيه</i></div>
-      <div class="rpx-hero-totals">
-        <div><span>إجمالي المستلم</span><b class="num" dir="ltr">${A.mvMoney(tot.received)}</b></div>
-        <div><span>إجمالي المصروف</span><b class="num" dir="ltr">${A.mvMoney(tot.expenses)}</b></div>
-      </div>
-      ${barsHtml(txs,range)}
-      <div class="rpx-hero-row">
-        <div><span>${prevLabel}</span><b class="num" dir="ltr">${A.mvMoney(prevExpense)}</b></div>
-        <div><span>فرق المصروف</span>${diffHtml}</div>
+    <h2 class="rpx-sec">${view.period==="yearly"?"المصروف كل شهر":"المصروف كل أسبوع"}</h2>
+    <section class="rpx-chart" aria-label="المصروف حسب الفترة">
+      ${bars.html}
+      <div class="rpx-chart-foot">
+        <div><span>فرق المصروف عن السابق</span>${diffHtml}</div>
+        <div><span>متوسط المصروف الأسبوعي</span><b class="num" dir="ltr">${A.mvMoney(weeklyAverage)}</b></div>
       </div>
     </section>
+    <h2 class="rpx-sec">أكبر بنود الصرف</h2>
+    <section class="rpx-card" aria-label="أكبر بنود الصرف">${categoryRows(txs,range,expenses)}</section>
     <div class="rpx-export">
       <label class="rpx-export-person"><span>حساب التصدير والطباعة</span>
         <select id="rpxPerson" aria-label="حساب التصدير والطباعة">
@@ -256,24 +219,17 @@ function renderReports(personId){
       </div>
       <p class="msg" id="rMsg" role="status" aria-live="polite"></p>
     </details>
-    <h2 class="rpx-sec">المصروفات حسب البند</h2>
-    <section class="rpx-card" aria-label="المصروفات حسب البند">${categoryRows(txs,prevTxs,tot.expenses)}</section>
-    <h2 class="rpx-sec">المصروفات حسب الشخص</h2>
-    <section class="rpx-card" aria-label="المصروفات حسب الشخص">${personRows(txs,tot.expenses)}</section>
   </div>`;
   A.bindSubscriptionReadOnlyBanner(A.$("content"));
   document.querySelectorAll("[data-rpx-period]").forEach(b=>b.onclick=()=>{
-    view.period=b.dataset.rpxPeriod;view.personLimit=60;
+    view.period=b.dataset.rpxPeriod;
     renderReports();
   });
   document.querySelectorAll("[data-rpx-shift]").forEach(b=>b.onclick=()=>{
     const d=anchorDate();const step=Number(b.dataset.rpxShift)||0;
     view.anchor=inputValue(view.period==="yearly"?new Date(d.getFullYear()+step,d.getMonth(),1):new Date(d.getFullYear(),d.getMonth()+step,1));
-    view.personLimit=60;renderReports();
+    renderReports();
   });
-  const currentBtn=document.querySelector("[data-rpx-current]");
-  if(currentBtn)currentBtn.onclick=()=>{const d=new Date();view.anchor=inputValue(new Date(d.getFullYear(),d.getMonth(),1));view.personLimit=60;renderReports();};
-  const morePersons=A.$("rpxMorePersons");if(morePersons)morePersons.onclick=()=>{view.personLimit=(view.personLimit||60)+60;renderReports();};
   const from=A.$("rpxFrom"),to=A.$("rpxTo");
   if(from)from.onchange=()=>{view.from=from.value;renderReports();};
   if(to)to.onchange=()=>{view.to=to.value;renderReports();};
@@ -333,7 +289,6 @@ function renderReports(personId){
     catch(e){if(msg){msg.className="msg";msg.textContent="تعذر استيراد الملف الآن؛ بقيت بياناتك كما هي.";}}
     backupFile.value="";
   };
-  document.querySelectorAll("[data-rpx-person]").forEach(b=>b.onclick=()=>A.navigate({name:"person",personId:b.dataset.rpxPerson}));
 }
 window.BandReports={init,renderReports};
 })();

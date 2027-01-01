@@ -145,8 +145,8 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.ok(!$("modal").classList.contains("hidden"),"add movement modal");
   window.document.querySelector("[data-close-modal]").click();
   await clickNav("reports");
-  for(const t of ["التقارير","المصروفات حسب البند","المصروفات حسب الشخص","تصدير Excel"])assert.ok(text().includes(t),"reports "+t);
-  assert.ok(text().indexOf("تصدير Excel")<text().indexOf("المصروفات حسب البند"),"export above category");
+  for(const t of ["التقارير","المصروف كل أسبوع","أكبر بنود الصرف","تصدير Excel"])assert.ok(text().includes(t),"reports "+t);
+  assert.ok(text().indexOf("أكبر بنود الصرف")<text().indexOf("تصدير Excel"),"export above category");
   await clickNav("more");
   for(const t of ["المزيد","الموظفون","المخزون","الفواتير","الباقات والاشتراك"])assert.ok(text().includes(t),"more "+t);
   window.document.querySelector("#mrEmployeesHero").click(); await waitFor(() => text().includes("إضافة موظف"), "employees page");

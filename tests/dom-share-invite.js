@@ -318,7 +318,7 @@ function openApp(url, mode, opts) {
 
   v$("catReportsBtn").click();
   await waitFor(() => vd.body.textContent.includes("التقارير") && vd.body.textContent.includes("للاطلاع فقط"), "viewer reports");
-  assert.ok(vd.body.textContent.includes("المصروفات حسب البند") && vd.body.textContent.includes("تصدير Excel"), "viewer report controls");
+  assert.ok(vd.body.textContent.includes("أكبر بنود الصرف") && vd.body.textContent.includes("تصدير Excel"), "viewer report controls");
 
   vd.querySelector("[data-bottom-nav='home']").click();
   await waitFor(() => vd.body.textContent.includes("حسابات أتابعها") && vd.body.textContent.includes("الباقي من عهدتك"), "viewer normal home plus followed accounts");
