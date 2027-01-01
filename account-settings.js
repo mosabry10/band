@@ -87,7 +87,7 @@ function render(){
       ${avatarUrl()?`<button type="button" class="acct-photo-remove" id="acctPhotoRemove">حذف الصورة</button>`:""}
     </section>
     <p class="msg" id="acctPhotoMsg" role="status"></p>
-    ${profile&&profile.sql_missing?`<p class="acct-note is-warn">حفظ الاسم ورقم الهاتف داخل الحساب يحتاج خطوة قاعدة البيانات 34 على نسخة التجربة.</p>`:""}
+    ${profile&&profile.sql_missing?`<p class="acct-note is-warn">تعذر تحميل بيانات الحساب كاملة، حاول مرة أخرى بعد قليل.</p>`:""}
     <section class="mr-sec"><h2>بيانات الحساب</h2><div class="mr-card">
       ${row("name","people","green","الاسم","الاسم الظاهر في الحساب",esc(name()||"لم يُضبط بعد"))}
       ${row("email","invoice","blue","البريد الإليكتروني","بريد تسجيل الدخول واستعادة الحساب",esc(u.email||"")+(confirmed?` <em class="acct-ok">مؤكد ✓</em>`:` <em class="acct-warn">غير مؤكد</em>`))}
@@ -149,7 +149,7 @@ function editProfile(){
       await saveProfile({display_name:A.$("acctName").value.trim(),phone:A.$("acctPhone").value.trim(),login_alerts:alertsOn()});
       A.closeModal();A.toast("حُفظت بيانات الحساب");render();
     }catch(err){
-      A.$("acctProfileMsg").textContent="لم تُحفظ البيانات؛ خطوة قاعدة البيانات 34 لم تُشغَّل بعد على نسخة التجربة.";
+      A.$("acctProfileMsg").textContent="لم تُحفظ البيانات، تحقق من الاتصال وحاول مرة أخرى.";
       btn.disabled=false;
     }
   };
@@ -195,18 +195,44 @@ function changePassword(){
     A.closeModal();A.toast("غُيّرت كلمة المرور");render();
   };
 }
-function devicesModal(){
-  const devices=profile&&profile.devices_count!=null?Number(profile.devices_count):null;
-  const last=profile&&profile.last_login_at?profile.last_login_at:user().last_sign_in_at;
+async function devicesModal(){
+  A.modal(`<h3>الأجهزة المسجلة</h3><p>جارٍ تحميل الأجهزة…</p>`);
+  let data=null;
+  try{
+    const res=await A.sb.rpc("band_my_devices");
+    if(res.error)throw res.error;
+    data=Array.isArray(res.data)?res.data[0]:res.data;
+  }catch(e){}
+  const devices=data&&Array.isArray(data.devices)?data.devices:[];
+  const count=data&&data.count!=null?Number(data.count):devices.length;
+  const last=(data&&data.last_login_at)||(profile&&profile.last_login_at)||user().last_sign_in_at;
+  if(profile&&data){profile.devices_count=count;profile.last_login_at=last;}
+  const rows=devices.length?devices.map(d=>`
+    <div class="mr-row" style="cursor:default">
+      <span class="mr-row-ico is-rose">${A.mvIco("box")}</span>
+      <span class="mr-row-txt"><strong>${esc(d.label||"جهاز مسجل")}${d.current?' <em class="acct-ok">هذا الجهاز</em>':""}</strong>
+      <small>${esc([d.browser,d.os].filter(Boolean).join(" · "))}${d.last_seen_at?" — آخر ظهور: "+A.fmtDate(d.last_seen_at):""}</small></span>
+      ${d.current?"":`<button type="button" class="acct-photo-remove" data-revoke-device="${esc(d.session_id)}">إلغاء هذا الجهاز</button>`}
+    </div>`).join(""):`<p>لا توجد أجهزة مسجلة أخرى غير هذا الجهاز.</p>`;
   A.modal(`<h3>الأجهزة المسجلة</h3>
-    <p>${devices==null?"عدد الأجهزة يظهر بعد تشغيل خطوة قاعدة البيانات 34 على نسخة التجربة.":devices===1?"جهاز واحد دخل إلى حسابك.":devices+" أجهزة دخلت إلى حسابك."}</p>
+    <p>${count===1?"جهاز واحد مسجل على حسابك.":count+" أجهزة مسجلة على حسابك."}</p>
     ${last?`<p>آخر دخول: ${A.fmtDate(last)}</p>`:""}
-    <p>إن رأيت جهازًا لا تعرفه، غيّر كلمة المرور ثم سجّل الخروج من كل الأجهزة.</p>
+    <div class="mr-card">${rows}</div>
+    <p>إن رأيت جهازًا لا تعرفه، ألغِه ثم غيّر كلمة المرور.</p>
     <div class="mr-modal-actions">
       <button type="button" class="primary" id="acctDevicesOut">تسجيل الخروج من كل الأجهزة</button>
       <button type="button" data-close-modal>إغلاق</button>
     </div>`);
   A.$("acctDevicesOut").onclick=signOutOthers;
+  document.querySelectorAll("[data-revoke-device]").forEach(btn=>{
+    btn.onclick=async()=>{
+      if(btn.disabled)return;btn.disabled=true;btn.textContent="جارٍ الإلغاء…";
+      const {data:ok,error}=await A.sb.rpc("band_revoke_my_device",{p_session_id:btn.dataset.revokeDevice});
+      if(error||ok===false){btn.disabled=false;btn.textContent="إلغاء هذا الجهاز";A.toast("تعذر إلغاء هذا الجهاز الآن، حاول مرة أخرى");return;}
+      A.toast("أُلغي هذا الجهاز، وسيُطلب تسجيل الدخول عليه من جديد");
+      devicesModal();render();
+    };
+  });
 }
 async function signOutOthers(){
   A.modal(`<h3>تسجيل الخروج من كل الأجهزة</h3>
@@ -262,7 +288,7 @@ function deleteModal(){
       btn.disabled=false;return;
     }
     const {error}=await A.sb.rpc("band_request_my_account_deletion",{p_reason:""});
-    if(error){msg.textContent="حذف الحساب يحتاج خطوة قاعدة البيانات على نسخة التجربة.";btn.disabled=false;return;}
+    if(error){msg.textContent="تعذر تسجيل طلب حذف الحساب الآن، حاول مرة أخرى.";btn.disabled=false;return;}
     A.closeModal();A.toast("سُجّل طلب حذف الحساب");render();
   };
 }
@@ -284,7 +310,7 @@ async function handle(key){
     try{
       await saveProfile({display_name:name(),phone:phone(),login_alerts:!alertsOn()});
       A.toast(alertsOn()?"فُعّلت تنبيهات تسجيل الدخول":"أُوقفت تنبيهات تسجيل الدخول");
-    }catch(e){A.toast("حفظ التنبيه يحتاج خطوة قاعدة البيانات 34 على نسخة التجربة");}
+    }catch(e){A.toast("تعذر حفظ التنبيه الآن، حاول مرة أخرى");}
     render();
   }
   else if(key==="devices")devicesModal();

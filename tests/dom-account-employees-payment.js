@@ -52,6 +52,8 @@ window.supabase={createClient(){
     if(name==="get_my_band_access")data=[{is_disabled:false,announcements:[],governorate:"",maintenance:{enabled:false},beta:{},subscription:{}}];
     else if(name==="band_get_my_account_profile")data={display_name:"صاحب الحساب",phone:"01000000000",login_alerts:true,devices_count:2,last_login_at:"2026-12-25"};
     else if(name==="band_update_my_account_profile")data={display_name:args.p_display_name,phone:args.p_phone,login_alerts:args.p_login_alerts,devices_count:2};
+    else if(name==="band_my_devices")data={count:2,last_login_at:"2026-12-25",devices:[{session_id:"s1",label:"آيفون",browser:"سفاري",os:"آي أو إس",last_seen_at:"2026-12-25",current:true},{session_id:"s2",label:"حاسوب ويندوز",browser:"كروم",os:"ويندوز",last_seen_at:"2026-12-24",current:false}]};
+    else if(name==="band_revoke_my_device")data=true;
     else if(name==="band_owner_list_employees")data=window.__employees;
     else if(name==="band_owner_list_spend_requests")data=[{request_id:"r1",employee_display_name:"موظف أول",person_name:"شخص أول",category_name:"خامات",amount_minor:1500000,description:"شراء خامات",status:"pending"}];
     else if(name==="band_owner_create_employee_profile"){data={employee_id:"e2",display_name:args.p_display_name,note:args.p_note,status:"pending_account",username:null,controls:{},grants:[],activity:[]};window.__employees.push(data);}
@@ -105,7 +107,16 @@ async function waitFor(fn,label){
   $("acctProfileForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));
   await sleep(250);
   assert.ok(window.__rpc.some(r=>r.name==="band_update_my_account_profile"),"profile saved rpc");
-  for(const key of ["email","password","person-lock","devices","signout-others","delete"]){
+  await click("[data-acct-row='devices']","devices list");
+  await sleep(250);
+  for(const t of ["2 أجهزة مسجلة على حسابك","آيفون","هذا الجهاز","حاسوب ويندوز","إلغاء هذا الجهاز","آخر دخول"])
+    assert.ok(text().includes(t),"devices "+t);
+  assert.ok(!text().includes("خطوة قاعدة البيانات"),"no internal step wording");
+  await click("[data-revoke-device='s2']","revoke device");
+  await sleep(350);
+  assert.ok(window.__rpc.some(r=>r.name==="band_revoke_my_device"&&r.args.p_session_id==="s2"),"revoke rpc");
+  {const close=window.document.querySelector("[data-close-modal]");if(close)close.click();await sleep(80);}
+  for(const key of ["email","password","person-lock","signout-others","delete"]){
     await click(`[data-acct-row='${key}']`,"settings "+key);
     assert.ok(!$("modal").classList.contains("hidden"),"modal "+key);
     const close=window.document.querySelector("[data-close-modal]");

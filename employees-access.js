@@ -158,7 +158,7 @@ function render(){
         <span class="${req.length?"is-warn":""}"><b>${req.length}</b><small>طلبات صرف بانتظار إذنك</small></span>
       </div>
     </section>
-    ${sqlMissing?`<p class="acct-note is-warn">الموظفون والصلاحيات تحتاج خطوة قاعدة البيانات 39 على نسخة التجربة قبل الحفظ الفعلي.</p>`:""}
+    ${sqlMissing?`<p class="acct-note is-warn">تعذر تحميل بيانات الموظفين كاملة، حاول مرة أخرى بعد قليل.</p>`:""}
     ${req.length?`<section class="mr-sec"><h2>طلبات صرف بانتظار إذنك</h2>
       ${req.map(r=>`<article class="emp-request">
         <div><strong data-no-translate>${esc(r.employee_name||r.employee_email||"موظف")}</strong>
@@ -279,7 +279,7 @@ function inviteModal(){
       p_note:A.$("empAddNote").value.trim()
     });
     if(error){A.$("empAddMsg").textContent=step39Missing(error)
-      ?"تعذر إضافة الموظف؛ خطوة قاعدة البيانات 39 لم تُشغَّل بعد على نسخة التجربة."
+      ?"تعذر إضافة الموظف الآن، تحقق من الاتصال وحاول مرة أخرى."
       :"تعذر إضافة الموظف الآن؛ حاول مرة أخرى، وإذا استمرت أرسل صورة الرسالة.";btn.disabled=false;return;}
     const row=Array.isArray(d)?d[0]||{}:d||{};
     A.closeModal();
@@ -762,7 +762,7 @@ async function savePermissionDraft(e,d){
     p_employee_id:e.id,p_resource_type:"person",p_resource_id:d.person_id,
     p_section_key:null,p_permissions:perms});
   if(error){A.toast(step39Missing(error)
-    ?"لم تُحفظ الصلاحيات؛ خطوة قاعدة البيانات 39 لم تُشغَّل بعد على نسخة التجربة"
+    ?"لم تُحفظ الصلاحيات، تحقق من الاتصال وحاول مرة أخرى"
     :"لم تُحفظ الصلاحيات الآن؛ حاول مرة أخرى، وإذا استمرت أرسل صورة الرسالة");return;}
   if(d.category_id){
     await A.sb.rpc("band_owner_save_employee_grant",{
