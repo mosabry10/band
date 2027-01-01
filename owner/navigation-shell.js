@@ -863,12 +863,13 @@ function renderBottomNav(){
   const v=state.view&&state.view.name||"home";
   if(nav.dataset.renderedView===v&&nav.querySelector("[data-bottom-nav]"))return;
   nav.dataset.renderedView=v;
+  if(document.activeElement&&nav.contains(document.activeElement))document.activeElement.blur();
   const item=(key,cls,icon,label,active)=>`<button type="button" class="bottom-nav-item ${cls} ${active?"active":""}" data-bottom-nav="${key}" ${active?'aria-current="page"':""}>${bandIcon(icon)}<span>${label}</span></button>`;
   nav.innerHTML=item("home","c1","home","الرئيسية",v==="home")
     +item("persons","c2","people","الأشخاص",v==="persons"||v==="person"||v==="category")
     +item("movements","c3","menu","الحركات",v==="movements")
     +item("reports","c4","chart","التقارير",v==="reports")
-    +`<button type="button" class="bottom-nav-item c5 ${["more","employees","followers","settings","subscription","payment","notifications","inventoryHub","invoicesHub"].includes(v)?"active":""}" id="moreBtn" data-bottom-nav="more" ${["more","employees","followers","settings","subscription","payment","notifications","inventoryHub","invoicesHub"].includes(v)?'aria-current="page"':""}>${bandIcon("more")}<span>المزيد</span></button>`;
+    +`<button type="button" class="bottom-nav-item c5 ${["more","employees","followers","settings","subscription","payment","notifications","inventoryHub","inventory","invoicesHub","invoices","invoice"].includes(v)?"active":""}" id="moreBtn" data-bottom-nav="more" ${["more","employees","followers","settings","subscription","payment","notifications","inventoryHub","inventory","invoicesHub","invoices","invoice"].includes(v)?'aria-current="page"':""}>${bandIcon("more")}<span>المزيد</span></button>`;
   nav.querySelectorAll("[data-bottom-nav]").forEach(b=>{
     b.addEventListener("pointerdown",()=>{b.classList.add("pressed");const k=b.dataset.bottomNav;if(window.BandLazy&&k!=="home")window.BandLazy.loadBundle(k==="persons"?"people":k).catch(()=>{});},{passive:true});
     ["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,()=>b.classList.remove("pressed"),{passive:true}));

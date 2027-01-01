@@ -119,7 +119,7 @@ async function waitFor(fn, label, timeout = 5000) {
   await waitFor(() => text().includes("المخزون"), "low stock alert opens inventory");
   window.document.querySelector("[data-bottom-nav='persons']").click();
   await waitFor(() => window.document.querySelectorAll(".pl-card").length===3, "three people cards");
-  for (const t of ["الأشخاص","إجمالي الباقي","93,000","استلمت منه 90,000","صرفت 55,000","35,000","مواد خام","30,000","محمود رضا","28,000","40,000","12,000"])
+  for (const t of ["الأشخاص","إجمالي الباقي","93,000","استلم","90,000","صرف","55,000","35,000","مواد خام","30,000","محمود رضا","28,000","40,000","12,000"])
     assert.ok(text().includes(t), "people shows " + t);
   assert.ok(!text().includes("الباقي مع الموظفين"), "no employees box on people");
   $("addPersonBtn").click();

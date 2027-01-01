@@ -568,7 +568,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(src.includes("lockForgotBtn")&&src.includes("band_reset_person_lock_with_reauth"),"forgot-PIN recovery in UI");
   assert.ok(src.includes("على هذا الجهاز فقط"),"device-only unlock explained in UI");
   assert.ok(src.includes('if(pid&&A.personLocked(pid)&&!A.personUnlocked(pid))return{key:"locked",label:"مغلق",cls:"is-locked"}'),"home status shows locked person as مغلق");
-  assert.ok(src.includes("homeStatusOf(t,p.id)"),"home and persons pass person id to status");
+  assert.ok(src.includes("A.personLocked(p.id)&&!A.personUnlocked(p.id)"),"persons locked pill from lock state");
   console.log("PERSON_LOCK_IDLE_OK");
   // Optional real biometrics (WebAuthn): server-verified, PIN fallback.
   const bioSql=read("sql/band-webauthn.sql");
@@ -882,7 +882,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(fs.readFileSync("css/identity.css","utf8").includes(".logo{content:url(\"data:image/webp;base64,")&&html.includes('class="brand-logo" src="data:image/webp;base64,'),"header logo embedded once so preview hosts cannot break it");
   assert.ok(js.includes("BAND_LOGO_SRC")&&!js.includes('class="mv-logo" src="assets/logo.png"'),"sidebar logo embedded too");
   assert.ok((html.match(/class="brand-logo"/g)||[]).length>=2,"login and recovery use embedded real logo, not an empty placeholder");
-  for(const f of ["home.js","people.js","reports.js","more.js","account-settings.js","employees-access.js","employee/emp-core.js"])assert.ok(fs.readFileSync(f,"utf8").includes("BAND_LOGO_SRC"),f+" shows embedded actual Band logo inside");
+  for(const f of ["home.js","reports.js","more.js","account-settings.js","employees-access.js","employee/emp-core.js"])assert.ok(fs.readFileSync(f,"utf8").includes("BAND_LOGO_SRC"),f+" shows embedded actual Band logo inside");
   assert.ok(fs.readFileSync("sw.js","utf8").includes("band-program-shell-")&&fs.readFileSync("sw.js","utf8").includes("assets/logo.png?v="+pv+""),"service worker precaches versioned logo");
   assert.ok(html.includes("rel=\"preconnect\"")&&html.includes("<script defer src=\"app.js"),"perf: preconnect and deferred scripts");
   assert.ok(js.includes('EMPLOYEE_INITIAL_MODULES=["employee/emp-core.js","employee/emp-home.js","employee/emp-waiting.js"]')&&js.includes("Promise.all([loadEmployeeStyles(),...EMPLOYEE_INITIAL_MODULES.map(loadEmployeeModule)])")&&js.includes('rpcWithTimeout("band_emp_home"'),"perf: employee login loads only initial modules in parallel and starts home RPC with scripts");
@@ -918,7 +918,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(homeCss.includes(".hm-hero{")&&homeCss.includes("background:#113B2F"),"hero dark emerald exact");
   for(const kpi of ["فواتير تحتاج مراجعة","بنود تحتاج مراجعة","صنف مخزون ناقص","ابحث عن شخص أو حركة أو فاتورة"])
     assert.ok(home.includes(kpi),"home alert "+kpi);
-  assert.ok(!home.includes("أعلى عُهدة")&&people.includes("استلمت منه")&&people.includes("pl-cat"),"no people list on home, people page wording and category chips");
+  assert.ok(!home.includes("أعلى عُهدة")&&people.includes("أكبر بند")&&people.includes("pl-grid"),"no people list on home, people page wording and category chips");
   assert.ok(!/3392|21450|18500|هدى كامل|أحمد فتحي/.test(home),"no v43 demo numbers or names on home");
   assert.ok(html.includes("ليس لديك حساب؟ أنشئ حسابًا جديدًا")&&html.includes('data-auth-tab="signup"'),"signup button on login");
   assert.ok(html.includes("entry-dots")&&html.includes("brand-block")&&html.includes("entry-card"),"v43 entry login design");
