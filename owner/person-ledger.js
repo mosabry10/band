@@ -299,27 +299,29 @@ function accountViewersHtml(p,list,links){
 }
 function shareSectionHtml(p){
   if(!canManagePerson(p))return "";
-  if(!state.shareReady)return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
-    <p class="muted small">تعذر تحميل المشاركة الآن؛ حدّث الصفحة وحاول مرة أخرى.</p></div>`;
+  if(!state.shareReady)return `<div class="shr-card"><p class="muted small">تعذر تحميل المشاركة الآن؛ حدّث الصفحة وحاول مرة أخرى.</p></div>`;
   const list=state.shares.filter(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id);
   const links=state.inviteLinks.filter(link=>link.person_id===p.id&&link.owner_user_id===state.user.id);
   const ready=state.lastInvite&&state.lastInvite.personId===p.id?state.lastInvite:null;
-  return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
-    ${accountViewersHtml(p,list,links)}
-    <h4>إنشاء رابط دعوة</h4>
-    ${state.inviteLinkReady?`<div class="row"><button class="primary" type="button" id="createInviteLink">إنشاء رابط دعوة</button></div>
-    <p class="msg" id="inviteLinkMsg"></p>
-    <div id="tokenInviteReady">${inviteTokenReadyHtml(p)}</div>`
-    :`<p class="muted small">تعذر تحميل رابط الدعوة الآن؛ حدّث الصفحة وحاول مرة أخرى.</p>`}
-    <h4>دعوة ببريد المتابع</h4>
-    <p class="muted small">بعد إنشاء الدعوة يمكنك إرسالها بالبريد إن كان مضبوطًا على الخادم، أو نسخ الرابط وإرساله بنفسك.</p>
-    <form id="shareForm" class="row">
-      <input id="shareEmail" type="email" required dir="ltr" placeholder="بريد المتابع الشخصي" style="flex:1;min-width:220px;margin:0">
-      <button class="primary" type="submit">دعوة للمتابعة</button>
-    </form>
-    <p class="msg" id="shareMsg"></p>
-    <div id="inviteReady">${ready?inviteReadyHtml(p,ready.email,ready.shareId):""}</div>
-  </div>`;
+  return `<section class="shr-card" aria-label="دعوة بالبريد الإلكتروني">
+      <h4>دعوة بالبريد الإلكتروني</h4>
+      <p class="muted small">يدخل ببريده الشخصي، والدعوة صالحة سبعة أيام وتُستخدم مرة واحدة. لا يُرسل بريد تلقائيًا؛ انسخ الرابط وأرسله بنفسك.</p>
+      <form id="shareForm" class="shr-email-form">
+        <input id="shareEmail" type="email" required dir="ltr" placeholder="بريد المتابع الشخصي" aria-label="بريد المتابع الشخصي">
+        <button class="shr-primary" type="submit">دعوة للمتابعة</button>
+      </form>
+      <p class="msg" id="shareMsg"></p>
+      <div id="inviteReady">${ready?inviteReadyHtml(p,ready.email,ready.shareId):""}</div>
+    </section>
+    <section class="shr-card" aria-label="دعوة برابط">
+      <h4>دعوة برابط</h4>
+      <p class="muted small">رابط صالح سبعة أيام ويُستخدم مرة واحدة، ويفعّل حسابه وحده.</p>
+      ${state.inviteLinkReady?`<button class="shr-primary" type="button" id="createInviteLink">إنشاء رابط دعوة</button>
+      <p class="msg" id="inviteLinkMsg"></p>
+      <div id="tokenInviteReady">${inviteTokenReadyHtml(p)}</div>`
+      :`<p class="muted small">تعذر تحميل رابط الدعوة الآن؛ حدّث الصفحة وحاول مرة أخرى.</p>`}
+    </section>
+    ${accountViewersHtml(p,list,links)}`;
 }
 async function copyText(text,okMessage){
   try{await navigator.clipboard.writeText(text);toast(okMessage);return true;}

@@ -150,7 +150,7 @@ window.supabase = { createClient() {
   assert.ok(document.body.textContent.includes("Active viewers"));
   assert.ok(document.body.textContent.includes("Pending invitations"));
   assert.ok(document.body.textContent.includes("Create invitation link"));
-  assert.ok(document.body.textContent.includes("Invite by viewer email"));
+  assert.ok(document.body.textContent.includes("Invite by email"));
   assert.ok(document.body.textContent.includes("Scan statement"));
   assert.ok(document.body.textContent.includes("Cash received"));
   assert.ok(document.body.textContent.includes("شخص تجريبي"), "person name preserved");

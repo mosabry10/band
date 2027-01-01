@@ -77,28 +77,21 @@ function removeShareDuplication(box){
 }
 function openShareSheet(p){
   const body=A.shareSectionHtml?A.shareSectionHtml(p):"";
-  A.modal(`<div class="bp-share-sheet" role="document">
-    <span class="bp-sheet-handle" aria-hidden="true"></span>
-    <div class="bp-sheet-head">
-      <span class="bp-sheet-ico" aria-hidden="true">${icon("eye")}</span>
-      <div class="bp-sheet-titles">
-        <h3>مشاركة للمتابعة</h3>
-        <span class="bp-sheet-chip">مشاهدة فقط</span>
-      </div>
-      <button type="button" class="bp-sheet-close" data-close-modal aria-label="إغلاق">×</button>
-    </div>
-    <p class="bp-sheet-note">من يفتح الرابط يرى حساب <strong data-no-translate>${A.esc(p.name)}</strong> فقط، ولا يستطيع تعديل أي شيء ولا رؤية بقية الأشخاص.</p>
-    <ol class="bp-steps">
-      <li><span class="bp-step-num">١</span><span>أنشئ الرابط</span></li>
-      <li><span class="bp-step-num">٢</span><span>أرسله</span></li>
-      <li><span class="bp-step-num">٣</span><span>يفعّل حسابه</span></li>
-    </ol>
+  const photo=(typeof bandPersonLocalPhoto==="function"&&bandPersonLocalPhoto(p.id))||p.photo_url||p.avatar_url||"";
+  const avatar=photo?`<img src="${A.esc(photo)}" alt="">`:`<span data-no-translate>${A.esc((p.name||"؟").trim().charAt(0))}</span>`;
+  A.modal(`<div class="shr-wrap" role="document">
+    <div class="shr-header"><h3>مشاركة الحساب</h3>
+      <p>سيتابع حسابه بنفسه من هاتفه، ولن يرى إلا حسابه وحده</p>
+      <button type="button" class="shr-close" data-close-modal aria-label="إغلاق">✕</button></div>
+    <div class="shr-person"><span class="shr-avatar">${avatar}</span>
+      <strong data-no-translate>${A.esc(p.name)}</strong>
+      <span class="shr-chip">متابعة فقط</span></div>
     <div class="bp-share-body">${body||`<p class="muted">المشاركة غير متاحة لهذا الحساب.</p>`}</div>
   </div>`);
   if(A.bindShareSection)A.bindShareSection(p);
 }
 function refreshShareViewers(pid){
-  const sheet=document.querySelector(".bp-share-sheet");
+  const sheet=document.querySelector(".shr-wrap");
   if(!sheet||!A.shareSectionHtml||!A.personById)return;
   const p=A.personById(pid);
   if(!p)return;

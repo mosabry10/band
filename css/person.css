@@ -251,3 +251,23 @@ html[data-theme=dark] .ps-ledger .ledger-table td{border-top-color:#1F2926}
   .ps-cat-money{font-size:13px}
 }
 .ps-search input[type=search]{border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:0!important}
+.shr-wrap{max-width:560px;margin-inline:auto}
+.shr-header{position:relative;background:linear-gradient(140deg,#083B2D,#0B6B4F 60%,#12805C);color:#FFFFFF;border-radius:20px;padding:22px 22px 52px;margin:-6px -6px 0}
+.shr-header h3{margin:0;font-size:21px}
+.shr-header p{margin:8px 0 0;font-size:14px;color:#E4F0E9;line-height:1.7}
+.shr-close{position:absolute;top:14px;inset-inline-end:14px;border:0;background:rgba(255,255,255,.18);color:#FFFFFF;width:34px;height:34px;border-radius:50%;cursor:pointer}
+.shr-person{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:-44px;position:relative}
+.shr-avatar{width:88px;height:88px;border-radius:50%;border:4px solid #FFFFFF;background:linear-gradient(150deg,#12805C,#0B4F3A);display:grid;place-items:center;color:#FFFFFF;font-size:34px;font-weight:800;overflow:hidden;box-shadow:0 10px 24px rgba(11,74,56,.25)}
+.shr-avatar img{width:100%;height:100%;object-fit:cover}
+.shr-person strong{font-size:18px}
+.shr-chip{background:#E7F2EC;color:#0B4F3A;border-radius:999px;padding:4px 14px;font-size:12px;font-weight:800}
+.shr-card{border:1px solid #E3EAE6;border-radius:18px;padding:16px;margin-top:16px;background:#FFFFFF}
+.shr-card h4{margin:0 0 6px;font-size:16px}
+.shr-email-form{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.shr-email-form input{flex:1;min-width:200px;border:1px solid #D8E6DE;border-radius:12px;padding:13px 14px;font:inherit;background:#FFFFFF;color:#17211D}
+.shr-primary{border:0;border-radius:12px;padding:13px 22px;font:inherit;font-weight:800;color:#FFFFFF;background:#0B6B4F;cursor:pointer}
+.account-viewers{border:1px solid #E3EAE6;border-radius:18px;padding:16px;margin-top:16px;background:#FFFFFF}
+html[data-theme=dark] .shr-avatar{border-color:#151D1A}
+html[data-theme=dark] .shr-card,html[data-theme=dark] .account-viewers{background:#151D1A;border-color:#27312D}
+html[data-theme=dark] .shr-email-form input{background:#101714;border-color:#27312D;color:#ECF1EE}
+@media(min-width:1100px){.shr-wrap{max-width:640px}}

@@ -201,7 +201,7 @@ function openApp(url, mode, opts) {
   od.querySelector("[data-bp-act='share']").click(); await sleep(150);
   assert.ok(o$("addExpense") && o$("editPerson") && o$("scanBtn") && o$("addCat") && o$("shareBtn") && o$("employeesBtn") && o$("lockPersonBtn"), "owner retains person management");
   assert.ok(od.body.textContent.includes("إنشاء رابط دعوة"), "owner sees token invite option");
-  assert.ok(od.body.textContent.includes("دعوة ببريد المتابع"), "owner sees email invite option");
+  assert.ok(od.body.textContent.includes("دعوة بالبريد الإلكتروني"), "owner sees email invite option");
   const viewers = od.querySelector("[data-account-viewers]");
   assert.ok(viewers && viewers.textContent.includes("متابعو الحساب"), "owner sees Account Viewers section");
   assert.ok(viewers.querySelector("[data-account-viewer='active']").textContent.includes("active@band-fixture.com"), "active viewer email listed");
