@@ -15,11 +15,18 @@ function avatarUrl(){
   if(!photo&&user().id){try{photo=localStorage.getItem("band-avatar-"+user().id)||"";}catch(e){}}
   return /^(data:image\/|https:\/\/)/.test(photo)?photo:"";
 }
+function publishIdentity(){
+  if(!A||!user().id||(profile&&profile.user_id&&profile.user_id!==user().id))return;
+  A.state.accountIdentity={userId:user().id,name:name(),photo:avatarUrl()};
+  A.state.accountIdentityFor=user().id;
+  A.state.accountIdentityVersion=(A.state.accountIdentityVersion||0)+1;
+  if(typeof updateBandHeader==="function")updateBandHeader();
+}
 async function saveAvatar(dataUrl){
   if(user().id){try{if(dataUrl)localStorage.setItem("band-avatar-"+user().id,dataUrl);else localStorage.removeItem("band-avatar-"+user().id);}catch(e){}}
   if(A.state.user){A.state.user.user_metadata={...(A.state.user.user_metadata||{}),avatar_url:dataUrl};}
   try{await A.sb.auth.updateUser({data:{avatar_url:dataUrl}});}catch(e){}
-  if(typeof updateBandHeader==="function")updateBandHeader();
+  publishIdentity();
 }
 function createdText(){
   const d=user().created_at?new Date(user().created_at):null;
@@ -29,6 +36,7 @@ function lockCount(){
   return Object.values(A.state.locks||{}).filter(Boolean).length;
 }
 async function loadProfile(){
+  if(profile&&profile.user_id&&profile.user_id!==user().id)profile=null;
   if(loading||profile)return;
   loading=true;
   try{
@@ -38,6 +46,7 @@ async function loadProfile(){
   }catch(e){
     profile={sql_missing:true,display_name:meta().display_name||"",phone:meta().phone||"",login_alerts:true,devices_count:null,last_login_at:user().last_sign_in_at||null};
   }finally{loading=false;}
+  publishIdentity();
   if(A.state.view&&A.state.view.name==="settings")render();
 }
 function row(key,icon,tone,title,sub,value){
@@ -120,6 +129,8 @@ async function saveProfile(next){
   });
   if(error)throw error;
   profile=Array.isArray(data)?data[0]||profile:data||profile;
+  if(A.state.user){A.state.user.user_metadata={...(A.state.user.user_metadata||{}),display_name:next.display_name||"",phone:next.phone||""};}
+  publishIdentity();
   try{await A.sb.auth.updateUser({data:{display_name:next.display_name||"",phone:next.phone||""}});}catch(e){}
 }
 function editProfile(){

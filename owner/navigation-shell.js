@@ -716,6 +716,27 @@ function companyManageModal(){
     if(id)switchCompany(id);else render();
     toast("أُضيفت الشركة: "+name);};
 }
+function accountIdentityPhoto(user){
+  const meta=user&&user.user_metadata||{};
+  let photo=meta.avatar_url||"";
+  if(!photo&&user){try{photo=localStorage.getItem("band-avatar-"+user.id)||"";}catch(e){}}
+  return /^(data:image\/|https:\/\/)/.test(photo)?photo:"";
+}
+function loadAccountIdentity(user){
+  if(!user||!user.id||state.accountIdentityFor===user.id||state.accountIdentityLoadingFor===user.id)return;
+  const meta=user.user_metadata||{};
+  if(meta.band_employee_id)return;
+  state.accountIdentityLoadingFor=user.id;
+  const version=state.accountIdentityVersion||0;
+  Promise.resolve(sb.rpc("band_get_my_account_profile")).then(({data,error})=>{
+    if(error)throw error;
+    if(!state.user||state.user.id!==user.id||(state.accountIdentityVersion||0)!==version)return;
+    const profile=Array.isArray(data)?data[0]||{}:data||{};
+    state.accountIdentity={userId:user.id,name:String(profile.display_name||meta.display_name||meta.full_name||meta.name||"").trim(),photo:accountIdentityPhoto(user)};
+    state.accountIdentityFor=user.id;
+    updateBandHeader();
+  }).catch(()=>{}).finally(()=>{if(state.accountIdentityLoadingFor===user.id)state.accountIdentityLoadingFor=null;});
+}
 function updateBandHeader(){
   const lang=$("langBtn"),avatar=$("userAvatar"),trial=$("headerTrialText"),logout=$("logoutBtn"),searchBtn=$("headerSearchBtn");
   if(lang){const en=currentBandLang()==="en";lang.textContent=en?"ع":"EN";lang.title=en?"التبديل للعربية":"Switch to English";lang.setAttribute("aria-label",lang.title);}
@@ -724,10 +745,11 @@ function updateBandHeader(){
   if(trial)trial.textContent=bandHeaderTrialText();
   updateCompanyHeader();
   if(avatar){
+    loadAccountIdentity(state.user);
     const meta=state.user&&state.user.user_metadata||{};
-    const name=String(meta.display_name||meta.full_name||meta.name||(state.user&&state.user.email)||"ب").trim();
-    let photo=meta.avatar_url||"";
-    if(!photo&&state.user){try{photo=localStorage.getItem("band-avatar-"+state.user.id)||"";}catch(e){}}
+    const identity=state.user&&state.accountIdentityFor===state.user.id?state.accountIdentity:null;
+    const name=String((identity&&identity.name)||meta.display_name||meta.full_name||meta.name||(state.user&&state.user.email)||"ب").trim();
+    let photo=identity?identity.photo||"":accountIdentityPhoto(state.user);
     if(photo&&/^(data:image\/|https:\/\/)/.test(photo)){
       if(avatar.dataset.photo!==photo){avatar.dataset.photo=photo;avatar.innerHTML=`<img class="band-header-avatar-img" src="${esc(photo)}" alt="صورة الحساب">`;}
     }else{

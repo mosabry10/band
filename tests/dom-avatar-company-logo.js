@@ -7,4 +7,7 @@ assert(acct.includes("avatar_url")&&acct.includes("band-avatar-"),"avatar saved 
 assert(nav.includes("band-header-avatar-img")&&nav.includes("صورة الحساب والإعدادات"),"header shows photo not letter");
 assert(nav.includes("companyLogoPreview")&&nav.includes("حذف الشعار")&&nav.includes("band-documents"),"company logo preview/remove/storage");
 assert(data.includes("logo_path")&&data.includes("createSignedUrl"),"company logo loads across devices");
+assert(nav.includes("band_get_my_account_profile")&&nav.includes("identity&&identity.name"),"header letter comes from account profile name, not email");
+assert(acct.includes("publishIdentity")&&acct.includes("accountIdentityFor"),"settings publishes name/photo identity to header");
+assert(acct.includes("display_name:next.display_name")&&acct.includes("publishIdentity();\n  try{await A.sb.auth.updateUser"),"name edit updates header immediately");
 console.log("dom-avatar-company-logo ok");
