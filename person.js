@@ -310,7 +310,7 @@ function enhanceInventory(){
   const person=personId?A.personById(personId):null;
   const readOnly=person&&A.isSharedPerson?A.isSharedPerson(person):false;
   const scoped=(A.state.inventoryItems||[]).filter(i=>!i.is_archived&&(!personId||i.person_id===personId));
-  if(!box.querySelector(".inv-hub-total,.inv-summary,.bp-inv-hero")&&scoped.length){
+  if(hub&&!box.querySelector(".inv-hub-total,.inv-summary,.bp-inv-hero")&&scoped.length){
     const value=scoped.reduce((sum,i)=>sum+itemMoney(i).value,0);
     const low=scoped.filter(i=>itemStatus(i).key==="low").length;
     const near=scoped.filter(i=>itemStatus(i).key==="near").length;

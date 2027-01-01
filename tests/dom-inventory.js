@@ -97,16 +97,18 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   await waitFor(()=>window.document.querySelector(".inv-group"),"inventory hub after unlock");
   assert.ok(text().includes("130,900"),"hub total valued at batch purchase prices after unlock");
   window.document.querySelector("[data-inv-open='p1']").click();
-  await waitFor(()=>window.document.querySelector(".inv-item"),"person inventory from hub");
-  const items=window.document.querySelectorAll(".inv-item");
+  await waitFor(()=>window.document.querySelector(".inv-square[data-inv-square]"),"person inventory from hub");
+  const items=window.document.querySelectorAll(".inv-square[data-inv-square]");
   assert.strictEqual(items.length,2,"two items");
+  items[0].click();
+  await waitFor(()=>window.document.querySelector(".inv-detail .inv-item"),"item detail opens");
   assert.ok(text().includes("قهوة برازيلي"),"coffee item");
   assert.ok(text().includes("120 كيلو"),"quantity shown");
   assert.ok(text().includes("تاريخ الدفعة")&&text().includes("20/12/2026")&&text().includes("22/12/2026"),"batch dates shown");
   assert.ok(text().includes("دفعة افتتاحية · الأقدم")&&text().includes("الأحدث"),"opening/oldest/newest labels");
   assert.ok(text().includes("1,500")&&text().includes("1,650"),"per-batch sale prices");
   assert.ok(text().includes("130,000")&&text().includes("65,000"),"remaining value + expected profit cards");
-  assert.ok(text().includes("قيمة المخزون"),"inventory value summary");
+  assert.ok(text().includes("قيمة الموجود"),"inventory value summary");
 
   window.document.querySelector("[data-inv-page-tab='summary']").click();
   await waitFor(()=>window.document.querySelector(".inv-sum-page"),"inventory summary page");

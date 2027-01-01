@@ -145,6 +145,61 @@ function inventoryMoveAllocText(m){
       +" × "+mvMoney(a.sale_price_minor);
   }).join(" + ");
 }
+
+function inventorySquareHtml(i,readOnly){
+  const isLow=Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity);
+  const status=Number(i.quantity)<=0?["ناقص","is-low"]:isLow?["أوشك على النفاد","is-near"]:["متوفر","is-ok"];
+  return `<button type="button" class="inv-square${isLow||Number(i.quantity)<=0?" is-low":""}" data-inv-square="${i.id}">
+    <span class="inv-square-ico" aria-hidden="true">${mvIco("box")}</span>
+    <strong data-no-translate>${esc(i.name)}</strong>
+    <span class="inv-square-qty"><b class="num" dir="ltr">${esc(inventoryQtyText(i.quantity,i.unit))}</b></span>
+    <span class="inv-square-value">${readOnly?"—":`<b class="num" dir="ltr">${mvMoney(inventoryItemValueMinor(i))}</b> ج.م قيمة الموجود`}</span>
+    <span class="bp-status-pill ${status[1]}">${status[0]}</span>
+  </button>`;
+}
+function inventoryItemDetail(pid,item,readOnly){
+  const moves=state.inventoryMovements.filter(m=>m.item_id===item.id)
+    .sort((a,b)=>String(b.occurred_on||b.created_at||"").localeCompare(String(a.occurred_on||a.created_at||"")));
+  const inQty=moves.filter(m=>["purchase","opening"].includes(m.kind)).reduce((a,m)=>a+Number(m.qty_entered||0),0);
+  const outQty=moves.filter(m=>["sale","issue"].includes(m.kind)).reduce((a,m)=>a+Number(m.qty_entered||0),0);
+  const isLow=Number(item.min_quantity)>0&&Number(item.quantity)<=Number(item.min_quantity);
+  modal(`<div class="inv-detail">
+    <div class="row spread"><h3><span data-no-translate>${esc(item.name)}</span></h3>
+    <button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+    <p class="inv-detail-now">الموجود <b class="num" dir="ltr">${esc(inventoryQtyText(item.quantity,item.unit))}</b> · قيمة <b class="num" dir="ltr">${readOnly?"—":mvMoney(inventoryItemValueMinor(item))}</b> ج.م
+    <span class="bp-status-pill ${isLow?"is-near":"is-ok"}">${isLow?"أوشك على النفاد":"متوفر"}</span></p>
+    ${readOnly?"":`<div class="inv-detail-actions">
+      <button type="button" class="primary" data-inv-detail-move="purchase">+ دخل كمية</button>
+      <button type="button" class="danger" data-inv-detail-move="issue">− خرج كمية</button>
+    </div>`}
+    <div class="inv-detail-grid">
+      <div><small>إجمالي الدخل</small><b class="num" dir="ltr">${esc(inventoryQtyText(inQty,item.unit))}</b></div>
+      <div><small>إجمالي الخرج</small><b class="num" dir="ltr">${esc(inventoryQtyText(outQty,item.unit))}</b></div>
+      <div><small>حد التنبيه</small><b class="num" dir="ltr">${esc(inventoryQtyText(item.min_quantity||0,item.unit))}</b></div>
+    </div>
+    <h4>آخر حركات الصنف</h4>
+    ${moves.length?moves.slice(0,8).map(m=>`<p class="inv-detail-move">${INV_KIND_LABEL[m.kind]||m.kind} · <span class="num" dir="ltr">${esc(inventoryQtyText(m.qty_entered,m.unit_entered))}</span> · ${fmtDate(m.occurred_on||m.created_at)}</p>`).join(""):`<p class="muted">لا توجد حركات بعد.</p>`}
+    ${inventoryItemCardHtml(item,readOnly,item.id)}
+    ${readOnly?"":`<div class="inv-detail-actions">
+      <button type="button" data-inv-detail-edit>تعديل الصنف</button>
+      <button type="button" class="danger" data-inv-detail-delete>حذف الصنف</button>
+    </div>`}
+  </div>`);
+  document.querySelectorAll("[data-inv-detail-move]").forEach(b=>b.onclick=()=>{closeModal();inventoryMoveModal(item,b.dataset.invDetailMove);});
+  const ed=document.querySelector("[data-inv-detail-edit]");
+  if(ed)ed.onclick=()=>{closeModal();inventoryItemModal(pid,item);};
+  const del=document.querySelector("[data-inv-detail-delete]");
+  if(del)del.onclick=async()=>{
+    if(!confirm("حذف الصنف؟ سيؤرشف ويختفي من القائمة."))return;
+    const{error}=await sb.from("inventory_items").update({is_archived:true}).eq("id",item.id);
+    if(error){toast(bandWriteErrorText(error,"تعذر حذف الصنف"));return;}
+    closeModal();toast("حُذف الصنف");await loadAllKeepView({scopes:["inventory"]});};
+  document.querySelectorAll("[data-inv-move]").forEach(b=>b.onclick=()=>{closeModal();inventoryMoveModal(item,b.dataset.invMove);});
+  document.querySelectorAll("[data-inv-edit]").forEach(b=>b.onclick=()=>{closeModal();inventoryItemModal(pid,item);});
+  document.querySelectorAll("[data-inv-batch-margin]").forEach(b=>b.onclick=()=>{
+    const batch=state.inventoryBatches.find(x=>x.id===b.dataset.invBatchMargin);
+    if(batch){closeModal();inventoryBatchMarginModal(item,batch);}});
+}
 function renderInventory(pid,itemId){
   const p=personById(pid);if(!p){replaceView({name:"home"});return;}
   if(personLocked(pid)&&!personUnlocked(pid)){renderPersonGate(pid);return;}
@@ -183,15 +238,9 @@ function renderInventory(pid,itemId){
   const tabsHtml=`<nav class="inv-page-tabs" aria-label="أقسام مخزون الشخص">
       ${[["items","الأصناف"],["summary","الملخص"],["moves","الحركات"]].filter(([k])=>!(readOnly&&k==="summary")).map(([k,label])=>`<button type="button" data-inv-page-tab="${k}" class="${tab===k?"active":""}" aria-pressed="${tab===k}">${label}</button>`).join("")}
     </nav>${tab==="summary"?`<button type="button" class="inv-sum-back" data-inv-page-tab="items">رجوع لمخزون الشخص ←</button>`:""}`;
-  const itemsHtml=`    <section class="inv-summary" aria-label="ملخص المخزون">
-      <div><span>قيمة المخزون</span><strong class="num" dir="ltr">${readOnly?"—":mvMoney(totalValue)}</strong><small>ج.م بسعر شراء الدفعات</small></div>
-      <div><span>الأصناف</span><strong class="num" dir="ltr">${items.length}</strong><small>صنف</small></div>
-      <div class="${low.length?"is-low":""}"><span>أوشك على النفاد</span><strong class="num" dir="ltr">${low.length}</strong><small>صنف تحت الحد الأدنى</small></div>
-      ${readOnly?"":`<div><span>الرصيد النقدي + قيمة المخزون</span><strong class="num" dir="ltr">${mvMoney(cashBalance+totalValue)}</strong><small>ج.م (نقدي ${mvMoney(cashBalance)})</small></div>`}
-    </section>
-    <label class="inv-search">${mvIco("search")}<input id="invSearch" type="search" data-no-translate value="${esc(state.invSearch||"")}" placeholder="ابحث عن صنف..." aria-label="بحث في المخزون"></label>
-    <div class="inv-items">
-    ${shown.length?shown.map(i=>inventoryItemCardHtml(i,readOnly,itemId)).join("")
+  const itemsHtml=`    <label class="inv-search">${mvIco("search")}<input id="invSearch" type="search" data-no-translate value="${esc(state.invSearch||"")}" placeholder="ابحث عن صنف..." aria-label="بحث في المخزون"></label>
+    <div class="inv-items inv-squares">
+    ${shown.length?shown.map(i=>inventorySquareHtml(i,readOnly)).join("")+(readOnly?"":`<button type="button" class="inv-square is-new" id="invSquareNew"><span aria-hidden="true">+</span><strong>صنف جديد</strong></button>`)
     :`<p class="inv-none">${items.length?"لا يوجد صنف بالاسم هذا.":"لا يوجد أصناف ما زال. ضيف أول صنف بتكلفة شراه وهامش ربحه."}</p>`}
     </div>
     ${shownAll.length>shown.length?`<button type="button" class="inv-more" id="invItemsMore">عرض المزيد (${shown.length} من ${shownAll.length})</button>`:""}
@@ -217,6 +266,12 @@ function renderInventory(pid,itemId){
       <div class="inv-sum-dates">
         <label>من تاريخ<input id="invRepFrom" type="date" value="${esc(state.invReportFrom||"")}"></label>
         <label>إلى تاريخ<input id="invRepTo" type="date" value="${esc(state.invReportTo||"")}"></label>
+      </div>
+      <div class="inv-sum-top">
+        <div><span>قيمة المخزون</span><strong class="num" dir="ltr">${mvMoney(totalValue)}</strong><small>ج.م</small></div>
+        <div><span>الرصيد النقدي + قيمة المخزون</span><strong class="num" dir="ltr">${mvMoney(cashBalance+totalValue)}</strong><small>ج.م · نقدي ${mvMoney(cashBalance)}</small></div>
+        <div><span>الأصناف</span><strong class="num" dir="ltr">${items.length}</strong><small>صنف</small></div>
+        <div><span>أوشك على النفاد</span><strong class="num" dir="ltr">${low.length}</strong><small>صنف</small></div>
       </div>
       <div class="inv-sum-metrics">
         <div class="inv-sum-profit"><span>المكسب في الفترة</span><strong class="num" dir="ltr">${mvMoney(report.profitMinor)} <small>جنيه</small></strong><small>بعد خصم تكلفة البضاعة والمرتجعات</small></div>
@@ -252,7 +307,7 @@ function renderInventory(pid,itemId){
       <div><h1>${tab==="summary"?"ملخص المخزون":"المخزون"}</h1><p class="mv-sub"><span data-no-translate>${esc(p.name)}</span>${tab==="summary"?" · صفحة عرض مستقلة داخل مخزون الشخص":""}${readOnly?" · 👁 متابعة فقط":""}</p></div>
       ${readOnly||tab!=="items"?"":`<span class="row"><button type="button" id="invInvoicePurchase">فاتورة شراء</button>
       <button type="button" id="invInvoiceSale">فاتورة بيع</button>
-      <button type="button" class="pp-add" id="invAddItem">صنف جديد <b aria-hidden="true">+</b></button></span>`}
+      <button type="button" class="pp-add" id="invAddItem">+ صنف جديد</button></span>`}
     </header>
 
     ${tabsHtml}
@@ -268,6 +323,10 @@ function renderInventory(pid,itemId){
   const more=$("invMovesMore");if(more)more.onclick=()=>{state.invMoveLimit=(Number(state.invMoveLimit)||60)+60;renderInventory(pid);};
   const itemsMore=$("invItemsMore");if(itemsMore)itemsMore.onclick=()=>{state.invItemLimit=(Number(state.invItemLimit)||60)+60;renderInventory(pid);};
   const add=$("invAddItem");if(add)add.onclick=()=>inventoryItemModal(pid);
+  const sqNew=$("invSquareNew");if(sqNew)sqNew.onclick=()=>inventoryItemModal(pid);
+  document.querySelectorAll("[data-inv-square]").forEach(b=>b.onclick=()=>{
+    const item=state.inventoryItems.find(i=>i.id===b.dataset.invSquare);
+    if(item)inventoryItemDetail(pid,item,readOnly);});
   const ip=$("invInvoicePurchase");if(ip)ip.onclick=()=>inventoryInvoiceModal(pid,"purchase");
   const is2=$("invInvoiceSale");if(is2)is2.onclick=()=>inventoryInvoiceModal(pid,"sale");
   const rf=$("invRepFrom"),rt=$("invRepTo");
@@ -304,6 +363,10 @@ function renderInventory(pid,itemId){
     const item=state.inventoryItems.find(i=>i.id===b.dataset.invId);
     const batch=state.inventoryBatches.find(x=>x.id===b.dataset.invBatchMargin);
     if(item&&batch)inventoryBatchMarginModal(item,batch);});
+  if(itemId){
+    const target=items.find(i=>i.id===itemId);
+    if(target&&invFocusDoneFor!==pid+":"+itemId){invFocusDoneFor=pid+":"+itemId;setTimeout(()=>inventoryItemDetail(pid,target,readOnly),60);}
+  }
   if(itemId&&invFocusDoneFor!==pid+":"+itemId){
     invFocusDoneFor=pid+":"+itemId;
     setTimeout(()=>{
