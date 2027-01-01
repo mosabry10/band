@@ -286,7 +286,7 @@ function txModal(pid,type,tx,pinnedCat,keep){if(tx&&isInventoryTx(tx)){denyInven
   let cats=personCats(pid);
   const tot=computeTotals(personTxs(pid));
   const base=tx?tot.balance-Number(tx.tx_type==="cash_in"?tx.amount_minor:-tx.amount_minor):tot.balance;
-  const photo=p&&(p.photo_url||p.avatar_url||p.image_url)||"";
+  const photo=(p&&typeof bandPersonLocalPhoto==="function"&&bandPersonLocalPhoto(p.id))||(p&&(p.photo_url||p.avatar_url||p.image_url))||"";
   const avatar=photo?`<img class="am-avatar-img" src="${esc(photo)}" alt="">`:`<span class="am-avatar-initial" data-no-translate>${esc(((p&&p.name)||"؟").trim().charAt(0))}</span>`;
   const camIco=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.2"/></svg>`;
   let selectedCat=(keep&&keep.cat!=null)?keep.cat:((tx?tx.category_id:pinnedCat)||"");
@@ -466,7 +466,7 @@ function loadXlsx(){
   if(window.BandXlsx)return Promise.resolve(window.BandXlsx);
   if(!xlsxLoadPromise)xlsxLoadPromise=new Promise((resolve,reject)=>{
     const script=document.createElement("script");
-    script.src="xlsx.js?v=20270101-program26";
+    script.src="xlsx.js?v=20270101-program27";
     script.onload=()=>window.BandXlsx?resolve(window.BandXlsx):reject(new Error("xlsx"));
     script.onerror=()=>{xlsxLoadPromise=null;script.remove();reject(new Error("xlsx"));};
     document.head.appendChild(script);
@@ -483,7 +483,7 @@ async function exportExcel(pid,txs){
   try{xlsx=await loadXlsx();}
   catch(e){toast("تعذر تحميل أداة Excel الآن؛ تحقق من الاتصال وحاول مرة أخرى");return null;}
   let logoBytes=null;
-  for(const src of ["assets/logo.png?v=20270101-program26","assets/favicon-192.png?v=20270101-program26"]){
+  for(const src of ["assets/logo.png?v=20270101-program27","assets/favicon-192.png?v=20270101-program27"]){
     try{
       const response=await fetch(src);
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}

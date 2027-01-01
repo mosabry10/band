@@ -17,8 +17,9 @@ function cardHtml(p,shared){
   const rawPct=t.received>0?Math.round(t.expenses/t.received*100):0;
   const last=lastTx(p.id);
   const searchKey=A.normalizeSearchText([p.name,last?last.description:"",...A.personCats(p.id).map(c=>c.name)].join(" "));
-  const photo=p.photo_url||p.avatar_url||"";
-  const avatar=photo?`<img class="pl-avatar-img" src="${A.esc(photo)}" alt="">`:`<span class="pl-avatar-initial" data-no-translate>${A.esc((p.name||"؟").trim().charAt(0))}</span>`;
+  const photo=(typeof bandPersonLocalPhoto==="function"&&bandPersonLocalPhoto(p.id))||p.photo_url||p.avatar_url||"";
+  const localColor=typeof bandPersonLocalColor==="function"?bandPersonLocalColor(p.id):"";
+  const avatar=photo?`<img class="pl-avatar-img" src="${A.esc(photo)}" alt="">`:`<span class="pl-avatar-initial" ${localColor?`style="background:${A.esc(localColor)}"`:""} data-no-translate>${A.esc((p.name||"؟").trim().charAt(0))}</span>`;
   const pill=locked?`<span class="pl-pill is-locked">مغلق</span>`:t.balance<0?`<span class="pl-pill is-over">عجز</span>`:`<span class="pl-pill is-open">نشط</span>`;
   const sub=[last?`آخر حركة ${A.fmtDate(last.occurred_at)}`:"لا حركات بعد",shared?"يتابع حسابه":"",p.pending_offline?"⏳ بانتظار المزامنة":""].filter(Boolean).join(" · ");
   const body=locked?`<div class="pl-locked"><span class="pl-lock-circle" aria-hidden="true">${A.mvIco("lock")}</span><div><b>مغلق</b><small>افتح بالبصمة لعرض الأرقام</small></div></div>`

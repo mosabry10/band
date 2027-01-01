@@ -12,33 +12,107 @@ document.addEventListener("keydown",e=>{if($("modal").classList.contains("hidden
     if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
     else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
 
+function bandPersonLocalPhoto(id){try{return localStorage.getItem("band-person-photo-"+id)||"";}catch(e){return "";}}
+function bandPersonLocalColor(id){try{return localStorage.getItem("band-person-color-"+id)||"";}catch(e){return "";}}
 function personModal(person,options){if(person&&!canManagePerson(person)){denyReadOnly();return;}
   const fromInventory=!person&&options&&options.fromInventory;
-  modal(`<h3>${person?"تعديل شخص":fromInventory?"نشاط مخزون جديد":"شخص جديد"}</h3>${fromInventory?`<p class="muted">النشاط هذا حساب في بند: مشترياته ومبيعاته بتتسجل عليه، فسيظهر في الرئيسية والأشخاص زي أي حساب.</p>`:""}<form id="pf">
-    <label>الاسم<input id="pName" data-no-translate required value="${esc(person?person.name:"")}"></label>
-    <label>ملاحظة<input id="pNote" data-no-translate value="${esc(person?person.note:"")}"></label>
-    <div class="row"><button class="primary" type="submit">حفظ</button>
-    <button type="button" data-close-modal>إلغاء</button>
-    ${person?`<button type="button" id="pArchive">${person.is_archived?"إلغاء الأرشفة":"أرشفة الشخص"}</button><button type="button" class="danger" id="pDelete">حذف الشخص وكل حركاته</button>`:""}</div>
-    <p class="msg" id="pMsg"></p></form>`);
+  const colors=["#0B6B4F","#12805C","#B7791F","#C0392B","#2563EB","#7C3AED","#DB2777","#0F766E"];
+  let chosenColor=(person&&bandPersonLocalColor(person.id))||colors[0];
+  let photoData=(person&&bandPersonLocalPhoto(person.id))||(person&&(person.photo_url||person.avatar_url))||"";
+  const lockedNow=person?personLocked(person.id):false;
+  const camIco=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.2"/></svg>`;
+  modal(`<div class="ap-wrap">
+    <div class="ap-header"><h3>${person?"تعديل شخص":fromInventory?"نشاط مخزون جديد":"إضافة شخص"}</h3>
+    <p>${fromInventory?"النشاط هذا حساب في بند: مشترياته ومبيعاته بتتسجل عليه، فسيظهر في الرئيسية والأشخاص زي أي حساب.":"حساب جديد لمتابعة عهدته ومصروفاته."}</p>
+    <button type="button" class="ap-close" data-close-modal aria-label="إغلاق">✕</button></div>
+    <form id="pf">
+      <label class="ap-photo" id="apPhotoBox" style="background:${esc(chosenColor)}">
+        <span id="apPhotoInner">${photoData?`<img src="${esc(photoData)}" alt="">`:`<span class="ap-initial" id="apInitial" data-no-translate>${esc(person?(person.name||"؟").trim().charAt(0):"؟")}</span>`}</span>
+        <span class="ap-cam">${camIco}</span>
+        <input id="pPhoto" class="hidden-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif">
+      </label>
+      <p class="ap-photo-hint">اضغط على الصورة لإضافتها أو تغييرها</p>
+      <div class="ap-colors" id="apColors" role="group" aria-label="لون الحساب">${colors.map(c=>`<button type="button" data-color="${c}" style="background:${c}" aria-label="لون" aria-pressed="${c===chosenColor}" class="${c===chosenColor?"is-selected":""}"></button>`).join("")}</div>
+      <label class="ap-field"><span>الاسم</span><input id="pName" data-no-translate required value="${esc(person?person.name:"")}" placeholder="اسم الشخص"></label>
+      <label class="ap-field"><span>رقم الهاتف (اختياري)</span><input id="pPhone" data-no-translate inputmode="tel" value="${esc(person?person.phone||"":"")}" placeholder="01xxxxxxxxx"></label>
+      <label class="ap-field"><span>ملاحظة (اختياري)</span><input id="pNote" data-no-translate value="${esc(person?person.note:"")}"></label>
+      <label class="ap-lock"><span class="ap-lock-txt"><strong>قفل الحساب</strong><small>بالرقم السري أو البصمة، ولا تظهر أرقامه قبل الفتح</small></span>
+      <input type="checkbox" id="pLock" ${lockedNow?"checked":""}><span class="ap-switch" aria-hidden="true"></span></label>
+      <p class="ap-local-note">الصورة واللون يظهران على هذا الجهاز حاليًا.</p>
+      <button class="ap-save" type="submit" id="pSave">${person?"حفظ التعديل":"إضافة الشخص"}</button>
+      <div class="ap-extra">
+        <button type="button" data-close-modal>إلغاء</button>
+        ${person?`<button type="button" id="pArchive">${person.is_archived?"إلغاء الأرشفة":"أرشفة الشخص"}</button><button type="button" class="danger" id="pDelete">حذف الشخص وكل حركاته</button>`:""}
+      </div>
+      <p class="msg" id="pMsg"></p>
+    </form>
+  </div>`);
+  const photoBox=$("apPhotoBox"),photoInner=$("apPhotoInner");
+  $("pName").oninput=()=>{const ini=$("apInitial");if(ini)ini.textContent=($("pName").value.trim().charAt(0)||"؟");};
+  document.querySelectorAll("#apColors [data-color]").forEach(b=>b.onclick=()=>{
+    chosenColor=b.dataset.color;photoBox.style.background=chosenColor;
+    document.querySelectorAll("#apColors [data-color]").forEach(x=>{x.classList.toggle("is-selected",x===b);x.setAttribute("aria-pressed",String(x===b));});
+  });
+  $("pPhoto").onchange=()=>{
+    const file=$("pPhoto").files[0];if(!file)return;
+    if(!/^image\//.test(file.type)){$("pMsg").textContent="اختر صورة صالحة.";return;}
+    if(file.size>8*1024*1024){$("pMsg").textContent="الصورة كبيرة جدًا؛ اختر صورة أصغر من 8 ميجابايت.";return;}
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{
+      const size=256,canvas=document.createElement("canvas");canvas.width=size;canvas.height=size;
+      const ctx=canvas.getContext("2d"),side=Math.min(img.width,img.height);
+      ctx.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,size,size);
+      photoData=canvas.toDataURL("image/jpeg",0.85);
+      photoInner.innerHTML=`<img src="${photoData}" alt="">`;
+      URL.revokeObjectURL(url);
+    };
+    img.onerror=()=>{$("pMsg").textContent="تعذر قراءة الصورة؛ اختر صورة أخرى.";URL.revokeObjectURL(url);};
+    img.src=url;
+  };
+  const saveLocal=(id)=>{
+    try{
+      if(photoData)localStorage.setItem("band-person-photo-"+id,photoData);
+      localStorage.setItem("band-person-color-"+id,chosenColor);
+    }catch(e){}
+  };
+  let submitting=false;
   $("pf").onsubmit=async e=>{e.preventDefault();
-    const row={name:$("pName").value.trim(),note:$("pNote").value.trim()};if(!person&&state.companyId)row.organization_id=state.companyId;
+    if(submitting)return;
+    const name=$("pName").value.trim();
+    if(!name){$("pMsg").textContent="اكتب اسم الشخص أولًا.";return;}
+    submitting=true;const saveBtn=$("pSave");if(saveBtn)saveBtn.disabled=true;
+    const row={name,note:$("pNote").value.trim(),phone:$("pPhone").value.trim()||null};
+    if(!person&&state.companyId)row.organization_id=state.companyId;
+    const wantLock=$("pLock").checked;
+    const finish=async(id,offline)=>{
+      if(id)saveLocal(id);
+      if(wantLock&&!lockedNow&&id&&!offline){toast("تم الحفظ؛ أكمل إعداد قفل الحساب");await loadAllKeepView({scopes:["persons"]});passcodeModal(id);return;}
+      closeModal();
+      toast(offline?"اتسجل الشخص دون اتصال بالإنترنت، وهيتزامن مرة واحدة بمجرد أن النت يرجع":(wantLock&&offline?"تم الحفظ دون اتصال؛ فعّل القفل بعد رجوع الإنترنت من داخل الحساب":"تم الحفظ"));
+      if(offline)render();else await loadAllKeepView({scopes:["persons"]});
+    };
     if(person){
-      const{error}=await sb.from("persons").update(row).eq("id",person.id);
-      if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
-    }else{
-      const queuePerson=()=>{
-        const tempId=bandOfflineUuid();
-        BandOfflineOutbox.enqueue({client_mutation_id:bandOfflineUuid(),kind:"person_insert",temp_id:tempId,user_id:state.user.id,row});
-        state.persons=[...(state.persons||[]),{id:tempId,owner_user_id:state.user.id,...row,pending_offline:true}];
-        if(state.companyData)state.companyData.persons=state.persons;
-        updateOfflineBadge();closeModal();toast("اتسجل الشخص دون اتصال بالإنترنت، وهيتزامن مرة واحدة بمجرد أن النت يرجع");render();
-      };
-      if(!navigator.onLine){queuePerson();return;}
-      const{error}=await sb.from("persons").insert(row);
-      if(error){if(BandShared.isNetworkError(error)){queuePerson();return;}$("pMsg").textContent=bandWriteErrorText(error);return;}
+      let res=await sb.from("persons").update(row).eq("id",person.id);
+      if(res.error&&/phone/.test(String(res.error.message||""))){const{phone,...rest}=row;res=await sb.from("persons").update(rest).eq("id",person.id);}
+      if(res.error){submitting=false;if(saveBtn)saveBtn.disabled=false;$("pMsg").textContent=bandWriteErrorText(res.error);return;}
+      await finish(person.id,false);return;
     }
-    closeModal();toast("تم الحفظ");await loadAllKeepView({scopes:["persons"]});};
+    const queuePerson=async()=>{
+      const tempId=bandOfflineUuid();
+      BandOfflineOutbox.enqueue({client_mutation_id:bandOfflineUuid(),kind:"person_insert",temp_id:tempId,user_id:state.user.id,row});
+      state.persons=[...(state.persons||[]),{id:tempId,owner_user_id:state.user.id,...row,pending_offline:true}];
+      if(state.companyData)state.companyData.persons=state.persons;
+      updateOfflineBadge();await finish(tempId,true);
+    };
+    if(!navigator.onLine){await queuePerson();return;}
+    let res=await sb.from("persons").insert(row).select("id").single();
+    if(res.error&&/phone/.test(String(res.error.message||""))){const{phone,...rest}=row;res=await sb.from("persons").insert(rest).select("id").single();}
+    if(res.error){
+      if(BandShared.isNetworkError(res.error)){await queuePerson();return;}
+      submitting=false;if(saveBtn)saveBtn.disabled=false;$("pMsg").textContent=bandWriteErrorText(res.error);return;
+    }
+    await finish(res.data&&res.data.id,false);
+  };
   const arc=$("pArchive");if(arc)arc.onclick=async()=>{
     const{error}=await sb.from("persons").update({is_archived:!person.is_archived}).eq("id",person.id);
     if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
@@ -47,8 +121,10 @@ function personModal(person,options){if(person&&!canManagePerson(person)){denyRe
     if(!confirm("سيُحذف الشخص وجميع بنوده وحركاته نهائيًا. هل أنت متأكد؟"))return;
     const{error}=await sb.from("persons").delete().eq("id",person.id);
     if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
+    try{localStorage.removeItem("band-person-photo-"+person.id);localStorage.removeItem("band-person-color-"+person.id);}catch(e){}
     closeModal();resetNavigation();await loadAllKeepView();};
 }
+
 function lastRefreshText(){
   if(!state.lastRefreshAt)return "لم يُحدّث بعد";
   return "آخر تحديث "+state.lastRefreshAt.toLocaleTimeString(window.BandI18n&&window.BandI18n.lang==="en"?"en-GB":"ar-EG",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
@@ -331,7 +407,7 @@ function personHeroHtml(tot,txs,pid,p,readOnly){
   const last=[...txs].sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)||Number(b.seq||0)-Number(a.seq||0))[0]||null;
   const pct=remainingPct(tot);
   const used=tot.received>0?Math.round(tot.expenses/tot.received*100):0;
-  const photo=p&&(p.photo_url||p.avatar_url||p.image_url)||"";
+  const photo=(p&&bandPersonLocalPhoto(p.id))||(p&&(p.photo_url||p.avatar_url||p.image_url))||"";
   const avatar=photo?`<img class="ps-avatar-img" src="${esc(photo)}" alt="">`:`<span class="ps-avatar-initial" data-no-translate>${esc(((p&&p.name)||"؟").trim().charAt(0))}</span>`;
   const following=readOnly||(state.shares||[]).some(sh=>sh.person_id===pid&&sh.owner_user_id===(state.user&&state.user.id)&&sh.status==="active");
   const sub=[last?`آخر حركة ${fmtDate(last.occurred_at)}`:"لا حركات بعد",following?"يتابع حسابه":"",(p&&p.pending_offline)?"بانتظار المزامنة":""].filter(Boolean).join(" · ");
