@@ -131,70 +131,154 @@ function renderInvoiceDetail(v){
   document.body.dataset.role=readOnly?"viewer":"owner";
   const st=invStatusChip(inv);
   const late=invIsLate(inv);
-  const need=invNeedLabels(inv);
-  const checklist=[
-    {label:"صورة الفاتورة مرفوعة",done:!!inv.file_path},
-    {label:"الشخص محدد",done:!!inv.person_id},
-    {label:"المبلغ مكتوب",done:inv.amount_minor!=null},
-    {label:"مربوطة بحركة",done:!!inv.transaction_id}
-  ];
-  const lateHtml=late?`<div class="ivd-late">
-      <span class="ivd-late-ico" aria-hidden="true">${mvIco("calendar")}</span>
-      <div><strong>متأخرة ${invLateDays(inv)===1?"يوم":invLateDays(inv)===2?"يومين":invLateDays(inv)+" أيام"}</strong>
-      <small>مستحقة ${fmtDate(inv.due_at+"T12:00:00")} — النهاردة ${fmtDate(todayInput()+"T12:00:00")}</small></div>
-    </div>`:"";
-  const paperHtml=inv.file_path
-    ?`<button type="button" class="ivd-paper has-file" id="ivdPaper"><span class="ivd-paper-ico" aria-hidden="true">${mvIco("invoice")}</span><span>صورة الفاتورة — اضغط للعرض</span><small data-no-translate>${esc(inv.file_name||"")}</small></button>`
-    :`<button type="button" class="ivd-paper" id="ivdPaper"><span class="ivd-paper-ico" aria-hidden="true">${mvIco("invoice")}</span><span>صورة الفاتورة — اضغط للإضافة</span></button>`;
-  const amountHtml=inv.amount_minor==null
-    ?`<section class="ivd-card ivd-amount">
-        <div class="ivd-amount-head"><span class="ivd-label">المبلغ</span><span class="inv-chip is-missing">ناقصة</span></div>
-        <strong class="ivd-amount-val is-missing">دون مبلغ</strong>
-        ${readOnly?"":`<div class="ivd-amount-form"><input id="ivdAmount" inputmode="decimal" placeholder="اكتب المبلغ لكي تربطها بحركة" aria-label="مبلغ الفاتورة"><button type="button" id="ivdAmountSave">حفظ</button></div>`}
-      </section>`
-    :`<section class="ivd-card ivd-amount">
-        <div class="ivd-amount-head"><span class="ivd-label">المبلغ</span><span class="inv-chip ${st.cls}">${st.label}</span></div>
-        <strong class="ivd-amount-val num" dir="ltr">${mvMoney(inv.amount_minor)}<small>ج.م</small></strong>
-      </section>`;
+  const photoUrls=typeof invPhotoUrls==="function"?invPhotoUrls([inv]):{};
+  const photo=photoUrls[inv.id]||inv.photo_url||"";
+  const badge=invIsMissing(inv)?`<span class="ivr-badge is-missing">ناقصة</span>`:invNeedsReview(inv)?`<span class="ivr-badge is-review">تحتاج مراجعة</span>`:`<span class="ivr-badge is-approved">معتمدة</span>`;
+  const persons=readOnly?(p?[p]:[]):ownPersons().filter(x=>!x.is_archived);
+  let selectedPerson=inv.person_id,selectedCat=inv.category_id||"";
+  const personName=()=>{const x=personById(selectedPerson);return x?x.name:"بدون شخص";};
+  const catName=()=>{const c=selectedCat&&catById(selectedCat)?catById(selectedCat):null;return c?c.name:"بدون بند";};
+  const selectorHtml=(kind,label,value)=>`
+    <p class="ivr-label">${label}</p>
+    <button type="button" class="ivr-box" id="ivr${kind}Box" aria-haspopup="listbox" aria-expanded="false" ${readOnly?"disabled":""}><span data-no-translate id="ivr${kind}Name">${esc(value)}</span><span aria-hidden="true">⌄</span></button>
+    <div class="ivr-panel" id="ivr${kind}Panel" hidden>
+      <label class="ivr-search"><input id="ivr${kind}Search" type="search" data-no-translate placeholder="ابحث..." aria-label="بحث"></label>
+      <div class="ivr-list" id="ivr${kind}List" role="listbox" aria-label="${label}"></div>
+    </div>`;
   $("content").innerHTML=`
-    <div class="ivd-top">
+  <div class="ivr-page">
+    <div class="ivr-top">
       <button type="button" class="ivd-back" id="ivdBack" aria-label="رجوع">${mvIco("next")}</button>
+      <h1>مراجعة الفاتورة</h1>
       <button type="button" class="ivd-menu" id="ivdMenu" aria-label="خيارات الفاتورة">⋯</button>
     </div>
-    <div class="ivd-head">
-      <h1>فاتورة <span data-no-translate>${esc(inv.supplier||"")}</span></h1>
-      <p class="mv-sub"><span data-no-translate>${esc(p?p.name:"بدون شخص")}</span>${invoiceEffectiveDate(inv)?` — مضافة ${fmtDate(invoiceEffectiveDate(inv)+"T12:00:00")}`:""}</p>
+    <div class="ivr-layout">
+      <section class="ivr-photo" aria-label="صورة الفاتورة">
+        ${photo?`<img src="${esc(photo)}" alt="صورة الفاتورة">`:`<div class="ivr-nophoto">${mvIco("invoice")}<span>${inv.file_path?"جارٍ تحميل الصورة...":"لا توجد صورة للفاتورة"}</span></div>`}
+        <div class="ivr-photo-top">${badge}${inv.pending_offline?`<span class="ivr-badge is-pending">بانتظار المزامنة</span>`:""}</div>
+        <div class="ivr-photo-bottom">
+          <div><small>إجمالي الفاتورة</small><strong class="num" dir="ltr">${inv.amount_minor==null?"—":mvMoney(inv.amount_minor)+" جنيه"}</strong></div>
+          ${inv.file_path?`<button type="button" class="ivr-zoom" id="ivrZoom">تكبير الصورة</button>`:""}
+        </div>
+      </section>
+      <section class="ivr-data" aria-label="بيانات الفاتورة">
+        ${late?`<p class="ivr-late">متأخرة عن الاستحقاق منذ ${fmtDate(inv.due_at+"T12:00:00")}</p>`:""}
+        ${inv.uploaded_by_employee_id&&inv.review_status?`<p class="ivr-review-state">مراجعة فاتورة الموظف: ${invReviewText(inv)}${inv.review_reason?` — <span data-no-translate>${esc(inv.review_reason)}</span>`:""}</p>`:""}
+        <label class="ivr-field"><span>المبلغ بالجنيه</span><input id="ivrAmount" inputmode="decimal" value="${inv.amount_minor==null?"":minorToMajor(inv.amount_minor)}" ${readOnly?"disabled":""} placeholder="اكتب المبلغ"></label>
+        <p class="ivr-compare" id="ivrCompare"></p>
+        ${selectorHtml("Person","الشخص",personName())}
+        ${selectorHtml("Cat","البند",catName())}
+        <div class="ivr-two">
+          <label class="ivr-field"><span>المورد</span><input id="ivrSupplier" data-no-translate value="${esc(inv.supplier||"")}" ${readOnly?"disabled":""}></label>
+          <label class="ivr-field"><span>رقم الفاتورة</span><input id="ivrNumber" data-no-translate value="${esc(inv.invoice_number||"")}" ${readOnly?"disabled":""}></label>
+        </div>
+        <label class="ivr-field"><span>تاريخ الفاتورة</span><input id="ivrDate" type="date" value="${esc(invoiceEffectiveDate(inv)||todayInput())}" ${readOnly?"disabled":""}></label>
+        <label class="ivr-field"><span>الوصف</span><input id="ivrDesc" data-no-translate value="${esc(inv.description||"")}" ${readOnly?"disabled":""}></label>
+        ${readOnly?`<p class="ivr-readonly">متابعة فقط — لا يمكنك تعديل هذه الفاتورة.</p>`:`
+        <div class="ivr-actions">
+          <button type="button" class="ivr-approve" id="${inv.uploaded_by_employee_id&&inv.review_status?"ivdReviewAccept":"ivrApprove"}" ${inv.review_status==="accepted"?"disabled aria-disabled=\"true\"":""}>اعتماد الفاتورة</button>
+          <button type="button" class="ivr-reject" id="${inv.uploaded_by_employee_id&&inv.review_status?"ivdReviewReupload":"ivrReject"}" ${inv.review_status==="reupload"?"disabled aria-disabled=\"true\"":""}>رفض</button>
+        </div>
+        <button type="button" class="ivr-save" id="ivrSave">حفظ البيانات فقط</button>`}
+        <p class="msg" id="ivrMsg"></p>
+      </section>
     </div>
-    ${lateHtml}
-    ${paperHtml}
-    ${amountHtml}
-    <section class="ivd-card ivd-check">
-      ${checklist.map(c=>`<div class="ivd-check-row"><i class="${c.done?"is-done":""}" aria-hidden="true">${c.done?"✓":""}</i><span>${c.label}</span></div>`).join("")}
-    </section>
-    ${!readOnly&&inv.uploaded_by_employee_id&&inv.review_status?`<section class="ivd-card"><strong>مراجعة فاتورة الموظف: ${invReviewText(inv)}</strong>${inv.review_reason?`<p data-no-translate>${esc(inv.review_reason)}</p>`:""}<div class="row"><button type="button" class="primary" id="ivdReviewAccept" ${inv.review_status==="accepted"?"disabled aria-disabled=\"true\"":""}>قبول الفاتورة</button><button type="button" id="ivdReviewReupload" ${inv.review_status==="reupload"?"disabled aria-disabled=\"true\"":""}>طلب إعادة الرفع</button></div></section>`:""}
-    <div class="ivd-foot">
-      <p>المطلوب: ${need.length?need.join(" و"):"لا يوجد، الفاتورة كاملة"}</p>
-      <button type="button" class="ivd-cta" id="ivdCta">${readOnly?"عرض الفاتورة":need.length?"اربط الفاتورة بحركة":"تعديل الفاتورة"}</button>
-    </div>`;
+  </div>`;
   const back=$("ivdBack");if(back)back.onclick=()=>goBack();
   const menu=$("ivdMenu");if(menu)menu.onclick=()=>readOnly?toast("متابعة فقط"):invMenu(inv);
-  const paper=$("ivdPaper");if(paper)paper.onclick=()=>{
-    if(readOnly)return;
-    if(inv.file_path)openInvoiceFile(inv.id,false);else if(p)invoiceModal(p.id,inv);
+  const zoom=$("ivrZoom");if(zoom)zoom.onclick=()=>openInvoiceFile(inv.id,false);
+  const compare=()=>{
+    const el=$("ivrCompare");if(!el)return;
+    const minor=parseAmountToMinor($("ivrAmount").value);
+    if(inv.amount_minor!=null&&minor&&minor!==Number(inv.amount_minor)){
+      const diff=minor-Number(inv.amount_minor);
+      el.textContent=`المبلغ المكتوب يختلف عن مبلغ الفاتورة الحالي بمقدار ${mvMoney(Math.abs(diff))} جنيه (${diff>0?"زيادة":"نقص"}). راجع الصورة قبل الاعتماد.`;
+    }else el.textContent="";
   };
-  const save=$("ivdAmountSave");
-  if(save)save.onclick=()=>{
-    const raw=$("ivdAmount").value.trim();
-    const minor=raw?parseAmountToMinor(raw):null;
-    if(!minor){toast("اكتب مبلغ صحيح");return;}
-    saveInvoiceAmount(inv,minor);
+  const amountInput=$("ivrAmount");if(amountInput){amountInput.oninput=compare;compare();}
+  const bindSelector=(kind,rows,getSelected,onPick)=>{
+    const box=$("ivr"+kind+"Box"),panel=$("ivr"+kind+"Panel"),list=$("ivr"+kind+"List"),search=$("ivr"+kind+"Search");
+    if(!box||readOnly)return;
+    const renderList=()=>{
+      const q=normalizeSearchText(search.value||"");
+      const visible=rows().filter(r=>!q||normalizeSearchText(r.name).includes(q));
+      list.innerHTML=visible.length?visible.map(r=>`<button type="button" role="option" aria-selected="${r.id===getSelected()}" class="ivr-row${r.id===getSelected()?" is-selected":""}" data-ivr-id="${esc(r.id)}"><span data-no-translate>${esc(r.name)}</span>${r.id===getSelected()?`<span aria-hidden="true">✓</span>`:""}</button>`).join(""):`<p class="ivr-empty">لا توجد نتائج.</p>`;
+      list.querySelectorAll("[data-ivr-id]").forEach(b=>b.onclick=()=>{
+        onPick(b.dataset.ivrId);
+        panel.hidden=true;box.setAttribute("aria-expanded","false");
+      });
+    };
+    box.onclick=()=>{
+      const open=panel.hidden;panel.hidden=!open;box.setAttribute("aria-expanded",String(open));
+      if(open){renderList();search.focus();}
+    };
+    search.oninput=renderList;
+    renderList();
   };
-  const reviewAccept=$("ivdReviewAccept");if(reviewAccept)reviewAccept.onclick=()=>reviewEmployeeInvoice(inv,"accepted");
-  const reviewReupload=$("ivdReviewReupload");if(reviewReupload)reviewReupload.onclick=()=>reviewEmployeeInvoice(inv,"reupload");
-  const cta=$("ivdCta");
-  if(cta)cta.onclick=()=>{
-    if(readOnly)return;
-    if(p)invoiceModal(p.id,inv);
+  bindSelector("Person",()=>persons.map(x=>({id:x.id,name:x.name})),()=>selectedPerson,id=>{
+    selectedPerson=id;selectedCat="";
+    $("ivrPersonName").textContent=personName();
+    $("ivrCatName").textContent=catName();
+  });
+  bindSelector("Cat",()=>[{id:"",name:"بدون بند"},...personCats(selectedPerson).map(c=>({id:c.id,name:c.name}))],()=>selectedCat,id=>{
+    selectedCat=id;$("ivrCatName").textContent=catName();
+  });
+  let saving=false;
+  const collect=()=>{
+    const amountText=$("ivrAmount").value.trim();
+    const minor=amountText?parseAmountToMinor(amountText):null;
+    if(amountText&&!minor)return{error:"تحقق من مبلغ الفاتورة أولًا."};
+    return{row:{person_id:selectedPerson,category_id:selectedCat||null,amount_minor:minor,
+      supplier:$("ivrSupplier").value.trim(),invoice_number:$("ivrNumber").value.trim(),
+      description:$("ivrDesc").value.trim(),issued_at:$("ivrDate").value||todayInput()}};
+  };
+  const saveFields=async()=>{
+    const{row,error}=collect();
+    if(error){$("ivrMsg").textContent=error;return null;}
+    if(row.amount_minor&&!confirmLargeAmount(row.amount_minor,"مبلغ الفاتورة")){$("ivrMsg").textContent="أُلغي الحفظ لمراجعة المبلغ الكبير.";return null;}
+    const res=await sb.from("invoices").update(row).eq("id",inv.id);
+    if(res.error){$("ivrMsg").textContent=bandWriteErrorText(res.error,"تعذر حفظ بيانات الفاتورة الآن.");return null;}
+    Object.assign(inv,row);
+    return row;
+  };
+  const saveBtn=$("ivrSave");
+  if(saveBtn)saveBtn.onclick=async()=>{
+    if(saving)return;saving=true;saveBtn.disabled=true;
+    const row=await saveFields();
+    saving=false;saveBtn.disabled=false;
+    if(row){toast("تم حفظ بيانات الفاتورة");render();}
+  };
+  const approve=$("ivrApprove")||$("ivdReviewAccept");
+  if(approve)approve.onclick=async()=>{
+    if(saving)return;saving=true;approve.disabled=true;
+    const row=await saveFields();
+    if(!row){saving=false;approve.disabled=false;return;}
+    if(inv.uploaded_by_employee_id&&inv.review_status){
+      saving=false;approve.disabled=false;
+      await reviewEmployeeInvoice(inv,"accepted");
+      return;
+    }
+    if(!inv.transaction_id&&row.amount_minor){
+      const txRow={person_id:selectedPerson,tx_type:"expense",amount_minor:row.amount_minor,
+        description:row.supplier?`فاتورة ${row.supplier}`:"فاتورة",notes:row.description,
+        category_id:selectedCat||null,organization_id:state.companyId||null,
+        occurred_at:occurredAtForDate(row.issued_at),source:"invoice"};
+      const txRes=await sb.from("transactions").insert(txRow).select("id").single();
+      if(txRes.error){saving=false;approve.disabled=false;$("ivrMsg").textContent=bandWriteErrorText(txRes.error,"تم حفظ البيانات، وتعذر ربط الفاتورة بحركة.");return;}
+      const linkRes=await sb.from("invoices").update({transaction_id:txRes.data.id}).eq("id",inv.id);
+      if(linkRes.error){saving=false;approve.disabled=false;$("ivrMsg").textContent="تم إنشاء الحركة، وتعذر ربطها بالفاتورة؛ راجعها من صفحة الفواتير.";return;}
+      inv.transaction_id=txRes.data.id;
+    }
+    saving=false;
+    toast("اعتُمدت الفاتورة");
+    await loadAllKeepView({scopes:["invoices","transactions"]});
+  };
+  const reject=$("ivrReject")||$("ivdReviewReupload");
+  if(reject)reject.onclick=async()=>{
+    if(inv.uploaded_by_employee_id&&inv.review_status){reviewEmployeeInvoice(inv,"reupload");return;}
+    if(!confirm("رفض هذه الفاتورة سيحذفها وملفها، وحركة المصروف المرتبطة بها ستبقى. هل أنت متأكد؟"))return;
+    await deleteInvoice(inv.person_id,inv.id);
+    replaceView({name:"invoicesHub"});
   };
 }
 
