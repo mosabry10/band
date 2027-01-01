@@ -1,6 +1,6 @@
 "use strict";
 (function () {
-  const VERSION = "20270101-update1";
+  const VERSION = "20270101-update2";
   const script = name => name + "?v=" + VERSION;
   const DASHBOARD_CSS = [
     ["css/admin/control-shared.css", "adminDesignCss"],
@@ -218,14 +218,15 @@
       const run = () => prefetch(tab);
       if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 1500 });
       else setTimeout(run, 350);
-      setTimeout(next, 700);
+      setTimeout(next, 350);
     };
-    setTimeout(next, 900);
+    setTimeout(next, 300);
   }
 
   document.querySelectorAll("[data-admin-tab-btn]").forEach(button => {
     const tab = button.dataset.adminTabBtn;
-    button.addEventListener("pointerdown", () => prefetch(tab), { passive: true });
+    button.addEventListener("pointerdown", () => { button.classList.add("pressed"); prefetch(tab); }, { passive: true });
+    ["pointerup","pointercancel","pointerleave"].forEach(ev => button.addEventListener(ev, () => button.classList.remove("pressed"), { passive: true }));
     button.addEventListener("mouseenter", () => prefetch(tab));
     button.addEventListener("focus", () => prefetch(tab));
   });

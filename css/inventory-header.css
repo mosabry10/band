@@ -75,7 +75,6 @@ html[data-theme=dark] body,html[data-theme=dark] body.page-warm{background:
  linear-gradient(180deg,#06110c 0,#0b1e15 42%,#123324 100%);
  background-attachment:fixed}
 .topbar{background:color-mix(in srgb,var(--surface) 78%,transparent);backdrop-filter:blur(10px)}
-.bottom-nav{background:color-mix(in srgb,var(--surface) 82%,transparent)}
 .inv-hub-total{background:linear-gradient(160deg,#164a39,#0f3529);color:#fff;border:1px solid rgba(201,164,92,.55);border-radius:22px;padding:20px;margin-bottom:14px;box-shadow:0 14px 34px rgba(15,53,41,.25)}
 .inv-hub-total>span{opacity:.88;font-weight:700}
 .inv-hub-total>strong{display:block;font-size:38px;line-height:1.15;margin:4px 0 12px}

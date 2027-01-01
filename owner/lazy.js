@@ -1,6 +1,6 @@
 "use strict";
 (function(){
-const VERSION="20270101-update1";
+const VERSION="20270101-update2";
 const url=name=>name+"?v="+VERSION;
 const BUNDLES={
   people:{css:["css/people-person.css","css/people.css","css/person.css"],scripts:["people.js"],ready:()=>!!window.BandPeople&&!!window.BandPerson},
@@ -87,11 +87,11 @@ function prefetchIdle(){
   const queue=["people","movements","more","invoices","inventory","reports","person"];
   const next=()=>{
     const key=queue.shift();if(!key)return;
-    const run=()=>loadBundle(key).catch(()=>{}).finally(()=>setTimeout(next,600));
+    const run=()=>loadBundle(key).catch(()=>{}).finally(()=>setTimeout(next,250));
     if(window.requestIdleCallback)window.requestIdleCallback(run,{timeout:2500});
     else setTimeout(run,600);
   };
-  setTimeout(next,4000);
+  setTimeout(next,700);
 }
 window.BandLazy={initModules,loadBundle,loadView,isReady,loadI18n,prefetchIdle,bundles:BUNDLES,viewBundle:VIEW_BUNDLE};
 })();
