@@ -13,3 +13,15 @@ html[data-theme="dark"] .band-onboarding-card li span{color:#b9c6bf}
 .install-btn{border:1px solid #0E6B4F;background:#0E6B4F;color:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}
 @media(max-width:700px){.install-btn{font-size:10px;padding:5px 9px}}
 .install-btn-side{width:100%;margin:0 0 12px;padding:9px}
+
+.band-update-banner{position:fixed;inset-inline:14px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:1300;display:flex;align-items:center;gap:10px;max-width:560px;margin-inline:auto;padding:12px 14px;background:#fff;color:#17231e;border:1px solid #d8e2dc;border-radius:16px;box-shadow:0 16px 42px rgba(12,35,27,.2);font:inherit}
+.band-update-banner span{flex:1;min-width:0}
+.band-update-banner strong,.band-update-banner small{display:block}
+.band-update-banner small{color:#5d6b64;margin-top:2px}
+.band-update-banner button{border:1px solid #d8e2dc;background:#fff;color:#17231e;border-radius:999px;padding:8px 13px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap}
+.band-update-banner button.primary{background:#0E6B4F;border-color:#0E6B4F;color:#fff}
+html[data-theme="dark"] .band-update-banner{background:#17231e;color:#f4f7f5;border-color:#31463c}
+html[data-theme="dark"] .band-update-banner small{color:#b9c6bf}
+html[data-theme="dark"] .band-update-banner button{background:#17231e;color:#f4f7f5;border-color:#31463c}
+html[data-theme="dark"] .band-update-banner button.primary{background:#0E6B4F;color:#fff}
+@media(max-width:560px){.band-update-banner{align-items:stretch;flex-wrap:wrap}.band-update-banner span{flex-basis:100%}}

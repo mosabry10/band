@@ -2,6 +2,9 @@
 (function(){
 if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
+const CURRENT_VERSION="20270101-update1";
+let swRegistration=null;
+let updateCheckTimer=null;
 const isStandalone=()=>window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 const isIos=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 function installEnv(ua,platform,maxTouch){
@@ -79,7 +82,7 @@ function notify(title,body){
     if("Notification" in window&&Notification.permission==="granted")new Notification(title,{body});
   }catch(e){}
 }
-window.BandExtras={notify,installEnv,installEnvLabel};
+window.BandExtras={notify,installEnv,installEnvLabel,currentVersion:CURRENT_VERSION,stableBaseUrl,checkForUpdate,install:doInstall,isStandalone};
 function showOnboarding(){
   if(typeof document==="undefined"||!document.body)return;
   try{if(localStorage.getItem("band-onboarding-v1")==="done")return;}catch(e){return;}
@@ -191,10 +194,88 @@ function injectMore(){
   content.querySelector(".mr-page").appendChild(sec);
   sec.querySelector('[data-extra="share"]').onclick=e=>shareApp(e.currentTarget.querySelector("strong"),e.currentTarget);
 }
-function registerServiceWorker(){
-  if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
-    navigator.serviceWorker.register("sw.js").catch(()=>{});
+function stableBaseUrl(loc){
+  loc=loc||location;
+  const parts=String(loc.pathname||"").split("/").filter(Boolean);
+  if(/(^|\.)githack\.com$/i.test(loc.hostname||"")&&parts.length>=3){
+    return loc.origin+"/"+parts[0]+"/"+parts[1]+"/experiment-edits/";
   }
+  return new URL(".",loc.href).href;
+}
+function showUpdateBanner(remoteVersion){
+  if(!document.body||document.getElementById("bandUpdateBanner"))return;
+  try{if(sessionStorage.getItem("band-update-dismissed")===remoteVersion)return;}catch(e){}
+  const en=document.documentElement.lang==="en";
+  const box=document.createElement("section");
+  box.id="bandUpdateBanner";box.className="band-update-banner no-print";
+  box.setAttribute("role","status");box.setAttribute("aria-live","polite");
+  box.innerHTML=`<span><strong>${en?"A Band update is available":"يوجد تحديث جديد لبند"}</strong><small>${en?"Update now without reinstalling.":"حدّث الآن من غير إعادة تثبيت."}</small></span><button type="button" class="primary" data-update-now>${en?"Update now":"تحديث الآن"}</button><button type="button" data-update-later>${en?"Later":"لاحقًا"}</button>`;
+  document.body.appendChild(box);
+  box.querySelector("[data-update-later]").onclick=()=>{
+    try{sessionStorage.setItem("band-update-dismissed",remoteVersion);}catch(e){}
+    box.remove();
+  };
+  box.querySelector("[data-update-now]").onclick=()=>applyUpdate(remoteVersion);
+}
+function applyUpdate(remoteVersion){
+  const waiting=swRegistration&&swRegistration.waiting;
+  try{sessionStorage.setItem("band-update-reload","1");}catch(e){}
+  if(waiting){
+    waiting.postMessage({type:"SKIP_WAITING"});
+    setTimeout(()=>{if(sessionStorage.getItem("band-update-reload")==="1")location.reload();},4000);
+    return;
+  }
+  const target=new URL("index.html",stableBaseUrl());
+  target.searchParams.set("v",remoteVersion||CURRENT_VERSION);
+  location.assign(target.href);
+}
+async function checkForUpdate(){
+  if(!navigator.onLine)return;
+  try{if(swRegistration)await swRegistration.update();}catch(e){}
+  if(swRegistration&&swRegistration.waiting&&navigator.serviceWorker.controller){
+    showUpdateBanner(CURRENT_VERSION+"-waiting");
+  }
+  try{
+    const url=new URL("version.json",stableBaseUrl());
+    url.searchParams.set("t",String(Date.now()));
+    const response=await fetch(url.href,{cache:"no-store",headers:{Accept:"application/json"}});
+    if(!response.ok)return;
+    const data=await response.json();
+    if(data&&data.version&&data.version!==CURRENT_VERSION)showUpdateBanner(String(data.version));
+  }catch(e){}
+}
+function watchRegistration(registration){
+  swRegistration=registration;
+  if(registration.waiting&&navigator.serviceWorker.controller)showUpdateBanner(CURRENT_VERSION+"-waiting");
+  registration.addEventListener("updatefound",()=>{
+    const worker=registration.installing;
+    if(!worker)return;
+    worker.addEventListener("statechange",()=>{
+      if(worker.state==="installed"&&navigator.serviceWorker.controller)showUpdateBanner(CURRENT_VERSION+"-waiting");
+    });
+  });
+}
+function registerServiceWorker(){
+  if(!("serviceWorker" in navigator)||!location.protocol.startsWith("http"))return;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    let shouldReload=false;
+    try{
+      shouldReload=sessionStorage.getItem("band-update-reload")==="1";
+      if(shouldReload)sessionStorage.removeItem("band-update-reload");
+    }catch(e){}
+    if(shouldReload)location.reload();
+  });
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
+    .then(registration=>{
+      watchRegistration(registration);
+      checkForUpdate();
+      if(updateCheckTimer)clearInterval(updateCheckTimer);
+      updateCheckTimer=setInterval(checkForUpdate,15*60*1000);
+    })
+    .catch(()=>{});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkForUpdate();});
+  window.addEventListener("online",checkForUpdate);
+  window.addEventListener("focus",checkForUpdate);
 }
 const observer=new MutationObserver(()=>{showOnboarding();injectMore();updateInstallBtn();});
 document.addEventListener("DOMContentLoaded",()=>{
