@@ -37,7 +37,10 @@ function startLoad(user){
   const accessPromise=likelyEmployee?null:checkBandAccess(user);
   const promise=(async()=>{
    try{
-    if(!likelyEmployee&&!navigator.onLine&&await restoreSnapshot(user)){document.body.classList.remove("role-resolving");return true;}
+    if(!likelyEmployee&&!navigator.onLine){
+      if(await restoreSnapshot(user)){document.body.classList.remove("role-resolving");return true;}
+      document.body.classList.remove("role-resolving");showOfflineNoData();return false;
+    }
     const role=await resolveBandRole(user);
     document.body.classList.remove("role-resolving");
     if(generation!==state.authGeneration||!state.user||state.user.id!==user.id)return false;
@@ -567,17 +570,27 @@ async function saveSnapshot(override){
     const full=(a,b)=>(a&&a.length>=(b||[]).length?a:b)||[];
     const companies=snapshotRows(state.companies).map(c=>{const x={...c};delete x.logo_url;return x;});
     const snap={v:1,userId:state.user.id,savedAt:Date.now(),companies,companyId:companies.some(c=>String(c.id)===String(state.companyId))?state.companyId:(companies.find(c=>c.is_personal)||companies[0]||{}).id||null,companyPersonalId:state.companyPersonalId||null,persons:snapshotRows(override&&override.persons||full(d.persons,state.persons)),categories:snapshotRows(override&&override.categories||full(d.categories,state.categories)),transactions:snapshotRows(override&&override.transactions||full(d.transactions,state.transactions)),invoices:snapshotRows(override&&override.invoices||full(d.invoices,state.invoices)),aggregates:snapshotRows(override&&override.aggregates||full(d.aggregates,state.aggregates)),inventoryItems:snapshotRows(state.inventoryItems),inventoryMovements:snapshotRows(state.inventoryMovements),inventoryBatches:snapshotRows(state.inventoryBatches),inventoryAllocations:snapshotRows(state.inventoryAllocations),inventoryReady:!!state.inventoryReady,inventoryBatchesReady:!!state.inventoryBatchesReady,shares:snapshotRows(state.shares),inviteLinks:snapshotRows(state.inviteLinks),locks:Object.keys(state.locks||{}).filter(pid=>state.locks[pid]),txComplete:!!state.txComplete};
+    try{localStorage.setItem("band-last-user",JSON.stringify({id:state.user.id,email:state.user.email||"",user_metadata:state.user.user_metadata||{}}));}catch(e){}
+    if(!snap.persons.length&&!snap.companies.length){
+      const existing=await BandOfflineOutbox.kvGet(snapshotKey(state.user.id)).catch(()=>null);
+      if(existing&&((existing.persons||[]).length||(existing.companies||[]).length))return false;
+    }
     await BandOfflineOutbox.kvPut(snapshotKey(state.user.id),snap);
     state.snapshotUserId=state.user.id;
-    try{localStorage.setItem("band-last-user",JSON.stringify({id:state.user.id,email:state.user.email||"",user_metadata:state.user.user_metadata||{}}));}catch(e){}
+    try{
+      const mirror=JSON.stringify(snap);
+      if(mirror.length<2500000)localStorage.setItem("band-snapshot-mirror:"+state.user.id,mirror);
+      else localStorage.removeItem("band-snapshot-mirror:"+state.user.id);
+    }catch(e){}
     return true;
   }catch(e){return false;}
 }
 async function restoreSnapshot(user){
   try{
     if(!user||!window.BandOfflineOutbox||!BandOfflineOutbox.kvGet)return false;
-    const snap=await BandOfflineOutbox.kvGet(snapshotKey(user.id));
-    if(!snap||snap.userId!==user.id||!Array.isArray(snap.persons))return false;
+    let snap=await BandOfflineOutbox.kvGet(snapshotKey(user.id)).catch(()=>null);
+    if(!snap){try{snap=JSON.parse(localStorage.getItem("band-snapshot-mirror:"+user.id)||"null");}catch(e){snap=null;}}
+    if(!snap||String(snap.userId)!==String(user.id)||!Array.isArray(snap.persons))return false;
     state.user=user;state.sessionUserId=user.id;state.role="owner";state.roleForUserId=user.id;
     let logos={};try{logos=JSON.parse(localStorage.getItem("band-company-logos")||"{}");}catch(e){}
     state.companies=(snap.companies||[]).map(c=>({...c,logo_url:logos[c.id]||""}));
@@ -601,14 +614,23 @@ async function restoreSnapshot(user){
     if(typeof renderAppSidebar==="function")renderAppSidebar();
     if(typeof renderBottomNav==="function")renderBottomNav();
     render();updateOfflineBadge();
+    if(typeof updateBandHeader==="function")updateBandHeader();
     return true;
   }catch(e){return false;}
 }
 function lastKnownUser(){
   try{const u=JSON.parse(localStorage.getItem("band-last-user")||"null");return u&&u.id?u:null;}catch(e){return null;}
 }
+function showOfflineNoData(){
+  show("mainView");crumbs();
+  if(typeof renderAppSidebar==="function")renderAppSidebar();
+  if(typeof renderBottomNav==="function")renderBottomNav();
+  $("content").innerHTML="<div class='card center'><p class='msg'>لا توجد بيانات محفوظة على هذا الجهاز بعد. افتح البرنامج مرة بالإنترنت لحفظ بياناتك عليه.</p><button class='primary' id='retryLoadBtn' type='button'>حاول مرة أخرى</button></div>";
+  const b=$("retryLoadBtn");if(b)b.onclick=()=>{if(typeof boot==="function")boot();};
+  updateOfflineBadge();
+}
 async function clearSnapshot(uid){
-  try{const last=lastKnownUser();if(last&&last.id===uid)localStorage.removeItem("band-last-user");}catch(e){}
+  try{const last=lastKnownUser();if(last&&String(last.id)===String(uid))localStorage.removeItem("band-last-user");localStorage.removeItem("band-snapshot-mirror:"+uid);}catch(e){}
   try{if(uid&&window.BandOfflineOutbox&&BandOfflineOutbox.kvDelete)await BandOfflineOutbox.kvDelete(snapshotKey(uid));}catch(e){}
   if(state.snapshotUserId===uid)state.snapshotUserId=null;
   state.offlineSnapshotAt=null;
@@ -691,6 +713,8 @@ async function syncOfflineQueue(){
   if(!left.length){toast("تمت مزامنة ما سُجل دون اتصال بالإنترنت");await loadCompanies(state.user);mergePendingOffline();await loadAllKeepView({silent:true,scopes:["persons","categories","transactions","invoices"]});}
   else if(left.some(e=>e.status==="conflict"))toast("يوجد عنصر مسجل دون اتصال بالإنترنت يحتاج مراجعة؛ افتح شارة الانتظار أعلاه");
 }
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&state.user&&state.loadedForUserId===state.user.id&&!state.offlineSnapshotAt)saveSnapshot();});
+window.addEventListener("pagehide",()=>{if(state.user&&state.loadedForUserId===state.user.id&&!state.offlineSnapshotAt)saveSnapshot();});
 window.addEventListener("online",async()=>{if(state.offlineSnapshotAt&&state.user){try{const{data:{session}}=await sb.auth.getSession();if(!session||!session.user||session.user.id!==state.user.id)return;state.user=session.user;}catch(e){return;}loadPersonLocks();await loadCompanies(state.user);await loadAllKeepView({silent:true});}syncOfflineQueue();});
 async function loadAll(user,generation=state.authGeneration,accessPromise=null){
   state.user=user;state.sessionUserId=user.id;resetNavigation();show("mainView");crumbs();
@@ -736,11 +760,12 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
       try{localStorage.setItem("band-theme",state.settings.theme);localStorage.setItem("band-low-stock-alert",lowAlert?"1":"0");localStorage.setItem("band-low-threshold",String(lowThreshold));if(hasDbLow)localStorage.setItem("band-low-stock-db","1");}catch(e){}
     }
     if(state.loadedForUserId===user.id&&$("modal").classList.contains("hidden"))render();}).catch(()=>{});
-    ["shares","inviteLinks","inventory","invoices"].forEach(scope=>staleRefreshScopes.add(scope));resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;state.offlineSnapshotAt=null;saveSnapshot();render();updateOfflineBadge();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();const defer=window.requestIdleCallback||(fn=>setTimeout(fn,300));defer(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee")refreshStaleForView();});setTimeout(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee")fetchHomeAlertCounts(user);},4000);return true;
+    ["shares","inviteLinks","inventory","invoices"].forEach(scope=>staleRefreshScopes.add(scope));resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;state.offlineSnapshotAt=null;render();updateOfflineBadge();await saveSnapshot();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();const defer=window.requestIdleCallback||(fn=>setTimeout(fn,300));defer(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee")refreshStaleForView();});setTimeout(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee")fetchHomeAlertCounts(user);},4000);return true;
   }catch(e){
     if(token!==state.loadToken||generation!==state.authGeneration)return false;
     if(state.loadedForUserId===user.id&&state.persons.length){toast("تعذر تحديث البيانات الآن؛ ما زالت آخر بيانات محملة ظاهرة.");render();return true;}
     if(await restoreSnapshot(user))return true;
+    if(!navigator.onLine){showOfflineNoData();return false;}
     resetNavigation();crumbs();
     $("content").innerHTML="<div class='card center'><p class='msg'>تعذر تحميل بياناتك الآن؛ تحقق من الاتصال وحاول مرة أخرى.</p><button class='primary' id='retryLoadBtn' type='button'>حاول مرة أخرى</button></div>";
     const b=$("retryLoadBtn");if(b)b.onclick=()=>startLoad(user);
@@ -905,7 +930,7 @@ async function executeRefresh(user,scopes,silent){
   const prevFull=state.companyData||{};
   const snapOverride={persons:scopes.has("persons")?state.persons:prevFull.persons,categories:scopes.has("categories")?state.categories:prevFull.categories,transactions:scopes.has("transactions")?state.transactions:prevFull.transactions,aggregates:scopes.has("transactions")?state.aggregates:prevFull.aggregates,invoices:scopes.has("invoices")?state.invoices:prevFull.invoices};
   state.companyData=null;mergePendingOffline();applyCompanyScope();
-  state.lastRefreshAt=new Date();state.loadedForUserId=user.id;state.offlineSnapshotAt=null;saveSnapshot(snapOverride);updateOfflineBadge();
+  state.lastRefreshAt=new Date();state.loadedForUserId=user.id;state.offlineSnapshotAt=null;updateOfflineBadge();
   if(state.view.personId&&!personById(state.view.personId))resetNavigation();
   pruneNavHistory();
   if(state.view.name==="employees"&&window.BandEmployees&&window.BandEmployees.isBusy&&window.BandEmployees.isBusy())return;
@@ -914,6 +939,7 @@ async function executeRefresh(user,scopes,silent){
     return;
   }
   render();handleInviteAfterLoad();
+  await saveSnapshot(snapOverride);
 }
 function loadAllKeepView(options={}){
   const user=state.user;

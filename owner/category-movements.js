@@ -370,7 +370,7 @@ function loadXlsx(){
   if(window.BandXlsx)return Promise.resolve(window.BandXlsx);
   if(!xlsxLoadPromise)xlsxLoadPromise=new Promise((resolve,reject)=>{
     const script=document.createElement("script");
-    script.src="xlsx.js?v=20270101-program13";
+    script.src="xlsx.js?v=20270101-program14";
     script.onload=()=>window.BandXlsx?resolve(window.BandXlsx):reject(new Error("xlsx"));
     script.onerror=()=>{xlsxLoadPromise=null;script.remove();reject(new Error("xlsx"));};
     document.head.appendChild(script);
@@ -387,7 +387,7 @@ async function exportExcel(pid,txs){
   try{xlsx=await loadXlsx();}
   catch(e){toast("تعذر تحميل أداة Excel الآن؛ تحقق من الاتصال وحاول مرة أخرى");return null;}
   let logoBytes=null;
-  for(const src of ["assets/logo.png?v=20270101-program13","assets/favicon-192.png?v=20270101-program13"]){
+  for(const src of ["assets/logo.png?v=20270101-program14","assets/favicon-192.png?v=20270101-program14"]){
     try{
       const response=await fetch(src);
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}

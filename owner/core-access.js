@@ -387,14 +387,14 @@ function resetNavigation(){
   const nav=createNavState({name:"home"});
   state.view={name:"home"};state.navStack=nav.stack;state.navIndex=nav.index;
 }
-function clearAccountState(){
+function clearAccountState(keepSnapshotFor){
   document.body.classList.remove("role-resolving");
   if(window.BandEmployeeInterface&&window.BandEmployeeInterface.unmount)window.BandEmployeeInterface.unmount();
   document.body.classList.remove("employee-mode");
   const employeeView=$("employeeView");if(employeeView){employeeView.innerHTML="";employeeView.classList.add("hidden");}
   state.role=null;state.roleForUserId=null;state.accountIdentity=null;state.accountIdentityFor=null;state.accountIdentityLoadingFor=null;state.accountIdentityVersion=(state.accountIdentityVersion||0)+1;
   if(window.BandEmployees&&window.BandEmployees.reset)window.BandEmployees.reset();
-  if(state.snapshotUserId&&typeof clearSnapshot==="function")clearSnapshot(state.snapshotUserId);
+  if(state.snapshotUserId&&String(state.snapshotUserId)!==String(keepSnapshotFor||"")&&typeof clearSnapshot==="function")clearSnapshot(state.snapshotUserId);
   state.offlineSnapshotAt=null;
   state.loadedForUserId=null;state.lastLoadAttemptAt=0;
   state.persons=[];state.categories=[];state.transactions=[];state.invoices=[];state.companies=[];state.companyId=null;state.companyPersonalId=null;state.companyData=null;state.shares=[];state.inviteLinks=[];state.lastInvite=null;state.lastInviteLink=null;
@@ -410,7 +410,7 @@ function beginFreshLogin(user){
   state.authGeneration++;state.loadToken++;
   state.user=user;state.sessionUserId=user&&user.id;
   loadingForUser=null;loadingPromise=null;loadingGeneration=null;
-  clearAccountState();
+  clearAccountState(user&&user.id);
   return startLoad(user);
 }
 

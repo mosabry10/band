@@ -17,8 +17,8 @@ global.esc=s=>String(s);global.BAND_LOGO_SRC="";
 eval(fs.readFileSync("owner/company-identity.js","utf8"));
 const start=data.indexOf("function currentCompany()"),end=data.indexOf("async function offlineInsert");
 assert(start>=0&&end>start,"snapshot slice found");
-eval(data.slice(start,end)+";global.__x={saveSnapshot,restoreSnapshot,clearSnapshot,switchCompany,mergePendingOffline,lastKnownUser};");
-const{saveSnapshot,restoreSnapshot,clearSnapshot,switchCompany,lastKnownUser}=global.__x;
+eval(data.slice(start,end)+";global.__x={saveSnapshot,restoreSnapshot,clearSnapshot,switchCompany,mergePendingOffline,lastKnownUser,showOfflineNoData};");
+const{saveSnapshot,restoreSnapshot,clearSnapshot,switchCompany,lastKnownUser,showOfflineNoData}=global.__x;
 function seedOnline(){
   state.user={id:"u1"};state.role="owner";
   state.companies=[{id:"c1",owner_user_id:"u1",name:"شركه ١",is_personal:true},{id:"c2",owner_user_id:"u1",name:"مراس",is_personal:false}];
@@ -64,5 +64,17 @@ function wipe(){state.companies=[];state.companyId=null;state.companyData=null;s
   await saveSnapshot();
   const snap=[...kv.values()][0];
   assert(!snap.persons.some(p=>p.pending_offline),"snapshot holds synced rows only, queue merges separately");
+  const savedPersons=[...kv.values()][0].persons.length;
+  state.persons=[];state.companies=[];state.companyData={persons:[],categories:[],transactions:[],invoices:[]};
+  assert.equal(await saveSnapshot(),false,"empty load never overwrites a non-empty snapshot");
+  assert.equal([...kv.values()][0].persons.length,savedPersons,"snapshot persons survive empty load");
+  kv.clear();wipe();
+  assert.equal(await restoreSnapshot({id:"u1"}),true,"localStorage mirror restores when IndexedDB snapshot is missing");
+  assert.equal(state.persons.length,2,"mirror persons visible offline");
+  let shownHtml="";
+  global.$=id=>({set innerHTML(v){shownHtml=v;},get innerHTML(){return shownHtml;},onclick:null});
+  showOfflineNoData();
+  assert.ok(shownHtml.includes("لا توجد بيانات محفوظة على هذا الجهاز بعد"),"no-snapshot offline shows honest message, not fake zeros");
+  assert.ok(shownHtml.includes("افتح البرنامج مرة بالإنترنت"),"honest message tells him the one online open needed");
   console.log("DOM_OFFLINE_SNAPSHOT_OK");
 })().catch(e=>{console.error(e);process.exit(1);});

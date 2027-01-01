@@ -387,6 +387,7 @@ async function loadPersonLocks(){
       persistSessionUnlocked();
     }
     if(unlockedPids().length)ensureLockHeartbeat();
+    if(typeof bioPrefetchLocked==="function")bioPrefetchLocked();
   }catch(e){state.locks=prevLocks;state.unlocked=fresh?{}:prevUnlocked;state.lockReady=false;}
 }
 const personLocked=pid=>!!(state.locks&&state.locks[pid]);
@@ -407,6 +408,7 @@ const unlockedPids=()=>Object.keys(state.unlocked||{}).filter(pid=>state.unlocke
 async function relockPersons(pids){
   for(const pid of pids){if(navigator.onLine){try{await sb.rpc("band_relock_person",{p_person_id:pid});}catch(e){}}state.unlocked[pid]=false;if(state.offlineUnlocked)delete state.offlineUnlocked[pid];}
   persistSessionUnlocked();
+  if(typeof bioPrefetchLocked==="function")bioPrefetchLocked();
   if(pids.length&&navigator.onLine)await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   else if(pids.length)render();
 }
@@ -594,7 +596,50 @@ async function bioStatus(pid){
 const bioOfflineKey=pid=>"bio-offline:"+state.user.id+":"+pid;
 const faceLockKey=pid=>"band-face-lock:"+(state.user?state.user.id:"")+":"+pid;
 function faceLockKnown(pid){try{return !!state.user&&localStorage.getItem(faceLockKey(pid))==="1";}catch(e){return false;}}
-function faceLockMark(pid,on){try{if(on)localStorage.setItem(faceLockKey(pid),"1");else localStorage.removeItem(faceLockKey(pid));}catch(e){}}
+function faceLockMark(pid,on){try{if(on)localStorage.setItem(faceLockKey(pid),"1");else{localStorage.removeItem(faceLockKey(pid));localStorage.removeItem(faceMirrorKey(pid));bioChallengeCache.delete(String(pid));}}catch(e){}}
+const faceMirrorKey=pid=>"band-face-mirror:"+(state.user?state.user.id:"")+":"+pid;
+function faceMirrorSave(pid,v){try{const{hash,...rest}=v;localStorage.setItem(faceMirrorKey(pid),JSON.stringify(rest));}catch(e){}}
+function bioLocalVerifierSync(pid){
+  try{
+    if(!state.user)return null;
+    const v=JSON.parse(localStorage.getItem(faceMirrorKey(pid))||"null");
+    return v&&v.userId===state.user.id&&String(v.personId)===String(pid)&&v.credId&&v.salt?v:null;
+  }catch(e){return null;}
+}
+const BIO_CHALLENGE_MAX_AGE_MS=3.5*60*1000;
+const bioChallengeCache=new Map();
+function bioChallengeFresh(entry){return !!entry&&!!entry.data&&Date.now()-entry.fetchedAt<BIO_CHALLENGE_MAX_AGE_MS;}
+function bioPrefetch(pid){
+  try{
+    if(!state.user||!navigator.onLine||!faceLockKnown(pid)||!personLocked(pid)||personUnlocked(pid))return null;
+    const key=String(pid),existing=bioChallengeCache.get(key);
+    if(existing&&(existing.promise||bioChallengeFresh(existing)))return existing.promise||Promise.resolve(existing.data);
+    const entry={data:null,fetchedAt:0,promise:null};
+    entry.promise=(async()=>{
+      const opt=await bioInvoke({action:"auth-options",personId:pid});
+      if(opt.error||!opt.data||!opt.data.options||!opt.data.challengeId){
+        if(bioChallengeCache.get(key)===entry)bioChallengeCache.delete(key);
+        if(opt.error==="no_credentials"||opt.error==="not_activated")faceLockMark(pid,false);
+        return null;
+      }
+      entry.data=opt.data;entry.fetchedAt=Date.now();entry.promise=null;
+      const refresh=()=>{if(bioChallengeCache.get(key)!==entry)return;if(document.hidden){setTimeout(refresh,30000);return;}bioPrefetch(pid);};
+      setTimeout(refresh,BIO_CHALLENGE_MAX_AGE_MS);
+      return entry.data;
+    })().catch(()=>{if(bioChallengeCache.get(key)===entry)bioChallengeCache.delete(key);return null;});
+    bioChallengeCache.set(key,entry);
+    return entry.promise;
+  }catch(e){return null;}
+}
+function bioPrefetchLocked(){
+  try{Object.keys(state.locks||{}).forEach(pid=>{if(state.locks[pid])bioPrefetch(pid);});}catch(e){}
+}
+function bioTakeChallenge(pid){
+  const key=String(pid),entry=bioChallengeCache.get(key);
+  if(!bioChallengeFresh(entry))return null;
+  bioChallengeCache.delete(key);
+  return entry.data;
+}
 function bioAutoCancelledText(e){const n=e&&e.name?String(e.name):"",m=e&&e.message?String(e.message):"";return n==="NotAllowedError"||n==="AbortError"||m==="cancelled"?"اضغط زر البصمة للفتح ببصمتك، أو استخدم الرقم السري.":null;}
 async function bioHashHex(saltB64,prfBuf){
   const salt=new Uint8Array(bioB64ToBuf(saltB64)),prf=new Uint8Array(prfBuf);
@@ -620,30 +665,38 @@ async function bioStoreOfflineVerifier(pid,cred,saltB64){
     const prf=ext&&ext.prf&&ext.prf.results&&ext.prf.results.first;
     if(!prf||!state.user||!window.BandOfflineOutbox)return false;
     const hash=await bioHashHex(saltB64,prf);
-    await BandOfflineOutbox.kvPut(bioOfflineKey(pid),{userId:state.user.id,personId:pid,credId:cred.id,salt:saltB64,hash,attempts:0,lockedUntil:0,storedAt:Date.now()});
+    const verifier={userId:state.user.id,personId:pid,credId:cred.id,salt:saltB64,hash,attempts:0,lockedUntil:0,storedAt:Date.now()};
+    await BandOfflineOutbox.kvPut(bioOfflineKey(pid),verifier);
     faceLockMark(pid,true);
+    faceMirrorSave(pid,verifier);
     return true;
   }catch(e){return false;}
 }
 async function bioOfflineUnlock(pid,msgEl,btn,auto){
   btn.disabled=true;
   try{
-    const v=await bioLocalVerifier(pid);
+    const v=bioLocalVerifierSync(pid)||await bioLocalVerifier(pid);
     if(!v){msgEl.textContent="فتح البصمة دون اتصال يحتاج تفعيلًا مرة واحدة بالاتصال على هذا الجهاز أولًا. الرقم السري يحتاج اتصالًا أيضًا.";return;}
+    faceMirrorSave(pid,v);
+    const verifierPromise=v.hash?Promise.resolve(v):bioLocalVerifier(pid);
     if(v.lockedUntil&&Date.now()<v.lockedUntil){msgEl.textContent="محاولات بصمة خاطئة كثيرة. الفتح دون اتصال مقفول مؤقتًا 15 دقيقة.";return;}
     const challenge=crypto.getRandomValues(new Uint8Array(32));
     const cred=await navigator.credentials.get({publicKey:{challenge,rpId:location.hostname,allowCredentials:[{id:bioB64ToBuf(v.credId),type:"public-key"}],userVerification:"required",timeout:60000,extensions:{prf:{eval:{first:bioB64ToBuf(v.salt)}}}}});
     const ext=cred&&cred.getClientExtensionResults?cred.getClientExtensionResults():{};
     const prf=ext&&ext.prf&&ext.prf.results&&ext.prf.results.first;
-    const ok=!!prf&&cred.id===v.credId&&(await bioHashHex(v.salt,prf))===v.hash;
+    const verifier=await verifierPromise;
+    if(verifier&&verifier.hash)v.hash=verifier.hash;
+    const ok=!!prf&&!!verifier&&cred.id===v.credId&&(await bioHashHex(v.salt,prf))===verifier.hash;
     if(!ok){
       v.attempts=(v.attempts||0)+1;
       if(v.attempts>=5){v.attempts=0;v.lockedUntil=Date.now()+15*60*1000;}
+      faceMirrorSave(pid,v);
       try{await BandOfflineOutbox.kvPut(bioOfflineKey(pid),v);}catch(e){}
       msgEl.textContent=v.lockedUntil&&Date.now()<v.lockedUntil?"محاولات بصمة خاطئة كثيرة. الفتح دون اتصال مقفول مؤقتًا 15 دقيقة.":"تعذر التحقق من البصمة دون اتصال؛ حاول مرة أخرى.";
       return;
     }
     v.attempts=0;v.lockedUntil=0;
+    faceMirrorSave(pid,v);
     try{await BandOfflineOutbox.kvPut(bioOfflineKey(pid),v);}catch(e){}
     state.offlineUnlocked=state.offlineUnlocked||{};
     state.offlineUnlocked[pid]=Date.now();
@@ -657,13 +710,17 @@ async function bioOfflineUnlock(pid,msgEl,btn,auto){
 async function bioUnlock(pid,msgEl,btn,auto){
   btn.disabled=true;
   try{
-    const opt=await bioInvoke({action:"auth-options",personId:pid});
-    if(opt.error){if(opt.error==="no_credentials"||opt.error==="not_activated")faceLockMark(pid,false);msgEl.textContent=bioErrorText(opt.error,opt.stage);return;}
-    if(!opt.data.options||!opt.data.challengeId){msgEl.textContent=bioErrorText("malformed_response",opt.stage);return;}
+    let optData=bioTakeChallenge(pid);
+    if(!optData){
+      const opt=await bioInvoke({action:"auth-options",personId:pid});
+      if(opt.error){if(opt.error==="no_credentials"||opt.error==="not_activated")faceLockMark(pid,false);msgEl.textContent=bioErrorText(opt.error,opt.stage);return;}
+      if(!opt.data.options||!opt.data.challengeId){msgEl.textContent=bioErrorText("malformed_response",opt.stage);return;}
+      optData=opt.data;
+    }
     const salt=bioBufToB64(crypto.getRandomValues(new Uint8Array(32)).buffer);
-    const cred=await navigator.credentials.get({publicKey:bioPrfOptions(opt.data.options,salt)});
+    const cred=await navigator.credentials.get({publicKey:bioPrfOptions(optData.options,salt)});
     if(!cred)throw new Error("cancelled");
-    const ver=await bioInvoke({action:"auth-verify",personId:pid,challengeId:opt.data.challengeId,response:bioCredentialToServer(cred)});
+    const ver=await bioInvoke({action:"auth-verify",personId:pid,challengeId:optData.challengeId,response:bioCredentialToServer(cred)});
     if(ver.error){msgEl.textContent=bioErrorText(ver.error,ver.stage);return;}
     await bioStoreOfflineVerifier(pid,cred,salt);
     faceLockMark(pid,true);
@@ -671,7 +728,7 @@ async function bioUnlock(pid,msgEl,btn,auto){
     await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   }catch(e){
     msgEl.textContent=(auto&&bioAutoCancelledText(e))||bioBrowserErrorText(e,"auth-browser");
-  }finally{btn.disabled=false;}
+  }finally{btn.disabled=false;bioPrefetch(pid);}
 }
 async function bioEnroll(pid,pin,msgEl,btn,onDone){
   btn.disabled=true;
@@ -687,6 +744,7 @@ async function bioEnroll(pid,pin,msgEl,btn,onDone){
     const ver=await bioInvoke({action:"register-verify",personId:pid,challengeId:opt.data.challengeId,response:bioCredentialToServer(cred),deviceLabel:bioDeviceLabel()});
     if(ver.error){msgEl.textContent=bioErrorText(ver.error,ver.stage);return;}
     faceLockMark(pid,true);
+    bioPrefetch(pid);
     toast("فُعّلت البصمة على هذا الجهاز");
     if(onDone)await onDone();
   }catch(e){

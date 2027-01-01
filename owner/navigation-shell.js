@@ -125,13 +125,13 @@ function render(){if(state.role==="employee"||typeof document==="undefined"||!do
     });
     renderBottomNav();renderAppSidebar();return;
   }
-  if(v.name==="home"){renderHome();if(window.BandLazy)window.BandLazy.prefetchIdle();}
+  if(v.name==="home"){renderHome();if(window.BandLazy)window.BandLazy.prefetchIdle();if(typeof bioPrefetchLocked==="function")bioPrefetchLocked();}
   else if(v.name==="movements")window.BandMovements.renderMovements(v.personId);
   else if(v.name==="person"){renderPerson(v.personId);if(!state.txComplete&&!state.txLoadedPersons[v.personId]&&!(personLocked(v.personId)&&!personUnlocked(v.personId)))ensurePersonTxs(v.personId).then(ok=>{if(ok&&state.view.name==="person"&&state.view.personId===v.personId)render();});}
   else if(v.name==="category"){renderCategory(v.personId,v.categoryId);if(!state.txComplete&&!state.txLoadedPersons[v.personId])ensurePersonTxs(v.personId).then(ok=>{if(ok&&state.view.name==="category")render();});}
   else if(v.name==="reports")window.BandReports.renderReports(v.personId);
   else if(v.name==="invoices")renderInvoices(v.personId);
-  else if(v.name==="persons")renderPersons();
+  else if(v.name==="persons"){renderPersons();if(typeof bioPrefetchLocked==="function")bioPrefetchLocked();}
   else if(v.name==="invoicesHub")renderInvoicesHub();
   else if(v.name==="invoice")renderInvoiceDetail(v);
   else if(v.name==="more")window.BandMore.renderMore();
