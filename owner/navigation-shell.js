@@ -231,8 +231,13 @@ function recordPageUse(){
 }
 async function supportModal(){
   recordToolUse("search");
-  modal(`<h3>الدعم والتقييم</h3>
-    <details><summary>الأسئلة الشائعة</summary>
+  modal(`<h3>الدعم</h3>
+    <div class="bk-support-grid">
+      <button type="button" class="bk-square" data-support-jump="supportForm"><strong>مراسلة الدعم</strong></button>
+      <button type="button" class="bk-square" data-support-jump="supportFaq"><strong>الأسئلة الشائعة</strong></button>
+      <button type="button" class="bk-square" data-support-jump="feedbackForm"><strong>اقتراح</strong></button>
+    </div>
+    <details id="supportFaq"><summary>الأسئلة الشائعة</summary>
       <p><strong>هل الفاتورة شرط للصرف؟</strong> لا، يمكن إرفاقها لاحقًا.</p>
       <p><strong>كيف أسترجع محذوفًا؟</strong> من المزيد ثم المحذوفات خلال ثلاثين يومًا.</p>
       <p><strong>هل يرى المتابع غير حسابه؟</strong> لا، يرى الحساب المشترك له فقط قراءة فقط.</p>
@@ -296,10 +301,21 @@ async function supportModal(){
     msg.textContent=error?((globalThis.BandShared&&BandShared.connectionErrorText(error))||"تعذر إرسال التقييم الآن."):"شكرًا، وصل تقييمك واقتراحك.";
     if(!error)$("feedbackBody").value="";
   };
+  document.querySelectorAll("[data-support-jump]").forEach(b=>b.onclick=()=>{
+    const target=$(b.dataset.supportJump);
+    if(target){if(target.tagName==="DETAILS")target.open=true;target.scrollIntoView({behavior:"smooth",block:"start"});}
+  });
   loadMine();
 }
 async function cloudBackupsModal(){
-  modal(`<h3>نسخي الاحتياطية والمحذوفات</h3>
+  modal(`<div class="bk-header"><span class="bk-shield" aria-hidden="true"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></span>
+    <h3>النسخة الاحتياطية</h3><p id="bkLastBackup">جارٍ تحميل آخر نسخة…</p>
+    <button type="button" class="shr-close" data-close-modal aria-label="إغلاق">✕</button></div>
+    <div class="bk-actions">
+      <button class="bk-primary" id="downloadBackupBtn" type="button">تنزيل نسخة الآن</button>
+      <label class="bk-secondary">استعادة نسخة<input id="restoreBackupFile" type="file" accept="application/json,.json" hidden></label>
+    </div>
+    <p class="msg" id="bkRestoreMsg"></p>
     <div class="row"><button class="primary" id="saveCloudBackupBtn" type="button">حفظ نسخة الآن داخل حسابي</button></div>
     <p class="muted small">تُحفظ آخر ٥ نسخ داخل حسابك. الاستعادة تستبدل مساحتك الخاصة فقط بعد تأكيدك.</p>
     <div id="cloudBackupsList"><p class="muted">جارٍ التحميل…</p></div>
@@ -313,6 +329,8 @@ async function cloudBackupsModal(){
     const[backups,trash]=await Promise.all([
       sb.rpc("list_my_band_backups"),sb.rpc("list_my_band_trash")]);
     const bb=$("cloudBackupsList"),tb=$("trashList");if(!bb||!tb)return;
+    const lastEl=$("bkLastBackup");
+    if(lastEl)lastEl.textContent=backups.error?"تعذر تحميل آخر نسخة الآن":((backups.data||[]).length?"آخر نسخة: "+fmtDate(backups.data[0].created_at):"لا توجد نسخة محفوظة بعد");
     bb.innerHTML=backups.error?'<p class="muted">تعذر تحميل النسخ داخل الحساب الآن؛ حاول مرة أخرى.</p>'
       :(backups.data||[]).length?backups.data.map(b=>`<div class="row spread"><span>${esc(b.label)} · ${fmtDate(b.created_at)} · ${(Number(b.size_bytes)/1024).toFixed(1)} KB</span>
         <span><button type="button" data-cloud-restore="${b.id}">استعادة</button>
@@ -347,6 +365,32 @@ async function cloudBackupsModal(){
       if(!confirm("حذف نهائي من سجل المحذوفات؟"))return;
       await sb.rpc("delete_my_band_trash",{p_id:b.dataset.trashDelete});loadLists();
     });
+  };
+  const dlBtn=$("downloadBackupBtn");
+  if(dlBtn)dlBtn.onclick=async()=>{
+    dlBtn.disabled=true;
+    try{
+      const payload=await buildBackup();
+      const blob=new Blob([JSON.stringify(payload)],{type:"application/json"});
+      const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+      a.download="band-backup-"+todayInput()+".json";document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+      toast("نُزّلت النسخة الاحتياطية على جهازك");
+    }catch(e){toast((e&&/مقفول/.test(e.message||"")?e.message:"تعذر تنزيل النسخة الآن"));}
+    dlBtn.disabled=false;
+  };
+  const restoreInput=$("restoreBackupFile");
+  if(restoreInput)restoreInput.onchange=async()=>{
+    const file=restoreInput.files&&restoreInput.files[0];if(!file)return;
+    const msg=$("bkRestoreMsg");
+    try{
+      const data=JSON.parse(await file.text());
+      const counts={persons:(data.persons||[]).length,categories:(data.categories||[]).length,transactions:(data.transactions||[]).length,invoices:(data.invoices||[]).length};
+      if(!confirm("استعادة هذه النسخة؟\nالأشخاص: "+counts.persons+"\nالبنود: "+counts.categories+"\nالحركات: "+counts.transactions+"\nالفواتير: "+counts.invoices+"\nستستبدل مساحتك الخاصة الحالية.")){restoreInput.value="";return;}
+      closeModal();
+      navigate({name:"reports",personId:ownPersons()[0]?ownPersons()[0].id:null});
+      window.BandLazy.loadBundle("reports").then(()=>restoreBackup(file)).catch(()=>toast("تعذر تحميل الاستعادة الآن"));
+    }catch(e){if(msg){msg.className="msg";msg.textContent="هذا الملف ليس نسخة صالحة.";}restoreInput.value="";}
   };
   $("saveCloudBackupBtn").onclick=async()=>{
     try{

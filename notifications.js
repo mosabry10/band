@@ -94,8 +94,11 @@ function panelHtml(state,status,employee){
       ${emailReady?" إرسال البريد مضبوط على الخادم.":" إرسال البريد غير مضبوط بعد؛ ستُحفظ الرسائل في قائمة الانتظار ولن تُرسل حتى يضبطه المسؤول."}</p>
     </section>
     <h2 class="nt-title">ما الذي يصلك؟</h2>
+    <section class="nt-squares">
+      ${[["spend_requests","طلبات إذن الصرف"],["invoice_review","مراجعة الفواتير"],["low_stock","نقص المخزون"],["subscription","قرب انتهاء الاشتراك"]].map(([key,title])=>`<button type="button" class="nt-square" data-nt-pref="${key}" aria-pressed="${prefs[key]!==false}"><strong>${title}</strong><span class="mr-switch ${prefs[key]!==false?"on":""}" aria-hidden="true"><i></i></span></button>`).join("")}
+    </section>
     <section class="nt-card">
-      ${categories.map(([key,title,sub])=>switchHtml(key,title,sub,prefs[key]!==false)).join("")}
+      ${categories.filter(([key])=>!["spend_requests","invoice_review","low_stock","subscription"].includes(key)).map(([key,title,sub])=>switchHtml(key,title,sub,prefs[key]!==false)).join("")}
     </section>
     <h2 class="nt-title">الإشعارات</h2>
     <section class="nt-card nt-list">
