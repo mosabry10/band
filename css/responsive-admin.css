@@ -166,7 +166,7 @@ body.has-bottom-nav .wrap{padding-bottom:112px}
 #moreBtn{display:inline-flex;align-items:center;gap:6px;border-radius:999px}
 .band-icon{width:22px;height:22px;flex:0 0 auto}
 #themeBtn .band-icon{width:20px;height:20px;display:block}
-.bottom-nav{position:fixed;inset-inline:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;gap:2px;padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--border)}
+.bottom-nav{position:fixed;inset-inline:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;gap:2px;padding:8px max(8px,env(safe-area-inset-left)) calc(max(env(safe-area-inset-bottom),10px) + 8px);background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--border)}
 .bottom-nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:4px 2px;border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:700;border-radius:14px}
 .bottom-nav-item.active{color:var(--brand)}
 html[data-theme=dark] .bottom-nav-item.active{color:var(--accent)}
