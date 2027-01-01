@@ -1,8 +1,8 @@
 "use strict";
-const VERSION="20270101-program21";
+const VERSION="20270101-program22";
 const CHANNEL="program";
 const CACHE="band-program-shell-"+VERSION;
-const SHELL=["index.html", "404.html", "faq.html", "privacy.html", "terms.html", "assets/favicon-32.png?v=20270101-program21", "assets/favicon-192.png?v=20270101-program21", "assets/apple-touch-icon.png?v=20270101-program21", "manifest.webmanifest", "theme-init.js?v=20270101-program21", "css/base.css?v=20270101-program21", "css/responsive-admin.css?v=20270101-program21", "css/ledger.css?v=20270101-program21", "css/sidebar-home.css?v=20270101-program21", "css/identity.css?v=20270101-program21", "css/login.css?v=20270101-program21", "css/home.css?v=20270101-program21", "css/desktop.css?v=20270101-program21", "css/search.css?v=20270101-program21", "css/badges.css?v=20270101-program21", "vendor/supabase.min.js", "experiment-config.js?v=20270101-program21", "app-core.js?v=20270101-program21", "login.js?v=20270101-program21", "home.js?v=20270101-program21", "person.js?v=20270101-program21", "owner/lazy.js?v=20270101-program21", "owner/core-access.js?v=20270101-program21", "owner/settings-employee.js?v=20270101-program21", "owner/data.js?v=20270101-program21", "owner/navigation-shell.js?v=20270101-program21", "owner/shared.js?v=20270101-program21", "owner/invoices-hub.js?v=20270101-program21", "owner/person-ledger.js?v=20270101-program21", "owner/boot.js?v=20270101-program21", "css/app-extras.css?v=20270101-program21", "app-extras.js?v=20270101-program21", "app.js?v=20270101-program21", "assets/logo.png?v=20270101-program21"];
+const SHELL=["index.html", "404.html", "faq.html", "privacy.html", "terms.html", "assets/favicon-32.png?v=20270101-program22", "assets/favicon-192.png?v=20270101-program22", "assets/apple-touch-icon.png?v=20270101-program22", "manifest.webmanifest", "theme-init.js?v=20270101-program22", "css/base.css?v=20270101-program22", "css/responsive-admin.css?v=20270101-program22", "css/ledger.css?v=20270101-program22", "css/sidebar-home.css?v=20270101-program22", "css/identity.css?v=20270101-program22", "css/login.css?v=20270101-program22", "css/home.css?v=20270101-program22", "css/desktop.css?v=20270101-program22", "css/search.css?v=20270101-program22", "css/badges.css?v=20270101-program22", "vendor/supabase.min.js", "experiment-config.js?v=20270101-program22", "app-core.js?v=20270101-program22", "login.js?v=20270101-program22", "home.js?v=20270101-program22", "person.js?v=20270101-program22", "owner/lazy.js?v=20270101-program22", "owner/core-access.js?v=20270101-program22", "owner/settings-employee.js?v=20270101-program22", "owner/data.js?v=20270101-program22", "owner/navigation-shell.js?v=20270101-program22", "owner/shared.js?v=20270101-program22", "owner/invoices-hub.js?v=20270101-program22", "owner/person-ledger.js?v=20270101-program22", "owner/boot.js?v=20270101-program22", "css/app-extras.css?v=20270101-program22", "app-extras.js?v=20270101-program22", "app.js?v=20270101-program22", "assets/logo.png?v=20270101-program22"];
 const SHELL_PAGES=new Set(["index.html","404.html","faq.html","privacy.html","terms.html"]);
 const FALLBACK_PAGE="index.html";
 function versionNumber(name){const match=String(name).match(/(\d+)$/);return match?Number(match[1]):0;}
@@ -13,14 +13,10 @@ async function previousShellCache(){
 }
 async function serveShellPage(url,page){
   const key=new URL(page,url.href).href;
-  const previous=await previousShellCache();
-  if(previous){
-    const old=await previous.match(key);
-    if(old)return old;
-  }
   const cache=await caches.open(CACHE);
   const hit=await cache.match(key);
   if(hit)return hit;
+  const previous=await previousShellCache();
   try{
     const response=await fetch(key,{cache:"no-store"});
     if(response.ok)await cache.put(key,response.clone());
@@ -36,9 +32,7 @@ self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE).then(
 self.addEventListener("message",event=>{if(event.data&&event.data.type==="SKIP_WAITING")self.skipWaiting();});
 self.addEventListener("activate",event=>{event.waitUntil(caches.keys().then(keys=>{
   const prefix="band-"+CHANNEL+"-shell-";
-  const older=keys.filter(k=>k.startsWith(prefix)&&versionNumber(k)<versionNumber(VERSION)).sort((a,b)=>versionNumber(a)-versionNumber(b));
-  const keep=older[older.length-1];
-  return Promise.all(keys.filter(k=>(k.startsWith(prefix)&&k!==CACHE&&k!==keep)||k.startsWith("band-shell-")).map(k=>caches.delete(k)));
+  return Promise.all(keys.filter(k=>(k.startsWith(prefix)&&k!==CACHE)||k.startsWith("band-shell-")).map(k=>caches.delete(k)));
 }).then(()=>self.clients.claim()));});
 self.addEventListener("fetch",event=>{
   if(event.request.method!=="GET"||new URL(event.request.url).origin!==self.location.origin)return;

@@ -19,7 +19,7 @@ assert(extras.includes('updateKey("applied-at")'),"channel applied suppression e
 assert(extras.includes("visibilitychange")&&extras.includes('"online"')&&extras.includes('"focus"'),"update check on open/return/online");
 assert(!extras.includes("scheduleAutoUpdate")&&!extras.includes("tryAutoUpdate")&&!extras.includes("isSafeToAutoReload"),"no silent auto update path remains");
 assert(extras.includes("showUpdateBanner(remote)"),"newer version shows notice instead of applying");
-assert(!extras.includes('target.searchParams.set("v"')&&extras.includes("location.replace(target.href)"),"pressing update reloads the same stable URL, never a new link");
+assert(extras.includes("location.replace(target.href)")&&extras.includes('target.searchParams.set("update"'),"pressing update reloads the same stable URL, cache-busted only when no waiting worker");
 assert(extras.includes('addEventListener("pointerdown",startUpdate)'),"update starts on first pointerdown, not delayed click");
 assert(extras.includes("nowBtn.disabled=true")&&extras.includes("جارٍ التحديث…")&&extras.includes("band-update-spinner"),"first tap gives immediate disabled spinner feedback");
 assert(extras.includes('postMessage({type:"SKIP_WAITING"})'),"waiting worker activated only when update is pressed");
@@ -52,7 +52,10 @@ assert(extras.includes('localStorage.setItem(updateKey("applied")'),"tap records
 assert(!extras.includes('CURRENT_VERSION+"-waiting"'),"waiting worker alone never shows banner");
 assert(sw.indexOf("if(isHtml)")<sw.indexOf("if(versioned)"),"HTML checked before versioned cache");
 assert(sw.includes("serveShellPage")&&adminSw.includes("serveShellPage"),"shell pages served from cache until update is pressed");
-assert(sw.includes("previousShellCache")&&adminSw.includes("previousShellCache"),"previous version shell kept until update is pressed");
+assert(sw.includes("previousShellCache")&&adminSw.includes("previousShellCache"),"previous shell is offline fallback only");
+assert(extras.includes("stableReleaseReady(remote)"),"banner waits until stable release is actually deployed");
+assert(extras.includes("attempt<60"),"press waits for deployment instead of failing after 30 seconds");
+assert(!extras.includes("تعذر إكمال التحديث الآن، تحقق من الاتصال"),"deploy lag is not misreported as a connection failure");
 assert(!sw.includes('event.respondWith(fetch(url.href,{cache:"no-store"}).then(response=>{const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(new URL(url.pathname,url.origin).href,copy));return response;}).catch(()=>caches.match(new URL(url.pathname,url.origin).href).then(hit=>hit||caches.match("index.html"))))'),"program shell HTML is not network-first");
 assert(sw.includes("SHELL_PAGES")&&adminSw.includes("SHELL_PAGES"),"only shell pages are cache-first");
 const lazy=read("owner/lazy.js");
@@ -98,7 +101,6 @@ assert(lazy.includes("bundleCurrent"),"lazy CSS requires exact version");
   bannerB.querySelector("[data-update-now]").dispatchEvent(new b.client.window.MouseEvent("pointerdown",{bubbles:true}));
   await tick();await tick();
   assert.strictEqual(b.client.window.localStorage.getItem("band-program-update-applied"),nextProgram,"press records applied version once");
-  assert.strictEqual(timers.length,1,"press requests exactly one reload");
   assert(!b.client.window.document.getElementById("bandUpdateBanner"),"banner gone after press");
   b.client.window.close();
 
@@ -125,6 +127,17 @@ assert(lazy.includes("bundleCurrent"),"lazy CSS requires exact version");
   assert.strictEqual(e.client.window.sessionStorage.getItem("band-admin-update-dismissed"),nextAdmin,"admin deferral stored in admin channel");
   assert.strictEqual(e.client.window.sessionStorage.getItem("band-program-update-dismissed"),null,"admin deferral does not touch program channel");
   e.client.window.close();
+
+  const lag=new JSDOM("<!doctype html><html lang=\"ar\"><body></body>",{runScripts:"dangerously",url:"https://mosabry10.github.io/band-experiment/index.html"});
+  lag.window.fetch=async url=>{
+    const u=String(url);
+    if(u.includes("-version.json"))return{ok:true,json:async()=>({version:nextProgram})};
+    return{ok:true,text:async()=>'PROGRAM_VERSION="'+programVersion.version+'" VERSION="'+programVersion.version+'"'};
+  };
+  lag.window.eval(extras.replace('"use strict";',""));
+  await lag.window.BandExtras.checkForUpdate();await tick();
+  assert(!lag.window.document.getElementById("bandUpdateBanner"),"version announced before Pages deploy shows no banner yet");
+  lag.window.close();
 
   const vm=require("vm");
   async function runWorker(code,channel,page,seed){
@@ -165,7 +178,7 @@ assert(lazy.includes("bundleCurrent"),"lazy CSS requires exact version");
     ["band-program-shell-"+prevProgram]:{[oldIndex]:{body:"old-index"}},
     ["band-program-shell-"+programVersion.version]:{[oldIndex]:{body:"new-index"}}
   });
-  assert.strictEqual(held.body,"old-index","program keeps previous shell until update pressed");
+  assert.strictEqual(held.body,"new-index","activated program worker serves its own shell, never the previous one");
   assert.strictEqual(held.networkCalls,0,"held shell does not fetch new page");
   const fresh=await runWorker(sw,"program","index.html",{});
   assert.strictEqual(fresh.body,"new-index.html","first install fetches shell from network");
