@@ -2,7 +2,7 @@
 
 Experiment stable install URL:
 
-https://raw.githack.com/mosabry10/band/experiment-edits/index.html
+https://mosabry10.github.io/band-experiment/index.html
 
 Do not install from a commit-pinned raw.githack URL. A commit URL is a different
 service-worker scope, so later commits cannot update that installed app.

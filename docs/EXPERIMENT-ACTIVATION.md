@@ -62,7 +62,7 @@
 
 في مشروع «التجربه» فقط: Authentication → URL Configuration.
 
-- Site URL: `https://raw.githack.com/mosabry10/band/experiment-edits/index.html`
+- Site URL: `https://mosabry10.github.io/band-experiment/index.html`
 - Redirect URLs: أضف الرابط نفسه تمامًا.
 
 من غير الخطوة دي Supabase بيرجع للعنوان الافتراضي `localhost:3000`،
