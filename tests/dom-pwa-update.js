@@ -7,12 +7,15 @@ assert.strictEqual(manifest.name,"Band بند","installed app name");
 assert(manifest.icons.some(i=>i.sizes==="192x192"&&i.purpose==="any")&&manifest.icons.some(i=>i.sizes==="512x512"&&i.purpose==="any")&&manifest.icons.some(i=>i.sizes==="512x512"&&i.purpose==="maskable"),"proper logo icons any and maskable");
 for(const icon of manifest.icons){const f=icon.src.split("?")[0];assert(fs.existsSync(f),"manifest icon exists "+f);const b=fs.readFileSync(f);assert.strictEqual(b.readUInt32BE(16),parseInt(icon.sizes),"icon width "+f);assert.strictEqual(b.readUInt32BE(20),parseInt(icon.sizes),"icon height "+f);}
 assert(index.includes('<meta name="theme-color" content="#ffffff">'),"white browser title bar");
-assert.strictEqual(version.version,"20270101-avatar1");
-assert(extras.includes('CURRENT_VERSION="20270101-avatar1"'),"client version matches version.json");
+assert.strictEqual(version.version,"20270101-reports1");
+assert(extras.includes('CURRENT_VERSION="20270101-reports1"'),"client version matches version.json");
 assert.strictEqual(version.stable_url,"https://raw.githack.com/mosabry10/band/experiment-edits/index.html","stable experiment URL, not commit-pinned");
 assert(extras.includes('updateViaCache:"none"'),"service worker script bypasses HTTP cache");
 assert(extras.includes("registration.update()")||extras.includes("swRegistration.update()"),"explicit update check");
-assert(extras.includes("15*60*1000"),"periodic update check");
+assert(extras.includes("5*60*1000"),"periodic update check");
+assert(extras.includes("raw.githubusercontent.com/mosabry10/band/experiment-edits/version.json"),"version check bypasses githack CDN cache");
+assert(extras.indexOf("checkForUpdate();")<extras.indexOf("if(!(\"serviceWorker\" in navigator)"),"update check independent of service worker registration");
+assert(extras.includes("band-update-applied-at"),"applied suppression expires if update never lands");
 assert(extras.includes("visibilitychange")&&extras.includes('"online"')&&extras.includes('"focus"'),"update check on open/return/online");
 assert(extras.includes("bandUpdateBanner")&&extras.includes("يتوفر إصدار جديد")&&extras.includes("قم بتحديث الصفحة للحصول على أحدث إصدار.")&&extras.includes("تحديث الآن"),"standard Fusha update banner wording");
 assert(extras.includes('addEventListener("pointerdown",startUpdate)'),"update starts on first pointerdown, not delayed click");
@@ -49,3 +52,5 @@ assert(lazy.includes("bundleCurrent(bundle)"),"stale lazy bundle is reloaded, no
 assert(lazy.includes('"account-settings.js"')&&lazy.includes('"css/more.css"'),"settings bundle versioned through lazy loader");
 assert(lazy.includes("bundleCurrent"),"lazy CSS requires exact version");
 console.log("pwa-update ok");
+
+dom.window.close();

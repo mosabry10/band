@@ -2,7 +2,7 @@
 (function(){
 if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
-const CURRENT_VERSION="20270101-avatar1";
+const CURRENT_VERSION="20270101-reports1";
 let swRegistration=null;
 let updateCheckTimer=null;
 const isStandalone=()=>window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
@@ -82,7 +82,7 @@ function notify(title,body){
     if("Notification" in window&&Notification.permission==="granted")new Notification(title,{body});
   }catch(e){}
 }
-window.BandExtras={notify,installEnv,installEnvLabel,currentVersion:CURRENT_VERSION,stableBaseUrl,checkForUpdate,shouldShowUpdate,install:doInstall,isStandalone};
+window.BandExtras={notify,installEnv,installEnvLabel,currentVersion:CURRENT_VERSION,stableBaseUrl,versionUrls,checkForUpdate,shouldShowUpdate,install:doInstall,isStandalone};
 function showOnboarding(){
   if(typeof document==="undefined"||!document.body)return;
   try{if(localStorage.getItem("band-onboarding-v1")==="done")return;}catch(e){return;}
@@ -209,8 +209,9 @@ function shouldShowUpdate(remoteVersion,currentVersion,appliedVersion,dismissedV
   return true;
 }
 function storedUpdateState(){
-  let applied="",dismissed="";
-  try{applied=localStorage.getItem("band-update-applied")||"";}catch(e){}
+  let applied="",dismissed="",appliedAt=0;
+  try{applied=localStorage.getItem("band-update-applied")||"";appliedAt=Number(localStorage.getItem("band-update-applied-at")||0);}catch(e){}
+  if(applied&&(!appliedAt||Date.now()-appliedAt>10*60*1000))applied="";
   try{dismissed=sessionStorage.getItem("band-update-dismissed")||"";}catch(e){}
   return{applied,dismissed};
 }
@@ -243,7 +244,7 @@ function showUpdateBanner(remoteVersion){
 function applyUpdate(remoteVersion){
   const banner=document.getElementById("bandUpdateBanner");
   if(banner)banner.classList.add("is-updating");
-  try{localStorage.setItem("band-update-applied",remoteVersion||"");}catch(e){}
+  try{localStorage.setItem("band-update-applied",remoteVersion||"");localStorage.setItem("band-update-applied-at",String(Date.now()));}catch(e){}
   try{sessionStorage.setItem("band-update-reload","1");}catch(e){}
   const waiting=swRegistration&&swRegistration.waiting;
   if(waiting)waiting.postMessage({type:"SKIP_WAITING"});
@@ -253,21 +254,39 @@ function applyUpdate(remoteVersion){
   target.searchParams.set("t",String(Date.now()));
   setTimeout(()=>location.assign(target.href),waiting?600:0);
 }
+function versionUrls(){
+  const stamp=String(Date.now());
+  const urls=[];
+  if(/(^|\.)githack\.com$/i.test(location.hostname||"")){
+    urls.push("https://raw.githubusercontent.com/mosabry10/band/experiment-edits/version.json?t="+stamp);
+  }
+  const local=new URL("version.json",stableBaseUrl());
+  local.searchParams.set("t",stamp);
+  urls.push(local.href);
+  return urls;
+}
+async function fetchRemoteVersion(){
+  for(const url of versionUrls()){
+    try{
+      const controller=typeof AbortController!=="undefined"?new AbortController():null;
+      const timer=controller?setTimeout(()=>controller.abort(),8000):null;
+      const response=await fetch(url,{cache:"no-store",credentials:"omit",mode:"cors",headers:{Accept:"application/json"},signal:controller?controller.signal:undefined});
+      if(timer)clearTimeout(timer);
+      if(!response.ok)continue;
+      const data=await response.json();
+      if(data&&data.version)return String(data.version);
+    }catch(e){}
+  }
+  return "";
+}
 async function checkForUpdate(){
   if(!navigator.onLine)return;
   try{if(swRegistration)await swRegistration.update();}catch(e){}
-  try{
-    const url=new URL("version.json",stableBaseUrl());
-    url.searchParams.set("t",String(Date.now()));
-    const response=await fetch(url.href,{cache:"no-store",headers:{Accept:"application/json"}});
-    if(!response.ok)return;
-    const data=await response.json();
-    if(data&&data.version){
-      const remote=String(data.version);
-      if(remote===CURRENT_VERSION){try{localStorage.removeItem("band-update-applied");}catch(e){}}
-      else showUpdateBanner(remote);
-    }
-  }catch(e){}
+  const remote=await fetchRemoteVersion();
+  if(!remote)return;
+  if(remote===CURRENT_VERSION){
+    try{localStorage.removeItem("band-update-applied");localStorage.removeItem("band-update-applied-at");}catch(e){}
+  }else showUpdateBanner(remote);
 }
 function watchRegistration(registration){
   swRegistration=registration;
@@ -281,6 +300,15 @@ function watchRegistration(registration){
   });
 }
 function registerServiceWorker(){
+  checkForUpdate();
+  setTimeout(checkForUpdate,3000);
+  setTimeout(checkForUpdate,15000);
+  if(updateCheckTimer)clearInterval(updateCheckTimer);
+  updateCheckTimer=setInterval(checkForUpdate,5*60*1000);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkForUpdate();});
+  window.addEventListener("online",checkForUpdate);
+  window.addEventListener("focus",checkForUpdate);
+  window.addEventListener("pageshow",checkForUpdate);
   if(!("serviceWorker" in navigator)||!location.protocol.startsWith("http"))return;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{
     let shouldReload=false;
@@ -294,13 +322,8 @@ function registerServiceWorker(){
     .then(registration=>{
       watchRegistration(registration);
       checkForUpdate();
-      if(updateCheckTimer)clearInterval(updateCheckTimer);
-      updateCheckTimer=setInterval(checkForUpdate,15*60*1000);
     })
     .catch(()=>{});
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkForUpdate();});
-  window.addEventListener("online",checkForUpdate);
-  window.addEventListener("focus",checkForUpdate);
 }
 const observer=new MutationObserver(()=>{showOnboarding();injectMore();updateInstallBtn();});
 document.addEventListener("DOMContentLoaded",()=>{

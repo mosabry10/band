@@ -80,16 +80,16 @@ function render(){
         <span class="acct-avatar-badge" aria-hidden="true">${A.mvIco("edit")}</span>
         <input type="file" id="acctPhotoInput" accept="image/png,image/jpeg,image/webp" hidden>
       </label>
-      <strong class="acct-profile-name" data-no-translate>${esc(name()||"صاحب الحساب")}</strong>
+      <strong class="acct-profile-name" data-no-translate>${esc(name()||"مالك الحساب")}</strong>
       <small class="acct-profile-email" dir="ltr" data-no-translate>${esc(u.email||"")}</small>
-      <span class="acct-chips"><i>صاحب الحساب</i>${confirmed?`<i>بريد مؤكد ✓</i>`:`<i class="is-warn">بريد غير مؤكد</i>`}<i>${createdText()}</i></span>
+      <span class="acct-chips"><i>مالك الحساب</i>${confirmed?`<i>بريد مؤكد ✓</i>`:`<i class="is-warn">بريد غير مؤكد</i>`}<i>${createdText()}</i></span>
       <span class="acct-photo-caption">${avatarUrl()?"اضغط الصورة لتغييرها":"إضافة صورة الحساب"}</span>
       ${avatarUrl()?`<button type="button" class="acct-photo-remove" id="acctPhotoRemove">حذف الصورة</button>`:""}
     </section>
     <p class="msg" id="acctPhotoMsg" role="status"></p>
     ${profile&&profile.sql_missing?`<p class="acct-note is-warn">حفظ الاسم ورقم الهاتف داخل الحساب يحتاج خطوة قاعدة البيانات 34 على نسخة التجربة.</p>`:""}
     <section class="mr-sec"><h2>بيانات الحساب</h2><div class="mr-card">
-      ${row("name","people","green","الاسم","اسم صاحب الحساب الظاهر في حسابك",esc(name()||"لم يُضبط بعد"))}
+      ${row("name","people","green","الاسم","الاسم الظاهر في الحساب",esc(name()||"لم يُضبط بعد"))}
       ${row("email","invoice","blue","البريد الإليكتروني","بريد تسجيل الدخول واستعادة الحساب",esc(u.email||"")+(confirmed?` <em class="acct-ok">مؤكد ✓</em>`:` <em class="acct-warn">غير مؤكد</em>`))}
       ${row("phone","help","gold","رقم الهاتف","للتواصل واستعادة الحساب عند الشيء",esc(phone()||"لم يُضبط بعد")+(phone()?` <em class="acct-warn">غير مؤكد</em>`:""))}
     </div></section>
