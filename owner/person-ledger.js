@@ -426,10 +426,10 @@ function personHeroHtml(tot,txs,pid,p,readOnly){
     <div class="ps-card-main">
       <div class="ps-donut" role="img" aria-label="المتبقي من المستلم ${pct}%">
         <svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true"><circle class="ps-donut-track" cx="52" cy="52" r="42" fill="none" stroke-width="13"/><circle class="ps-donut-arc" cx="52" cy="52" r="42" fill="none" stroke-width="13" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 52 52)"/></svg>
-        <div class="ps-donut-center"><b class="num" dir="ltr">${pct}%</b><small>الباقي</small></div>
+        <div class="ps-donut-center"><b class="num" dir="ltr">${pct}%</b><small>المتبقي</small></div>
       </div>
       <div class="ps-card-side">
-        <span class="ps-card-label">الباقي عنده</span>
+        <span class="ps-card-label">المتبقي لديه</span>
         <div class="ps-card-money num" dir="ltr">${mvMoney(tot.balance)}</div>
         <div class="ps-card-used">جنيه · مستخدم <span class="num" dir="ltr">${used}%</span></div>
       </div>

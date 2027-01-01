@@ -134,13 +134,13 @@ html[data-theme=dark] .bp-open-btn:hover{background:#16241F}
 .ps-donut-arc{stroke:#0B4F3A}
 .ps-card.is-over .ps-donut-track{stroke:#FBEEEE}
 .ps-card.is-over .ps-donut-arc{stroke:#C0392B}
-.ps-donut-center{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ps-donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px}
 .ps-donut-center b{display:block;font-size:19px;line-height:1.15;color:#0B4F3A}
 .ps-card.is-over .ps-donut-center b{color:#C0392B}
 .ps-donut-center small{display:block;font-size:10px;line-height:1.3;color:var(--muted)}
-.ps-card-side{flex:1;min-width:0}
+.ps-card-side{flex:1;min-width:0;text-align:start}
 .ps-card-label{font-size:12px;color:var(--muted)}
-.ps-card-money{font-size:clamp(21px,6vw,29px);font-weight:800;letter-spacing:-.5px;white-space:nowrap;color:#0B4F3A;margin-top:4px;font-variant-numeric:tabular-nums}
+.ps-card-money{text-align:start;font-size:clamp(21px,6vw,29px);font-weight:800;letter-spacing:-.5px;white-space:nowrap;color:#0B4F3A;margin-top:4px;font-variant-numeric:tabular-nums}
 .ps-card.is-over .ps-card-money{color:#C0392B}
 .ps-card-used{font-size:11.5px;color:var(--muted);margin-top:3px}
 .ps-card-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px;padding-top:14px;border-top:1px dashed #D8E6DE;text-align:center}
@@ -271,3 +271,5 @@ html[data-theme=dark] .shr-avatar{border-color:#151D1A}
 html[data-theme=dark] .shr-card,html[data-theme=dark] .account-viewers{background:#151D1A;border-color:#27312D}
 html[data-theme=dark] .shr-email-form input{background:#101714;border-color:#27312D;color:#ECF1EE}
 @media(min-width:1100px){.shr-wrap{max-width:640px}}
+[dir="rtl"] .ps-card-money{text-align:right}
+[dir="ltr"] .ps-card-money{text-align:left}

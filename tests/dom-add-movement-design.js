@@ -5,7 +5,7 @@ const path=require("path");
 const root=path.join(__dirname,"..");
 const src=fs.readFileSync(path.join(root,"owner/category-movements.js"),"utf8");
 const css=fs.readFileSync(path.join(root,"css/movements.css"),"utf8");
-for(const t of ["حفظ الصرف","حفظ الاستلام","الباقي عنده بعد الحركة","إرفاق صورة فاتورة","am-cat-box","am-cat-list","am-cat-search","+ بند جديد","data-quick","tInvoiceFile","invoice_insert","submitting"])
+for(const t of ["حفظ الصرف","حفظ الاستلام","المتبقي لديه بعد الحركة","إرفاق صورة فاتورة","am-cat-box","am-cat-list","am-cat-search","+ بند جديد","data-quick","tInvoiceFile","invoice_insert","submitting"])
   assert.ok(src.includes(t),"add movement "+t);
 const txPart=src.slice(src.indexOf("function txModal"),src.indexOf("let xlsxLoadPromise"));
 assert.ok(!txPart.includes("📷"),"no emoji camera in movement modal");

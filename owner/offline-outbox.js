@@ -45,13 +45,14 @@
   syncing=(async()=>{
    for(const e of ordered(load())){
     const current=load().find(x=>x.client_mutation_id===e.client_mutation_id);
-    if(!current||current.status==="conflict")continue;
+    if(!current)continue;
     if(load().some(x=>x.client_mutation_id!==current.client_mutation_id&&references(current,x.temp_id)))continue;
     try{await send(current);remove(current.client_mutation_id)}
     catch(err){
      const msg=String(err&&err.message||err),code=String(err&&err.code||"");
      if(code==="23505"&&/client_mutation/i.test(msg)){remove(current.client_mutation_id);continue}
-     const conflict=/foreign key|23503|42501|permission|not found|does not exist|BAND_|LIMIT|limit|duplicate|already exists|23505|23514|check constraint/i.test(msg+" "+code);
+     const hard=/LIMIT|limit|duplicate|already exists|23514|check constraint|PHOTO_MISSING/i.test(msg+" "+code);
+     const conflict=hard;
      mark(current.client_mutation_id,{attempts:(current.attempts||0)+1,status:conflict?"conflict":"pending",last_error:msg});
      if(!conflict)break;
     }

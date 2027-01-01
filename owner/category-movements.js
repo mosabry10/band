@@ -298,7 +298,7 @@ function txModal(pid,type,tx,pinnedCat,keep){if(tx&&isInventoryTx(tx)){denyInven
       <button type="button" class="am-seg-income" data-tx-type="cash_in" aria-pressed="${type==="cash_in"}">استلام</button>
     </div>
     <form id="tf">
-      <div class="am-person">${avatar}<span class="am-person-txt"><strong data-no-translate>${esc(p.name)}</strong><small>الباقي عنده <b class="num" dir="ltr">${mvMoney(tot.balance)}</b> جنيه</small></span></div>
+      <div class="am-person">${avatar}<span class="am-person-txt"><strong data-no-translate>${esc(p.name)}</strong><small>المتبقي لديه <b class="num" dir="ltr">${mvMoney(tot.balance)}</b> جنيه</small></span></div>
       <p class="am-label">المبلغ بالجنيه</p>
       <div class="am-amount ${type==="expense"?"is-expense":"is-income"}">
         <input id="tAmount" required inputmode="decimal" placeholder="0" value="${esc(keep&&keep.amount!=null?keep.amount:(tx?minorToMajor(tx.amount_minor):""))}" aria-label="المبلغ">
@@ -320,7 +320,7 @@ function txModal(pid,type,tx,pinnedCat,keep){if(tx&&isInventoryTx(tx)){denyInven
       </div>
       <label class="am-field"><span>ملاحظات</span><input id="tNotes" data-no-translate value="${esc(keep&&keep.notes!=null?keep.notes:(tx?tx.notes:""))}"></label>
       ${type==="expense"?`<label class="am-attach" id="tAttachBox">${camIco}<span id="tAttachTxt">إرفاق صورة فاتورة</span><input id="tInvoiceFile" class="hidden-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" capture="environment"></label>`:""}
-      <div class="am-preview"><span>الباقي عنده بعد الحركة</span><b class="num" id="tAfter" dir="ltr">—</b></div>
+      <div class="am-preview"><span>المتبقي لديه بعد الحركة</span><b class="num" id="tAfter" dir="ltr">—</b></div>
       <button class="am-submit ${type==="expense"?"is-expense":"is-income"}" type="submit" id="tSubmit">${tx?"حفظ التعديل":(type==="expense"?"حفظ الصرف":"حفظ الاستلام")}</button>
       <div class="am-extra">
         ${type==="expense"&&!tx?`<button type="button" id="tScan">${camIco}<span>مسح كشف ضوئيًا بدل الإدخال</span></button>`:""}
@@ -466,7 +466,7 @@ function loadXlsx(){
   if(window.BandXlsx)return Promise.resolve(window.BandXlsx);
   if(!xlsxLoadPromise)xlsxLoadPromise=new Promise((resolve,reject)=>{
     const script=document.createElement("script");
-    script.src="xlsx.js?v=20270101-program36";
+    script.src="xlsx.js?v=20270101-program37";
     script.onload=()=>window.BandXlsx?resolve(window.BandXlsx):reject(new Error("xlsx"));
     script.onerror=()=>{xlsxLoadPromise=null;script.remove();reject(new Error("xlsx"));};
     document.head.appendChild(script);
@@ -483,7 +483,7 @@ async function exportExcel(pid,txs){
   try{xlsx=await loadXlsx();}
   catch(e){toast("تعذر تحميل أداة Excel الآن؛ تحقق من الاتصال وحاول مرة أخرى");return null;}
   let logoBytes=null;
-  for(const src of ["assets/logo.png?v=20270101-program36","assets/favicon-192.png?v=20270101-program36"]){
+  for(const src of ["assets/logo.png?v=20270101-program37","assets/favicon-192.png?v=20270101-program37"]){
     try{
       const response=await fetch(src);
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}

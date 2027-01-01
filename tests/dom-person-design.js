@@ -4,7 +4,7 @@ const read=f=>fs.readFileSync(f,"utf8");
 const ledger=read("owner/person-ledger.js"),person=read("person.js"),css=read("css/person.css"),i18n=read("i18n.js"),nav=read("owner/navigation-shell.js");
 const render=ledger.slice(ledger.indexOf("function renderPerson(pid){"),ledger.indexOf("/* المخزون */"));
 const hero=ledger.slice(ledger.indexOf("function personHeroHtml("),ledger.indexOf("/* قفل الشخص الفعلي"));
-for(const text of ["الباقي عنده","استلم نقدًا","صرفت","قيمة المخزون","+ إضافة حركة","مشاركة الحساب","تعديل الشخص","مسح كشف ضوئيًا","الموظفون","يتابع حسابه","عجز","أوشك على النفاد","نشط","متابعة فقط"])
+for(const text of ["المتبقي لديه","استلم نقدًا","صرفت","قيمة المخزون","+ إضافة حركة","مشاركة الحساب","تعديل الشخص","مسح كشف ضوئيًا","الموظفون","يتابع حسابه","عجز","أوشك على النفاد","نشط","متابعة فقط"])
   assert(hero.includes(text),"account card: "+text);
 assert(hero.includes("ps-donut")&&hero.includes("remainingPct(tot)"),"donut remaining pct beside balance");
 assert(hero.includes('id="addExpense"')&&hero.includes('data-bp-act="share"'),"add movement and share once on card");
@@ -34,6 +34,6 @@ assert(!person.includes("bp-actions")&&!person.includes("bp-moves"),"no duplicat
 assert(person.includes("openShareSheet")&&person.includes("window.BandPerson={")&&person.includes("openShareSheet}"),"share sheet exported once");
 assert(nav.includes('data-nav="persons">الأشخاص</button>'),"breadcrumb people before person");
 assert(ledger.includes("if(personLocked(pid)&&!personUnlocked(pid)){renderPersonGate(pid);return;}"),"locked gate hides numbers");
-for(const key of ["الباقي عنده","مشاركة الحساب","جدول الحساب كامل","كشف PDF","ابحث في حركاته…"])
+for(const key of ["المتبقي لديه","مشاركة الحساب","جدول الحساب كامل","كشف PDF","ابحث في حركاته…"])
   assert(i18n.includes('"'+key+'":"'),"english label: "+key);
 console.log("person-design ok");
