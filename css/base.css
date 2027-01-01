@@ -1,4 +1,4 @@
-/*20270101-biofix2*/
+/*20270101-program1*/
 :root{color-scheme:light;--bg:#F6F7F6;--surface:#FFFFFF;--text:#121817;--muted:#5b6b66;--border:#DCE3E0;--brand:#0F5C4D;--brand-text:#fff;--accent:#C88A2B;--income:#15803D;--expense:#B91C1C;--shadow:0 8px 30px rgba(15,92,77,.10)}
 html[data-theme=dark]{color-scheme:dark;--bg:#0F1413;--surface:#171F1D;--text:#EEF4F2;--muted:#9db3ac;--border:#283330;--brand:#2DD4BF;--brand-text:#06231d;--accent:#F5B942;--income:#4ADE80;--expense:#F87171;--shadow:0 8px 30px rgba(0,0,0,.4)}
 *{box-sizing:border-box}
