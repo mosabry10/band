@@ -65,8 +65,23 @@
   if(moreButton)moreButton.classList.toggle("more-active",["promos","announcements","features","more"].includes(tab));
   setupPackages();
  }
- function closeSheet(){if(sheet){sheet.classList.add("hidden");sheet.setAttribute("aria-hidden","true");}}
- function openSheet(){if(sheet){sheet.classList.remove("hidden");sheet.setAttribute("aria-hidden","false");const first=sheet.querySelector("button");if(first)first.focus();}}
+ let sheetScrollY=0;
+ function lockSheetScroll(){
+  if(document.body.classList.contains("admin-more-open"))return;
+  sheetScrollY=window.scrollY||window.pageYOffset||0;
+  document.documentElement.classList.add("admin-more-open");
+  document.body.classList.add("admin-more-open");
+  document.body.style.top="-"+sheetScrollY+"px";
+ }
+ function unlockSheetScroll(){
+  if(!document.body.classList.contains("admin-more-open"))return;
+  document.documentElement.classList.remove("admin-more-open");
+  document.body.classList.remove("admin-more-open");
+  document.body.style.top="";
+  window.scrollTo(0,sheetScrollY);
+ }
+ function closeSheet(){if(sheet){sheet.classList.add("hidden");sheet.setAttribute("aria-hidden","true");unlockSheetScroll();}}
+ function openSheet(){if(sheet){lockSheetScroll();sheet.classList.remove("hidden");sheet.setAttribute("aria-hidden","false");const first=sheet.querySelector("button");if(first)first.focus({preventScroll:true});}}
  if(moreButton)moreButton.addEventListener("click",e=>{
   if(window.matchMedia&&window.matchMedia("(max-width:900px)").matches){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();openSheet();}
  },true);

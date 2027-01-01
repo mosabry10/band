@@ -21,7 +21,7 @@ adminBindEl("exportUsersXlsxBtn").onclick = async event => {
   button.disabled = true;
   if (el("usersMsg")) el("usersMsg").textContent = "جارٍ تجهيز جدول المستخدمين…";
   try {
-  if (!window.BandXlsx) await loadAdminScript("xlsx.js?v=20270101-admin4");
+  if (!window.BandXlsx) await loadAdminScript("xlsx.js?v=20270101-admin5");
   const bytes = window.BandXlsx.buildBandRowsXlsx({
     sheetName:tr("المستخدمون"), headers:USER_EXPORT_HEADERS.map(tr), rows:userExportRows(),
     widths:[34,20,20,18,14,10,10,10,10,10,16,24,14,16]

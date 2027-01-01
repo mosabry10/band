@@ -13,6 +13,8 @@ assert.ok(css.includes('@media(min-width:901px)')&&css.includes('.admin-page #ad
 assert.ok(css.includes('@media(max-width:900px)')&&css.includes('button[data-admin-nav="secondary"]{display:none!important}'),"mobile bottom bar only four");
 assert.ok(css.includes(".ac-feature{grid-template-columns:minmax(0,1fr)"),"feature rows not crushed");
 assert.ok(js.includes('matchMedia("(max-width:900px)")')&&js.includes("openSheet"),"mobile more opens sheet");
+assert.ok(js.includes("lockSheetScroll")&&js.includes("unlockSheetScroll")&&js.includes("sheetScrollY"),"more sheet locks and restores page scroll");
+assert.ok(css.includes("body.admin-more-open{position:fixed")&&css.includes(".admin-more-panel{width:min(520px,100%);max-height:calc(100dvh - 28px);overflow-y:auto;overscroll-behavior:contain"),"background locked while more panel scrolls itself");
 console.log("ADMIN_REBUILD_OK");
 const packagesTemplate=fs.readFileSync(path.join(root,"admin/templates/packages.js"),"utf8");
 const packages=fs.readFileSync(path.join(root,"admin/packages.js"),"utf8");
