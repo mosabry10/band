@@ -284,10 +284,13 @@ function applyTxResult(t){
   state.txLoadedPersons=keepPersons;
   state.txLoadedRanges=changed.size?{}:(state.txLoadedRanges||{});
 }
-function mergeTxs(rows){
-  const byId=new Map(state.transactions.map(t=>[t.id,t]));
+function mergeTxs(rows,replacePersonId){
+  reconcileCompanyDataFromState();
+  const d=state.companyData;
+  const byId=new Map((d.transactions||[]).filter(t=>!replacePersonId||String(t.person_id)!==String(replacePersonId)).map(t=>[t.id,t]));
   for(const t of rows||[])byId.set(t.id,t);
-  state.transactions=[...byId.values()].sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0));
+  d.transactions=[...byId.values()].sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0));
+  applyCompanyScope();
 }
 const txLoadInFlight={};
 let txLoadToastAt=0;
@@ -311,7 +314,7 @@ async function ensurePersonTxs(pid){
   txLoadInFlight[pid]=(async()=>{
     const r=await fetchTxsRetry(()=>ownerData.from("transactions").select(TX_COLS).eq("person_id",pid).order("occurred_at").order("seq").order("id"));
     if(r.error){txLoadToast("تعذر تحميل حركات الحساب الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return false;}
-    state.transactions=state.transactions.filter(t=>t.person_id!==pid);mergeTxs(r.data);
+    mergeTxs(r.data,pid);
     state.txLoadedPersons[pid]=true;return true;
   })().finally(()=>delete txLoadInFlight[pid]);
   return txLoadInFlight[pid];
@@ -504,34 +507,87 @@ async function loadCompanies(user){
   updateCompanyHeader();
 }
 function currentCompany(){return (state.companies||[]).find(c=>String(c.id)===String(state.companyId))||null;}
+const COMPANY_DATA_SLICES=["persons","categories","transactions","aggregates","invoices","inventoryItems","inventoryMovements","inventoryBatches","inventoryAllocations","shares","inviteLinks"];
+const COMPANY_ORG_SLICES=new Set(["categories","transactions","invoices"]);
 function captureCompanyData(){
-  if(!state.companyData)state.companyData={};
+  if(!state.companyData||typeof state.companyData!=="object")state.companyData={};
   const d=state.companyData;
-  if(!d.persons||state.persons.length>=d.persons.length)d.persons=state.persons;
-  if(!d.categories||state.categories.length>=d.categories.length)d.categories=state.categories;
-  if(!d.transactions||state.transactions.length>=d.transactions.length)d.transactions=state.transactions;
-  if(!d.invoices||state.invoices.length>=d.invoices.length)d.invoices=state.invoices;
-  if(!d.aggregates||(state.aggregates||[]).length>=d.aggregates.length)d.aggregates=state.aggregates||[];
+  for(const key of COMPANY_DATA_SLICES)if(!Array.isArray(d[key]))d[key]=Array.isArray(state[key])?state[key]:[];
+  return d;
+}
+function setCompanyDataSlice(key,rows){
+  const d=captureCompanyData();
+  d[key]=Array.isArray(rows)?rows:[];
+  return d[key];
+}
+function restoreCompanyDataToState(){
+  const d=captureCompanyData();
+  for(const key of COMPANY_DATA_SLICES)state[key]=d[key];
+  return d;
+}
+function reconcileCompanyDataFromState(){
+  const d=captureCompanyData(),uid=state.user&&state.user.id,ci=window.BandCompanyIdentity;
+  if(!ci||!state.companyId||(state.companies||[]).length<2){
+    for(const key of COMPANY_DATA_SLICES)d[key]=Array.isArray(state[key])?state[key]:[];
+    return d;
+  }
+  const pids=new Set((state.persons||[]).map(p=>String(p.id)));
+  const rowKey=row=>row&&row.id!=null?"id:"+row.id:row&&row.person_id!=null?"person:"+row.person_id:null;
+  for(const key of COMPANY_DATA_SLICES){
+    const scoped=Array.isArray(state[key])?state[key]:[];
+    const inCurrent=row=>{
+      if(!row)return false;
+      if(key==="persons")return ci.belongs(row,state.companyId,state.companyPersonalId,uid);
+      if(COMPANY_ORG_SLICES.has(key)&&!ci.belongs(row,state.companyId,state.companyPersonalId,uid))return false;
+      return !row.person_id||pids.has(String(row.person_id));
+    };
+    const scopedByKey=new Map();
+    for(const row of scoped){const k=rowKey(row);if(k&&!scopedByKey.has(k))scopedByKey.set(k,row);}
+    const seen=new Set(),merged=[];
+    for(const row of d[key]||[]){
+      const k=rowKey(row);
+      if(k&&seen.has(k))continue;
+      if(inCurrent(row)){
+        if(k&&scopedByKey.has(k)){merged.push(scopedByKey.get(k));seen.add(k);}
+      }else{merged.push(row);if(k)seen.add(k);}
+    }
+    for(const row of scoped){
+      const k=rowKey(row);
+      if(k&&seen.has(k))continue;
+      merged.push(row);if(k)seen.add(k);
+    }
+    d[key]=merged;
+  }
+  return d;
+}
+function fullCompanyData(){
+  reconcileCompanyDataFromState();
+  return state.companyData;
 }
 function applyCompanyScope(){
-  captureCompanyData();
-  const d=state.companyData,uid=state.user&&state.user.id,ci=window.BandCompanyIdentity;
+  const d=captureCompanyData(),uid=state.user&&state.user.id,ci=window.BandCompanyIdentity;
   if(!ci||!state.companyId||(state.companies||[]).length<2){updateCompanyHeader();return;}
   state.persons=ci.scope(d.persons||[],state.companyId,state.companyPersonalId,uid);
   const pids=state.persons.map(p=>p.id);
-  state.categories=ci.scopeByPersons(ci.scope(d.categories||[],state.companyId,state.companyPersonalId,uid),pids);
-  state.transactions=ci.scopeByPersons(ci.scope(d.transactions||[],state.companyId,state.companyPersonalId,uid),pids);
-  state.invoices=ci.scopeByPersons(ci.scope(d.invoices||[],state.companyId,state.companyPersonalId,uid),pids);
-  state.aggregates=ci.scopeByPersons(d.aggregates||[],pids);
+  for(const key of COMPANY_ORG_SLICES)state[key]=ci.scopeByPersons(ci.scope(d[key]||[],state.companyId,state.companyPersonalId,uid),pids);
+  for(const key of COMPANY_DATA_SLICES){
+    if(key==="persons"||COMPANY_ORG_SLICES.has(key))continue;
+    state[key]=ci.scopeByPersons(d[key]||[],pids);
+  }
   updateCompanyHeader();
 }
 function switchCompany(id){
-  if(!state.companies.some(c=>String(c.id)===String(id)))return;
+  if(!(state.companies||[]).some(c=>String(c.id)===String(id)))return;
+  if(String(state.companyId)===String(id))return;
+  reconcileCompanyDataFromState();
   state.companyId=id;
   try{localStorage.setItem("band-company-"+state.user.id,id);}catch(e){}
-  if(state.companyData){const d=state.companyData;state.persons=d.persons||[];state.categories=d.categories||[];state.transactions=d.transactions||[];state.invoices=d.invoices||[];state.aggregates=d.aggregates||[];}
+  state.homeAlertCounts=null;
+  if(window.BandEmployees&&window.BandEmployees.reset)window.BandEmployees.reset();
+  if(window.BandHome&&window.BandHome.resetSpendCache)window.BandHome.resetSpendCache();
   applyCompanyScope();resetNavigation();render();
   toast("أنت الآن في شركة: "+(currentCompany()?currentCompany().name:""));
+  if(state.user&&typeof fetchHomeAlertCounts==="function"&&(typeof navigator==="undefined"||navigator.onLine))fetchHomeAlertCounts(state.user);
 }
 function companyPrintBrand(title){
   const c=currentCompany();
@@ -544,23 +600,25 @@ function bandOfflineEntries(){return window.BandOfflineOutbox?BandOfflineOutbox.
 function mergePendingOffline(){
   if(!state.user||!window.BandOfflineOutbox)return;
   const rows=bandOfflineEntries();
+  const d=captureCompanyData();
   const add=(list,item)=>{if(item&&!(list||[]).some(x=>String(x.id)===String(item.id)))list.push(item);};
-  state.companies=state.companies||[];state.persons=state.persons||[];state.categories=state.categories||[];state.transactions=state.transactions||[];state.invoices=state.invoices||[];
+  state.companies=state.companies||[];
   for(const e of BandOfflineOutbox.ordered(rows)){
     if(e.kind==="company_insert")add(state.companies,{id:e.temp_id,owner_user_id:state.user.id,name:e.row.name,is_personal:false,logo_url:e.row.logo_url||"",pending_offline:true});
-    else if(e.kind==="person_insert")add(state.persons,{id:e.temp_id,owner_user_id:state.user.id,...e.row,pending_offline:true});
-    else if(e.kind==="category_insert")add(state.categories,{id:e.temp_id,owner_user_id:state.user.id,...e.row,pending_offline:true});
-    else if(e.kind==="tx_insert")add(state.transactions,{id:e.temp_id||("pending:"+e.client_mutation_id),owner_user_id:state.user.id,seq:Date.parse(e.created_at)||Date.now(),...e.row,pending_offline:true});
-    else if(e.kind==="invoice_insert")add(state.invoices,{id:e.temp_id,owner_user_id:state.user.id,...e.row,file_path:e.row.file_path||null,file_name:e.row.file_name||"",file_mime:e.row.file_mime||"",file_size:e.row.file_size||null,pending_offline:true});
+    else if(e.kind==="person_insert")add(d.persons,{id:e.temp_id,owner_user_id:state.user.id,...e.row,pending_offline:true});
+    else if(e.kind==="category_insert")add(d.categories,{id:e.temp_id,owner_user_id:state.user.id,...e.row,pending_offline:true});
+    else if(e.kind==="tx_insert")add(d.transactions,{id:e.temp_id||("pending:"+e.client_mutation_id),owner_user_id:state.user.id,seq:Date.parse(e.created_at)||Date.now(),...e.row,pending_offline:true});
+    else if(e.kind==="invoice_insert")add(d.invoices,{id:e.temp_id,owner_user_id:state.user.id,...e.row,file_path:e.row.file_path||null,file_name:e.row.file_name||"",file_mime:e.row.file_mime||"",file_size:e.row.file_size||null,pending_offline:true});
   }
-  if(state.companyData){const d=state.companyData;d.persons=state.persons;d.categories=state.categories;d.transactions=state.transactions;d.invoices=state.invoices;}
+  restoreCompanyDataToState();
 }
 function remapOfflineLocal(tempId,realId){
   if(!tempId||!realId||String(tempId)===String(realId))return;
   BandOfflineOutbox.remap(tempId,realId);
-  const swap=list=>(list||[]).forEach(x=>{if(String(x.id)===String(tempId)){x.id=realId;delete x.pending_offline;}for(const k of["organization_id","person_id","category_id","transaction_id"])if(x[k]&&String(x[k])===String(tempId))x[k]=realId;});
-  swap(state.companies);swap(state.persons);swap(state.categories);swap(state.transactions);swap(state.invoices);
-  if(state.companyData){swap(state.companyData.persons);swap(state.companyData.categories);swap(state.companyData.transactions);swap(state.companyData.invoices);}
+  const swap=list=>(list||[]).forEach(x=>{if(String(x.id)===String(tempId)){x.id=realId;delete x.pending_offline;}for(const k of["organization_id","person_id","category_id","transaction_id","item_id","batch_id","movement_id"])if(x[k]&&String(x[k])===String(tempId))x[k]=realId;});
+  swap(state.companies);
+  for(const key of COMPANY_DATA_SLICES)swap(state[key]);
+  if(state.companyData)for(const key of COMPANY_DATA_SLICES)swap(state.companyData[key]);
   if(String(state.companyId)===String(tempId)){state.companyId=realId;try{localStorage.setItem("band-company-"+state.user.id,realId);}catch(e){}}
   if(state.view&&String(state.view.personId||"")===String(tempId))state.view.personId=realId;
   if(state.view&&String(state.view.categoryId||"")===String(tempId))state.view.categoryId=realId;
@@ -570,10 +628,10 @@ function snapshotRows(rows){return (rows||[]).filter(r=>r&&!r.pending_offline).m
 async function saveSnapshot(override){
   try{
     if(!state.user||state.role==="employee"||!window.BandOfflineOutbox||!BandOfflineOutbox.kvPut)return false;
-    const d=state.companyData||{};
-    const full=(a,b)=>(a&&a.length>=(b||[]).length?a:b)||[];
+    const d=reconcileCompanyDataFromState();
+    const slice=key=>snapshotRows(override&&override[key]||d[key]||[]);
     const companies=snapshotRows(state.companies).map(c=>{const x={...c};delete x.logo_url;return x;});
-    const snap={v:1,userId:state.user.id,savedAt:Date.now(),companies,companyId:companies.some(c=>String(c.id)===String(state.companyId))?state.companyId:(companies.find(c=>c.is_personal)||companies[0]||{}).id||null,companyPersonalId:state.companyPersonalId||null,persons:snapshotRows(override&&override.persons||full(d.persons,state.persons)),categories:snapshotRows(override&&override.categories||full(d.categories,state.categories)),transactions:snapshotRows(override&&override.transactions||full(d.transactions,state.transactions)),invoices:snapshotRows(override&&override.invoices||full(d.invoices,state.invoices)),aggregates:snapshotRows(override&&override.aggregates||full(d.aggregates,state.aggregates)),inventoryItems:snapshotRows(state.inventoryItems),inventoryMovements:snapshotRows(state.inventoryMovements),inventoryBatches:snapshotRows(state.inventoryBatches),inventoryAllocations:snapshotRows(state.inventoryAllocations),inventoryReady:!!state.inventoryReady,inventoryBatchesReady:!!state.inventoryBatchesReady,shares:snapshotRows(state.shares),inviteLinks:snapshotRows(state.inviteLinks),locks:Object.keys(state.locks||{}).filter(pid=>state.locks[pid]),txComplete:!!state.txComplete};
+    const snap={v:1,userId:state.user.id,savedAt:Date.now(),companies,companyId:companies.some(c=>String(c.id)===String(state.companyId))?state.companyId:(companies.find(c=>c.is_personal)||companies[0]||{}).id||null,companyPersonalId:state.companyPersonalId||null,persons:slice("persons"),categories:slice("categories"),transactions:slice("transactions"),invoices:slice("invoices"),aggregates:slice("aggregates"),inventoryItems:slice("inventoryItems"),inventoryMovements:slice("inventoryMovements"),inventoryBatches:slice("inventoryBatches"),inventoryAllocations:slice("inventoryAllocations"),inventoryReady:!!state.inventoryReady,inventoryBatchesReady:!!state.inventoryBatchesReady,shares:slice("shares"),inviteLinks:slice("inviteLinks"),locks:Object.keys(state.locks||{}).filter(pid=>state.locks[pid]),txComplete:!!state.txComplete};
     try{localStorage.setItem("band-last-user",JSON.stringify({id:state.user.id,email:state.user.email||"",user_metadata:state.user.user_metadata||{}}));}catch(e){}
     if(!snap.persons.length&&!snap.companies.length){
       const existing=await BandOfflineOutbox.kvGet(snapshotKey(state.user.id)).catch(()=>null);
@@ -604,6 +662,9 @@ async function restoreSnapshot(user){
     state.inventoryItems=snap.inventoryItems||[];state.inventoryMovements=snap.inventoryMovements||[];state.inventoryBatches=snap.inventoryBatches||[];state.inventoryAllocations=snap.inventoryAllocations||[];
     state.inventoryReady=!!snap.inventoryReady;state.inventoryBatchesReady=!!snap.inventoryBatchesReady;
     state.shares=snap.shares||[];state.inviteLinks=snap.inviteLinks||[];
+    state.homeAlertCounts=null;
+    if(window.BandEmployees&&window.BandEmployees.reset)window.BandEmployees.reset();
+    if(window.BandHome&&window.BandHome.resetSpendCache)window.BandHome.resetSpendCache();
     state.locks={};(snap.locks||[]).forEach(pid=>{state.locks[pid]=true;});
     state.unlocked={};
     if(typeof sessionUnlockedPids==="function")for(const pid of sessionUnlockedPids())if(state.locks[pid])state.unlocked[pid]=true;
@@ -714,7 +775,7 @@ async function syncOfflineQueue(){
   });
   updateOfflineBadge();
   const left=bandOfflineEntries();
-  if(!left.length){toast("تمت مزامنة ما سُجل دون اتصال بالإنترنت");await loadCompanies(state.user);mergePendingOffline();await loadAllKeepView({silent:true,scopes:["persons","categories","transactions","invoices"]});}
+  if(!left.length){toast("تمت مزامنة ما سُجل دون اتصال بالإنترنت");reconcileCompanyDataFromState();await loadCompanies(state.user);mergePendingOffline();applyCompanyScope();await loadAllKeepView({silent:true,scopes:["persons","categories","transactions","invoices"]});}
   else if(left.some(e=>e.status==="conflict"))toast("يوجد عنصر مسجل دون اتصال بالإنترنت يحتاج مراجعة؛ افتح شارة الانتظار أعلاه");
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&state.user&&state.loadedForUserId===state.user.id&&!state.offlineSnapshotAt)saveSnapshot();});
@@ -741,9 +802,10 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
     state.inventoryBatchesReady=!!(core.invBatches&&!core.invBatches.error);
     state.inventoryBatches=state.inventoryBatchesReady?(core.invBatches.data||[]):[];
     state.inventoryAllocations=(core.invAllocs&&!core.invAllocs.error)?(core.invAllocs.data||[]):[];
-    await locksPromise;await companiesPromise;state.companyData=null;mergePendingOffline();applyCompanyScope();syncOfflineQueue();
     state.shares=sh&&!sh.error?(sh.data||[]):[];
     state.inviteLinks=links&&!links.error?(links.data||[]):[];
+    state.homeAlertCounts=null;
+    await locksPromise;await companiesPromise;state.companyData=null;mergePendingOffline();applyCompanyScope();syncOfflineQueue();
     settingsPromise.then(s=>{if(!state.user||state.user.id!==user.id)return;
       if(pendingSettingsRow(user.id)){flushPendingSettings();if(state.loadedForUserId===user.id&&$("modal").classList.contains("hidden"))render();return;}
       if(!s||!s.data)return;{
@@ -777,20 +839,26 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
   }
 }
 async function fetchHomeAlertCounts(user){
+  const companyId=state.companyId;
   try{
     const[inv,items]=await Promise.all([
-      Promise.resolve(ownerData.from("invoices").select("id,amount_minor,transaction_id",{count:"exact",head:true}).eq("owner_user_id",user.id).or("amount_minor.is.null,transaction_id.is.null")).catch(()=>null),
+      fetchAllPaged(()=>ownerData.from("invoices").select("id,person_id,organization_id,amount_minor,transaction_id").eq("owner_user_id",user.id).or("amount_minor.is.null,transaction_id.is.null").order("id")),
       fetchAllPaged(()=>ownerData.from("inventory_items").select("id,person_id,quantity,min_quantity,is_archived").eq("owner_user_id",user.id).order("id"))
     ]);
+    if(!state.user||state.user.id!==user.id||String(state.companyId)!==String(companyId))return;
+    const ci=window.BandCompanyIdentity;
+    const fullPersons=state.companyData&&Array.isArray(state.companyData.persons)&&state.companyData.persons.length?state.companyData.persons:(state.persons||[]);
+    const scopedPersons=ci&&companyId&&(state.companies||[]).length>1?ci.scope(fullPersons,companyId,state.companyPersonalId,user.id):fullPersons;
+    const pids=new Set(scopedPersons.map(p=>String(p.id)));
+    const inCompany=row=>(!row.person_id||pids.has(String(row.person_id)))&&(!("organization_id" in row)||!ci||!companyId||(state.companies||[]).length<2||ci.belongs({...row,owner_user_id:user.id},companyId,state.companyPersonalId,user.id));
     const threshold=Number(state.settings&&state.settings.lowStockThreshold!=null?state.settings.lowStockThreshold:10);
-    const lowItems=items&&!items.error?(items.data||[]).filter(i=>!i.is_archived&&!(personLocked(i.person_id)&&!personUnlocked(i.person_id))&&Number(i.quantity)<=(Number(i.min_quantity)>0?Number(i.min_quantity):threshold)).sort((x,y)=>(Number(x.quantity)/Math.max(Number(x.min_quantity)>0?Number(x.min_quantity):threshold,1))-(Number(y.quantity)/Math.max(Number(y.min_quantity)>0?Number(y.min_quantity):threshold,1))):[];
+    const lowItems=items&&!items.error?(items.data||[]).filter(i=>inCompany(i)&&!i.is_archived&&!(personLocked(i.person_id)&&!personUnlocked(i.person_id))&&Number(i.quantity)<=(Number(i.min_quantity)>0?Number(i.min_quantity):threshold)).sort((x,y)=>(Number(x.quantity)/Math.max(Number(x.min_quantity)>0?Number(x.min_quantity):threshold,1))-(Number(y.quantity)/Math.max(Number(y.min_quantity)>0?Number(y.min_quantity):threshold,1))):[];
     const low=lowItems.length;
-    let invCount=inv&&typeof inv.count==="number"?inv.count:null;
-    if(invCount==null&&inv&&Array.isArray(inv.data))invCount=inv.data.filter(i=>i.amount_minor==null||!i.transaction_id).length;
-    const next={inv:invCount||0,low,lowItem:lowItems[0]?{id:lowItems[0].id,person_id:lowItems[0].person_id}:null};
+    const invCount=inv&&!inv.error&&Array.isArray(inv.data)?inv.data.filter(i=>inCompany(i)&&(i.amount_minor==null||!i.transaction_id)).length:0;
+    const next={inv:invCount,low,lowItem:lowItems[0]?{id:lowItems[0].id,person_id:lowItems[0].person_id}:null,companyId};
     const prev=state.homeAlertCounts||{};
     state.homeAlertCounts=next;
-    if((prev.inv!==next.inv||prev.low!==next.low||(prev.lowItem&&prev.lowItem.id)!==(next.lowItem&&next.lowItem.id))&&state.view.name==="home"&&state.loadedForUserId===user.id)render();
+    if((prev.inv!==next.inv||prev.low!==next.low||String(prev.companyId)!==String(next.companyId)||(prev.lowItem&&prev.lowItem.id)!==(next.lowItem&&next.lowItem.id))&&state.view.name==="home"&&state.loadedForUserId===user.id)render();
   }catch(e){}
 }
 function inviteNoticeOnce(msg){
@@ -916,25 +984,29 @@ async function executeRefresh(user,scopes,silent){
   if(token!==state.loadToken||generation!==state.authGeneration||!state.user||state.user.id!==user.id)return;
   const bad=[core.p,core.c,core.t].find(r=>r&&r.error);
   if(bad){if(!silent)toast("تعذر تحديث البيانات الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return;}
-  if(scopes.has("persons"))state.persons=core.p.data;
-  if(scopes.has("categories"))state.categories=core.c.data;
-  if(scopes.has("transactions"))applyTxResult(core.t);
-  if(scopes.has("invoices")&&core.inv&&!core.inv.error)state.invoices=core.inv.data||[];
+  reconcileCompanyDataFromState();
+  if(scopes.has("persons"))setCompanyDataSlice("persons",core.p.data);
+  if(scopes.has("categories"))setCompanyDataSlice("categories",core.c.data);
+  if(scopes.has("invoices")&&core.inv&&!core.inv.error)setCompanyDataSlice("invoices",core.inv.data||[]);
   if(scopes.has("inventory")&&core.invItems&&!core.invItems.error&&core.invMoves&&!core.invMoves.error){
     state.inventoryReady=true;
-    state.inventoryItems=core.invItems.data||[];
-    state.inventoryMovements=core.invMoves.data||[];
-    if(core.invBatches&&!core.invBatches.error){state.inventoryBatchesReady=true;state.inventoryBatches=core.invBatches.data||[];}
-    if(core.invAllocs&&!core.invAllocs.error)state.inventoryAllocations=core.invAllocs.data||[];
+    setCompanyDataSlice("inventoryItems",core.invItems.data||[]);
+    setCompanyDataSlice("inventoryMovements",core.invMoves.data||[]);
+    if(core.invBatches&&!core.invBatches.error){state.inventoryBatchesReady=true;setCompanyDataSlice("inventoryBatches",core.invBatches.data||[]);}
+    if(core.invAllocs&&!core.invAllocs.error)setCompanyDataSlice("inventoryAllocations",core.invAllocs.data||[]);
   }
-  if(scopes.has("shares")&&core.sh&&!core.sh.error)state.shares=core.sh.data||[];
+  if(scopes.has("shares")&&core.sh&&!core.sh.error)setCompanyDataSlice("shares",core.sh.data||[]);
   if(scopes.has("shares")&&core.sh&&core.sh.error)state.shareReady=false;
-  if(scopes.has("inviteLinks")&&core.links&&!core.links.error)state.inviteLinks=core.links.data||[];
+  if(scopes.has("inviteLinks")&&core.links&&!core.links.error)setCompanyDataSlice("inviteLinks",core.links.data||[]);
+  restoreCompanyDataToState();
+  if(scopes.has("transactions")){
+    applyTxResult(core.t);
+    setCompanyDataSlice("transactions",state.transactions);
+    setCompanyDataSlice("aggregates",state.aggregates);
+  }
   scopes.forEach(scope=>staleRefreshScopes.delete(scope));
   if(silent)ALL_REFRESH_SCOPES.forEach(scope=>{if(!scopes.has(scope))staleRefreshScopes.add(scope);});
-  const prevFull=state.companyData||{};
-  const snapOverride={persons:scopes.has("persons")?state.persons:prevFull.persons,categories:scopes.has("categories")?state.categories:prevFull.categories,transactions:scopes.has("transactions")?state.transactions:prevFull.transactions,aggregates:scopes.has("transactions")?state.aggregates:prevFull.aggregates,invoices:scopes.has("invoices")?state.invoices:prevFull.invoices};
-  state.companyData=null;mergePendingOffline();applyCompanyScope();
+  mergePendingOffline();applyCompanyScope();
   state.lastRefreshAt=new Date();state.loadedForUserId=user.id;state.offlineSnapshotAt=null;updateOfflineBadge();
   if(state.view.personId&&!personById(state.view.personId))resetNavigation();
   pruneNavHistory();
@@ -944,7 +1016,7 @@ async function executeRefresh(user,scopes,silent){
     return;
   }
   render();handleInviteAfterLoad();
-  await saveSnapshot(snapOverride);
+  await saveSnapshot();
 }
 function loadAllKeepView(options={}){
   const user=state.user;

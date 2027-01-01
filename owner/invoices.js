@@ -133,7 +133,7 @@ function renderInvoiceDetail(v){
   const late=invIsLate(inv);
   const photoUrls=typeof invPhotoUrls==="function"?invPhotoUrls([inv]):{};
   const photo=photoUrls[inv.id]||inv.photo_url||"";
-  const badge=invIsMissing(inv)?`<span class="ivr-badge is-missing">ناقصة</span>`:invNeedsReview(inv)?`<span class="ivr-badge is-review">تحتاج مراجعة</span>`:`<span class="ivr-badge is-approved">معتمدة</span>`;
+  const badge=invBadgeHtml(inv,"ivr-badge");
   const persons=readOnly?(p?[p]:[]):ownPersons().filter(x=>!x.is_archived);
   let selectedPerson=inv.person_id,selectedCat=inv.category_id||"";
   const personName=()=>{const x=personById(selectedPerson);return x?x.name:"بدون شخص";};
@@ -152,9 +152,10 @@ function renderInvoiceDetail(v){
       <div class="ivr-list" id="ivrCatList" role="listbox" aria-label="البند"></div>
     </div>`;
   const employeeInvoice=!!inv.uploaded_by_employee_id;
-  const decisionReason=inv.review_status==="accepted"
-    ?"زر اعتماد الفاتورة متوقف لأن الفاتورة مقبولة بالفعل؛ يمكنك طلب إعادة الرفع من زر رفض إن لزم."
-    :inv.review_status==="reupload"
+  const approveDisabled=invApproveDisabled(inv),rejectDisabled=invRejectDisabled(inv);
+  const decisionReason=approveDisabled
+    ?"زر اعتماد الفاتورة متوقف لأن الفاتورة مقبولة بالفعل ومربوطة بحركتها؛ يمكنك طلب إعادة الرفع من زر رفض إن لزم."
+    :rejectDisabled
       ?"زر رفض متوقف لأن إعادة الرفع مطلوبة بالفعل؛ يمكنك اعتماد الفاتورة بعد وصول الصورة الصحيحة."
       :"";
   $("content").innerHTML=`
@@ -188,8 +189,8 @@ function renderInvoiceDetail(v){
         <label class="ivr-field"><span>الوصف</span><input id="ivrDesc" data-no-translate value="${esc(inv.description||"")}" ${readOnly?"disabled":""}></label>
         ${readOnly?`<p class="ivr-readonly">متابعة فقط — لا يمكنك تعديل هذه الفاتورة.</p>`:`
         <div class="ivr-actions">
-          <button type="button" class="ivr-approve" id="${employeeInvoice?"ivdReviewAccept":"ivrApprove"}" ${inv.review_status==="accepted"?"disabled aria-disabled=\"true\" aria-describedby=\"ivrDecisionReason\" title=\"الفاتورة مقبولة بالفعل\"":""}>اعتماد الفاتورة</button>
-          <button type="button" class="ivr-reject" id="${employeeInvoice?"ivdReviewReupload":"ivrReject"}" ${inv.review_status==="reupload"?"disabled aria-disabled=\"true\" aria-describedby=\"ivrDecisionReason\" title=\"إعادة الرفع مطلوبة بالفعل\"":""}>رفض</button>
+          <button type="button" class="ivr-approve" id="${employeeInvoice?"ivdReviewAccept":"ivrApprove"}" ${approveDisabled?"disabled aria-disabled=\"true\" aria-describedby=\"ivrDecisionReason\" title=\"الفاتورة مقبولة بالفعل\"":""}>اعتماد الفاتورة</button>
+          <button type="button" class="ivr-reject" id="${employeeInvoice?"ivdReviewReupload":"ivrReject"}" ${rejectDisabled?"disabled aria-disabled=\"true\" aria-describedby=\"ivrDecisionReason\" title=\"إعادة الرفع مطلوبة بالفعل\"":""}>رفض</button>
         </div>
         ${decisionReason?`<p class="ivr-decision-reason" id="ivrDecisionReason" role="status">${decisionReason}</p>`:""}
         <button type="button" class="ivr-save" id="ivrSave">حفظ البيانات فقط</button>`}
@@ -288,11 +289,7 @@ function renderInvoiceDetail(v){
     if(saving)return;saving=true;approve.disabled=true;
     const row=await saveFields();
     if(!row){saving=false;approve.disabled=false;return;}
-    if(employeeInvoice){
-      saving=false;approve.disabled=false;
-      await reviewEmployeeInvoice(inv,"accepted");
-      return;
-    }
+    if(!row.amount_minor){saving=false;approve.disabled=false;$("ivrMsg").textContent="اكتب مبلغ الفاتورة أولًا لاعتمادها وربطها بحركة مصروف.";return;}
     if(!inv.transaction_id&&row.amount_minor){
       const txRow={person_id:selectedPerson,tx_type:"expense",amount_minor:row.amount_minor,
         description:row.supplier?`فاتورة ${row.supplier}`:"فاتورة",notes:row.description,
@@ -304,6 +301,11 @@ function renderInvoiceDetail(v){
       if(linkRes.error){saving=false;approve.disabled=false;$("ivrMsg").textContent="تم إنشاء الحركة، وتعذر ربطها بالفاتورة؛ راجعها من صفحة الفواتير.";return;}
       inv.transaction_id=txRes.data.id;
     }
+    if(employeeInvoice&&inv.review_status!=="accepted"){
+      saving=false;approve.disabled=false;
+      await reviewEmployeeInvoice(inv,"accepted");
+      return;
+    }
     saving=false;
     toast("اعتُمدت الفاتورة");
     await loadAllKeepView({scopes:["invoices","transactions"]});
@@ -311,7 +313,7 @@ function renderInvoiceDetail(v){
   const reject=$("ivrReject")||$("ivdReviewReupload");
   if(reject)reject.onclick=async()=>{
     if(reject.disabled)return;
-    if(employeeInvoice){reviewEmployeeInvoice(inv,"reupload");return;}
+    if(employeeInvoice){await reviewEmployeeInvoice(inv,"reupload");return;}
     if(!confirm("رفض هذه الفاتورة سيحذفها وملفها، وحركة المصروف المرتبطة بها ستبقى. هل أنت متأكد؟"))return;
     reject.disabled=true;reject.textContent="جارٍ الرفض…";
     const deleted=await deleteInvoice(inv.person_id,inv.id,{skipConfirm:true});
@@ -434,7 +436,7 @@ function invoiceModal(pid,invoice){
       const row={person_id:pid,organization_id:state.companyId||null,category_id:$("invCategory").value||null,transaction_id:transactionId,invoice_number:$("invNumber").value.trim(),supplier:$("invSupplier").value.trim(),description:$("invDescription").value.trim(),amount_minor:minor,issued_at:issued,due_at:due,status:$("invStatus").value||null,file_path:null,file_name:file?file.name:"",file_mime:file?file.type:"",file_size:file?file.size:null};
       BandOfflineOutbox.enqueue({client_mutation_id:mutationId,kind:"invoice_insert",temp_id:tempId,user_id:state.user.id,row,photo_key:photoKey,photo_type:file?file.type:null,photo_name:file?safeInvoiceFileName(file.name):null});
       state.invoices=[...(state.invoices||[]),{id:tempId,owner_user_id:state.user.id,...row,pending_offline:true,created_at:new Date().toISOString()}];
-      if(state.companyData){state.companyData.invoices=state.invoices;state.companyData.transactions=state.transactions;}
+      if(typeof reconcileCompanyDataFromState==="function")reconcileCompanyDataFromState();
       updateOfflineBadge();closeModal();toast("اتسجلت الفاتورة دون اتصال بالإنترنت، وهتتزامن مرة واحدة بمجرد أن النت يرجع");render();return;
     }
     const invoiceId=invoice?invoice.id:(crypto.randomUUID?crypto.randomUUID():null);

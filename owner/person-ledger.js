@@ -101,7 +101,7 @@ function personModal(person,options){if(person&&!canManagePerson(person)){denyRe
       const tempId=bandOfflineUuid();
       BandOfflineOutbox.enqueue({client_mutation_id:bandOfflineUuid(),kind:"person_insert",temp_id:tempId,user_id:state.user.id,row});
       state.persons=[...(state.persons||[]),{id:tempId,owner_user_id:state.user.id,...row,pending_offline:true}];
-      if(state.companyData)state.companyData.persons=state.persons;
+      if(typeof reconcileCompanyDataFromState==="function")reconcileCompanyDataFromState();
       updateOfflineBadge();await finish(tempId,true);
     };
     if(!navigator.onLine){await queuePerson();return;}
@@ -344,11 +344,18 @@ function bindShareSection(p){
       const row=Array.isArray(data)?data[0]:data;
       if(!row||!row.token)throw new Error("لم يُنشأ رابط الدعوة");
       state.lastInviteLink={personId:p.id,id:row.id,token:row.token,expiresAt:row.expires_at};
+      if(row.id&&!(state.inviteLinks||[]).some(l=>l.id===row.id))
+        state.inviteLinks=[...(state.inviteLinks||[]),{id:row.id,person_id:p.id,owner_user_id:state.user.id,expires_at:row.expires_at,max_uses:1,used_count:0,revoked_at:null,last_used_at:null,created_at:new Date().toISOString()}];
+      const readyBox=$("tokenInviteReady");
+      if(readyBox)readyBox.innerHTML=inviteTokenReadyHtml(p);
+      if(msg){msg.className="msg ok";msg.textContent="تم إنشاء رابط الدعوة؛ انسخه أو أرسله عبر واتساب";}
       toast("تم إنشاء رابط الدعوة؛ انسخه أو أرسله عبر واتساب");
-      await loadAllKeepView({scopes:["inviteLinks"]});
+      bindShareSection(p);
+      loadAllKeepView({scopes:["inviteLinks"]}).catch(()=>{});
     }catch(e){
-      createLink.disabled=false;
       if(msg){msg.className="msg";msg.textContent=inviteRpcErrorText(e);}
+    }finally{
+      const btn=$("createInviteLink");if(btn)btn.disabled=false;
     }
   };
   document.querySelectorAll("[data-copy-token-invite]").forEach(b=>b.onclick=()=>{
@@ -360,7 +367,7 @@ function bindShareSection(p){
   document.querySelectorAll("[data-revoke-invite-link]").forEach(b=>b.onclick=async()=>{
     if(b.disabled)return;
     if(!confirm("هل تريد إلغاء رابط الدعوة؟ لن يتمكن من يفتحه من المتابعة."))return;
-    b.disabled=true;const old=b.textContent;b.textContent="جارٍ الإلغاء…";
+    b.disabled=true;b.dataset.inviteBusy="1";const old=b.textContent;b.textContent="جارٍ الإلغاء…";
     try{
       const{error}=await rpcWithTimeout("revoke_person_invite_link",{p_link_id:b.dataset.revokeInviteLink});
       if(error)throw error;
@@ -371,7 +378,7 @@ function bindShareSection(p){
       if(row){row.dataset.inviteLinkStatus="revoked";const badge=row.querySelector(".badge-view");if(badge)badge.textContent="أُلغي";b.remove();}
       toast("أُلغي رابط الدعوة");
       loadAllKeepView({scopes:["inviteLinks"]}).catch(()=>{});
-    }catch(e){b.disabled=false;b.textContent=old;toast(bandWriteErrorText(e,"تعذر إلغاء رابط الدعوة الآن؛ حاول مرة أخرى."));}
+    }catch(e){b.disabled=false;delete b.dataset.inviteBusy;b.textContent=old;toast(bandWriteErrorText(e,"تعذر إلغاء رابط الدعوة الآن؛ حاول مرة أخرى."));}
   });
   const form=$("shareForm");
   document.querySelectorAll("[data-email-invite]").forEach(b=>b.onclick=async()=>{
@@ -410,21 +417,28 @@ function bindShareSection(p){
     let shareId=data&&data.id||"";
     if(!shareId){const existing=state.shares.find(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id&&normalizeInviteEmail(sh.viewer_email)===email);shareId=existing&&existing.id||"";}
     state.lastInvite={personId:p.id,email,shareId};
-    toast(error?"هذا البريد مدعو بالفعل، والدعوة جاهزة في الأسفل":"أُنشئت الدعوة؛ أرسلها بالبريد من الزر في الأسفل أو انسخ الرابط");
-    await loadAllKeepView({scopes:["shares"]});};
+    if(shareId&&!(state.shares||[]).some(sh=>sh.id===shareId))
+      state.shares=[...(state.shares||[]),{id:shareId,person_id:p.id,owner_user_id:state.user.id,viewer_email:email,status:(data&&data.status)||"pending"}];
+    const readyBox=$("inviteReady");
+    if(readyBox)readyBox.innerHTML=inviteReadyHtml(p,email,shareId);
+    msg.className="msg ok";msg.textContent=error?"هذا البريد مدعو بالفعل، والدعوة جاهزة في الأسفل":"أُنشئت الدعوة؛ أرسلها بالبريد من الزر في الأسفل أو انسخ الرابط";
+    toast(msg.textContent);
+    bindShareSection(p);
+    loadAllKeepView({scopes:["shares"]}).catch(()=>{});};
   document.querySelectorAll("[data-revoke-share]").forEach(b=>b.onclick=async()=>{
     if(b.disabled)return;
     if(!confirm("هل تريد إلغاء المشاركة؟ لن يتمكن المتابع من رؤية هذا الحساب مرة أخرى."))return;
-    b.disabled=true;const old=b.textContent;b.textContent="جارٍ الإلغاء…";
+    b.disabled=true;b.dataset.inviteBusy="1";const old=b.textContent;b.textContent="جارٍ الإلغاء…";
     try{
       const{error}=await withTimeout(sb.from("person_shares").delete().eq("id",b.dataset.revokeShare),10000,"انتهت مهلة الإلغاء؛ تحقق من الاتصال وحاول مرة أخرى.");
       if(error)throw error;
       state.shares=(state.shares||[]).filter(sh=>sh.id!==b.dataset.revokeShare);
       if(state.lastInvite&&state.lastInvite.personId===p.id)state.lastInvite=null;
       const row=b.closest(".share-row");if(row)row.remove();
+      const readyBox=$("inviteReady");if(readyBox&&!state.lastInvite)readyBox.innerHTML="";
       toast("أُلغيت المشاركة");
       loadAllKeepView({scopes:["shares"]}).catch(()=>{});
-    }catch(e){b.disabled=false;b.textContent=old;toast(bandWriteErrorText(e,"تعذر إلغاء الدعوة الآن؛ حاول مرة أخرى."));}
+    }catch(e){b.disabled=false;delete b.dataset.inviteBusy;b.textContent=old;toast(bandWriteErrorText(e,"تعذر إلغاء الدعوة الآن؛ حاول مرة أخرى."));}
   });
 }
 function personHeroHtml(tot,txs,pid,p,readOnly){

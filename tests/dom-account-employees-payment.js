@@ -152,7 +152,7 @@ async function waitFor(fn,label){
   await click("#empSaveControls","save controls");
   assert.ok(window.__rpc.some(r=>r.name==="band_owner_update_employee_controls"),"controls rpc");
   await click("[data-emp-tab='permissions']","employee permissions tab");
-  for(const t of ["اختر ما تتحكم يوجد","الشخص / الحساب","البند","المبلغ الذي يراه","حركات غيره في الحساب","إضافة مصروف","تعديل الحركة أو حذفها","الفواتير","حفظ الصلاحيات"])
+  for(const t of ["اختر ما تتحكم فيه","الشخص / الحساب","البند","المبلغ الذي يراه","حركات غيره في الحساب","إضافة مصروف","تعديل الحركة أو حذفها","الفواتير","حفظ الصلاحيات"])
     assert.ok(text().includes(t),"permissions tab "+t);
   assert.ok(!text().includes("اختر العنصر بعينه"),"no old element picker landing");
   await click("[data-empctl='balance_mode'][data-empctl-value='specified']","specified amount mode");

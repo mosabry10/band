@@ -14,7 +14,7 @@ window.supabase={createClient(){
  functions:{async invoke(name,opts){window.__calls.push(['invoke',name,opts&&opts.body&&opts.body.username]);return{data:{session:{access_token:'x',refresh_token:'y'}},error:null};}},
  storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:'https://example.com/x'},error:null}),upload:async()=>({data:{},error:null})})},
  rpc(name,args){window.__calls.push(['rpc',name]);let data=0;
-   if(name==='band_my_role')data=session&&session.user.id==='u-emp'?{role:'employee',employee:{display_name:'موظف تجريبي',username:'emp.one',status:'active',has_accounts:true,has_inventory:false,has_invoices:true,can_change_password:true,preferences:{}}}:{role:'owner',employee:null};
+   if(name==='band_my_role'||name==='band_my_role_v2')data=session&&session.user.id==='u-emp'?{role:'employee',employee:{display_name:'موظف تجريبي',username:'emp.one',status:'active',has_accounts:true,has_inventory:false,has_invoices:true,can_change_password:true,preferences:{}}}:{role:'owner',employee:null};
    else if(name==='band_emp_home')data={month_spent_minor:0,limit_visible:true,limit_minor:10000,remaining_minor:10000,accounts:[{person_id:'p1',person_name:'شخص',balance_minor:10000,spend_mode:'approval'}],requests:{pending:0,approved:0,rejected:0},follow_up:{without_invoice:0,reupload:0,rejected:0}};
    else if(name==='get_my_band_access')data=[{is_disabled:false,announcements:[],governorate:'',maintenance:{enabled:false},beta:{},subscription:{}}];
    else if(name==='band_owner_list_employees')data=[{employee_id:'e1',username:'emp.one',display_name:'موظف تجريبي',status:'active',controls:{},activity:[],grants:[]}];

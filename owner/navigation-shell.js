@@ -769,14 +769,12 @@ function offlineQueueModal(){
     const removed=[...deps,...BandOfflineOutbox.all().filter(e=>e.client_mutation_id===b.dataset.offlineDelete)];
     BandOfflineOutbox.removeWithDependents(b.dataset.offlineDelete);
     for(const e of removed)if(e.photo_key)await BandOfflineOutbox.photoDelete(e.photo_key);
+    if(typeof reconcileCompanyDataFromState==="function")reconcileCompanyDataFromState();
     mergePendingOffline();
     const gone=new Set(removed.map(e=>String(e.temp_id)));
     state.companies=(state.companies||[]).filter(x=>!gone.has(String(x.id)));
-    state.persons=(state.persons||[]).filter(x=>!gone.has(String(x.id)));
-    state.categories=(state.categories||[]).filter(x=>!gone.has(String(x.id)));
-    state.transactions=(state.transactions||[]).filter(x=>!gone.has(String(x.id)));
-    state.invoices=(state.invoices||[]).filter(x=>!gone.has(String(x.id)));
-    if(state.companyData){const d=state.companyData;d.persons=state.persons;d.categories=state.categories;d.transactions=state.transactions;d.invoices=state.invoices;}
+    if(state.companyData)for(const key of COMPANY_DATA_SLICES)state.companyData[key]=(state.companyData[key]||[]).filter(x=>!gone.has(String(x.id)));
+    if(typeof applyCompanyScope==="function")applyCompanyScope();
     updateOfflineBadge();offlineQueueModal();render();
   });
 }

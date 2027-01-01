@@ -14,6 +14,15 @@ function invPersonName(inv){
 function invIsMissing(inv){return inv.amount_minor==null;}
 function invIsUnlinked(inv){return !inv.transaction_id;}
 function invNeedsReview(inv){return inv.review_status==="pending"||invIsMissing(inv)||invIsUnlinked(inv);}
+function invReviewComplete(inv){return inv.amount_minor!=null&&!!inv.transaction_id&&(!inv.uploaded_by_employee_id||inv.review_status==="accepted");}
+function invApproveDisabled(inv){return invReviewComplete(inv);}
+function invRejectDisabled(inv){return !!inv.uploaded_by_employee_id&&inv.review_status==="reupload";}
+function invBadgeHtml(inv,cls){
+  if(inv.uploaded_by_employee_id&&inv.review_status==="reupload")return `<span class="${cls} is-review">طلبت إعادة الرفع</span>`;
+  if(invIsMissing(inv))return `<span class="${cls} is-missing">ناقصة</span>`;
+  if(invNeedsReview(inv))return `<span class="${cls} is-review">تحتاج مراجعة</span>`;
+  return `<span class="${cls} is-approved">معتمدة</span>`;
+}
 function invReviewText(inv){return inv.review_status==="pending"?"بانتظار مراجعتك":inv.review_status==="reupload"?"طلبت إعادة الرفع":inv.review_status==="accepted"?"مقبولة":"";}
 const invoiceReviewInFlight=new Set();
 async function refetchInvoiceReview(inv){
@@ -28,8 +37,8 @@ async function refetchInvoiceReview(inv){
 }
 function reviewButtonsDisabled(disabled,inv){
   const accept=$("ivdReviewAccept"),reupload=$("ivdReviewReupload");
-  if(accept)accept.disabled=disabled||!!(inv&&inv.review_status==="accepted");
-  if(reupload)reupload.disabled=disabled||!!(inv&&inv.review_status==="reupload");
+  if(accept)accept.disabled=disabled||!!(inv&&invApproveDisabled(inv));
+  if(reupload)reupload.disabled=disabled||!!(inv&&invRejectDisabled(inv));
 }
 function invoiceReviewErrorText(error){
   const text=String((error&&(error.message||error.code))||error||"");
@@ -150,7 +159,7 @@ function renderInvoicesHub(){
   }
   const cardHtml=inv=>{
     const needs=invNeedsReview(inv);
-    const badge=invIsMissing(inv)?`<span class="inv-badge is-missing">ناقصة</span>`:needs?`<span class="inv-badge is-review">تحتاج مراجعة</span>`:`<span class="inv-badge is-approved">معتمدة</span>`;
+    const badge=invBadgeHtml(inv,"inv-badge");
     const cat=inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"دون بند";
     const photo=photoUrls[inv.id]||inv.photo_url||"";
     const bg=photo?`style="background-image:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.88)),url('${esc(photo)}')"`:"";

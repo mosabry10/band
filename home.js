@@ -2,7 +2,12 @@
 (function(){
 let A=null;
 let homePeriod="all";
-let spendReqCache={at:0,count:0,loading:false};
+let spendReqCache={at:0,count:0,loading:false,companyId:null};
+function resetSpendCache(){spendReqCache={at:0,count:0,loading:false,companyId:null};}
+function currentCompanyId(){return A&&A.state?A.state.companyId:null;}
+function spendCountForCurrentCompany(){
+  return String(spendReqCache.companyId)===String(currentCompanyId())?spendReqCache.count:0;
+}
 const searchTextCache=new WeakMap();
 function cachedSearchText(obj,text){let v=searchTextCache.get(obj);if(v===undefined||v.src!==text){v={src:text,norm:A.normalizeSearchText(text)};searchTextCache.set(obj,v);}return v.norm;}
 function init(deps){A=deps;}
@@ -123,17 +128,28 @@ function ensureHomeData(){
       });
     }
   }
+  const companyId=currentCompanyId();
+  if(String(spendReqCache.companyId)!==String(companyId))resetSpendCache();
   if(A.sb&&!spendReqCache.loading&&Date.now()-spendReqCache.at>60000){
     spendReqCache.loading=true;
+    spendReqCache.companyId=companyId;
+    const personIds=new Set((A.state.persons||[]).map(p=>String(p.id)));
+    const multiCompany=(A.state.companies||[]).length>1;
     Promise.resolve(A.sb.rpc("band_owner_list_spend_requests",{p_status:"pending"})).then(({data,error})=>{
+      if(String(currentCompanyId())!==String(companyId))return;
       spendReqCache.loading=false;
       spendReqCache.at=Date.now();
-      const count=!error&&Array.isArray(data)?data.length:0;
+      spendReqCache.companyId=companyId;
+      const rows=!error&&Array.isArray(data)?data:[];
+      const count=multiCompany?rows.filter(r=>!r.person_id||personIds.has(String(r.person_id))).length:rows.length;
       if(count!==spendReqCache.count){
         spendReqCache.count=count;
         if(document.querySelector(".hm-page"))renderHome();
       }
-    }).catch(()=>{spendReqCache.loading=false;spendReqCache.at=Date.now();});
+    }).catch(()=>{
+      if(String(currentCompanyId())!==String(companyId))return;
+      spendReqCache.loading=false;spendReqCache.at=Date.now();spendReqCache.companyId=companyId;
+    });
   }
 }
 function renderHome(){
@@ -151,9 +167,10 @@ function renderHome(){
         const ty=Number(y.min_quantity)>0?Number(y.min_quantity):lowThreshold;
         return (Number(x.quantity)/Math.max(tx,1))-(Number(y.quantity)/Math.max(ty,1));
       }):[];
-  const lowCount=lowItems.length||((!A.state.inventoryReady&&A.state.homeAlertCounts&&(!A.state.settings||A.state.settings.lowStockAlert!==false))?A.state.homeAlertCounts.low:0);
-  const lowItem=lowItems[0]||((!A.state.inventoryReady&&A.state.homeAlertCounts)?A.state.homeAlertCounts.lowItem:null);
-  const invCount=(A.state.invoices||[]).filter(i=>A.state.user&&i.owner_user_id===A.state.user.id&&(i.amount_minor==null||!i.transaction_id)).length||((!(A.state.invoices||[]).length&&A.state.homeAlertCounts)?A.state.homeAlertCounts.inv:0);
+  const homeAlerts=A.state.homeAlertCounts&&(String(A.state.homeAlertCounts.companyId)===String(A.state.companyId)||(A.state.homeAlertCounts.companyId==null&&(A.state.companies||[]).length<2))?A.state.homeAlertCounts:null;
+  const lowCount=lowItems.length||((!A.state.inventoryReady&&homeAlerts&&(!A.state.settings||A.state.settings.lowStockAlert!==false))?homeAlerts.low:0);
+  const lowItem=lowItems[0]||((!A.state.inventoryReady&&homeAlerts)?homeAlerts.lowItem:null);
+  const invCount=(A.state.invoices||[]).filter(i=>A.state.user&&i.owner_user_id===A.state.user.id&&(i.amount_minor==null||!i.transaction_id)).length||((!(A.state.invoices||[]).length&&homeAlerts)?homeAlerts.inv:0);
   const ownIds=new Set(mine.map(p=>p.id));
   const catCount=A.uncategorizedCount?A.uncategorizedCount():A.ownTxs().filter(t=>t.tx_type==="expense"&&!t.category_id&&ownIds.has(t.person_id)&&!(A.personLocked(t.person_id)&&!A.personUnlocked(t.person_id))).length;
   const items=A.reviewItems().filter(i=>!i.key.startsWith("inv-"));
@@ -168,7 +185,7 @@ function renderHome(){
       ${inviteNoticeHtml}
       <div id="companySwitcherHome" class="company-switcher company-home-slot hidden" aria-label="الشركة الحالية"></div>${heroHtml(tot)}<div data-install-home></div>
       ${emptyHtml}
-      ${alertsHtml({invCount,catCount,lowCount,spendCount:spendReqCache.count,reviewCount:items.length})}
+      ${alertsHtml({invCount,catCount,lowCount,spendCount:spendCountForCurrentCompany(),reviewCount:items.length})}
       ${followingHtml}
     </div>
   `;
@@ -252,5 +269,5 @@ function bindHome(items,lowItem){
   if(ci)ci.onclick=()=>A.confirmStoredInvite();
   document.querySelectorAll("[data-person]").forEach(el=>el.onclick=()=>A.navigate({name:"person",personId:el.dataset.person}));
 }
-window.BandHome={init,renderHome,homeStatusOf};
+window.BandHome={init,renderHome,homeStatusOf,resetSpendCache};
 })();

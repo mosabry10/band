@@ -264,7 +264,7 @@ function catModal(pid,cat){if(!canManagePerson(personById(pid))){denyReadOnly();
         const tempId=bandOfflineUuid();
         BandOfflineOutbox.enqueue({client_mutation_id:bandOfflineUuid(),kind:"category_insert",temp_id:tempId,user_id:state.user.id,row:full});
         state.categories=[...(state.categories||[]),{id:tempId,owner_user_id:state.user.id,...full,pending_offline:true}];
-        if(state.companyData)state.companyData.categories=state.categories;
+        if(typeof reconcileCompanyDataFromState==="function")reconcileCompanyDataFromState();
         updateOfflineBadge();closeModal();toast("اتسجل البند دون اتصال بالإنترنت، وهيتزامن مرة واحدة بمجرد أن النت يرجع");render();
       };
       if(!navigator.onLine){queueCat();return;}
@@ -380,7 +380,7 @@ function txModal(pid,type,tx,pinnedCat,keep){if(tx&&isInventoryTx(tx)){denyInven
         const tempId=bandOfflineUuid();
         BandOfflineOutbox.enqueue({client_mutation_id:bandOfflineUuid(),kind:"category_insert",temp_id:tempId,user_id:state.user.id,row:full});
         state.categories=[...(state.categories||[]),{id:tempId,owner_user_id:state.user.id,...full,pending_offline:true}];
-        if(state.companyData)state.companyData.categories=state.categories;
+        if(typeof reconcileCompanyDataFromState==="function")reconcileCompanyDataFromState();
         updateOfflineBadge();return tempId;
       };
       let newId=null;
@@ -393,7 +393,7 @@ function txModal(pid,type,tx,pinnedCat,keep){if(tx&&isInventoryTx(tx)){denyInven
         }else{
           newId=res.data.id;
           state.categories=[...(state.categories||[]),{id:newId,owner_user_id:state.user.id,...full}];
-          if(state.companyData)state.companyData.categories=state.categories;
+          if(typeof reconcileCompanyDataFromState==="function")reconcileCompanyDataFromState();
         }
       }
       cats=personCats(pid);selectedCat=newId;$("tCat").value=newId;catSearch.value=catName();
@@ -431,7 +431,7 @@ function txModal(pid,type,tx,pinnedCat,keep){if(tx&&isInventoryTx(tx)){denyInven
         BandOfflineOutbox.enqueue({client_mutation_id:invMutation,kind:"invoice_insert",temp_id:invTemp,user_id:state.user.id,row:invRow,photo_key:photoKey,photo_type:invoiceFile.type,photo_name:typeof safeInvoiceFileName==="function"?safeInvoiceFileName(invoiceFile.name):invoiceFile.name});
         state.invoices=[...(state.invoices||[]),{id:invTemp,owner_user_id:state.user.id,...invRow,pending_offline:true,created_at:new Date().toISOString()}];
       }
-      if(state.companyData){state.companyData.transactions=state.transactions;state.companyData.invoices=state.invoices;}
+      if(typeof reconcileCompanyDataFromState==="function")reconcileCompanyDataFromState();
       updateOfflineBadge();closeModal();toast("اتسجلت دون اتصال بالإنترنت، وهتتزامن مرة واحدة بمجرد أن النت يرجع");render();
     };
     if(!tx&&!navigator.onLine){await queueOffline();return;}
@@ -469,7 +469,7 @@ function loadXlsx(){
   if(window.BandXlsx)return Promise.resolve(window.BandXlsx);
   if(!xlsxLoadPromise)xlsxLoadPromise=new Promise((resolve,reject)=>{
     const script=document.createElement("script");
-    script.src="xlsx.js?v=20270101-program39";
+    script.src="xlsx.js?v=20270102-program40";
     script.onload=()=>window.BandXlsx?resolve(window.BandXlsx):reject(new Error("xlsx"));
     script.onerror=()=>{xlsxLoadPromise=null;script.remove();reject(new Error("xlsx"));};
     document.head.appendChild(script);
@@ -486,7 +486,7 @@ async function exportExcel(pid,txs){
   try{xlsx=await loadXlsx();}
   catch(e){toast("تعذر تحميل أداة Excel الآن؛ تحقق من الاتصال وحاول مرة أخرى");return null;}
   let logoBytes=null;
-  for(const src of ["assets/logo.png?v=20270101-program39","assets/favicon-192.png?v=20270101-program39"]){
+  for(const src of ["assets/logo.png?v=20270102-program40","assets/favicon-192.png?v=20270102-program40"]){
     try{
       const response=await fetch(src);
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}

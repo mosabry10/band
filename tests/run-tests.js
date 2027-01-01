@@ -89,7 +89,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   {
   const fs=require("fs"),login=fs.readFileSync("login.js","utf8"),emp=fs.readFileSync("employees-access.js","utf8");
   assert.ok(login.includes('functions.invoke("band-employee-auth"')&&login.includes("auth.setSession"),"username login via server intermediary");
-  assert.ok(emp.includes("band_owner_create_employee_profile")&&emp.includes("إدارة الموظف")&&emp.includes("اختر ما تتحكم يوجد")&&emp.includes("حساب الدخول")&&emp.includes("الأشخاص")&&emp.includes("الحركات")&&emp.includes("المخزون")&&emp.includes("الفواتير")&&!emp.includes("اختر العنصر بعينه")&&!emp.includes("startWizard"),"employee v5 flow");
+  assert.ok(emp.includes("band_owner_create_employee_profile")&&emp.includes("إدارة الموظف")&&emp.includes("اختر ما تتحكم فيه")&&emp.includes("حساب الدخول")&&emp.includes("الأشخاص")&&emp.includes("الحركات")&&emp.includes("المخزون")&&emp.includes("الفواتير")&&!emp.includes("اختر العنصر بعينه")&&!emp.includes("startWizard"),"employee v5 flow");
   assert.ok(!emp.includes('id="empInviteEmail"'),"no employee email in add flow");
   assert.ok(emp.includes('detailTab=e&&!e.username?"security":(tab||"permissions")'),"pending employee opens on account creation, username/password first");
   assert.ok(emp.includes("function scrollEmployeeTop()")&&emp.includes("renderDetail();scrollEmployeeTop();"),"opening an employee or permissions starts at the top of the page");

@@ -52,7 +52,7 @@ function flushPendingSettings(){
 }
 
 let employeeScriptsPromise=null;
-const EMPLOYEE_MODULE_VERSION="20270101-program39";
+const EMPLOYEE_MODULE_VERSION="20270102-program40";
 const EMPLOYEE_INITIAL_MODULES=["employee/emp-core.js","employee/emp-home.js","employee/emp-waiting.js"];
 const EMPLOYEE_PAGE_MODULES={accounts:"employee/emp-accounts.js",account:"employee/emp-account.js",movements:"employee/emp-movements.js",invoices:"employee/emp-invoices.js",expense:"employee/emp-expense.js",inventory:"employee/emp-inventory.js",myaccount:"employee/emp-myaccount.js"};
 const employeeModulePromises=new Map();
@@ -129,10 +129,11 @@ async function resolveBandRole(user){
     }
   }
   const device=coarseDeviceInfo();
-  const result=await rpcWithTimeout("band_my_role",{p_device_key:employeeDeviceKey(),p_device_label:device.device+" · "+device.browser},8000).catch(error=>({error}));
+  let result=await rpcWithTimeout("band_my_role_v2",{p_device_key:employeeDeviceKey(),p_device_label:device.device+" · "+device.browser},8000).catch(error=>({error}));
+  if(result.error&&/band_my_role_v2|schema cache|Could not find/i.test(String(result.error.message||result.error)))result=await rpcWithTimeout("band_my_role",{p_device_key:employeeDeviceKey(),p_device_label:device.device+" · "+device.browser},8000).catch(error=>({error}));
   if(result.error){
     const meta=user&&user.user_metadata||{};
-    if(meta.band_employee_id)return{role:"employee",employee:{display_name:meta.display_name||"موظف",username:"",status:"active",blocked_reason:"setup_required",has_accounts:false,has_inventory:false,has_invoices:false,can_change_password:false,can_fingerprint:false,preferences:{}}};
+    if(meta.band_employee_id)return{role:"employee",employee:{display_name:meta.display_name||"موظف",username:"",status:"active",blocked_reason:/maintenance|BAND_ACCESS_DENIED/i.test(String(result.error.message||result.error))?"maintenance":"setup_required",has_accounts:false,has_inventory:false,has_invoices:false,can_change_password:false,can_fingerprint:false,preferences:{}}};
     return{role:"owner",employee:null};
   }
   return result.data&&result.data.role==="employee"?result.data:{role:"owner",employee:null};

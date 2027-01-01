@@ -4,6 +4,7 @@ let A=null;
 let payMethod="card";
 let payFields={reference:"",sender:"",mobile:"",receiptName:"",receiptFile:null};
 let catalogLoading=false;
+const followerRevokeBusy=new Set();
 function init(deps){A=deps;}
 function ico(name){
   const P={
@@ -81,13 +82,24 @@ function invoiceReviewList(personId){
     return inv.amount_minor==null||!inv.transaction_id;
   });
 }
+function currentPersonIds(){
+  return new Set((A.state.persons||[]).map(p=>String(p.id)));
+}
+function inCurrentCompany(row){
+  if((A.state.companies||[]).length<2||!A.state.companyId)return true;
+  return !row.person_id||currentPersonIds().has(String(row.person_id));
+}
 function ownShares(){
   const uid=A.state.user&&A.state.user.id;
-  return (A.state.shares||[]).filter(sh=>!uid||sh.owner_user_id===uid);
+  return (A.state.shares||[]).filter(sh=>(!uid||sh.owner_user_id===uid)&&inCurrentCompany(sh));
 }
 function ownInviteLinks(){
   const uid=A.state.user&&A.state.user.id;
-  return (A.state.inviteLinks||[]).filter(l=>!uid||l.owner_user_id===uid);
+  return (A.state.inviteLinks||[]).filter(l=>(!uid||l.owner_user_id===uid)&&inCurrentCompany(l));
+}
+function fullStore(){
+  if(A.fullCompanyData)return A.fullCompanyData()||{};
+  return A.state.companyData||A.state;
 }
 function followersCount(){
   const emails=new Set(ownShares().map(sh=>String(sh.viewer_email||"").trim().toLowerCase()).filter(Boolean));
@@ -234,7 +246,7 @@ function followerAccountRow(sh){
     <span class="fl-account-txt"><small>${active?"يتابع حساب":"دعوة معلقة لحساب"}</small>
       <strong data-no-translate>${A.esc(followerPersonName(sh.person_id))}</strong></span>
     <span class="mr-badge ${active?"is-green":"is-gold"}">${active?"يتابع الآن":"في الانتظار"}</span>
-    <button type="button" class="fl-revoke" data-fl-revoke-share="${A.esc(sh.id)}">${active?"إلغاء الوصول":"إلغاء الدعوة"}</button>
+    <button type="button" class="fl-revoke" data-fl-revoke-share="${A.esc(sh.id)}" ${followerRevokeBusy.has("share:"+sh.id)?"disabled data-invite-busy=\"1\"":""}>${followerRevokeBusy.has("share:"+sh.id)?"جارٍ الإلغاء…":active?"إلغاء الوصول":"إلغاء الدعوة"}</button>
   </div>`;
 }
 function followerCard(g){
@@ -263,7 +275,7 @@ function renderFollowers(){
         <strong data-no-translate>${A.esc(followerPersonName(link.person_id))}</strong>
         <small>أُنشئ في ${A.fmtDate(link.created_at)}${link.last_used_at?" · آخر استخدام "+A.fmtDate(link.last_used_at):""}</small></span>
       <span class="mr-badge ${st.valid?"is-green":""}">${A.esc(st.label)}</span>
-      ${st.valid?`<button type="button" class="fl-revoke" data-fl-revoke-link="${A.esc(link.id)}">إلغاء الرابط</button>`:""}
+      ${st.valid?`<button type="button" class="fl-revoke" data-fl-revoke-link="${A.esc(link.id)}" ${followerRevokeBusy.has("link:"+link.id)?"disabled data-invite-busy=\"1\"":""}>${followerRevokeBusy.has("link:"+link.id)?"جارٍ الإلغاء…":"إلغاء الرابط"}</button>`:""}
     </div>`;
   }).join("");
   A.$("content").innerHTML=`<div class="mr-page fl-page">
@@ -304,29 +316,31 @@ function renderFollowers(){
   document.querySelectorAll("[data-fl-revoke-share]").forEach(b=>b.onclick=async()=>{
     if(b.disabled)return;
     if(!confirm("هل تريد إلغاء هذه المتابعة؟ لن يتمكن المتابع من رؤية هذا الحساب مرة أخرى."))return;
-    b.disabled=true;const old=b.textContent;b.textContent="جارٍ الإلغاء…";
+    b.disabled=true;b.dataset.inviteBusy="1";followerRevokeBusy.add("share:"+b.dataset.flRevokeShare);const old=b.textContent;b.textContent="جارٍ الإلغاء…";
     try{
       const{error}=await A.withTimeout(A.sb.from("person_shares").delete().eq("id",b.dataset.flRevokeShare),10000,"انتهت مهلة الإلغاء");
       if(error)throw error;
+      followerRevokeBusy.delete("share:"+b.dataset.flRevokeShare);
       A.state.shares=(A.state.shares||[]).filter(sh=>sh.id!==b.dataset.flRevokeShare);
       A.toast("أُلغيت المتابعة");
       if(A.state.view&&A.state.view.name==="followers")renderFollowers();
       A.loadAllKeepView({scopes:["shares"]}).catch(()=>{});
-    }catch(e){b.disabled=false;b.textContent=old;A.toast("تعذر الإلغاء الآن، حاول مرة أخرى.");}
+    }catch(e){followerRevokeBusy.delete("share:"+b.dataset.flRevokeShare);b.disabled=false;delete b.dataset.inviteBusy;b.textContent=old;A.toast("تعذر الإلغاء الآن، حاول مرة أخرى.");}
   });
   document.querySelectorAll("[data-fl-revoke-link]").forEach(b=>b.onclick=async()=>{
     if(b.disabled)return;
     if(!confirm("هل تريد إلغاء رابط الدعوة؟ لن يتمكن من يفتحه من المتابعة."))return;
-    b.disabled=true;const old=b.textContent;b.textContent="جارٍ الإلغاء…";
+    b.disabled=true;b.dataset.inviteBusy="1";followerRevokeBusy.add("link:"+b.dataset.flRevokeLink);const old=b.textContent;b.textContent="جارٍ الإلغاء…";
     try{
       const{error}=await A.withTimeout(A.sb.rpc("revoke_person_invite_link",{p_link_id:b.dataset.flRevokeLink}),10000,"انتهت مهلة الإلغاء");
       if(error)throw error;
+      followerRevokeBusy.delete("link:"+b.dataset.flRevokeLink);
       const link=(A.state.inviteLinks||[]).find(x=>x.id===b.dataset.flRevokeLink);
       if(link)link.revoked_at=new Date().toISOString();
       A.toast("أُلغي رابط الدعوة");
       if(A.state.view&&A.state.view.name==="followers")renderFollowers();
       A.loadAllKeepView({scopes:["inviteLinks"]}).catch(()=>{});
-    }catch(e){b.disabled=false;b.textContent=old;A.toast("تعذر إلغاء الرابط الآن، حاول مرة أخرى.");}
+    }catch(e){followerRevokeBusy.delete("link:"+b.dataset.flRevokeLink);b.disabled=false;delete b.dataset.inviteBusy;b.textContent=old;A.toast("تعذر إلغاء الرابط الآن، حاول مرة أخرى.");}
   });
 }
 function renderMore(){
@@ -434,8 +448,9 @@ function renderSubscription(){
   const barLabel=catalog().loading?(en?"Loading plan…":"جارٍ تحميل الباقة…"):trial?(en?"Current plan: Trial":"الباقة الحالية: تجريبية"):period.expired?(en?"Current plan: Expired":"الباقة الحالية: منتهية"):`${en?"Current plan":"الباقة الحالية"}: ${A.esc(curName)}`;
   const periodDate=period.kind==="trial"&&period.entitled?`<small>${en?"Free trial until":"فترة تجريبية حتى"} ${A.fmtDate(period.end)}</small>`:period.kind==="active"&&period.entitled&&period.end?`<small>${en?"Active subscription until":"اشتراك مفعّل حتى"} ${A.fmtDate(period.end)}</small>`:period.expired&&period.end?`<small>${en?"Ended on":"انتهى في"} ${A.fmtDate(period.end)}</small>`:"";
   const limits=subscriptionEffectiveLimits(st,cur);
-  const accounts=A.ownPersons().filter(p=>!p.is_archived).length;
-  const invoices=(A.state.invoices||[]).filter(inv=>!A.state.user||!inv.owner_user_id||inv.owner_user_id===A.state.user.id).length;
+  const full=fullStore();
+  const accounts=(full.persons||A.state.persons||[]).filter(p=>!p.is_archived&&(!A.state.user||p.owner_user_id===A.state.user.id)).length;
+  const invoices=(full.invoices||A.state.invoices||[]).filter(inv=>!A.state.user||!inv.owner_user_id||inv.owner_user_id===A.state.user.id).length;
   const storageUsed=A.state.storageUsedMb!=null?Number(A.state.storageUsedMb):null;
   const firstPaid=plans.find(p=>p.is_paid);
   const subscriptionHtml=`<div class="mr-page" data-subscription-page>

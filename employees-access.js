@@ -109,7 +109,38 @@ async function load(force){
   })();
   return loadingPromise;
 }
-function employees(){return (data&&data.employees)||[];}
+function multiCompany(){return !!(A&&A.state&&(A.state.companies||[]).length>1&&A.state.companyId);}
+function companyScopeIds(){
+  const st=(A&&A.state)||{};
+  return {
+    persons:new Set((st.persons||[]).map(p=>String(p.id))),
+    categories:new Set((st.categories||[]).map(c=>String(c.id))),
+    invoices:new Set((st.invoices||[]).map(i=>String(i.id))),
+    inventoryItems:new Set((st.inventoryItems||[]).map(i=>String(i.id)))
+  };
+}
+function grantInCurrentCompany(g,ids){
+  if(!multiCompany())return true;
+  const scope=ids||companyScopeIds();
+  if(g.person_id)return scope.persons.has(String(g.person_id));
+  if(g.item_type==="person")return scope.persons.has(String(g.item_id));
+  if(g.item_type==="category")return scope.categories.has(String(g.item_id));
+  if(g.item_type==="invoice")return scope.invoices.has(String(g.item_id));
+  if(g.item_type==="inventory_item")return scope.inventoryItems.has(String(g.item_id));
+  if(g.item_type==="section")return true;
+  return false;
+}
+function rawGrants(){return (data&&data.grants)||[];}
+function employees(){
+  const list=(data&&data.employees)||[];
+  if(!multiCompany())return list;
+  const ids=companyScopeIds(),all=rawGrants();
+  return list.filter(e=>{
+    const mine=all.filter(g=>g.employee_id===e.id);
+    if(mine.some(g=>grantInCurrentCompany(g,ids)))return true;
+    return !mine.some(g=>g.item_type&&g.item_type!=="section");
+  });
+}
 function summary(){
   const list=employees();
   return {loaded:!!data,total:list.length,
@@ -118,8 +149,18 @@ function summary(){
     suspended:list.filter(e=>e.status==="suspended").length,
     requests:requests().length};
 }
-function grants(){return (data&&data.grants)||[];}
-function requests(){return ((data&&data.requests)||[]).filter(r=>r.status==="pending");}
+function grants(){
+  const list=rawGrants();
+  if(!multiCompany())return list;
+  const ids=companyScopeIds();
+  return list.filter(g=>grantInCurrentCompany(g,ids));
+}
+function requests(){
+  const list=((data&&data.requests)||[]).filter(r=>r.status==="pending");
+  if(!multiCompany())return list;
+  const ids=companyScopeIds();
+  return list.filter(r=>!r.person_id||ids.persons.has(String(r.person_id)));
+}
 function grantsOf(id){return grants().filter(g=>g.employee_id===id);}
 function empPhotoHtml(e,cls){return e.photo_path?`<span class="own-emp-photo ${cls||""}" data-owner-emp-photo="${esc(e.photo_path)}" data-owner-emp-photo-updated="${esc(e.photo_updated_at||"")}" aria-hidden="true">${A.mvIco("people")}</span>`:`<span class="own-emp-photo ${cls||""}" aria-hidden="true">${A.mvIco("people")}</span>`;}
 const ownerPhotoCache=new Map();
@@ -227,6 +268,10 @@ function empCard(e){
   const gs=grantsOf(e.id);
   const personGrants=gs.filter(g=>g.item_type==="person");
   const catGrants=gs.filter(g=>g.item_type==="category");
+  const spendCatIds=[...new Set(personGrants.flatMap(g=>((g.permissions||{}).spend_category_ids)||[]))];
+  const allowedCatIds=[...new Set([...catGrants.map(g=>g.item_id),...spendCatIds])];
+  const extraCatChips=spendCatIds.filter(id=>!catGrants.some(g=>g.item_id===id))
+    .map(id=>({item_type:"category",item_id:id}));
   const badges=[];
   if(gs.some(g=>{const q=g.permissions||{};return q.can_direct_spend||q.can_request_spend;}))badges.push("تسجيل المصروفات");
   if(gs.some(g=>{const q=g.permissions||{};return q.can_attach_invoice;}))badges.push("رفع الفواتير");
@@ -242,10 +287,10 @@ function empCard(e){
     </div>
     <div class="emp-grid">
       <div><small>الحسابات المسموحة</small><b class="num" dir="ltr">${personGrants.length}</b></div>
-      <div><small>البنود المسموحة</small><b class="num" dir="ltr">${catGrants.length}</b></div>
+      <div><small>البنود المسموحة</small><b class="num" dir="ltr">${allowedCatIds.length}</b></div>
       <div><small>آخر نشاط</small><b>${e.last_activity_at?A.fmtDate(e.last_activity_at):"—"}</b></div>
     </div>
-    <div class="emp-grants">${gs.length?gs.map(g=>`<span data-no-translate>${esc(itemLabel(g))}</span>`).join(""):`<span>لا صلاحيات مضافة بعد</span>`}</div>
+    <div class="emp-grants">${gs.length||extraCatChips.length?[...gs,...extraCatChips].map(g=>`<span data-no-translate>${esc(itemLabel(g))}</span>`).join(""):`<span>لا صلاحيات مضافة بعد</span>`}</div>
     ${badges.length?`<div class="emp-badges">${badges.map(b=>`<span>${b}</span>`).join("")}</div>`:""}
     <div class="own-emp-actions emp-actions2">
       ${pending?`<button type="button" class="primary" data-emp-open="${esc(e.id)}">بيانات تسجيل الدخول</button>`:`<button type="button" class="primary" data-emp-open="${esc(e.id)}">إدارة الصلاحيات</button>
@@ -378,6 +423,22 @@ function controlCheck(name,label,sub){
     <span class="emp-box">${on?"✓":""}</span><span><strong>${label}</strong>${sub?`<small>${sub}</small>`:""}</span></button>`;
 }
 
+function invoiceChoiceFromPerms(q){
+  q=q||{};
+  const mode=q.invoice_mode||"none";
+  if(mode==="full"||mode==="all"||(q.show_invoices&&q.hide_amounts===false&&mode!=="images"))return "view_upload";
+  if(q.can_attach_invoice||mode==="images"||q.show_invoices)return "upload";
+  return "none";
+}
+function invoiceChoiceLabel(q){
+  return {view_upload:"مشاهدة ورفع",upload:"رفع فقط",none:"لا تظهر"}[invoiceChoiceFromPerms(q)];
+}
+function txScopeLabel(scope){
+  return {all:"يرى الحركات كلها",own:"حركاته فقط",days:"حركات أيام محددة"}[scope]||"لا تظهر الحركات";
+}
+function personCategories(personId){
+  return (A.state.categories||[]).filter(c=>c.person_id===personId);
+}
 function draftFromGrant(e,personId){
   const g=grantsOf(e.id).find(x=>x.item_type==="person"&&x.item_id===personId);
   const q=(g&&g.permissions)||{};
@@ -387,13 +448,14 @@ function draftFromGrant(e,personId){
     d.balance_category_id=q.balance_category_id||"";d.tx_scope=q.tx_scope||"none";
     d.spend_mode=q.can_direct_spend?"direct_limit":q.can_request_spend?"approval":"none";
     d.edit_choice=q.can_edit_own_tx?"approval":"none";d.edit_own=q.can_edit_own_tx?"window":"none";
-    d.invoice_choice=q.show_invoices?(q.can_attach_invoice?"view_upload":"upload"):"none";
+    d.invoice_choice=invoiceChoiceFromPerms(q);
     d.show_invoices=!!q.show_invoices;d.invoice_mode=q.invoice_mode||"none";
     d.daily_limit_minor=q.daily_spend_limit_minor??null;d.max_spend_minor=q.max_spend_minor??null;d.approval_above_minor=q.approval_above_minor??null;d.can_receive=!!q.can_add_cash_in;d.show_reports=(q.sections||[]).includes("reports");d.show_inventory=!!q.show_inventory;
     d.validity_mode=q.validity_mode||"none";d.validity_days=q.validity_days??null;
     d.valid_until_date=q.valid_until?String(q.valid_until).slice(0,10):"";
-    const cg=grantsOf(e.id).find(x=>x.item_type==="category"&&x.permissions&&(x.permissions.can_spend||x.permissions.can_request_spend));
+    const cg=grantsOf(e.id).find(x=>x.item_type==="category"&&(x.person_id===personId||personCategories(personId).some(c=>c.id===x.item_id)));
     if(cg)d.category_id=cg.item_id;
+    else if(Array.isArray(q.spend_category_ids)&&q.spend_category_ids.length===1)d.category_id=q.spend_category_ids[0];
   }
   return d;
 }
@@ -410,9 +472,9 @@ function ctlChoice(name,value,label,current,cls){
 function permissionsHtml(e){
   const d=ensureDraft(e);
   const persons=A.ownPersons().filter(x=>!x.is_archived);
-  const cats=A.state.categories.filter(c=>A.state.user&&c.owner_user_id===A.state.user.id&&(!c.person_id||c.person_id===d.person_id));
+  const cats=personCategories(d.person_id);
   const sel=(id,label,opts,val)=>`<label class="emp-select-row"><span><small>${label}</small><select id="${id}">${opts}</select></span><i aria-hidden="true">‹</i></label>`;
-  return `<h2 class="emp-ctl-h">اختر ما تتحكم يوجد</h2>
+  return `<h2 class="emp-ctl-h">اختر ما تتحكم فيه</h2>
   <p class="mr-sub">اختر الشخص والبند أولًا، ثم حدد صلاحياته فيهما فقط. ما لم تختره لا يظهر له.</p>
   <section class="emp-select-card">
     ${sel("empCtlPerson","الشخص / الحساب",persons.length?persons.map(x=>`<option value="${esc(x.id)}" ${d.person_id===x.id?"selected":""} data-no-translate>${esc(x.name)}</option>`).join(""):`<option value="">لا أشخاص بعد</option>`,d.person_id)}
@@ -463,8 +525,8 @@ function grantSummary(g){
   if(!g)return "لا صلاحيات مضافة";
   const q=g.permissions||{};
   const spend=q.can_direct_spend?"صرف مباشرة":q.can_request_spend?"صرف بموافقتك":"لا صرف";
-  const tx=q.tx_scope&&q.tx_scope!=="none"?"يرى الحركات":"لا يرى الحركات";
-  const inv=q.show_invoices?(q.can_attach_invoice?"يرى الفواتير ويرفعها":"يرفع الفواتير فقط"):"لا يرى الفواتير";
+  const tx=txScopeLabel(q.tx_scope);
+  const inv={view_upload:"يرى الفواتير ويرفعها",upload:"يرفع الفواتير فقط",none:"لا يرى الفواتير"}[invoiceChoiceFromPerms(q)];
   return `${spend} · ${tx} · ${inv}`;
 }
 function peopleHtml(e){
@@ -483,7 +545,7 @@ function movementsHtml(e){
     <p class="emp-hint">هذه صلاحية الحركات لكل حساب. التعديل من تبويب الصلاحيات، والحذف ممنوع دائمًا.</p>
     ${persons.length?persons.map(x=>{const g=personGrant(e,x.id);const q=(g&&g.permissions)||{};
       return `<div class="emp-section-row"><span><strong data-no-translate>${esc(x.name)}</strong>
-      <small>${q.tx_scope&&q.tx_scope!=="none"?"مشاهدة فقط":"لا تظهر"} · ${q.can_direct_spend?"إضافة مصروف مباشرة":q.can_request_spend?"طلب صرف بموافقتك":"إضافة المصروف ممنوعة"} · ${q.can_edit_own_tx?"التعديل بموافقتك":"التعديل ممنوع"}</small></span>
+      <small>${txScopeLabel(q.tx_scope)} · ${q.can_direct_spend?"إضافة مصروف مباشرة":q.can_request_spend?"طلب صرف بموافقتك":"إضافة المصروف ممنوعة"} · ${q.can_edit_own_tx?"التعديل بموافقتك":"التعديل ممنوع"}</small></span>
       <button type="button" data-emp-edit-person="${esc(x.id)}">تعديل</button></div>`;}).join(""):`<p class="emp-hint">لا أشخاص بعد.</p>`}
   </section>`;
 }
@@ -517,7 +579,7 @@ function invoicesHtml(e){
     <p class="emp-hint">صلاحية الفواتير مرتبطة بحساب الشخص. اختر الحساب وعدّلها من تبويب الصلاحيات.</p>
     ${persons.length?persons.map(x=>{const g=personGrant(e,x.id);const q=(g&&g.permissions)||{};
       return `<div class="emp-section-row"><span><strong data-no-translate>${esc(x.name)}</strong>
-      <small>${q.show_invoices?(q.can_attach_invoice?"مشاهدة ورفع":"رفع فقط"):"لا تظهر"}</small></span>
+      <small>${invoiceChoiceLabel(q)}</small></span>
       <button type="button" data-emp-edit-person="${esc(x.id)}">تعديل</button></div>`;}).join(""):`<p class="emp-hint">لا أشخاص بعد.</p>`}
     ${direct.length?`<h4>فواتير مضافة بعينها</h4>${direct.map(g=>`<p class="emp-grant-line"><span data-no-translate>${esc(itemLabel(g))}</span><button type="button" data-detail-grant-remove="${esc(g.id)}">إزالة</button></p>`).join("")}`:""}
   </section>`;
@@ -836,12 +898,20 @@ function bindDetail(){
   };
 }
 async function savePermissionDraft(e,d){
+  const amounts=[d.balance_amount_minor,d.daily_limit_minor,d.max_spend_minor,d.approval_above_minor];
+  if(amounts.some(v=>v!=null&&(!Number.isFinite(v)||v<0))){
+    A.toast("راجع المبالغ التي كتبتها في حدود الصرف وحاول مرة أخرى");return false;}
   const existing=personGrant(e,d.person_id);
   const old=(existing&&existing.permissions)||{};
+  const cats=personCategories(d.person_id);
+  if(d.category_id&&!cats.some(c=>c.id===d.category_id)){
+    A.toast("هذا البند ليس من بنود الشخص المختار؛ اختر البند من القائمة وحاول مرة أخرى");return false;}
+  const spendCatIds=d.category_id?[d.category_id]:cats.map(c=>c.id);
   const perms={...old,view:true,show_names:true,name_mode:old.name_mode||"real",
-    balance_mode:d.balance_mode,show_categories:!!d.category_id,tx_scope:d.tx_scope,
-    show_invoices:d.invoice_choice!=="none",
-    invoice_mode:d.invoice_choice==="view_upload"?"full":"images",
+    balance_mode:d.balance_mode,show_categories:spendCatIds.length>0,tx_scope:d.tx_scope,
+    spend_category_ids:spendCatIds,category_ids:spendCatIds,
+    show_invoices:d.invoice_choice==="view_upload",
+    invoice_mode:d.invoice_choice==="view_upload"?"full":"none",
     hide_amounts:d.invoice_choice!=="view_upload",
     can_request_spend:d.spend_mode!=="none",
     can_direct_spend:d.spend_mode==="direct_limit",
@@ -868,25 +938,47 @@ async function savePermissionDraft(e,d){
     delete perms.validity_days;
     perms.valid_until=new Date(d.valid_until_date+"T23:59:59").toISOString();
   }else{delete perms.validity_days;delete perms.valid_until;}
-  const {error}=await A.sb.rpc("band_owner_save_employee_grant",{
-    p_employee_id:e.id,p_resource_type:"person",p_resource_id:d.person_id,
-    p_section_key:null,p_permissions:perms});
-  if(error){A.toast(step39Missing(error)
-    ?"لم تُحفظ الصلاحيات، تحقق من الاتصال وحاول مرة أخرى"
-    :"لم تُحفظ الصلاحيات الآن؛ حاول مرة أخرى، وإذا استمرت أرسل صورة الرسالة");return;}
+  const saveGrant=(type,id,section,permissions)=>A.sb.rpc("band_owner_save_employee_grant",{
+    p_employee_id:e.id,p_resource_type:type,p_resource_id:id,
+    p_section_key:section,p_permissions:permissions});
+  const {error}=await saveGrant("person",d.person_id,null,perms);
+  if(error){
+    const m=String(error.message||error.code||"");
+    A.toast(/approval_above_minor/.test(m)
+      ?"لم تُحفظ الصلاحيات: حد «فوق مبلغ معين يحتاج إذنك» غير مفعّل على الخادم بعد، فلم يُحفظ شيء. امسح هذا المبلغ مؤقتًا لحفظ بقية الصلاحيات، أو فعّل خطوة الخادم أولًا ثم احفظه."
+      :step39Missing(error)
+      ?"لم تُحفظ الصلاحيات، تحقق من الاتصال وحاول مرة أخرى"
+      :"لم تُحفظ الصلاحيات الآن؛ حاول مرة أخرى، وإذا استمرت أرسل صورة الرسالة");
+    return false;}
+  let partial=false;
   if(d.category_id){
-    await A.sb.rpc("band_owner_save_employee_grant",{
-      p_employee_id:e.id,p_resource_type:"category",p_resource_id:d.category_id,
-      p_section_key:null,p_permissions:perms});
+    const res=await saveGrant("category",d.category_id,null,perms);
+    if(res.error)partial=true;
+  }
+  const staleCats=grantsOf(e.id).filter(g=>g.item_type==="category"
+    &&(g.person_id===d.person_id||cats.some(c=>c.id===g.item_id))
+    &&g.item_id!==d.category_id);
+  for(const g of staleCats){
+    const res=await saveGrant("category",g.item_id,null,null);
+    if(res.error)partial=true;
   }
   for(const section of d.sections||["ledger"]){
-    await A.sb.rpc("band_owner_save_employee_grant",{
-      p_employee_id:e.id,p_resource_type:"section",p_resource_id:null,
-      p_section_key:section,p_permissions:{view:true}});
+    const res=await saveGrant("section",null,section,{view:true});
+    if(res.error)partial=true;
   }
-  A.toast("حُفظت الصلاحيات كما اخترتها");
+  const managedSections=["ledger","invoices","reports","inventory","spend_requests","activity"];
+  const staleSections=grantsOf(e.id).filter(g=>g.item_type==="section"
+    &&managedSections.includes(g.section_key)&&!(d.sections||["ledger"]).includes(g.section_key));
+  for(const g of staleSections){
+    const res=await saveGrant("section",null,g.section_key,null);
+    if(res.error)partial=true;
+  }
+  A.toast(partial
+    ?"حُفظت صلاحية الشخص، وتعذر حفظ جزء من البند أو الأقسام؛ راجع الاختيار واضغط حفظ الصلاحيات مرة أخرى"
+    :"حُفظت الصلاحيات كما اخترتها");
   permDraft=null;
   await load(true);detailId=e.id;detailTab="permissions";renderDetail();
+  return !partial;
 }
 async function saveInventoryChoice(e,itemId,choice){
   const existing=grantsOf(e.id).find(g=>g.item_type==="inventory_item"&&g.item_id===itemId);

@@ -93,10 +93,12 @@ function openShareSheet(p){
 function refreshShareViewers(pid){
   const sheet=document.querySelector(".shr-wrap");
   if(!sheet||!A.shareSectionHtml||!A.personById)return;
+  if(sheet.querySelector("[data-invite-busy]"))return;
   const p=A.personById(pid);
   if(!p)return;
   const holder=document.createElement("div");
   holder.innerHTML=A.shareSectionHtml(p);
+  if(window.BandI18n&&window.BandI18n.apply)window.BandI18n.apply(holder);
   const fresh=holder.querySelector("[data-account-viewers]");
   const current=sheet.querySelector("[data-account-viewers]");
   let changed=false;
