@@ -336,7 +336,7 @@ function draftFromGrant(e,personId){
     d.edit_choice=q.can_edit_own_tx?"approval":"none";d.edit_own=q.can_edit_own_tx?"window":"none";
     d.invoice_choice=q.show_invoices?(q.can_attach_invoice?"view_upload":"upload"):"none";
     d.show_invoices=!!q.show_invoices;d.invoice_mode=q.invoice_mode||"none";
-    d.daily_limit_minor=q.daily_spend_limit_minor??null;d.max_spend_minor=q.max_spend_minor??null;d.can_receive=!!q.can_add_cash_in;d.show_reports=(q.sections||[]).includes("reports");d.show_inventory=!!q.show_inventory;
+    d.daily_limit_minor=q.daily_spend_limit_minor??null;d.max_spend_minor=q.max_spend_minor??null;d.approval_above_minor=q.approval_above_minor??null;d.can_receive=!!q.can_add_cash_in;d.show_reports=(q.sections||[]).includes("reports");d.show_inventory=!!q.show_inventory;
     d.validity_mode=q.validity_mode||"none";d.validity_days=q.validity_days??null;
     d.valid_until_date=q.valid_until?String(q.valid_until).slice(0,10):"";
     const cg=grantsOf(e.id).find(x=>x.item_type==="category"&&x.permissions&&(x.permissions.can_spend||x.permissions.can_request_spend));
@@ -400,7 +400,7 @@ function permissionsHtml(e){
       ${[["none","حتى توقفها أنت بنفسك"],["manual","إيقاف يدوي فقط مني"],["days","تنتهي بعد أيام أكتبها"],["date","تنتهي في تاريخ أختاره"]].map(([k,l])=>`<option value="${k}" ${d.validity_mode===k?"selected":""}>${l}</option>`).join("")}
     </select></label>
   </div>
-  <label class="emp-ctl-box">فوق مبلغ معين يحتاج إذنك<input type="number" disabled placeholder="يحتاج خطوة قاعدة بيانات بموافقتك أولًا"></label>
+  <label class="emp-ctl-box">فوق مبلغ معين يحتاج إذنك<input id="empCtlApprovalAbove" type="number" min="0" step="1" value="${d.approval_above_minor==null?"":Math.round(d.approval_above_minor/100)}" placeholder="جنيه — فوقه طلب إذن صرف"></label>
   ${d.validity_mode==="days"?`<label class="emp-ctl-input">عدد الأيام<input id="empCtlDays" type="number" min="1" step="1" value="${d.validity_days==null?"":esc(d.validity_days)}"></label>`:""}
   ${d.validity_mode==="date"?`<label class="emp-ctl-input">تاريخ الانتهاء<input id="empCtlUntil" type="date" value="${esc(d.valid_until_date||"")}"></label>`:""}
   <button type="button" class="emp-save-sticky" id="empCtlSave">حفظ الصلاحيات</button>`;
@@ -628,9 +628,9 @@ function bindDetail(){
       if(!blob){A.toast("تعذر تجهيز الصورة؛ اختر صورة أخرى.");return;}
       const path=e.employee_user_id+"/"+e.id+"/avatar.jpg";
       const up=await A.sb.storage.from("band-employee-photos").upload(path,blob,{contentType:"image/jpeg",upsert:true});
-      if(up.error){A.toast("تعذر رفع صورة الموظف الآن؛ رفع المالك للصورة يحتاج خطوة قاعدة بيانات بموافقتك أولًا.");return;}
+      if(up.error){A.toast("تعذر رفع صورة الموظف الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return;}
       const res=await A.sb.rpc("band_owner_set_employee_photo",{p_employee_id:e.id,p_path:path});
-      if(res.error){A.toast("رُفعت الصورة، وتعذر ربطها بالموظف؛ يحتاج خطوة قاعدة بيانات بموافقتك أولًا.");return;}
+      if(res.error){A.toast("رُفعت الصورة، وتعذر ربطها بالموظف؛ حاول مرة أخرى.");return;}
       e.photo_path=path;e.photo_updated_at=new Date().toISOString();
       A.toast("تمت إضافة صورة الموظف");renderDetail();
     };
@@ -641,7 +641,7 @@ function bindDetail(){
   if(photoDelete)photoDelete.onclick=async()=>{
     if(!confirm("هل تريد حذف صورة الموظف؟"))return;
     const res=await A.sb.rpc("band_owner_set_employee_photo",{p_employee_id:e.id,p_path:null});
-    if(res.error){A.toast("تعذر حذف الصورة الآن؛ يحتاج خطوة قاعدة بيانات بموافقتك أولًا.");return;}
+    if(res.error){A.toast("تعذر حذف الصورة الآن؛ حاول مرة أخرى.");return;}
     if(e.photo_path)await A.sb.storage.from("band-employee-photos").remove([e.photo_path]).catch(()=>{});
     e.photo_path=null;e.photo_updated_at=null;A.toast("حُذفت صورة الموظف");renderDetail();
   };
@@ -650,6 +650,7 @@ function bindDetail(){
   const collectDraft=()=>{const d=ensureDraft(e);
     const daily=A.$("empCtlDaily");if(daily)d.daily_limit_minor=daily.value===""?null:Math.round(Number(daily.value)*100);
     const maxSpend=A.$("empCtlMax");if(maxSpend)d.max_spend_minor=maxSpend.value===""?null:Math.round(Number(maxSpend.value)*100);
+    const approvalAbove=A.$("empCtlApprovalAbove");if(approvalAbove)d.approval_above_minor=approvalAbove.value===""?null:Math.round(Number(approvalAbove.value)*100);
     const bal=A.$("empCtlBalance");if(bal)d.balance_amount_minor=bal.value===""?null:Math.round(Number(bal.value)*100);
     const days=A.$("empCtlDays");if(days)d.validity_days=days.value===""?null:Math.floor(Number(days.value));
     const until=A.$("empCtlUntil");if(until)d.valid_until_date=until.value;
@@ -814,6 +815,8 @@ async function savePermissionDraft(e,d){
   else delete perms.daily_spend_limit_minor;
   if(d.max_spend_minor!=null)perms.max_spend_minor=d.max_spend_minor;
   else delete perms.max_spend_minor;
+  if(d.approval_above_minor!=null)perms.approval_above_minor=d.approval_above_minor;
+  else delete perms.approval_above_minor;
   if(d.validity_mode==="days"&&d.validity_days){
     perms.validity_days=d.validity_days;
     perms.valid_until=new Date(Date.now()+d.validity_days*864e5).toISOString();
