@@ -89,7 +89,7 @@ function openTab(a, tab) {
   $("loginPassword").value = "12345678";
   $("loginForm").dispatchEvent(new w.Event("submit", { bubbles:true, cancelable:true }));
   await waitFor(() => !$("dashboardView").classList.contains("hidden"), "dashboard");
-  await waitFor(() => $("suiteMsg").textContent.includes("XX000"), "suite error surfaced with code");
+  await waitFor(() => $("suiteMsg").textContent.includes("تعذر تحديث بعض بيانات الإدارة الآن") && !$("suiteMsg").textContent.includes("XX000"), "suite error shown without internal code");
 
   // 1+2+3+4: chart, weekly, inactive alert, zero glyph (suite RPC failed)
   await waitFor(() => $("dailyChart").querySelectorAll("span").length >= 30, "fallback chart bars");
@@ -156,7 +156,7 @@ function openTab(a, tab) {
 
   // 9: More health/logs/support/ratings/errors/assistants
   openTab(a, "more");
-  await waitFor(() => $("healthStatus").textContent.includes("قاعدة البيانات"), "health rendered");
+  await waitFor(() => $("healthStatus").textContent.includes("البيانات الأساسية"), "health rendered");
   assert.ok($("healthStatus").textContent.includes("تعمل"), "health database working from stats");
   assert.ok(!$("healthStatus").textContent.includes("غير جاهز"), "health storage not falsely not-ready");
   assert.ok($("auditLog").textContent.includes("لا توجد إجراءات"), "audit empty state");

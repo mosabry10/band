@@ -74,6 +74,6 @@ async function savePlanControl(code) {
       p_features: payload.features, p_is_hidden: payload.is_hidden, p_operating_notes: payload.operating_notes
     });
   }
-  if (result.error) return isMissing(result.error) ? "حُفظت الباقة الأساسية، ولم تُحفظ الإضافات لأن خطوة SQL رقم 35 لم تُشغّل بعد." : "حُفظت الباقة الأساسية، وتعذر حفظ الإضافات الآن.";
+  if (result.error) return isMissing(result.error) ? "حُفظت الباقة الأساسية، ولم تُحفظ الإضافات لأن هذا الجزء غير مفعّل بعد." : "حُفظت الباقة الأساسية، وتعذر حفظ الإضافات الآن.";
   return "حُفظت الباقة وإضافاتها.";
 }

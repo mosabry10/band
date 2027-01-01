@@ -81,11 +81,11 @@ adminBindEl("announcementForm").onsubmit = async event => {
     });
     if (error) throw error;
     resetAnnouncementForm();
-    el("announcementMsg").textContent = bilingualSqlMissing ? "حُفظ النص العربي، ويلزم تشغيل ملف sql/band-bilingual-maintenance-announcements.sql في Supabase لحفظ النص الإنجليزي." : wasActive && (!starts || new Date(starts) <= new Date()) ? "حُفظ الإشعار، وسيظهر أعلى بند للمستخدمين خلال ثوانٍ." : "حُفظ الإشعار، لكنه غير ظاهر الآن؛ راجع حالته أدناه: مجدول أو موقوف.";
+    el("announcementMsg").textContent = bilingualSqlMissing ? "حُفظ النص العربي، ولم يُحفظ النص الإنجليزي لأن هذا الجزء غير مفعّل بعد." : wasActive && (!starts || new Date(starts) <= new Date()) ? "حُفظ الإشعار، وسيظهر أعلى بند للمستخدمين خلال ثوانٍ." : "حُفظ الإشعار، لكنه غير ظاهر الآن؛ راجع حالته أدناه: مجدول أو موقوف.";
     await loadSuite();
   } catch (e) {
     el("announcementMsg").textContent = isMissingAdminFunction(e)
-      ? "يلزم تشغيل ملف sql/band-admin-suite.sql في Supabase أولًا."
+      ? "هذا الجزء غير مفعّل بعد."
       : "تعذر حفظ الإشعار الآن.";
   }
 };

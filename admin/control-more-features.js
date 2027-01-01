@@ -82,7 +82,7 @@ function renderFeatures() {
         <button type="button" data-ac-feature-save ${owner ? "" : "disabled"}>حفظ التغييرات</button>
       </div></div>`).join("") + "</div>").join("")
     : '<p class="ac-muted">لا توجد مزايا في هذا الاختيار.</p>';
-  if (stateMissing && acEl("featuresMsg")) acEl("featuresMsg").textContent = SQL_MSG + " تظهر القائمة الأساسية للعرض فقط حتى تُشغّل الخطوة.";
+  if (stateMissing && acEl("featuresMsg")) acEl("featuresMsg").textContent = SQL_MSG + " تظهر القائمة الأساسية للعرض فقط الآن.";
 }
 async function saveFeature(row) {
   const msg = acEl("featuresMsg");

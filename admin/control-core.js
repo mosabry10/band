@@ -24,7 +24,7 @@ function markDirty() {
   for (const tab of arguments) if (ADMIN_TABS.includes(tab)) dirtyTabs.add(tab);
 }
 function markAllDirty() { ADMIN_TABS.forEach(tab => dirtyTabs.add(tab)); }
-const SQL_MSG = "هذا الجزء يحتاج تشغيل خطوة SQL رقم 35 أولًا. بقية اللوحة تعمل كما هي.";
+const SQL_MSG = "هذا الجزء غير مفعّل بعد. بقية اللوحة تعمل كما هي.";
 const FEATURE_SEED = [
   ["registration","التسجيل الجديد","الدخول والحساب"],["email_login","تسجيل الدخول بالبريد","الدخول والحساب"],["password_reset","استعادة كلمة المرور","الدخول والحساب"],["email_confirmation","تأكيد البريد","الدخول والحساب"],["person_lock","قفل الشخص برقم سري","الدخول والحساب"],["fingerprint_unlock","الفتح بالبصمة أو الوجه","الدخول والحساب"],
   ["people_accounts","حسابات الأشخاص","الحسابات والحركات"],["categories","البنود","الحسابات والحركات"],["movements","الحركات والعُهد","الحسابات والحركات"],["search","البحث","الحسابات والحركات"],["reports","التقارير","الحسابات والحركات"],

@@ -226,7 +226,7 @@ async function loadSuite() {
   try {
     const [suiteResult, requestsResult] = await Promise.all([
       sb.rpc("get_band_admin_suite"),
-      sb.rpc("band_admin_subscription_requests").catch(() => ({ data: null, error: true }))
+      Promise.resolve(sb.rpc("band_admin_subscription_requests")).catch(() => ({ data: null, error: true }))
     ]);
     if (suiteResult.error) throw suiteResult.error;
     adminSuite = Array.isArray(suiteResult.data) ? (suiteResult.data[0] || {}) : (suiteResult.data || {});
@@ -262,10 +262,7 @@ async function loadSuite() {
     if (el("dashboardMsg")) el("dashboardMsg").textContent = "وصلت بيانات الإدارة لكن تعذر عرض جزء منها. حدّث الصفحة وحاول مرة أخرى.";
   }
   if (loadError) {
-    const code = loadError && (loadError.code || loadError.message) ? " (" + [loadError.code, loadError.message].filter(Boolean).join(": ") + ")" : "";
-    const message = isMissingAdminFunction(loadError)
-      ? "أدوات الإدارة الجديدة غير مفعّلة بعد. يلزم تشغيل ملف sql/band-admin-suite.sql في Supabase مرة واحدة بموافقة صاحب البرنامج."
-      : "تعذر تحميل أدوات الإدارة الآن" + code + ". تظهر الأرقام المحسوبة من قائمة المستخدمين حتى ينجح التحديث.";
+    const message = "تعذر تحديث بعض بيانات الإدارة الآن. تظهر الأرقام المتاحة من قائمة المستخدمين، وحاول التحديث مرة أخرى بعد قليل.";
     if (el("suiteMsg")) el("suiteMsg").textContent = message;
     return false;
   }

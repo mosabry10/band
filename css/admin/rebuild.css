@@ -226,3 +226,36 @@ html[dir=ltr] .admin-switch input:checked+.admin-switch-circle::after,html[dir=l
 .admin-page .health-storage .health-icon{background:#e0f2fe;color:#0369a1}
 @media(max-width:900px){.admin-page .approved-admin-page .ac-form{grid-template-columns:1fr}.admin-page .health-icon{width:46px;height:46px;font-size:24px}.admin-page .ac-feature-controls{align-items:stretch}.admin-page .ac-feature-audience-label{flex:1 1 100%}}
 html[data-theme=dark] .admin-page .announcement-preview-card,html[data-theme=dark] .admin-page .ac-feature,html[data-theme=dark] .admin-page .security-summary{background:#16211b;border-color:#2b3a30;color:#edf5ef}
+
+/* Approved design separation: page, section and card must read as distinct layers. */
+body.admin-page{background:#edf3ef!important}
+.admin-page .topbar{background:#fff;border-bottom:1px solid #b9cec0;box-shadow:0 8px 24px rgba(17,59,47,.08)}
+.admin-page .admin-section{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;margin:22px 0}
+.admin-page .admin-section>h3,.admin-page .admin-section .row.spread>h3{font-size:21px;color:#0b3d2a;margin:0 2px 12px}
+.admin-page .card:not(.admin-section),.admin-page .kpi,.admin-page .ac-item,.admin-page .ac-box,.admin-page .admin-user-card,.admin-page .admin-plan-card,.admin-page .ac-feature,.admin-page .overview-mini,.admin-page .overview-need-row{background:#fff;border:1px solid #b9cec0;box-shadow:0 10px 26px rgba(17,59,47,.10),0 2px 6px rgba(17,59,47,.06)}
+.admin-page .overview-primary{border-top:5px solid #16805c}
+.admin-page .overview-primary:nth-child(2){border-top-color:#2563eb}
+.admin-page .admin-user-card{border-inline-start:5px solid #2563eb}
+.admin-page .admin-plan-card{border-top:5px solid #7c3aed}
+.admin-page .admin-plan-limits>div,.admin-page .admin-user-details>div{background:#eef6f1;border:1px solid #cfe0d5}
+.admin-page #userChips .ac-chip,.admin-page .filters button,.admin-page .admin-controls button{border-color:#a9c3b2;background:#fff;box-shadow:0 3px 10px rgba(17,59,47,.07)}
+.admin-page #userChips .ac-chip.active,.admin-page .admin-controls button.active{background:#0b5a3c;border-color:#0b5a3c;color:#fff}
+.admin-page .msg:not(:empty){padding:12px 14px;border:1px solid #f0c7c2;border-radius:14px;background:#fff5f3;color:#9f241b;font-weight:700;line-height:1.7}
+.admin-page #chartSection .admin-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.admin-page #dailyChart{background:#fbfdfc;border:1px solid #cfe0d5;border-radius:16px;padding:12px}
+@media(max-width:900px){
+ .admin-page .admin-wrap{padding-bottom:calc(max(env(safe-area-inset-bottom),10px) + 112px)}
+ .admin-page .topbar{position:sticky;top:0;z-index:50;padding:9px 12px}
+ .admin-page .brand{gap:6px}.admin-page .topbar .logo{width:38px;height:38px}
+ .admin-page .admin-brand-name{font-size:16px;white-space:nowrap}
+ .admin-page .top-actions{display:flex;gap:5px;flex-wrap:nowrap}
+ .admin-page .top-actions button{min-height:40px;padding:6px 8px;font-size:12px;white-space:nowrap}
+ .admin-page .top-actions a button{max-width:72px;white-space:normal;line-height:1.25}
+ .admin-page .admin-section{margin:18px 0}
+ .admin-page .admin-plan-card,.admin-page .admin-user-card{padding:0}
+ .admin-page .admin-plan-card{padding:15px}
+}
+html[data-theme=dark] body.admin-page{background:#0a120e!important}
+html[data-theme=dark] .admin-page .topbar{background:#16211b;border-color:#34463a}
+html[data-theme=dark] .admin-page .card:not(.admin-section),html[data-theme=dark] .admin-page .kpi,html[data-theme=dark] .admin-page .ac-item,html[data-theme=dark] .admin-page .ac-box,html[data-theme=dark] .admin-page .admin-user-card,html[data-theme=dark] .admin-page .admin-plan-card,html[data-theme=dark] .admin-page .ac-feature{background:#18261e;border-color:#3a5142;box-shadow:0 12px 28px rgba(0,0,0,.28)}
+html[data-theme=dark] .admin-page #dailyChart{background:#111c15;border-color:#34463a}

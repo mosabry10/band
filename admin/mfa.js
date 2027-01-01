@@ -62,7 +62,7 @@ async function ensureAdminMfa() {
     status = await adminSecurityStatus();
   } catch (error) {
     el("deniedMsg").textContent =
-      "حماية لوحة الإدارة غير مفعّلة بعد. يلزم تشغيل خطوة SQL رقم ٥٠ ونشر دالة band-admin-auth على «التجربه» فقط.";
+      "حماية لوحة الإدارة غير مفعّلة بعد.";
     show("deniedView");
     return false;
   }
@@ -210,7 +210,7 @@ async function refreshAdminSecurityCard() {
   try {
     const status = await adminSecurityStatus();
     el("adminSecurityStatus").textContent = status.has_trusted_factor
-      ? "التحقق بخطوتين مفعّل، وهذه الجلسة معتمدة على الخادم."
+      ? "التحقق بخطوتين مفعّل، وهذه الجلسة معتمدة."
       : "التحقق بخطوتين غير مفعّل بعد.";
   } catch (error) {
     el("adminSecurityStatus").textContent =

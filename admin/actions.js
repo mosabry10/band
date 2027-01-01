@@ -84,7 +84,7 @@ document.addEventListener("click", async event => {
     if (!confirm(tr("حذف هذا التقييم من السجل؟"))) return;
     feedbackDelete.disabled = true;
     const { error } = await sb.rpc("band_admin_delete_feedback", {p_id:feedbackDelete.dataset.feedbackDelete});
-    if (error) el("dashboardMsg").textContent = adminError(error, "تعذر حذف التقييم؛ ممكن يحتاج تحديث قاعدة البيانات.");
+    if (error) el("dashboardMsg").textContent = adminError(error, "تعذر حذف التقييم الآن. حاول مرة أخرى بعد قليل.");
     else { await loadSuite(); el("dashboardMsg").textContent = "اتحذف التقييم من السجل."; }
     feedbackDelete.disabled = !canAdmin("user_manager");
     return;

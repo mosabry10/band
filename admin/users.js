@@ -47,7 +47,7 @@ async function loadStats() {
     return true;
   } catch (error) {
     if (isMissingAdminFunction(error)) {
-      el("deniedMsg").textContent = "لوحة الإدارة غير مفعّلة بعد في قاعدة البيانات. يلزم تشغيل ملف sql/band-admin-stats.sql في Supabase مرة واحدة بموافقة صاحب البرنامج.";
+      el("deniedMsg").textContent = "لوحة الإدارة غير متاحة الآن. حاول مرة أخرى بعد قليل.";
     } else if (/BAND_ADMIN_MFA_REQUIRED|BAND_ADMIN_LOCKED/i.test(String(error && error.message || error))) {
       checking = false;
       return ensureAdminMfa();

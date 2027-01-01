@@ -9,7 +9,7 @@ async function downloadAdminBackup() {
     if (el("backupMsg2")) el("backupMsg2").textContent = "نزلت النسخة الإدارية الفورية.";
   } catch (e) {
     const message = isMissingAdminFunction(e)
-      ? "يلزم تشغيل ملف sql/band-admin-suite.sql في Supabase أولًا."
+      ? "هذا الجزء غير مفعّل بعد."
       : "تعذر تنزيل النسخة الآن.";
     el("backupMsg").textContent = message;
     if (el("backupMsg2")) el("backupMsg2").textContent = message;
@@ -110,7 +110,7 @@ adminBindEl("maintenanceForm").onsubmit = async event => {
   const { error, bilingualSqlMissing } = await setMaintenanceRpc({
     p_enabled:el("maintenanceEnabled").checked,p_message:el("maintenanceMessage").value.trim(),p_message_en:el("maintenanceMessageEn").value.trim(),
     p_starts_at:dt("maintenanceStarts"),p_ends_at:dt("maintenanceEnds")});
-  el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ الصيانة.") : bilingualSqlMissing ? "حُفظت الرسالة العربية، ويلزم تشغيل ملف sql/band-bilingual-maintenance-announcements.sql في Supabase لحفظ الرسالة الإنجليزية." : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، ستظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يمكنهوا يدخلوا كالمعتاد.";
+  el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ الصيانة.") : bilingualSqlMissing ? "حُفظت الرسالة العربية، ولم تُحفظ الرسالة الإنجليزية لأن هذا الجزء غير مفعّل بعد." : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، ستظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يمكنهوا يدخلوا كالمعتاد.";
   if (!error) await loadSuite();
 };
 async function saveAllSubscriptionSettings(includeEnabled=false) {
@@ -119,7 +119,7 @@ async function saveAllSubscriptionSettings(includeEnabled=false) {
   const enabledBox=el("subscriptionsEnabled");
   if(includeEnabled&&enabledBox.dataset.subscriptionsBound!=="1"){
     const rebound=typeof bindSubscriptionsEnabled==="function"&&bindSubscriptionsEnabled(BandAdminSettings.get(adminSuite));
-    el("subscriptionSettingsMsg").textContent=rebound?"اتحدّثت حالة تفعيل حدود الاشتراكات من قاعدة البيانات؛ راجع علامة الصح واضغط حفظ مرة أخرى.":"حالة تفعيل حدود الاشتراكات لم اتحمّلتش؛ حدّث الصفحة قبل الحفظ.";
+    el("subscriptionSettingsMsg").textContent=rebound?"حُدّثت حالة تفعيل حدود الاشتراكات؛ راجع الاختيار واضغط حفظ مرة أخرى.":"حالة تفعيل حدود الاشتراكات لم اتحمّلتش؛ حدّث الصفحة قبل الحفظ.";
     return;
   }
   const enabled=enabledBox.checked;
@@ -145,10 +145,10 @@ async function saveAllSubscriptionSettings(includeEnabled=false) {
     const confirmed=loaded&&adminSuite&&adminSuite.settings&&(!includeEnabled||!!adminSuite.settings.subscriptions_enabled===enabled);
     if(includeEnabled&&adminSuite&&adminSuite.settings)BandAdminSettings.setSubscriptionsEnabled(adminSuite,enabled);
     if(includeEnabled){enabledBox.checked=enabled;enabledBox.dataset.subscriptionsBound="1";}
-    el("subscriptionSettingsMsg").textContent=destinationsMissing?"حُفظت الإعدادات، لكن أرقام استلام الأموال ما زال تحتاج خطوة SQL 38 على التجربة لكي تتحفظ وتظهر للمستخدم.":!includeEnabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحالة تفعيل حدود الباقات لم تتغير.":enabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحدود الباقات بقت مطبقة.":"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحدود الباقات موقوفة.";
+    el("subscriptionSettingsMsg").textContent=destinationsMissing?"حُفظت الإعدادات، لكن أرقام استلام الأموال لم تُحفظ لأن هذا الجزء غير مفعّل بعد.":!includeEnabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحالة تفعيل حدود الباقات لم تتغير.":enabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحدود الباقات بقت مطبقة.":"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحدود الباقات موقوفة.";
     if(!confirmed)el("subscriptionSettingsMsg").textContent+=" تعذر تحديث عرض اللوحة بعد الحفظ، لكن حالة الاشتراكات اتحفظت.";
   } catch(e) {
-    el("subscriptionSettingsMsg").textContent=e&&e.message==="subscriptions_enabled_not_saved"?"تعذر تأكيد حفظ حالة الاشتراكات؛ راجع الحالة قبل إعادة المحاولة.":adminError(e,"تعذر حفظ إعدادات الاشتراك والتجربة؛ تأكد أن ملف SQL الخاص بنسخة التجربة اتشغل عند النقل.")+(e&&e.code?" ("+e.code+")":"");
+    el("subscriptionSettingsMsg").textContent=e&&e.message==="subscriptions_enabled_not_saved"?"تعذر تأكيد حفظ حالة الاشتراكات؛ راجع الحالة قبل إعادة المحاولة.":adminError(e,"تعذر حفظ إعدادات الاشتراك والتجربة الآن. حاول مرة أخرى بعد قليل.");
   } finally {
     buttons.forEach(button=>button.disabled=false);
   }

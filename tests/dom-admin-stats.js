@@ -345,14 +345,14 @@ async function login(dom, email) {
   const missing = openAdmin("missing");
   const m = await login(missing, "normal@example.com");
   await waitFor(() => !m.$("deniedView").classList.contains("hidden"), "missing SQL denied view");
-  assert.ok(m.d.body.textContent.includes("band-admin-stats.sql"), "missing SQL step explained");
+  assert.ok(m.d.body.textContent.includes("لوحة الإدارة غير متاحة الآن") && !/SQL|Supabase|band-admin/.test(m.d.body.textContent), "internal wording hidden");
   assert.ok(m.$("dashboardView").classList.contains("hidden"), "missing SQL dashboard hidden");
   missing.window.close();
 
   const missingUsers = openAdmin("missing-users");
   const mu = await login(missingUsers, "normal@example.com");
   await waitFor(() => !mu.$("dashboardView").classList.contains("hidden"), "stats without users SQL");
-  await waitFor(() => mu.$("usersMsg").textContent.includes("band-admin-suite.sql"), "missing users SQL explained");
+  await waitFor(() => mu.$("usersMsg").textContent.includes("قائمة المستخدمين غير متاحة الآن") && !/SQL|Supabase|band-admin/.test(mu.$("usersMsg").textContent), "internal users wording hidden");
   missingUsers.window.close();
 
   // OWASP A07: server lock after 5 failed attempts (15 minutes);

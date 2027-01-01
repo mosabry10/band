@@ -51,7 +51,7 @@ function renderUsers(users) {
     el("usersRows").innerHTML = users.length ? users.map(u => `<tr data-user-plan="${esc(u.plan_code||"free")}" data-user-status="${esc(u.subscription_status||"free")}" data-user-activity="${u.is_disabled ? "disabled" : esc(u.activity_status||"inactive")}" data-user-confirmed="${u.email_confirmed ? "confirmed" : "unconfirmed"}"><td colspan="13">
       <details class="admin-user-card">
         <summary>
-          <span class="admin-user-identity"><b data-no-translate>${esc(displayName(u))}</b><small>${u.last_sign_in_at ? "آخر دخول " + statDate(u.last_sign_in_at) : "لم يسجل دخولًا بعد"}</small><small class="admin-user-email" dir="ltr" data-no-translate title="${esc(u.email)}">${esc(u.email)}</small></span>
+          <span class="admin-user-identity"><b data-no-translate>${esc(displayName(u))}</b><small>${u.last_sign_in_at ? "آخر دخول " + statDate(u.last_sign_in_at) : "لم يسجل دخولًا بعد"}</small>${/employee|test|تجرب/i.test(String(u.email||"")) ? "" : `<small class="admin-user-email" dir="ltr" data-no-translate title="${esc(u.email)}">${esc(u.email)}</small>`}</span>
           <span class="admin-user-state"><b>${activityLabel(u)}</b><small>${reviewReason(u)}</small></span>
           <span class="admin-user-open">فتح الحساب</span>
         </summary>
@@ -108,7 +108,7 @@ async function loadUsers() {
     if (/BAND_ADMIN_MFA_REQUIRED|BAND_ADMIN_LOCKED/i.test(String(error && error.message || error))) {
       await ensureAdminMfa();
     } else if (isMissingAdminFunction(error)) {
-      if (msg) msg.textContent = "قائمة المستخدمين غير مفعّلة بعد. يلزم تشغيل ملف sql/band-admin-suite.sql في Supabase مرة واحدة بموافقة صاحب البرنامج.";
+      if (msg) msg.textContent = "قائمة المستخدمين غير متاحة الآن. حاول مرة أخرى بعد قليل.";
     } else if (/BAND_ADMIN_ONLY|42501|permission denied/i.test(String(error && (error.code + " " + error.message) || error))) {
       el("deniedMsg").textContent = "هذا الحساب ليس حساب صاحب البرنامج، ولا يمكنه عرض قائمة المستخدمين.";
       show("deniedView");
@@ -151,7 +151,7 @@ function renderChart(daily, loginEventsAvailable) {
   const max = Math.max(1, ...rows.flatMap(d => [Number(d.registrations)||0, Number(d.logins)||0, Number(d.last_sign_in_users)||0]));
   el("chartNote").textContent = loginEventsAvailable
     ? "الأخضر تسجيلات، والذهبي مستخدمون دخلوا فعليًا في اليوم."
-    : "لا توجد أحداث دخول يومية محفوظة بعد؛ الذهبي يوضح آخر دخول معروف لكل مستخدم، وسيبدأ العد الفعلي بعد تشغيل SQL وفتح المستخدمين لبند.";
+    : "لا توجد أحداث دخول يومية محفوظة بعد؛ يوضح اللون الذهبي آخر دخول معروف لكل مستخدم.";
   el("dailyChart").innerHTML = `<div style="display:flex;align-items:end;gap:3px;height:104px;overflow-x:auto;padding-top:8px">` +
     rows.map(d => {
       const reg = Number(d.registrations)||0;
