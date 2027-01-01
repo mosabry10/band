@@ -66,7 +66,8 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.strictEqual(window.document.querySelectorAll("[data-home-alert]").length, 0, "no alerts on empty account");
   assert.ok(text().includes("لا تنبيهات تحتاج مراجعة الآن."), "last movements empty state");
   assert.ok(text().includes("لا يوجد أشخاص بعد."), "top custody empty state");
-  assert.ok(window.document.querySelector("#addPersonBtn"), "add first person reachable");
+  assert.ok(!window.document.querySelector("#addPersonBtn"), "no add person button on home");
+  assert.ok(text().includes("أضف أول شخص من صفحة الأشخاص"), "empty home points to people page");
   for (const design of ["8", "6", "7", "11"]) {
     assert.ok(!window.document.querySelector(`[data-design='${design}']`), "section " + design + " not crowded on home");
   }

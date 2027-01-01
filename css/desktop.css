@@ -44,6 +44,8 @@
  .hm-page .hm-search-box{min-height:44px;border-radius:12px}
  .hm-page .hm-hero{margin-top:12px;padding:20px 24px 16px;border-radius:18px}
  .hm-page .hm-hero-big{font-size:46px;line-height:1.1}
+ .hm-page .hm-donut-card{max-width:860px;margin-inline:auto;padding:22px 24px;border-radius:26px}
+ .hm-page .hm-donut-card .hm-hero-big{font-size:32px;line-height:1.2}
  .hm-page .hm-hero-big i{font-size:15px}
  .hm-hero-bar{display:none}
  .hm-hero-row-desktop{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.22)}

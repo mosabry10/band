@@ -95,7 +95,7 @@ async function waitFor(fn, label, timeout = 5000) {
   $("authForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
   await waitFor(() => window.document.querySelector(".hm-hero"), "approved home");
   await waitFor(() => text().includes("فواتير تحتاج مراجعة"), "invoice alert after background load");
-  for (const t of ["الباقي من عهدتك","93,000","استلمت من الأشخاص","200,000","صرفت","107,000","التنبيهات","فواتير تحتاج مراجعة","بنود تحتاج مراجعة","صنف مخزون ناقص"])
+  for (const t of ["الباقي من عهدتك","93,000","استلمت","200,000","صرفت","107,000","التنبيهات","فواتير تحتاج مراجعة","بنود تحتاج مراجعة","صنف مخزون ناقص"])
     assert.ok(text().includes(t), "home shows " + t);
   assert.ok(!text().includes("الباقي مع الموظفين"), "no employees box on home");
   assert.strictEqual(window.document.querySelectorAll("[data-home-alert]").length, 3, "three alerts");

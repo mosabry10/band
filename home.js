@@ -50,21 +50,37 @@ function heroHtml(allTot){
   }else if(prev)compare=`لا صرف في ${range.prevLabel} للمقارنة`;
   else compare="الأموال المتبقية مما استلمته";
   const periods=[["today","اليوم"],["week","الأسبوع"],["month","الشهر"],["all","الكل"]];
-  return `<section class="hm-hero" aria-label="عهدتك">
-    <div class="hm-hero-top">
-      <div>
-        <div class="hm-hero-lbl">الباقي من عهدتك</div>
-        <div class="hm-hero-big"><span class="num" dir="ltr">${A.mvMoney(tot.balance)}</span><i>جنيه</i></div>
-        <div class="hm-hero-compare">${compare}</div>
+  const periodLabel=(periods.find(([key])=>key===homePeriod)||periods[3])[1];
+  const negative=tot.balance<=0;
+  const barMax=Math.max(tot.received,tot.expenses);
+  const receivedBar=barMax>0?Math.round(tot.received/barMax*100):0;
+  const spentBar=barMax>0?Math.round(tot.expenses/barMax*100):0;
+  return `<section class="hm-hero hm-donut-card${negative?" is-negative":""}" aria-label="عهدتك">
+    <div class="hm-donut-head">
+      <span class="hm-hero-lbl">الباقي من عهدتك</span>
+      <span class="hm-donut-chip" data-home-period-chip>${periodLabel}</span>
+    </div>
+    <div class="hm-donut-main">
+      <div class="hm-donut" role="img" aria-label="المتبقي من المستلم ${pct}%" style="--hm-donut-pct:${negative?100:pct}%">
+        <div class="hm-donut-center"><b class="num" dir="ltr" data-home-donut-pct>${pct}%</b><small>المتبقي من المستلم</small></div>
+        ${negative?"":`<span class="hm-donut-dot" aria-hidden="true"></span>`}
       </div>
-      <div class="hm-periods" role="group" aria-label="فترة الملخص">${periods.map(([key,label])=>`<button type="button" data-home-period="${key}" class="${homePeriod===key?"active":""}" aria-pressed="${homePeriod===key}">${label}</button>`).join("")}</div>
+      <div class="hm-donut-side">
+        <div class="hm-hero-big"><span class="num" dir="ltr">${A.mvMoney(tot.balance)}</span></div>
+        <div class="hm-hero-compare">جنيه · ${compare}</div>
+        <div class="hm-donut-rows">
+          <div class="hm-donut-row is-received">
+            <div class="hm-donut-row-top"><span><i aria-hidden="true"></i>استلمت</span><b class="num" dir="ltr">${A.mvMoney(tot.received)}</b></div>
+            <div class="hm-donut-bar" aria-hidden="true"><i data-home-received-bar style="width:${receivedBar}%"></i></div>
+          </div>
+          <div class="hm-donut-row is-spent">
+            <div class="hm-donut-row-top"><span><i aria-hidden="true"></i>صرفت</span><b class="num" dir="ltr">${A.mvMoney(tot.expenses)}</b></div>
+            <div class="hm-donut-bar" aria-hidden="true"><i data-home-spent-bar style="width:${spentBar}%"></i></div>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="hm-hero-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
-    <div class="hm-hero-row">
-      <div><span>استلمت من الأشخاص</span><b class="num" dir="ltr">${A.mvMoney(tot.received)}</b><span>جنيه</span></div>
-      <div><span>صرفت</span><b class="num" dir="ltr">${A.mvMoney(tot.expenses)}</b><span>جنيه</span></div>
-      <div><span>المتبقي من المستلم</span><b class="num" dir="ltr">${pct}%</b></div>
-    </div>
+    <div class="hm-periods" role="group" aria-label="فترة الملخص">${periods.map(([key,label])=>`<button type="button" data-home-period="${key}" class="${homePeriod===key?"active":""}" aria-pressed="${homePeriod===key}">${label}</button>`).join("")}</div>
   </section>`;
 }
 function alertHtml(key,cls,icon,title,sub,count){
@@ -144,7 +160,7 @@ function renderHome(){
   const inviteNoticeHtml=(!following.length&&A.state.pendingInvite&&!A.state.inviteHandled)?(A.state.inviteNeedsConfirmation?`<div class="card shared-note" data-invite-notice><b>دعوة متابعة محفوظة</b><p>لن تُفعّل الدعوة إلا بعد تأكيدك على الحساب المسجل دخوله الآن: <b dir="ltr" data-no-translate>${A.esc(A.state.user&&A.state.user.email||"")}</b></p><button id="confirmStoredInvite" type="button">مراجعة وتأكيد الدعوة</button></div>`:`<div class="card shared-note" data-invite-notice><b>دعوة متابعة</b><p>${A.esc(A.state.inviteClaimError||"جارٍ ربط الدعوة بحسابك. إذا أكّدت بريدك للتو، اضغط تحديث.")}</p><button id="refreshInvite" type="button">تحديث</button></div>`):"";
   const followingHtml=following.length?`<section class="hm-following" data-following-section><div class="hm-following-head"><h2>حسابات أتابعها</h2><span data-last-refresh>${A.lastRefreshText()}</span><button type="button" id="refreshShared">تحديث</button></div>
       <div class="hm-following-list">${following.map(p=>`<button type="button" class="hm-following-item" data-person="${p.id}"><strong data-no-translate>${A.esc(p.name)}</strong><span class="num" dir="ltr">${A.mvMoney((A.personTotals?A.personTotals(p.id):A.computeTotals(A.personTxs(p.id))).balance)}</span></button>`).join("")}</div></section>`:"";
-  const emptyHtml=mine.length?"":`<div class="hm-empty"><p>لا يوجد أشخاص بعد. أضف أول شخص لتبدأ تسجيل عهدتك.</p><button type="button" id="addPersonBtn" data-bp-add-person>+ إضافة شخص</button></div>`;
+  const emptyHtml=mine.length?"":`<div class="hm-empty"><p>لا يوجد أشخاص بعد. أضف أول شخص من صفحة الأشخاص لتبدأ تسجيل عهدتك.</p></div>`;
   A.$("content").innerHTML=`${A.subscriptionReadOnlyBannerHtml()}
     <div class="hm-page">
       <div class="hm-head"><div><h1>الرئيسية</h1><p>ملخص عهدتك وتنبيهاتك فقط</p></div><img class="band-page-logo" src="${BAND_LOGO_SRC}" alt="بند Band"></div>
@@ -206,8 +222,6 @@ function bindSearch(){
 function bindHome(items,lowItem){
   A.bindSubscriptionReadOnlyBanner(A.$("content"));
   bindSearch();
-  const ap=A.$("addPersonBtn");
-  if(ap)ap.onclick=()=>A.personModal();
   document.querySelectorAll("[data-home-period]").forEach(b=>b.onclick=()=>{
     homePeriod=b.dataset.homePeriod;
     renderHome();

@@ -92,7 +92,7 @@ async function waitFor(fn, label, timeout = 5000) {
 
   // v43 dark hero + KPI cards + last movements + top custody, real data only
   assert.ok(text().includes("الباقي من عهدتك"), "hero label");
-  assert.ok(text().includes("استلمت من الأشخاص"), "hero received from people");
+  assert.ok(text().includes("استلمت"), "hero received from people");
   assert.ok(window.document.querySelector("#homeSearch"), "quick search on home");
   assert.ok(text().includes("التنبيهات") && !text().includes("أعلى عُهدة"), "alerts only, no people list on home");
   assert.ok(window.document.querySelector("[data-home-alert]"), "alerts from real data");

@@ -914,7 +914,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(identity.includes("scroll-padding-bottom:calc(var(--bottom-nav-height)")&&identity.includes("--bottom-nav-lift:calc(max(env(safe-area-inset-bottom),10px) + 8px)")&&html.includes("viewport-fit=cover"),"content clears fixed bottom bar");
   assert.ok(!home.includes("⌕")&&!people.includes("⌕")&&home.includes("hm-search-ico")&&people.includes("pl-search-ico"),"drawn search icons, no clipped glyph");
   assert.ok(identity.includes("body.has-bottom-nav .wrap{padding-bottom:calc(var(--bottom-nav-height) + 36px)")&&identity.includes("min-height:60px;height:60px"),"content padded above bottom bar");
-  assert.ok(home.includes("الباقي من عهدتك")&&home.includes("استلمت من الأشخاص")&&home.includes("hm-alert"),"approved home custody hero and alerts");
+  assert.ok(home.includes("الباقي من عهدتك")&&home.includes("استلمت")&&home.includes("hm-alert"),"approved home custody hero and alerts");
   assert.ok(homeCss.includes(".hm-hero{")&&homeCss.includes("background:#113B2F"),"hero dark emerald exact");
   for(const kpi of ["فواتير تحتاج مراجعة","بنود تحتاج مراجعة","صنف مخزون ناقص","ابحث عن شخص أو حركة أو فاتورة"])
     assert.ok(home.includes(kpi),"home alert "+kpi);
