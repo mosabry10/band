@@ -21,7 +21,7 @@ fetch `version.json` from raw.githubusercontent.com with `cache: "no-store"`
 (githack branch files are CDN-cached for minutes and ignore query strings;
 jsDelivr branch files are cached up to 12 hours, so neither is the version
 source of truth). When a newer version exists, the app silently waits until
-the stable page, `app-extras.js`, and `sw.js` on the stable URL all contain
+`app-extras.js` and `sw.js` on the stable URL both contain
 that version, then clears caches, activates the waiting service worker, and
 reloads the same stable URL automatically once it is safe (no open modal, no
 unsaved input). No tap, no reinstall, and no new link are ever needed after

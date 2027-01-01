@@ -254,7 +254,7 @@ function isSafeToAutoReload(){
 }
 async function stableReleaseReady(remoteVersion){
   const base=stableBaseUrl();
-  const files=[updatePageName(),"app-extras.js","sw.js"];
+  const files=["app-extras.js","sw.js"];
   for(const file of files){
     try{
       const response=await fetch(new URL(file,base).href,{cache:"no-store",credentials:"omit"});
