@@ -307,7 +307,7 @@ function openEmployee(id,fallback,tab){
       controls:{...defaultControls(),...(fallback.controls||{})},activity:fallback.activity||[]});
   }
   const e=currentEmployee();
-  detailTab=e&&!e.username?"account":(tab||"permissions");
+  detailTab=e&&!e.username?"security":(tab||"permissions");
   if(e&&personFilterId){permDraft=draftFromGrant(e,personFilterId);permDraft.employee_id=e.id;}
   renderDetail();scrollEmployeeTop();
 }
@@ -336,7 +336,7 @@ function draftFromGrant(e,personId){
     d.edit_choice=q.can_edit_own_tx?"approval":"none";d.edit_own=q.can_edit_own_tx?"window":"none";
     d.invoice_choice=q.show_invoices?(q.can_attach_invoice?"view_upload":"upload"):"none";
     d.show_invoices=!!q.show_invoices;d.invoice_mode=q.invoice_mode||"none";
-    d.daily_limit_minor=q.daily_spend_limit_minor??null;
+    d.daily_limit_minor=q.daily_spend_limit_minor??null;d.max_spend_minor=q.max_spend_minor??null;d.can_receive=!!q.can_add_cash_in;d.show_reports=(q.sections||[]).includes("reports");d.show_inventory=!!q.show_inventory;
     d.validity_mode=q.validity_mode||"none";d.validity_days=q.validity_days??null;
     d.valid_until_date=q.valid_until?String(q.valid_until).slice(0,10):"";
     const cg=grantsOf(e.id).find(x=>x.item_type==="category"&&x.permissions&&(x.permissions.can_spend||x.permissions.can_request_spend));
@@ -364,25 +364,43 @@ function permissionsHtml(e){
   <section class="emp-select-card">
     ${sel("empCtlPerson","الشخص / الحساب",persons.length?persons.map(x=>`<option value="${esc(x.id)}" ${d.person_id===x.id?"selected":""} data-no-translate>${esc(x.name)}</option>`).join(""):`<option value="">لا أشخاص بعد</option>`,d.person_id)}
     ${sel("empCtlCategory","البند",`<option value="">كل البنود المسموحة</option>`+cats.map(c=>`<option value="${esc(c.id)}" ${d.category_id===c.id?"selected":""} data-no-translate>${esc(c.name)}</option>`).join(""),d.category_id)}
-    ${sel("empCtlVisible","البيانات التي تظهر له",[["hidden","لا يرى أي رصيد"],["specified","الرصيد الذي تحدده أنت"],["category","رصيد بند معيّن"],["remaining","الباقي فقط"],["full","الرصيد كله"]].map(([k,l])=>`<option value="${k}" ${d.balance_mode===k?"selected":""}>${l}</option>`).join(""),d.balance_mode)}
-    ${d.balance_mode==="specified"?`<label class="emp-ctl-input">المبلغ الذي يراه بالجنيه<input id="empCtlBalance" type="number" min="0" step="1" value="${d.balance_amount_minor==null?"":Math.round(d.balance_amount_minor/100)}" placeholder="اكتب الرقم بنفسك"></label>`:""}
   </section>
-  <h2 class="emp-ctl-h">صلاحياته في هذا الاختيار</h2>
-  <section class="emp-ctl-card"><h3>مشاهدة الحركات</h3><div class="emp-ctl-choices two">
-    ${ctlChoice("tx_scope","none","لا تظهر",d.tx_scope)}${ctlChoice("tx_scope","all","مشاهدة فقط",d.tx_scope)}</div></section>
+  <h2 class="emp-ctl-h">المبلغ الذي يراه</h2>
+  <section class="emp-ctl-card"><div class="emp-amount-modes">
+    ${ctlChoice("balance_mode","full","يرى المبلغ كله",d.balance_mode)}
+    ${ctlChoice("balance_mode","specified","يرى مبلغًا تحدده أنت فقط",d.balance_mode,"is-warn")}
+    ${ctlChoice("balance_mode","hidden","لا يرى أي مبلغ",d.balance_mode)}
+  </div>
+  ${d.balance_mode==="specified"?`<label class="emp-ctl-input">المبلغ الذي يراه كعهدته بالجنيه<input id="empCtlBalance" type="number" min="0" step="1" value="${d.balance_amount_minor==null?"":Math.round(d.balance_amount_minor/100)}" placeholder="مثال: 100000"></label>
+  <p class="emp-hint">مثال: لو دخل الحساب 1,000,000 وحددت له 100,000، سيرى عهدته 100,000 فقط، والباقي مخفي عنه من الخادم نفسه.</p>`:""}
+  ${d.balance_mode==="hidden"?`<p class="emp-hint">لن يصله أي مبلغ من الخادم، لا في الصفحة ولا في التقارير.</p>`:""}
+  </section>
+  <h2 class="emp-ctl-h">ما يظهر له وما يختفي عنه</h2>
+  <section class="emp-ctl-card"><h3>حركات غيره في الحساب</h3><div class="emp-ctl-choices two">
+    ${ctlChoice("tx_scope","none","تختفي عنه",d.tx_scope)}${ctlChoice("tx_scope","own","حركاته فقط",d.tx_scope)}${ctlChoice("tx_scope","all","يراها كلها",d.tx_scope)}</div></section>
   <section class="emp-ctl-card"><h3>إضافة مصروف</h3><div class="emp-ctl-choices">
-    ${ctlChoice("spend_mode","none","ممنوع",d.spend_mode)}${ctlChoice("spend_mode","approval","بموافقتك",d.spend_mode,"is-warn")}${ctlChoice("spend_mode","direct_limit","مباشرة",d.spend_mode)}</div></section>
+    ${ctlChoice("spend_mode","none","ممنوع",d.spend_mode)}${ctlChoice("spend_mode","approval","طلب إذن صرف — لا يُصرف إلا بعد موافقتك",d.spend_mode,"is-warn")}${ctlChoice("spend_mode","direct_limit","صرف مباشرة",d.spend_mode)}</div></section>
   <section class="emp-ctl-card"><h3>تعديل الحركة أو حذفها</h3><div class="emp-ctl-choices two">
     ${ctlChoice("edit_choice","none","ممنوع",d.edit_choice)}${ctlChoice("edit_choice","approval","بموافقتك",d.edit_choice)}</div>
     <p class="emp-hint">الحذف ممنوع دائمًا، والتعديل لا يتم إلا بعد موافقتك.</p></section>
   <section class="emp-ctl-card"><h3>الفواتير</h3><div class="emp-ctl-choices">
     ${ctlChoice("invoice_choice","none","لا تظهر",d.invoice_choice)}${ctlChoice("invoice_choice","upload","رفع فقط",d.invoice_choice)}${ctlChoice("invoice_choice","view_upload","مشاهدة ورفع",d.invoice_choice)}</div></section>
+  <section class="emp-ctl-card"><h3>التقارير والمخزون</h3><div class="emp-ctl-choices two">
+    ${ctlChoice("show_reports","1","يرى التقارير",d.show_reports?"1":"0")}${ctlChoice("show_reports","0","التقارير مخفية عنه",d.show_reports?"1":"0")}</div>
+    <div class="emp-ctl-choices two">
+    ${ctlChoice("show_inventory","1","يرى المخزون",d.show_inventory?"1":"0")}${ctlChoice("show_inventory","0","المخزون مخفي عنه",d.show_inventory?"1":"0")}</div></section>
+  <h2 class="emp-ctl-h">ما يقدر يعمله</h2>
+  <section class="emp-ctl-card"><h3>استلام مبلغ</h3><div class="emp-ctl-choices two">
+    ${ctlChoice("can_receive","1","يقدر يستلم",d.can_receive?"1":"0")}${ctlChoice("can_receive","0","لا يستلم",d.can_receive?"1":"0")}</div></section>
+  <h2 class="emp-ctl-h">حدود الصرف</h2>
   <div class="emp-ctl-pair">
-    <label class="emp-ctl-box">حد الصرف الذي تكتبه<input id="empCtlDaily" type="number" min="0" step="1" value="${d.daily_limit_minor==null?"":Math.round(d.daily_limit_minor/100)}" placeholder="جنيه في اليوم"></label>
+    <label class="emp-ctl-box">أكبر مبلغ في الحركة الواحدة<input id="empCtlMax" type="number" min="0" step="1" value="${d.max_spend_minor==null?"":Math.round(d.max_spend_minor/100)}" placeholder="جنيه في الحركة"></label>
+    <label class="emp-ctl-box">أكبر مبلغ في اليوم<input id="empCtlDaily" type="number" min="0" step="1" value="${d.daily_limit_minor==null?"":Math.round(d.daily_limit_minor/100)}" placeholder="جنيه في اليوم"></label>
     <label class="emp-ctl-box">مدة صلاحية هذا الاختيار<select id="empCtlValidity">
       ${[["none","حتى توقفها أنت بنفسك"],["manual","إيقاف يدوي فقط مني"],["days","تنتهي بعد أيام أكتبها"],["date","تنتهي في تاريخ أختاره"]].map(([k,l])=>`<option value="${k}" ${d.validity_mode===k?"selected":""}>${l}</option>`).join("")}
     </select></label>
   </div>
+  <label class="emp-ctl-box">فوق مبلغ معين يحتاج إذنك<input type="number" disabled placeholder="يحتاج خطوة قاعدة بيانات بموافقتك أولًا"></label>
   ${d.validity_mode==="days"?`<label class="emp-ctl-input">عدد الأيام<input id="empCtlDays" type="number" min="1" step="1" value="${d.validity_days==null?"":esc(d.validity_days)}"></label>`:""}
   ${d.validity_mode==="date"?`<label class="emp-ctl-input">تاريخ الانتهاء<input id="empCtlUntil" type="date" value="${esc(d.valid_until_date||"")}"></label>`:""}
   <button type="button" class="emp-save-sticky" id="empCtlSave">حفظ الصلاحيات</button>`;
@@ -523,21 +541,18 @@ function renderDetail(){
       ${acts.length?acts.slice(0,20).map(a=>`<p class="emp-grant-line"><span>${esc(activityText(a.action))}</span><small>${A.fmtDate(a.created_at)}</small></p>`).join(""):`<p class="emp-hint">لا نشاط مسجل بعد.</p>`}
       <div class="own-emp-actions"><button type="button" id="empExportActivity">تصدير السجل</button></div>
     </section>`;
-  const tabs=[["account","حساب الدخول"],["permissions","الصلاحيات"],["people","الأشخاص"],["movements","الحركات"],["inventory","المخزون"],["invoices","الفواتير"]];
-  const accountBanner=!e.username&&detailTab!=="account"?`<section class="emp-account-banner">
+  const tabs=[["permissions","الصلاحيات"],["activity","النشاط"],["security","الأمان"]];
+  const accountBanner=!e.username&&detailTab!=="security"?`<section class="emp-account-banner">
       <strong>لم عملتش حساب دخول للموظف</strong>
       <p>اسم المستخدم وكلمة المرور يُنشآن من تبويب حساب الدخول، وحفظ الصلاحيات بمفرده لا ينشئ الحساب.</p>
       <button type="button" class="primary" id="empGoAccount">إنشاء اسم المستخدم وكلمة المرور</button>
     </section>`:"";
-  const tabHtml=detailTab==="account"?accountHtml+controlsHtml
-    :detailTab==="permissions"?permissionsHtml(e)
-    :detailTab==="people"?peopleHtml(e)
-    :detailTab==="movements"?movementsHtml(e)+activityHtml
-    :detailTab==="inventory"?inventoryHtml(e)
-    :invoicesHtml(e);
+  const tabHtml=detailTab==="security"?accountHtml+controlsHtml
+    :detailTab==="activity"?activityHtml
+    :permissionsHtml(e)+peopleHtml(e)+movementsHtml(e)+inventoryHtml(e)+invoicesHtml(e);
   A.$("content").innerHTML=`<div class="mr-page emp-page emp-control-page">
     <button type="button" class="mr-back-link" id="empDetailBack">رجوع للموظفين <span aria-hidden="true">←</span></button>
-    <div class="own-emp-detail-head">${empPhotoHtml(e,"is-large")}<h1 class="mr-title" data-no-translate>${esc(e.display_name||"موظف")}</h1></div>
+    <div class="own-emp-detail-head"><label class="emp-file-photo" aria-label="صورة الموظف">${e.photo_path?empPhotoHtml(e,"is-large"):`<span class="own-emp-photo is-large emp-initial" aria-hidden="true">${esc((e.display_name||"م").trim().charAt(0)||"م")}</span>`}<span class="emp-file-cam">${A.mvIco("camera")}</span><input id="empPhotoFile" class="hidden-file" type="file" accept="image/jpeg,image/png,image/webp"></label><span><h1 class="mr-title" data-no-translate>${esc(e.display_name||"موظف")}</h1><small class="emp-hint">اضغط على الصورة لإضافتها أو تغييرها</small>${e.photo_path?`<button type="button" id="empPhotoDelete" class="emp-photo-del">حذف الصورة</button>`:""}</span></div>
     <p class="mr-sub">التحكم في الموظف وصلاحياته</p>
     <p class="emp-status-chip">${statusText(e.status)}${e.username?` · <b dir="ltr" data-no-translate>@${esc(e.username)}</b>`:""}</p>
     <nav class="own-emp-tabs" aria-label="أقسام التحكم في الموظف">${tabs.map(([k,l])=>`<button type="button" data-emp-tab="${k}" class="${detailTab===k?"active":""}" aria-pressed="${detailTab===k}">${l}</button>`).join("")}</nav>
@@ -596,23 +611,57 @@ function bindDetail(){
   const e=currentEmployee();
   A.$("empDetailBack").onclick=()=>{detailId=null;clearCredentials();permDraft=null;render();scrollEmployeeTop();};
   document.querySelectorAll("[data-emp-tab]").forEach(b=>b.onclick=()=>{detailTab=b.dataset.empTab;renderDetail();scrollEmployeeTop();});
-  const goAccount=A.$("empGoAccount");if(goAccount)goAccount.onclick=()=>{detailTab="account";renderDetail();scrollEmployeeTop();};
+
+  const photoFile=A.$("empPhotoFile");
+  if(photoFile)photoFile.onchange=async()=>{
+    const file=photoFile.files[0];if(!file)return;
+    if(!/^image\//.test(file.type)){A.toast("اختر صورة صالحة للموظف.");return;}
+    if(file.size>8*1024*1024){A.toast("الصورة كبيرة جدًا؛ اختر صورة أصغر من 8 ميجابايت.");return;}
+    if(!e.employee_user_id){A.toast("أنشئ حساب دخول الموظف أولًا، ثم أضف صورته.");return;}
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=async()=>{
+      const size=256,canvas=document.createElement("canvas");canvas.width=size;canvas.height=size;
+      const ctx=canvas.getContext("2d"),side=Math.min(img.width,img.height);
+      ctx.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,size,size);
+      URL.revokeObjectURL(url);
+      const blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.85));
+      if(!blob){A.toast("تعذر تجهيز الصورة؛ اختر صورة أخرى.");return;}
+      const path=e.employee_user_id+"/"+e.id+"/avatar.jpg";
+      const up=await A.sb.storage.from("band-employee-photos").upload(path,blob,{contentType:"image/jpeg",upsert:true});
+      if(up.error){A.toast("تعذر رفع صورة الموظف الآن؛ رفع المالك للصورة يحتاج خطوة قاعدة بيانات بموافقتك أولًا.");return;}
+      const res=await A.sb.rpc("band_owner_set_employee_photo",{p_employee_id:e.id,p_path:path});
+      if(res.error){A.toast("رُفعت الصورة، وتعذر ربطها بالموظف؛ يحتاج خطوة قاعدة بيانات بموافقتك أولًا.");return;}
+      e.photo_path=path;e.photo_updated_at=new Date().toISOString();
+      A.toast("تمت إضافة صورة الموظف");renderDetail();
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);A.toast("تعذر قراءة الصورة؛ اختر صورة أخرى.");};
+    img.src=url;
+  };
+  const photoDelete=A.$("empPhotoDelete");
+  if(photoDelete)photoDelete.onclick=async()=>{
+    if(!confirm("هل تريد حذف صورة الموظف؟"))return;
+    const res=await A.sb.rpc("band_owner_set_employee_photo",{p_employee_id:e.id,p_path:null});
+    if(res.error){A.toast("تعذر حذف الصورة الآن؛ يحتاج خطوة قاعدة بيانات بموافقتك أولًا.");return;}
+    if(e.photo_path)await A.sb.storage.from("band-employee-photos").remove([e.photo_path]).catch(()=>{});
+    e.photo_path=null;e.photo_updated_at=null;A.toast("حُذفت صورة الموظف");renderDetail();
+  };
+  const goAccount=A.$("empGoAccount");if(goAccount)goAccount.onclick=()=>{detailTab="security";renderDetail();scrollEmployeeTop();};
   const goPerms=A.$("empGoPerms");if(goPerms)goPerms.onclick=()=>{detailTab="permissions";renderDetail();scrollEmployeeTop();};
   const collectDraft=()=>{const d=ensureDraft(e);
     const daily=A.$("empCtlDaily");if(daily)d.daily_limit_minor=daily.value===""?null:Math.round(Number(daily.value)*100);
+    const maxSpend=A.$("empCtlMax");if(maxSpend)d.max_spend_minor=maxSpend.value===""?null:Math.round(Number(maxSpend.value)*100);
     const bal=A.$("empCtlBalance");if(bal)d.balance_amount_minor=bal.value===""?null:Math.round(Number(bal.value)*100);
     const days=A.$("empCtlDays");if(days)d.validity_days=days.value===""?null:Math.floor(Number(days.value));
     const until=A.$("empCtlUntil");if(until)d.valid_until_date=until.value;
     return d;};
-  document.querySelectorAll("[data-empctl]").forEach(b=>b.onclick=()=>{const d=collectDraft();d[b.dataset.empctl]=b.dataset.empctlValue;renderDetail();});
+  document.querySelectorAll("[data-empctl]").forEach(b=>b.onclick=()=>{const d=collectDraft();const k=b.dataset.empctl;d[k]=["can_receive","show_reports","show_inventory"].includes(k)?b.dataset.empctlValue==="1":b.dataset.empctlValue;renderDetail();});
   const ctlPerson=A.$("empCtlPerson");if(ctlPerson)ctlPerson.onchange=()=>{permDraft=draftFromGrant(e,ctlPerson.value);permDraft.employee_id=e.id;renderDetail();};
   const ctlCat=A.$("empCtlCategory");if(ctlCat)ctlCat.onchange=()=>{collectDraft().category_id=ctlCat.value;};
-  const ctlVis=A.$("empCtlVisible");if(ctlVis)ctlVis.onchange=()=>{collectDraft().balance_mode=ctlVis.value;renderDetail();};
   const ctlVal=A.$("empCtlValidity");if(ctlVal)ctlVal.onchange=()=>{collectDraft().validity_mode=ctlVal.value;renderDetail();};
   const ctlSave=A.$("empCtlSave");if(ctlSave)ctlSave.onclick=async()=>{
     const d=collectDraft();
     if(!d.person_id){A.toast("اختر الشخص أولًا");return;}
-    d.sections=["ledger",...(d.invoice_choice!=="none"?["invoices"]:[])];
+    d.sections=["ledger",...(d.invoice_choice!=="none"?["invoices"]:[]),...(d.show_reports?["reports"]:[]),...(d.show_inventory?["inventory"]:[]),"spend_requests","activity"];
     await savePermissionDraft(e,d);
   };
   const gen=A.$("empGenPass");if(gen)gen.onclick=()=>{const field=A.$("empPassword");field.type="password";field.value=generatePassword();const eye=A.$("empPasswordEye");if(eye){eye.textContent="إظهار";eye.setAttribute("aria-pressed","false");eye.setAttribute("aria-label","إظهار كلمة المرور");}const m=A.$("empAccountMsg");if(m){m.className="msg ok";m.textContent="وُلّدت كلمة مرور وبقيت مخفية؛ انسخها بعد إنشاء الحساب أو أظهرها عند الشيء فقط.";}};
@@ -755,7 +804,7 @@ async function savePermissionDraft(e,d){
     can_edit_own_tx:d.edit_choice==="approval",
     can_edit_own_cash_in:d.edit_choice==="approval",
     can_edit_own_spend:d.edit_choice==="approval",
-    can_attach_invoice:d.invoice_choice!=="none",
+    can_attach_invoice:d.invoice_choice!=="none",can_add_cash_in:!!d.can_receive,can_cash_in:!!d.can_receive,show_inventory:!!d.show_inventory,sections:d.sections||["ledger"],
     validity_mode:d.validity_mode};
   if(d.balance_mode==="specified"&&d.balance_amount_minor!=null)perms.balance_amount_minor=d.balance_amount_minor;
   else delete perms.balance_amount_minor;
@@ -763,6 +812,8 @@ async function savePermissionDraft(e,d){
   else delete perms.balance_category_id;
   if(d.daily_limit_minor!=null)perms.daily_spend_limit_minor=d.daily_limit_minor;
   else delete perms.daily_spend_limit_minor;
+  if(d.max_spend_minor!=null)perms.max_spend_minor=d.max_spend_minor;
+  else delete perms.max_spend_minor;
   if(d.validity_mode==="days"&&d.validity_days){
     perms.validity_days=d.validity_days;
     perms.valid_until=new Date(Date.now()+d.validity_days*864e5).toISOString();

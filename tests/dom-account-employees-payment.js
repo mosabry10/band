@@ -151,11 +151,10 @@ async function waitFor(fn,label){
   await click("#empSaveControls","save controls");
   assert.ok(window.__rpc.some(r=>r.name==="band_owner_update_employee_controls"),"controls rpc");
   await click("[data-emp-tab='permissions']","employee permissions tab");
-  for(const t of ["اختر ما تتحكم يوجد","الشخص / الحساب","البند","البيانات التي تظهر له","مشاهدة الحركات","إضافة مصروف","تعديل الحركة أو حذفها","الفواتير","حفظ الصلاحيات"])
+  for(const t of ["اختر ما تتحكم يوجد","الشخص / الحساب","البند","المبلغ الذي يراه","حركات غيره في الحساب","إضافة مصروف","تعديل الحركة أو حذفها","الفواتير","حفظ الصلاحيات"])
     assert.ok(text().includes(t),"permissions tab "+t);
   assert.ok(!text().includes("اختر العنصر بعينه"),"no old element picker landing");
-  $("empCtlVisible").value="specified";
-  $("empCtlVisible").dispatchEvent(new window.Event("change",{bubbles:true}));
+  await click("[data-empctl='balance_mode'][data-empctl-value='specified']","specified amount mode");
   await sleep(120);
   $("empCtlBalance").value="5000";
   $("empCtlCategory").value="c1";
@@ -173,11 +172,11 @@ async function waitFor(fn,label){
   assert.strictEqual(grant.args.p_permissions.daily_spend_limit_minor,200000);
   assert.strictEqual(grant.args.p_permissions.validity_mode,"none");
   assert.ok(window.__rpc.some(r=>r.name==="band_owner_save_employee_grant"&&r.args.p_resource_type==="category"&&r.args.p_resource_id==="c1"),"category grant");
-  for(const tab of ["people","movements","inventory","invoices"]){
+  for(const tab of ["permissions","activity","security","permissions"]){
     await click(`[data-emp-tab='${tab}']`,"employee tab "+tab);
     assert.ok(!text().includes("اختر العنصر بعينه"),"no picker in "+tab);
   }
-  assert.ok(text().includes("الفواتير المسموحة"),"invoices tab list");
+  assert.ok(text().includes("الفواتير المسموحة"),"invoices section in permissions");
   assert.ok(!text().includes("ابحث في المزيد"),"stays in employees after permissions, not More");
 
   await click("[data-bottom-nav='more']","more payment");

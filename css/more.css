@@ -559,3 +559,10 @@ html[data-theme=dark] .mr-hero-stats.is-four{border-top-color:#234034}
   .mr-hero-stats.is-four{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:0}
   .mr-hero-stats.is-four small{font-size:10px}
 }
+.emp-amount-modes{display:grid;grid-template-columns:1fr;gap:8px}
+.emp-file-photo{position:relative;cursor:pointer;flex:0 0 auto}
+.emp-file-photo .own-emp-photo{border-radius:50%}
+.emp-file-cam{position:absolute;bottom:0;inset-inline-end:0;width:30px;height:30px;border-radius:50%;background:#0B6B4F;color:#FFFFFF;display:grid;place-items:center;border:3px solid #FFFFFF}
+.emp-file-cam svg{width:15px;height:15px}
+.emp-photo-del{border:0;background:transparent;color:#C0392B;font:inherit;font-weight:700;cursor:pointer;padding:4px 0;display:block}
+html[data-theme=dark] .emp-file-cam{border-color:#151D1A}
