@@ -38,7 +38,7 @@ function cardHtml(p,shared){
     <div class="pl-top">
       <span class="pl-avatar" aria-hidden="true">${A.mvIco("people")}</span>
       <div class="pl-id"><strong data-no-translate>${A.esc(p.name)}${A.personLocked(p.id)?' <span class="pl-lock" title="مغلق بكلمة سر">🔒</span>':""}</strong>
-        <small>${last?`آخر حركة ${A.fmtDate(last.occurred_at)}`:"لا حركات بعد"}${shared?" · متابعة للقراءة فقط":""}</small></div>
+        <small>${last?`آخر حركة ${A.fmtDate(last.occurred_at)}`:"لا حركات بعد"}${shared?" · متابعة للقراءة فقط":""}${p.pending_offline?" · ⏳ بانتظار المزامنة":""}</small></div>
       <span class="pl-chip ${st.cls}">${st.label}</span>
     </div>
     ${money}

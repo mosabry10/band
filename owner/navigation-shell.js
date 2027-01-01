@@ -640,16 +640,49 @@ function updateOfflineBadge(){
   b.textContent=conflicts?("⚠ "+rows.length+" بانتظار المراجعة"):("⏳ "+rows.length+" بانتظار المزامنة");
   b.onclick=()=>offlineQueueModal();
 }
+function offlineKindLabel(e){
+  return {company_insert:"شركة",person_insert:"شخص",category_insert:"بند",tx_insert:"حركة",invoice_insert:"فاتورة"}[e.kind]||"عنصر";
+}
+function offlineEntryTitle(e){
+  const r=e.row||{};
+  if(e.kind==="tx_insert")return r.description||"حركة";
+  if(e.kind==="invoice_insert")return r.supplier||r.invoice_number||"فاتورة";
+  return r.name||offlineKindLabel(e);
+}
+function offlineConflictText(e){
+  const m=String(e.last_error||"");
+  if(/LIMIT|limit|باقة|حد/i.test(m))return "تعذر إرساله لأن حد الباقة لا يسمح الآن. يبقى في الانتظار لقرارك: أعد المحاولة بعد ترقية الباقة أو احذفه من الانتظار.";
+  if(/duplicate|already exists|23505/i.test(m))return "تعذر إرساله لوجود عنصر مكرر بالاسم أو البيانات نفسها. يبقى في الانتظار لقرارك: راجعه ثم أعد المحاولة أو احذفه من الانتظار.";
+  if(/42501|permission|BAND_/i.test(m))return "تعذر إرساله لأن الصلاحية لا تسمح الآن. يبقى في الانتظار لقرارك ولن يُرسل تلقائيًا حتى تراجعه.";
+  if(/PHOTO_MISSING/i.test(m))return "صورة الفاتورة غير موجودة على هذا الجهاز. تبقى الفاتورة في الانتظار لقرارك ولن تُرسل من دون الصورة.";
+  return "تعذر إرساله لأن البيانات المرتبطة به تغيرت. يبقى في الانتظار لقرارك ولن يُرسل تلقائيًا حتى تراجعه.";
+}
 function offlineQueueModal(){
   const uid=state.user&&state.user.id;
-  const rows=window.BandOfflineOutbox?BandOfflineOutbox.all().filter(e=>!e.user_id||e.user_id===uid):[];
-  modal(`<div class="row spread"><h3>حركات مسجلة دون اتصال بالإنترنت</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
-  ${rows.length?rows.map(e=>`<div class="card"><b data-no-translate>${esc(e.row&&e.row.description||"حركة")}</b>
-    <p class="muted">${e.status==="conflict"?"تحتاج مراجعة: تعذر إرسالها لأن الحساب أو البند تغير. لن تُرسل تلقائيًا حتى تراجعها.":"بانتظار المزامنة، وستُرسل مرة واحدة عند رجوع النت."}</p>
+  const rows=window.BandOfflineOutbox?BandOfflineOutbox.ordered(BandOfflineOutbox.all().filter(e=>!e.user_id||e.user_id===uid)):[];
+  modal(`<div class="row spread"><h3>مسجل دون اتصال بالإنترنت</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+  ${rows.length?rows.map(e=>`<div class="card"><b>${offlineKindLabel(e)}: <span data-no-translate>${esc(offlineEntryTitle(e))}</span></b>${e.row&&e.row.amount_minor?` <span class="num">${esc(fmt(e.row.amount_minor))} ج.م</span>`:""}
+    <p class="muted">${e.status==="conflict"?offlineConflictText(e):"بانتظار المزامنة، وسيُرسل مرة واحدة عند رجوع النت."}</p>
     <div class="row"><button type="button" data-offline-retry="${esc(e.client_mutation_id)}">إعادة المحاولة</button>
-    <button type="button" class="danger" data-offline-delete="${esc(e.client_mutation_id)}">حذف من الانتظار</button></div></div>`).join(""):'<p class="muted">لا توجد حركات بانتظار المزامنة.</p>'}`);
+    <button type="button" class="danger" data-offline-delete="${esc(e.client_mutation_id)}">حذف من الانتظار</button></div></div>`).join(""):'<p class="muted">لا يوجد شيء بانتظار المزامنة.</p>'}`);
   document.querySelectorAll("[data-offline-retry]").forEach(b=>b.onclick=async()=>{BandOfflineOutbox.mark(b.dataset.offlineRetry,{status:"pending"});closeModal();await syncOfflineQueue();updateOfflineBadge();});
-  document.querySelectorAll("[data-offline-delete]").forEach(b=>b.onclick=()=>{if(confirm("حذف هذه الحركة من الانتظار نهائيًا؟ لن تُسجل في الحساب.")){BandOfflineOutbox.remove(b.dataset.offlineDelete);updateOfflineBadge();offlineQueueModal();}});
+  document.querySelectorAll("[data-offline-delete]").forEach(b=>b.onclick=async()=>{
+    const deps=BandOfflineOutbox.dependents(b.dataset.offlineDelete);
+    const warn=deps.length?`حذف هذا العنصر من الانتظار نهائيًا؟ سيُحذف معه ${deps.length} عنصر مرتبط به في الانتظار، ولن يُسجل أي منها في الحساب.`:"حذف هذا العنصر من الانتظار نهائيًا؟ لن يُسجل في الحساب.";
+    if(!confirm(warn))return;
+    const removed=[...deps,...BandOfflineOutbox.all().filter(e=>e.client_mutation_id===b.dataset.offlineDelete)];
+    BandOfflineOutbox.removeWithDependents(b.dataset.offlineDelete);
+    for(const e of removed)if(e.photo_key)await BandOfflineOutbox.photoDelete(e.photo_key);
+    mergePendingOffline();
+    const gone=new Set(removed.map(e=>String(e.temp_id)));
+    state.companies=(state.companies||[]).filter(x=>!gone.has(String(x.id)));
+    state.persons=(state.persons||[]).filter(x=>!gone.has(String(x.id)));
+    state.categories=(state.categories||[]).filter(x=>!gone.has(String(x.id)));
+    state.transactions=(state.transactions||[]).filter(x=>!gone.has(String(x.id)));
+    state.invoices=(state.invoices||[]).filter(x=>!gone.has(String(x.id)));
+    if(state.companyData){const d=state.companyData;d.persons=state.persons;d.categories=state.categories;d.transactions=state.transactions;d.invoices=state.invoices;}
+    updateOfflineBadge();offlineQueueModal();render();
+  });
 }
 function updateCompanyHeader(){
   const side=$("companySwitcherSide");if(side){side.classList.add("hidden");side.innerHTML="";}const boxes=[$("companySwitcherHome")].filter(Boolean);const onHome=!state.view||state.view.name==="home";if(!boxes.length)return;
@@ -657,7 +690,7 @@ function updateCompanyHeader(){
   if(!state.user||!c||!onHome){boxes.forEach(box=>{box.classList.add("hidden");box.innerHTML="";});updateOfflineBadge();return;}
   const logo=c.logo_url?`<img class="company-logo" src="${esc(c.logo_url)}" alt="">`:`<span class="company-logo company-logo-fallback" aria-hidden="true">${esc(window.BandCompanyIdentity?BandCompanyIdentity.initials(c):(c.name||"ب")[0])}</span>`;
   const switcher=`<span class="company-switch-wrap"><button type="button" class="company-switch-btn" aria-label="تبديل الشركة" aria-haspopup="listbox" aria-expanded="false">⇅ تبديل</button><span class="company-menu hidden" role="listbox" aria-label="الشركات">${companies.map(x=>`<button type="button" class="company-menu-item" role="option" aria-selected="${String(x.id)===String(c.id)}" data-company-id="${esc(x.id)}"><span data-no-translate>${esc(x.name)}</span>${String(x.id)===String(c.id)?'<span aria-hidden="true">✓</span>':""}</button>`).join("")}<button type="button" class="company-menu-item company-menu-add" data-company-add>＋ إضافة شركة</button></span></span>`;
-  boxes.forEach(box=>{box.classList.remove("hidden");box.innerHTML=`${logo}<span class="company-switcher-main"><strong data-no-translate>${esc(c.name)}</strong></span>${switcher}<button type="button" class="company-action-btn company-edit-btn" aria-label="تعديل الشركة" title="تعديل الشركة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>تعديل</span></button><button type="button" class="company-action-btn company-add-btn" aria-label="إضافة شركة" title="إضافة شركة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
+  boxes.forEach(box=>{box.classList.remove("hidden");box.innerHTML=`${logo}<span class="company-switcher-main"><strong data-no-translate>${esc(c.name)}</strong>${c.pending_offline?`<span class="badge-view">⏳ بانتظار المزامنة</span>`:""}</span>${switcher}<button type="button" class="company-action-btn company-edit-btn" aria-label="تعديل الشركة" title="تعديل الشركة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>تعديل</span></button><button type="button" class="company-action-btn company-add-btn" aria-label="إضافة شركة" title="إضافة شركة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
     const switchBtn=box.querySelector(".company-switch-btn"),menu=box.querySelector(".company-menu");
     if(switchBtn&&menu){
       switchBtn.onclick=()=>{const open=menu.classList.toggle("hidden")===false;switchBtn.setAttribute("aria-expanded",String(open));};
@@ -686,6 +719,7 @@ function companyManageModal(mode){
   </form>
   <hr><form id="companyNewForm">
     <label>شركة جديدة<input id="companyNewName" data-no-translate required maxlength="160" placeholder="اسم الشركة"></label>
+    <label>شعار الشركة الجديدة<span class="file-picker"><label class="file-btn" for="companyNewLogo">اختيار صورة</label><span class="file-picker-name" id="companyNewLogoName">لم تُختر صورة بعد</span><input id="companyNewLogo" class="hidden-file" type="file" accept="image/png,image/jpeg,image/webp"></span></label>
     <button class="primary" type="submit">إضافة شركة والتبديل لها</button>
     <p class="msg" id="companyNewMsg"></p>
   </form>`);
@@ -722,11 +756,25 @@ function companyManageModal(mode){
       }catch(err){}
     }
     updateCompanyHeader();closeModal();toast("تم حفظ هوية الشركة");render();};
+  const newLogoInput=$("companyNewLogo");
+  if(newLogoInput)newLogoInput.onchange=()=>{const f=newLogoInput.files&&newLogoInput.files[0];const n=$("companyNewLogoName");if(n)n.textContent=f?f.name:"لم تُختر صورة بعد";};
   $("companyNewForm").onsubmit=async e=>{e.preventDefault();
     const name=$("companyNewName").value.trim();if(!name)return;
-    if(globalThis.BandShared&&BandShared.isOffline()){$("companyNewMsg").textContent=BandShared.connectionErrorText(null);return;}
+    const logoFile=$("companyNewLogo").files&&$("companyNewLogo").files[0];
+    const queueCompany=async()=>{
+      const tempId=bandOfflineUuid(),mutationId=bandOfflineUuid();
+      let photoKey=null,photoType=null,photoExt=null,logoUrl="";
+      if(logoFile){
+        try{const r=await BandShared.resizeImageFile(logoFile,{max:384});photoKey="company-logo:"+mutationId;photoType=r.type;photoExt=r.ext;logoUrl=r.dataUrl;await BandOfflineOutbox.photoPut(photoKey,r.blob);}
+        catch(err){$("companyNewMsg").textContent=err.message;return;}
+      }
+      BandOfflineOutbox.enqueue({client_mutation_id:mutationId,kind:"company_insert",temp_id:tempId,user_id:state.user.id,row:{name,logo_url:logoUrl},photo_key:photoKey,photo_type:photoType,photo_ext:photoExt});
+      state.companies=[...(state.companies||[]),{id:tempId,owner_user_id:state.user.id,name,is_personal:false,logo_url:logoUrl,pending_offline:true}];
+      updateOfflineBadge();closeModal();switchCompany(tempId);toast("اتسجلت الشركة دون اتصال بالإنترنت، وهتتزامن مرة واحدة بمجرد أن النت يرجع");
+    };
+    if(globalThis.BandShared&&BandShared.isOffline()){await queueCompany();return;}
     const{data,error}=await sb.rpc("create_band_workspace",{p_name:name});
-    if(error){$("companyNewMsg").textContent=bandWriteErrorText(error);return;}
+    if(error){if(BandShared.isNetworkError(error)){await queueCompany();return;}$("companyNewMsg").textContent=bandWriteErrorText(error);return;}
     const id=Array.isArray(data)?(data[0]&&data[0].id||data[0]):data;
     await loadCompanies(state.user);closeModal();
     if(id)switchCompany(id);else render();

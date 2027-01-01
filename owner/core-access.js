@@ -105,7 +105,8 @@ async function checkBandAccessOnce(user){
     if(betaCode){const u=new URL(location.href);u.searchParams.delete("beta");history.replaceState(null,"",u);rpcWithTimeout("join_band_beta",{p_code:betaCode},8000).catch(()=>{});}
     if(state.maintenance&&state.maintenance.enabled){
       state.authGeneration++;state.loadToken++;
-      clearAccountState();show("authView");
+      if(typeof clearLockSession==="function")clearLockSession();
+  clearAccountState();show("authView");
       renderMaintenanceMessage();
       return false;
     }
@@ -123,7 +124,8 @@ async function checkBandAccessOnce(user){
       state.maintenance=row&&row.maintenance||null;
       if(state.maintenance&&state.maintenance.enabled){
         state.authGeneration++;state.loadToken++;
-        clearAccountState();show("authView");
+        if(typeof clearLockSession==="function")clearLockSession();
+  clearAccountState();show("authView");
         $("authMsg").textContent=state.maintenance.message||"بند في صيانة مؤقتة، حاول بعد قليل.";
         $("maintenanceSupportBtn").classList.remove("hidden");
         return false;
@@ -435,6 +437,7 @@ async function performLogout(){
   state.user=null;state.sessionUserId=null;
   loadingForUser=null;loadingPromise=null;loadingGeneration=null;
   logoutInFlight=false;
+  if(typeof clearLockSession==="function")clearLockSession();
   clearAccountState();show("authView");
   toast("سُجّل خروجك من بند");
 }

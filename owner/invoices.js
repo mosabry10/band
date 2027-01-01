@@ -37,6 +37,7 @@ function renderInvoices(pid){
       <div class="row invoice-badges">
         ${inv.amount_minor==null?`<span class="badge-view invoice-unpaid">ناقص مبلغ</span>`:""}
         <span class="badge-view">${inv.transaction_id?"مربوطة بحركة":"غير مرتبطة"}</span>
+        ${inv.pending_offline?`<span class="badge-view">⏳ بانتظار المزامنة</span>`:""}
         ${inv.file_path?`<span class="badge-view">يوجد ملف</span>`:`<span class="badge-view">دون ملف</span>`}
       </div>
       ${inv.description?`<p data-no-translate>${esc(inv.description)}</p>`:""}
@@ -223,6 +224,21 @@ function validateInvoiceFile(file){
   if(file.size>INVOICE_MAX_FILE)return "حجم ملف الفاتورة أكبر من 10 ميغابايت.";
   return "";
 }
+async function validateInvoiceMagic(file){
+  if(!file)return "";
+  try{
+    const part=file.slice(0,12);
+    const buf=part.arrayBuffer?await part.arrayBuffer():await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsArrayBuffer(part);});
+    const b=new Uint8Array(buf);
+    const jpg=b[0]===0xff&&b[1]===0xd8&&b[2]===0xff;
+    const png=b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47;
+    const webp=String.fromCharCode(...b.slice(0,4))==="RIFF"&&String.fromCharCode(...b.slice(8,12))==="WEBP";
+    const pdf=String.fromCharCode(...b.slice(0,4))==="%PDF";
+    const heic=String.fromCharCode(...b.slice(4,8))==="ftyp";
+    const ok={"image/jpeg":jpg,"image/png":png,"image/webp":webp,"application/pdf":pdf,"image/heic":heic,"image/heif":heic}[file.type];
+    return ok?"":"ملف الفاتورة لا يطابق نوعه؛ اختر صورة أو ملفًا صحيحًا.";
+  }catch(e){return "تعذر قراءة ملف الفاتورة؛ اختر ملفًا آخر.";}
+}
 function invoiceModal(pid,invoice){
   const p=personById(pid);
   if(!p||!canManagePerson(p)){denyReadOnly();return;}
@@ -275,11 +291,29 @@ function invoiceModal(pid,invoice){
     const issued=$("invIssued").value||todayInput(),due=$("invDue").value||null;
     if(due&&issued&&due<issued){msg.textContent="تاريخ الاستحقاق لا يمكن أن يكون قبل تاريخ الفاتورة.";return;}
     const file=$("invCamera").files[0]||$("invFile").files[0]||null;
-    const fileError=validateInvoiceFile(file);
+    const fileError=validateInvoiceFile(file)||await validateInvoiceMagic(file);
     if(fileError){msg.textContent=fileError;return;}
     const willHaveFile=!!file||!!(invoice&&invoice.file_path&&!($("invRemoveFile")&&$("invRemoveFile").checked));
     if(!minor&&!willHaveFile){msg.textContent="صوّر الفاتورة أو اختر صورتها، أو اكتب المبلغ.";return;}
     if(!minor&&$("invLink").value!=="none"){msg.textContent="الفاتورة دون مبلغ لا تُربط بحركة مصروف ولا تؤثر في الحسابات.";return;}
+    if(!invoice&&!navigator.onLine){
+      const tempId=bandOfflineUuid(),mutationId=bandOfflineUuid();
+      let transactionId=null;
+      if($("invLink").value==="create"){
+        const txTemp=bandOfflineUuid();
+        const txRow={person_id:pid,tx_type:"expense",amount_minor:minor,description:($("invSupplier").value.trim()||"فاتورة")+($("invNumber").value.trim()?" — "+$("invNumber").value.trim():""),notes:$("invDescription").value.trim(),category_id:$("invCategory").value||null,organization_id:state.companyId||null,occurred_at:occurredAtForDate(issued||todayInput()),source:"invoice"};
+        BandOfflineOutbox.enqueue({client_mutation_id:bandOfflineUuid(),kind:"tx_insert",temp_id:txTemp,user_id:state.user.id,row:txRow});
+        state.transactions=[...(state.transactions||[]),{...txRow,id:txTemp,owner_user_id:state.user.id,seq:Date.now(),pending_offline:true}];
+        transactionId=txTemp;
+      }else if($("invLink").value!=="none"){transactionId=$("invLink").value;}
+      let photoKey=null;
+      if(file){photoKey="invoice:"+mutationId;try{await BandOfflineOutbox.photoPut(photoKey,file);}catch(err){msg.textContent="تعذر حفظ صورة الفاتورة على الجهاز؛ حرر مساحة ثم حاول مرة أخرى.";return;}}
+      const row={person_id:pid,organization_id:state.companyId||null,category_id:$("invCategory").value||null,transaction_id:transactionId,invoice_number:$("invNumber").value.trim(),supplier:$("invSupplier").value.trim(),description:$("invDescription").value.trim(),amount_minor:minor,issued_at:issued,due_at:due,status:$("invStatus").value||null,file_path:null,file_name:file?file.name:"",file_mime:file?file.type:"",file_size:file?file.size:null};
+      BandOfflineOutbox.enqueue({client_mutation_id:mutationId,kind:"invoice_insert",temp_id:tempId,user_id:state.user.id,row,photo_key:photoKey,photo_type:file?file.type:null,photo_name:file?safeInvoiceFileName(file.name):null});
+      state.invoices=[...(state.invoices||[]),{id:tempId,owner_user_id:state.user.id,...row,pending_offline:true,created_at:new Date().toISOString()}];
+      if(state.companyData){state.companyData.invoices=state.invoices;state.companyData.transactions=state.transactions;}
+      updateOfflineBadge();closeModal();toast("اتسجلت الفاتورة دون اتصال بالإنترنت، وهتتزامن مرة واحدة بمجرد أن النت يرجع");render();return;
+    }
     const invoiceId=invoice?invoice.id:(crypto.randomUUID?crypto.randomUUID():null);
     if(!invoiceId){msg.textContent="المتصفح لا يدعم إنشاء معرف الفاتورة؛ حدّث المتصفح وحاول مرة أخرى.";return;}
     submitting=true;

@@ -129,7 +129,7 @@ function setFile(window,input,file){
   await waitFor(()=>o$("invoiceForm"),"invoice modal");
   assert.ok(o$("invCamera"),"camera input");
   assert.strictEqual(o$("invCamera").getAttribute("capture"),"environment","rear camera capture");
-  const photo=new ow.File(["photo"],"invoice.jpg",{type:"image/jpeg"});
+  const photo=new ow.File([new Uint8Array([0xff,0xd8,0xff,0xe0,0,0x10,0x4a,0x46,0x49,0x46,0,1])],"invoice.jpg",{type:"image/jpeg"});
   setFile(ow,o$("invCamera"),photo);
   o$("invoiceForm").dispatchEvent(new ow.Event("submit",{bubbles:true,cancelable:true}));
   await waitFor(()=>ow.__mutations.some(m=>m.table==="invoices"&&m.op==="insert"&&m.row.amount_minor===null),"photo-only insert");

@@ -134,7 +134,7 @@ function renderInvoicesHub(){
       <span class="inv-file" aria-hidden="true">${mvIco("invoice")}</span>
       <div class="inv-mid">
         <strong data-no-translate>${esc(inv.supplier||"فاتورة")}</strong>
-        <small><span data-no-translate>${esc(person||"بدون شخص")}</span>${inv.amount_minor==null?" · دون مبلغ":` · <span class="num" dir="ltr">${mvMoney(inv.amount_minor)}</span> ج.م`}</small>
+        <small><span data-no-translate>${esc(person||"بدون شخص")}</span>${inv.amount_minor==null?" · دون مبلغ":` · <span class="num" dir="ltr">${mvMoney(inv.amount_minor)}</span> ج.م`}${inv.pending_offline?" · ⏳ بانتظار المزامنة":""}</small>
       </div>
       <div class="inv-end">
         <span class="inv-chip ${st.cls}">${st.label}</span>

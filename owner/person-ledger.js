@@ -27,8 +27,16 @@ function personModal(person,options){if(person&&!canManagePerson(person)){denyRe
       const{error}=await sb.from("persons").update(row).eq("id",person.id);
       if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
     }else{
+      const queuePerson=()=>{
+        const tempId=bandOfflineUuid();
+        BandOfflineOutbox.enqueue({client_mutation_id:bandOfflineUuid(),kind:"person_insert",temp_id:tempId,user_id:state.user.id,row});
+        state.persons=[...(state.persons||[]),{id:tempId,owner_user_id:state.user.id,...row,pending_offline:true}];
+        if(state.companyData)state.companyData.persons=state.persons;
+        updateOfflineBadge();closeModal();toast("اتسجل الشخص دون اتصال بالإنترنت، وهيتزامن مرة واحدة بمجرد أن النت يرجع");render();
+      };
+      if(!navigator.onLine){queuePerson();return;}
       const{error}=await sb.from("persons").insert(row);
-      if(error){$("pMsg").textContent=bandWriteErrorText(error);return;}
+      if(error){if(BandShared.isNetworkError(error)){queuePerson();return;}$("pMsg").textContent=bandWriteErrorText(error);return;}
     }
     closeModal();toast("تم الحفظ");await loadAllKeepView({scopes:["persons"]});};
   const arc=$("pArchive");if(arc)arc.onclick=async()=>{
@@ -336,15 +344,50 @@ function personHeroHtml(tot,txs,pid){
 /* قفل الشخص الفعلي: الرقم السري مجزأ في قاعدة البيانات والتحقق خادمي.
    لا سر في الواجهة ولا في التخزين المحلي. الفتح يفضل طول النشاط،
    ويقفل بعد 15 دقيقة من الخروج أو عدم النشاط (نبضة تجديد خادمية). */
+function lockSessionFresh(){
+  try{
+    if(sessionStorage.getItem("band-app-session"))return false;
+    sessionStorage.setItem("band-app-session","1");
+    return true;
+  }catch(e){return true;}
+}
+function persistSessionUnlocked(){
+  try{
+    if(!state.user)return;
+    sessionStorage.setItem("band-session-unlocked",JSON.stringify({userId:state.user.id,pids:unlockedPids()}));
+  }catch(e){}
+}
+function sessionUnlockedPids(){
+  try{
+    const x=JSON.parse(sessionStorage.getItem("band-session-unlocked")||"null");
+    return x&&state.user&&x.userId===state.user.id&&Array.isArray(x.pids)?x.pids:[];
+  }catch(e){return[];}
+}
+function clearLockSession(){
+  state.unlocked={};state.offlineUnlocked={};
+  try{sessionStorage.removeItem("band-session-unlocked");}catch(e){}
+}
 async function loadPersonLocks(){
+  const prevLocks=state.locks||{},prevUnlocked=state.unlocked||{};
+  const fresh=lockSessionFresh();
   state.locks={};state.unlocked={};state.lockReady=true;
   try{localStorage.removeItem("band-locks");}catch(e){}
   try{
     const{data,error}=await rpcWithTimeout("band_person_lock_status",null,6000);
-    if(error){state.lockReady=false;return;}
-    (data||[]).forEach(r=>{state.locks[r.person_id]=true;state.unlocked[r.person_id]=!!r.is_unlocked;});
+    if(error){state.locks=prevLocks;state.unlocked=fresh?{}:prevUnlocked;state.lockReady=false;return;}
+    const serverUnlocked=[];
+    (data||[]).forEach(r=>{state.locks[r.person_id]=true;state.unlocked[r.person_id]=false;if(r.is_unlocked)serverUnlocked.push(r.person_id);});
+    if(fresh){
+      try{sessionStorage.removeItem("band-session-unlocked");}catch(e){}
+      state.offlineUnlocked={};
+      for(const pid of serverUnlocked){try{await sb.rpc("band_relock_person",{p_person_id:pid});}catch(e){}}
+    }else{
+      for(const pid of sessionUnlockedPids())if(state.locks[pid])state.unlocked[pid]=true;
+      for(const pid of serverUnlocked)if(state.unlocked[pid])state.unlocked[pid]=true;
+      persistSessionUnlocked();
+    }
     if(unlockedPids().length)ensureLockHeartbeat();
-  }catch(e){state.lockReady=false;}
+  }catch(e){state.locks=prevLocks;state.unlocked=fresh?{}:prevUnlocked;state.lockReady=false;}
 }
 const personLocked=pid=>!!(state.locks&&state.locks[pid]);
 const personUnlocked=pid=>!!(state.unlocked&&state.unlocked[pid]);
@@ -362,13 +405,15 @@ const LOCK_IDLE_MS=15*60*1000,LOCK_HEARTBEAT_MS=60*1000;
 let lockLastActivity=Date.now(),lockHeartbeatTimer=null,lockActivityBound=false;
 const unlockedPids=()=>Object.keys(state.unlocked||{}).filter(pid=>state.unlocked[pid]);
 async function relockPersons(pids){
-  for(const pid of pids){try{await sb.rpc("band_relock_person",{p_person_id:pid});}catch(e){}state.unlocked[pid]=false;}
-  if(pids.length)await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
+  for(const pid of pids){if(navigator.onLine){try{await sb.rpc("band_relock_person",{p_person_id:pid});}catch(e){}}state.unlocked[pid]=false;if(state.offlineUnlocked)delete state.offlineUnlocked[pid];}
+  persistSessionUnlocked();
+  if(pids.length&&navigator.onLine)await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
+  else if(pids.length)render();
 }
 async function lockHeartbeat(){
   const pids=unlockedPids();if(!pids.length)return;
-  if(Date.now()-lockLastActivity>=LOCK_IDLE_MS){await relockPersons(pids);return;}
   if(document.hidden)return;
+  if(!navigator.onLine)return;
   const expired=[];
   for(const pid of pids){
     try{const{data,error}=await sb.rpc("band_touch_person_unlock",{p_person_id:pid});
@@ -385,7 +430,8 @@ function ensureLockHeartbeat(){
   }
   if(!lockHeartbeatTimer)lockHeartbeatTimer=setInterval(lockHeartbeat,LOCK_HEARTBEAT_MS);
 }
-function scheduleRelock(pid){ensureLockHeartbeat();}
+function scheduleRelock(pid){persistSessionUnlocked();ensureLockHeartbeat();}
+window.addEventListener("online",()=>{if(unlockedPids().length)lockHeartbeat();});
 /* فتح بالبصمة (وجه/إصبع) اختياري: التحقق الحقيقي على الخادم
    (Edge Function) والرقم السري يفضل بديل دايمًا. صورة البصمة
    نفسها ما بتتبعتش ولا بتتخزن؛ المفتاح العام فقط على الخادم. */
@@ -545,16 +591,76 @@ async function bioStatus(pid){
     return data;
   }catch(e){return null;}
 }
+const bioOfflineKey=pid=>"bio-offline:"+state.user.id+":"+pid;
+async function bioHashHex(saltB64,prfBuf){
+  const salt=new Uint8Array(bioB64ToBuf(saltB64)),prf=new Uint8Array(prfBuf);
+  const data=new Uint8Array(salt.length+prf.length);data.set(salt);data.set(prf,salt.length);
+  const digest=await crypto.subtle.digest("SHA-256",data);
+  return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function bioLocalVerifier(pid){
+  try{
+    if(!state.user||!window.BandOfflineOutbox)return null;
+    const v=await BandOfflineOutbox.kvGet(bioOfflineKey(pid));
+    return v&&v.userId===state.user.id&&String(v.personId)===String(pid)?v:null;
+  }catch(e){return null;}
+}
+function bioPrfOptions(options,saltB64){
+  const out=bioOptionsFromServer(options);
+  out.extensions={...(out.extensions||{}),prf:{eval:{first:bioB64ToBuf(saltB64)}}};
+  return out;
+}
+async function bioStoreOfflineVerifier(pid,cred,saltB64){
+  try{
+    const ext=cred.getClientExtensionResults?cred.getClientExtensionResults():{};
+    const prf=ext&&ext.prf&&ext.prf.results&&ext.prf.results.first;
+    if(!prf||!state.user||!window.BandOfflineOutbox)return false;
+    const hash=await bioHashHex(saltB64,prf);
+    await BandOfflineOutbox.kvPut(bioOfflineKey(pid),{userId:state.user.id,personId:pid,credId:cred.id,salt:saltB64,hash,attempts:0,lockedUntil:0,storedAt:Date.now()});
+    return true;
+  }catch(e){return false;}
+}
+async function bioOfflineUnlock(pid,msgEl,btn){
+  btn.disabled=true;
+  try{
+    const v=await bioLocalVerifier(pid);
+    if(!v){msgEl.textContent="فتح البصمة دون اتصال يحتاج تفعيلًا مرة واحدة بالاتصال على هذا الجهاز أولًا. الرقم السري يحتاج اتصالًا أيضًا.";return;}
+    if(v.lockedUntil&&Date.now()<v.lockedUntil){msgEl.textContent="محاولات بصمة خاطئة كثيرة. الفتح دون اتصال مقفول مؤقتًا 15 دقيقة.";return;}
+    const challenge=crypto.getRandomValues(new Uint8Array(32));
+    const cred=await navigator.credentials.get({publicKey:{challenge,rpId:location.hostname,allowCredentials:[{id:bioB64ToBuf(v.credId),type:"public-key"}],userVerification:"required",timeout:60000,extensions:{prf:{eval:{first:bioB64ToBuf(v.salt)}}}}});
+    const ext=cred&&cred.getClientExtensionResults?cred.getClientExtensionResults():{};
+    const prf=ext&&ext.prf&&ext.prf.results&&ext.prf.results.first;
+    const ok=!!prf&&cred.id===v.credId&&(await bioHashHex(v.salt,prf))===v.hash;
+    if(!ok){
+      v.attempts=(v.attempts||0)+1;
+      if(v.attempts>=5){v.attempts=0;v.lockedUntil=Date.now()+15*60*1000;}
+      try{await BandOfflineOutbox.kvPut(bioOfflineKey(pid),v);}catch(e){}
+      msgEl.textContent=v.lockedUntil&&Date.now()<v.lockedUntil?"محاولات بصمة خاطئة كثيرة. الفتح دون اتصال مقفول مؤقتًا 15 دقيقة.":"تعذر التحقق من البصمة دون اتصال؛ حاول مرة أخرى.";
+      return;
+    }
+    v.attempts=0;v.lockedUntil=0;
+    try{await BandOfflineOutbox.kvPut(bioOfflineKey(pid),v);}catch(e){}
+    state.offlineUnlocked=state.offlineUnlocked||{};
+    state.offlineUnlocked[pid]=Date.now();
+    state.unlocked[pid]=true;scheduleRelock(pid);
+    toast("فُتح الحساب بالبصمة دون اتصال، للبيانات الموجودة على هذا الجهاز فقط");
+    render();
+  }catch(e){
+    msgEl.textContent=bioBrowserErrorText(e,"auth-browser");
+  }finally{btn.disabled=false;}
+}
 async function bioUnlock(pid,msgEl,btn){
   btn.disabled=true;
   try{
     const opt=await bioInvoke({action:"auth-options",personId:pid});
     if(opt.error){msgEl.textContent=bioErrorText(opt.error,opt.stage);return;}
     if(!opt.data.options||!opt.data.challengeId){msgEl.textContent=bioErrorText("malformed_response",opt.stage);return;}
-    const cred=await navigator.credentials.get({publicKey:bioOptionsFromServer(opt.data.options)});
+    const salt=bioBufToB64(crypto.getRandomValues(new Uint8Array(32)).buffer);
+    const cred=await navigator.credentials.get({publicKey:bioPrfOptions(opt.data.options,salt)});
     if(!cred)throw new Error("cancelled");
     const ver=await bioInvoke({action:"auth-verify",personId:pid,challengeId:opt.data.challengeId,response:bioCredentialToServer(cred)});
     if(ver.error){msgEl.textContent=bioErrorText(ver.error,ver.stage);return;}
+    await bioStoreOfflineVerifier(pid,cred,salt);
     state.unlocked[pid]=true;scheduleRelock(pid);
     await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   }catch(e){
@@ -567,7 +673,10 @@ async function bioEnroll(pid,pin,msgEl,btn,onDone){
     const opt=await bioInvoke({action:"register-options",personId:pid,pin});
     if(opt.error){msgEl.textContent=bioErrorText(opt.error,opt.stage);return;}
     if(!opt.data.options||!opt.data.challengeId){msgEl.textContent=bioErrorText("malformed_response",opt.stage);return;}
-    const cred=await navigator.credentials.create({publicKey:bioOptionsFromServer(opt.data.options)});
+    const salt=bioBufToB64(crypto.getRandomValues(new Uint8Array(32)).buffer);
+    const createOpts=bioOptionsFromServer(opt.data.options);
+    createOpts.extensions={...(createOpts.extensions||{}),prf:{}};
+    const cred=await navigator.credentials.create({publicKey:createOpts});
     if(!cred)throw new Error("cancelled");
     const ver=await bioInvoke({action:"register-verify",personId:pid,challengeId:opt.data.challengeId,response:bioCredentialToServer(cred),deviceLabel:bioDeviceLabel()});
     if(ver.error){msgEl.textContent=bioErrorText(ver.error,ver.stage);return;}
@@ -585,7 +694,7 @@ function renderPersonGate(pid){
     <div class="lock-card">
       <div class="lock-ico">${mvIco("lock")}</div>
       <h2><span data-no-translate>${esc(p?p.name:"")}</span> مقفول</h2>
-      ${readOnly?`<p class="muted">الحساب هذا مقفول من صاحبه.</p>`:`<p class="muted">اكتب الرقم السري ويفضل مفتوح طول ما انت يعمل في البرنامج، ويقفل بعد 15 دقيقة من خروجك أو عدم نشاطك.</p>
+      ${readOnly?`<p class="muted">الحساب هذا مقفول من صاحبه.</p>`:`<p class="muted">اكتب الرقم السري أو افتح بالبصمة، ويبقى الحساب مفتوحًا ما دام البرنامج مفتوحًا، ويقفل عند إغلاق البرنامج تمامًا وإزالته من التطبيقات المفتوحة.</p>
       <div id="lockBio"></div>
       <input id="lockCode" type="password" autocomplete="off" maxlength="32" placeholder="الرقم السري" aria-label="الرقم السري">
       <p class="msg" id="lockMsg"></p>
@@ -609,8 +718,21 @@ function renderPersonGate(pid){
   btn.onclick=tryOpen;
   (async()=>{
     const box=$("lockBio");if(!box)return;
-    const[supported,status]=await Promise.all([bioSupported(),bioStatus(pid)]);
-    if(!supported||!status||!status.enrolled||!document.body.contains(box))return;
+    const supported=await bioSupported();
+    if(!supported||!document.body.contains(box))return;
+    if(!navigator.onLine){
+      const v=await bioLocalVerifier(pid);
+      if(!document.body.contains(box))return;
+      if(v){
+        box.innerHTML=`<button class="primary" id="lockBioBtn" type="button">افتح بالبصمة دون اتصال</button><p class="muted lock-bio-or">الرقم السري يحتاج اتصالًا</p>`;
+        $("lockBioBtn").onclick=()=>bioOfflineUnlock(pid,msg,$("lockBioBtn"));
+      }else{
+        box.innerHTML=`<p class="muted">فتح البصمة دون اتصال يحتاج تفعيلًا مرة واحدة بالاتصال على هذا الجهاز أولًا. الرقم السري يحتاج اتصالًا أيضًا.</p>`;
+      }
+      return;
+    }
+    const status=await bioStatus(pid);
+    if(!status||!status.enrolled||!document.body.contains(box))return;
     box.innerHTML=`<button class="primary" id="lockBioBtn" type="button">افتح بالبصمة</button><p class="muted lock-bio-or">أو استخدم الرقم السري</p>`;
     $("lockBioBtn").onclick=()=>bioUnlock(pid,msg,$("lockBioBtn"));
   })();
@@ -661,7 +783,7 @@ function lockRecoveryModal(pid){
 function passcodeModal(pid,presetPin){
   const locked=personLocked(pid);
   modal(`<div class="person-lock">
-    <div class="row spread person-lock-head"><div><h3>${locked?"قفل الشخص":"تفعيل قفل الشخص"}</h3><p class="muted">بعد الفتح يبقى الشخص مفتوحًا ما دمت تعمل، ويقفل بعد 15 دقيقة من الخروج أو عدم النشاط.</p></div><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+    <div class="row spread person-lock-head"><div><h3>${locked?"قفل الشخص":"تفعيل قفل الشخص"}</h3><p class="muted">بعد الفتح يبقى الشخص مفتوحًا ما دام البرنامج مفتوحًا، ويقفل عند إغلاق البرنامج تمامًا وإزالته من التطبيقات المفتوحة.</p></div><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
     <div class="person-lock-grid">
       <section class="person-lock-card person-lock-primary">
         <h4>${locked?"الفتح بالبصمة":"الرقم السري"}</h4>
@@ -714,6 +836,7 @@ function passcodeModal(pid,presetPin){
         b.disabled=true;
         const{data,error}=await sb.rpc("band_webauthn_revoke",{p_credential_row_id:b.dataset.bioRevoke});
         if(error||data!==true){$("pcMsg").textContent="تعذر إلغاء هذا الجهاز. حاول مرة أخرى.";b.disabled=false;return;}
+        try{await BandOfflineOutbox.kvDelete(bioOfflineKey(pid));}catch(e){}
         toast("أُلغيت بصمة الجهاز");await renderBio();
       });
       const enroll=$("pcBioEnroll");
@@ -729,7 +852,8 @@ function passcodeModal(pid,presetPin){
   if(rm)rm.onclick=async()=>{
     const{data,error}=await sb.rpc("band_remove_person_lock",{p_person_id:pid,p_pin:$("pcCurrent").value});
     if(error||data!=="ok"){$("pcMsg").textContent=data==="temp_locked"?"محاولات خاطئة كثيرة. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري غير صحيح.":lockErrorText(error);return;}
-    delete state.locks[pid];delete state.unlocked[pid];
+    delete state.locks[pid];delete state.unlocked[pid];if(state.offlineUnlocked)delete state.offlineUnlocked[pid];
+    try{await BandOfflineOutbox.kvDelete(bioOfflineKey(pid));}catch(e){}
     closeModal();toast("أُلغي قفل الشخص");await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   };
 }
@@ -764,7 +888,7 @@ function renderPerson(pid){
     ${cats.length||uncat?`<div class="grid">${cats.map(c=>{const ct=catTotal(c.id);
       const pct=tot.expenses?Math.round(ct/tot.expenses*100):0;
       return `<div class="card clickable" data-cat="${c.id}" role="button" tabindex="0" aria-label="فتح بند">
-        <div class="row spread"><strong data-no-translate>${esc(c.name)}</strong><span class="num"><b>${fmt(ct)}</b></span></div>
+        <div class="row spread"><strong data-no-translate>${esc(c.name)}</strong>${c.pending_offline?`<span class="badge-view">⏳ بانتظار المزامنة</span>`:""}<span class="num"><b>${fmt(ct)}</b></span></div>
         <div class="bar" style="margin:10px 0"><i style="width:${pct}%"></i></div>
         <p class="muted small">${pct}% من المصروفات · ${txs.filter(t=>t.category_id===c.id).length} حركة</p>
         ${readOnly?"":`<button data-scan-cat="${c.id}">📷 مسح ضوئي لهذا البند</button>`}</div>`;}).join("")}

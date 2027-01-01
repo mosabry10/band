@@ -258,9 +258,22 @@ function catModal(pid,cat){if(!canManagePerson(personById(pid))){denyReadOnly();
     <p class="msg" id="cMsg"></p></form>`);
   $("cf").onsubmit=async e=>{e.preventDefault();
     const row={name:$("cName").value.trim()};
-    const q=cat?sb.from("categories").update(row).eq("id",cat.id)
-               :sb.from("categories").insert({person_id:pid,...row,organization_id:state.companyId||null,sort_order:personCats(pid).length});
-    const{error}=await q;if(error){$("cMsg").textContent=bandWriteErrorText(error);return;}
+    if(!cat){
+      const full={person_id:pid,...row,organization_id:state.companyId||null,sort_order:personCats(pid).length};
+      const queueCat=()=>{
+        const tempId=bandOfflineUuid();
+        BandOfflineOutbox.enqueue({client_mutation_id:bandOfflineUuid(),kind:"category_insert",temp_id:tempId,user_id:state.user.id,row:full});
+        state.categories=[...(state.categories||[]),{id:tempId,owner_user_id:state.user.id,...full,pending_offline:true}];
+        if(state.companyData)state.companyData.categories=state.categories;
+        updateOfflineBadge();closeModal();toast("اتسجل البند دون اتصال بالإنترنت، وهيتزامن مرة واحدة بمجرد أن النت يرجع");render();
+      };
+      if(!navigator.onLine){queueCat();return;}
+      const{error}=await sb.from("categories").insert(full);
+      if(error){if(BandShared.isNetworkError(error)){queueCat();return;}$("cMsg").textContent=bandWriteErrorText(error);return;}
+      closeModal();toast("تم الحفظ");await loadAllKeepView({scopes:["categories"]});return;
+    }
+    const{error}=await sb.from("categories").update(row).eq("id",cat.id);
+    if(error){$("cMsg").textContent=bandWriteErrorText(error);return;}
     closeModal();toast("تم الحفظ");await loadAllKeepView({scopes:["categories"]});};
   const del=$("cDelete");if(del)del.onclick=async()=>{
     if(!confirm("هل تريد حذف البند؟ ستبقى مصروفاته موجودة وتصبح «دون بند»."))return;
@@ -336,9 +349,9 @@ function txModal(pid,type,tx,pinnedCat){if(tx&&isInventoryTx(tx)){denyInventoryT
       occurred_at:occurredAtForDate($("tDate").value)};
     if(!tx&&state.companyId)row.organization_id=state.companyId;
     const queueOffline=()=>{
-      const mutationId=(crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&0x3|0x8)).toString(16)}));
-      BandOfflineOutbox.enqueue({client_mutation_id:mutationId,kind:"tx_insert",user_id:state.user.id,row});
-      state.transactions=[...(state.transactions||[]),{...row,id:"pending:"+mutationId,owner_user_id:state.user.id,seq:Date.now(),pending_offline:true}];
+      const mutationId=bandOfflineUuid(),tempId=bandOfflineUuid();
+      BandOfflineOutbox.enqueue({client_mutation_id:mutationId,kind:"tx_insert",temp_id:tempId,user_id:state.user.id,row});
+      state.transactions=[...(state.transactions||[]),{...row,id:tempId,owner_user_id:state.user.id,seq:Date.now(),pending_offline:true}];
       if(state.companyData)state.companyData.transactions=state.transactions;
       updateOfflineBadge();closeModal();toast("اتسجلت دون اتصال بالإنترنت، وهتتزامن مرة واحدة بمجرد أن النت يرجع");render();
     };
@@ -357,7 +370,7 @@ function loadXlsx(){
   if(window.BandXlsx)return Promise.resolve(window.BandXlsx);
   if(!xlsxLoadPromise)xlsxLoadPromise=new Promise((resolve,reject)=>{
     const script=document.createElement("script");
-    script.src="xlsx.js?v=20270101-program11";
+    script.src="xlsx.js?v=20270101-program12";
     script.onload=()=>window.BandXlsx?resolve(window.BandXlsx):reject(new Error("xlsx"));
     script.onerror=()=>{xlsxLoadPromise=null;script.remove();reject(new Error("xlsx"));};
     document.head.appendChild(script);
@@ -374,7 +387,7 @@ async function exportExcel(pid,txs){
   try{xlsx=await loadXlsx();}
   catch(e){toast("تعذر تحميل أداة Excel الآن؛ تحقق من الاتصال وحاول مرة أخرى");return null;}
   let logoBytes=null;
-  for(const src of ["assets/logo.png?v=20270101-program11","assets/favicon-192.png?v=20270101-program11"]){
+  for(const src of ["assets/logo.png?v=20270101-program12","assets/favicon-192.png?v=20270101-program12"]){
     try{
       const response=await fetch(src);
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}

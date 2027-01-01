@@ -40,7 +40,10 @@ const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"
 const currentCompany=()=>state.companies[0];
 const modal=html=>{document.getElementById("modalBox").innerHTML=html;};
 const closeModal=()=>{};const toast=()=>{};const render=()=>{};const updateCompanyHeader=()=>{};
-const loadCompanies=async()=>{};const switchCompany=()=>{};
+const loadCompanies=async()=>{};const switchCompany=id=>{state.companyId=id;};
+let uuidN=0;const bandOfflineUuid=()=>"uuid-"+(++uuidN);
+const queued=[];const BandOfflineOutbox={enqueue:e=>{queued.push(e);return e;},photoPut:async()=>{},photoDelete:async()=>{}};
+const updateOfflineBadge=()=>{};
 let rpcCalls=0;
 const sb={rpc:async()=>{rpcCalls++;return{data:"ok",error:null};},from:()=>({update:()=>({eq:async()=>({error:null})})}),storage:{from:()=>({upload:async()=>({error:null})})}};
 const personById=id=>({id,name:"حساب مقفول"});
@@ -52,7 +55,7 @@ ${nav.slice(writeStart,writeEnd)}
 ${nav.slice(companyStart,companyEnd)}
 ${ledger.slice(lockStart,lockEnd)}
 ${ledger.slice(gateStart,gateEnd)}
-window.__t={state,bandWriteErrorText,lockErrorText,companyManageModal,renderPersonGate,getRpc:()=>rpcCalls};
+window.__t={state,bandWriteErrorText,lockErrorText,companyManageModal,renderPersonGate,getRpc:()=>rpcCalls,queued};
 `);
 (async()=>{
 const t=dom.window.__t,doc=dom.window.document;
@@ -61,9 +64,11 @@ assert.strictEqual(t.lockErrorText(new Error("Failed to fetch")),OFFLINE,"offlin
 t.companyManageModal("add");
 doc.getElementById("companyNewName").value="مصنع الحمد";
 await doc.getElementById("companyNewForm").onsubmit({preventDefault(){}});
-assert.strictEqual(doc.getElementById("companyNewMsg").textContent,OFFLINE,"offline add company message");
 assert.strictEqual(t.getRpc(),0,"offline add company never reaches server");
-assert.strictEqual(t.state.companies.length,1,"no phantom company offline");
+assert.strictEqual(t.queued.length,1,"offline company queued for sync");
+assert.strictEqual(t.queued[0].kind,"company_insert","queued kind company");
+assert.strictEqual(t.state.companies.length,2,"pending company visible locally");
+assert.strictEqual(t.state.companies[1].pending_offline,true,"pending company marked");
 t.renderPersonGate("p1");
 doc.getElementById("lockCode").value="1234";
 await doc.getElementById("lockOpenBtn").onclick();

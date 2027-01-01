@@ -531,25 +531,105 @@ function companyPrintBrand(title){
   const name=c?esc(c.name):"بند";
   return `<div class="print-brand company-print-brand">${logo}<div><div class="print-brand-name" data-no-translate>${name}</div><small>بند Band</small><h1>${esc(title)}</h1></div></div>`;
 }
+function bandOfflineUuid(){return crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&0x3|0x8)).toString(16)});}
+function bandOfflineEntries(){return window.BandOfflineOutbox?BandOfflineOutbox.all().filter(e=>state.user&&(!e.user_id||e.user_id===state.user.id)):[];}
+function mergePendingOffline(){
+  if(!state.user||!window.BandOfflineOutbox)return;
+  const rows=bandOfflineEntries();
+  const add=(list,item)=>{if(item&&!(list||[]).some(x=>String(x.id)===String(item.id)))list.push(item);};
+  state.companies=state.companies||[];state.persons=state.persons||[];state.categories=state.categories||[];state.transactions=state.transactions||[];state.invoices=state.invoices||[];
+  for(const e of BandOfflineOutbox.ordered(rows)){
+    if(e.kind==="company_insert")add(state.companies,{id:e.temp_id,owner_user_id:state.user.id,name:e.row.name,is_personal:false,logo_url:e.row.logo_url||"",pending_offline:true});
+    else if(e.kind==="person_insert")add(state.persons,{id:e.temp_id,owner_user_id:state.user.id,...e.row,pending_offline:true});
+    else if(e.kind==="category_insert")add(state.categories,{id:e.temp_id,owner_user_id:state.user.id,...e.row,pending_offline:true});
+    else if(e.kind==="tx_insert")add(state.transactions,{id:e.temp_id||("pending:"+e.client_mutation_id),owner_user_id:state.user.id,seq:Date.parse(e.created_at)||Date.now(),...e.row,pending_offline:true});
+    else if(e.kind==="invoice_insert")add(state.invoices,{id:e.temp_id,owner_user_id:state.user.id,...e.row,file_path:e.row.file_path||null,file_name:e.row.file_name||"",file_mime:e.row.file_mime||"",file_size:e.row.file_size||null,pending_offline:true});
+  }
+  if(state.companyData){const d=state.companyData;d.persons=state.persons;d.categories=state.categories;d.transactions=state.transactions;d.invoices=state.invoices;}
+}
+function remapOfflineLocal(tempId,realId){
+  if(!tempId||!realId||String(tempId)===String(realId))return;
+  BandOfflineOutbox.remap(tempId,realId);
+  const swap=list=>(list||[]).forEach(x=>{if(String(x.id)===String(tempId)){x.id=realId;delete x.pending_offline;}for(const k of["organization_id","person_id","category_id","transaction_id"])if(x[k]&&String(x[k])===String(tempId))x[k]=realId;});
+  swap(state.companies);swap(state.persons);swap(state.categories);swap(state.transactions);swap(state.invoices);
+  if(state.companyData){swap(state.companyData.persons);swap(state.companyData.categories);swap(state.companyData.transactions);swap(state.companyData.invoices);}
+  if(String(state.companyId)===String(tempId)){state.companyId=realId;try{localStorage.setItem("band-company-"+state.user.id,realId);}catch(e){}}
+  if(state.view&&String(state.view.personId||"")===String(tempId))state.view.personId=realId;
+  if(state.view&&String(state.view.categoryId||"")===String(tempId))state.view.categoryId=realId;
+}
+async function offlineInsert(table,e){
+  const row={id:e.temp_id,...e.row,client_mutation_id:e.client_mutation_id};
+  delete row.logo_url;
+  let r=await sb.from(table).insert(row).select("id").single();
+  if(r.error&&String(r.error.code)==="23505"){
+    const found=await sb.from(table).select("id").eq("client_mutation_id",e.client_mutation_id).eq("owner_user_id",state.user.id).maybeSingle();
+    if(found.data&&found.data.id)return found.data.id;
+  }
+  if(r.error)throw r.error;
+  return r.data.id;
+}
+async function syncOfflineEntry(e){
+  if(e.kind==="company_insert"){
+    const r=await sb.rpc("create_band_workspace",{p_name:e.row.name,p_base_currency:"EGP",p_client_mutation_id:e.client_mutation_id});
+    if(r.error)throw r.error;
+    const id=Array.isArray(r.data)?(r.data[0]&&r.data[0].id||r.data[0]):r.data;
+    if(!id)throw new Error("BAND_OFFLINE_COMPANY_ID");
+    if(e.photo_key){
+      const blob=await BandOfflineOutbox.photoGet(e.photo_key);
+      if(blob){
+        const path=id+"/logo-"+e.client_mutation_id+"."+(e.photo_ext||"jpg");
+        const up=await sb.storage.from("band-documents").upload(path,blob,{contentType:e.photo_type||"image/jpeg",upsert:true,cacheControl:"300"});
+        if(up.error)throw up.error;
+        const upd=await sb.from("organizations").update({logo_path:path}).eq("id",id);
+        if(upd.error)throw upd.error;
+      }
+      await BandOfflineOutbox.photoDelete(e.photo_key);
+    }
+    remapOfflineLocal(e.temp_id,id);
+    return;
+  }
+  if(e.kind==="person_insert"){remapOfflineLocal(e.temp_id,await offlineInsert("persons",e));return;}
+  if(e.kind==="category_insert"){remapOfflineLocal(e.temp_id,await offlineInsert("categories",e));return;}
+  if(e.kind==="tx_insert"){
+    const row={...e.row,client_mutation_id:e.client_mutation_id};
+    let r=await sb.from("transactions").insert(row).select("id").single();
+    if(r.error&&String(r.error.code)==="23505"){
+      const found=await sb.from("transactions").select("id").eq("client_mutation_id",e.client_mutation_id).eq("owner_user_id",state.user.id).maybeSingle();
+      if(found.data&&found.data.id){remapOfflineLocal(e.temp_id,found.data.id);return;}
+    }
+    if(r.error)throw r.error;
+    remapOfflineLocal(e.temp_id,r.data.id);
+    return;
+  }
+  if(e.kind==="invoice_insert"){
+    const row={...e.row};
+    if(e.photo_key){
+      const blob=await BandOfflineOutbox.photoGet(e.photo_key);
+      if(!blob)throw new Error("BAND_OFFLINE_PHOTO_MISSING");
+      const path=state.user.id+"/"+row.person_id+"/"+e.temp_id+"/"+e.client_mutation_id+"-"+(e.photo_name||"invoice");
+      const up=await sb.storage.from("band-invoices").upload(path,blob,{contentType:e.photo_type||row.file_mime,upsert:false});
+      if(up.error&&!/already exists|duplicate/i.test(String(up.error.message||"")))throw up.error;
+      row.file_path=path;
+    }
+    const id=await offlineInsert("invoices",{...e,row});
+    if(e.photo_key)await BandOfflineOutbox.photoDelete(e.photo_key);
+    remapOfflineLocal(e.temp_id,id);
+    return;
+  }
+  throw new Error("BAND_OFFLINE_KIND");
+}
 async function syncOfflineQueue(){
   if(!state.user||!window.BandOfflineOutbox||!navigator.onLine)return;
-  const mine=BandOfflineOutbox.all().filter(e=>!e.user_id||e.user_id===state.user.id);
+  const mine=bandOfflineEntries();
   if(!mine.length){updateOfflineBadge();return;}
   await BandOfflineOutbox.sync(async e=>{
     if(e.user_id&&e.user_id!==state.user.id)return;
-    if(e.kind!=="tx_insert")throw new Error("BAND_OFFLINE_KIND");
-    const row={...e.row,client_mutation_id:e.client_mutation_id};
-    let r=await sb.from("transactions").insert(row);
-    if(r.error&&/client_mutation_id|organization_id|column|schema cache/i.test(String(r.error.message||""))){
-      const clean={...e.row};delete clean.organization_id;
-      r=await sb.from("transactions").insert(clean);
-    }
-    if(r.error)throw r.error;
+    await syncOfflineEntry(e);
   });
   updateOfflineBadge();
-  const left=BandOfflineOutbox.all().filter(e=>!e.user_id||e.user_id===state.user.id);
-  if(!left.length){toast("تمت مزامنة الحركات المسجلة دون اتصال بالإنترنت");await loadAllKeepView({silent:true,scopes:["transactions"]});}
-  else if(left.some(e=>e.status==="conflict"))toast("يوجد حركة مسجلة دون اتصال بالإنترنت تحتاج مراجعة؛ افتح شارة الانتظار أعلاه");
+  const left=bandOfflineEntries();
+  if(!left.length){toast("تمت مزامنة ما سُجل دون اتصال بالإنترنت");await loadCompanies(state.user);mergePendingOffline();await loadAllKeepView({silent:true,scopes:["persons","categories","transactions","invoices"]});}
+  else if(left.some(e=>e.status==="conflict"))toast("يوجد عنصر مسجل دون اتصال بالإنترنت يحتاج مراجعة؛ افتح شارة الانتظار أعلاه");
 }
 window.addEventListener("online",()=>{syncOfflineQueue();});
 async function loadAll(user,generation=state.authGeneration,accessPromise=null){
@@ -573,7 +653,7 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
     state.inventoryBatchesReady=!!(core.invBatches&&!core.invBatches.error);
     state.inventoryBatches=state.inventoryBatchesReady?(core.invBatches.data||[]):[];
     state.inventoryAllocations=(core.invAllocs&&!core.invAllocs.error)?(core.invAllocs.data||[]):[];
-    await locksPromise;await companiesPromise;state.companyData=null;applyCompanyScope();syncOfflineQueue();
+    await locksPromise;await companiesPromise;state.companyData=null;mergePendingOffline();applyCompanyScope();syncOfflineQueue();
     state.shares=sh&&!sh.error?(sh.data||[]):[];
     state.inviteLinks=links&&!links.error?(links.data||[]):[];
     settingsPromise.then(s=>{if(!state.user||state.user.id!==user.id)return;
