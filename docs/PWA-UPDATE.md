@@ -12,7 +12,8 @@ Every release must, in one commit:
 1. Bump the unified asset version everywhere.
 2. Bump `CURRENT_VERSION` in `app-extras.js`.
 3. Bump `version` in `version.json` to the same value.
-4. Bump the service-worker cache name in `sw.js`.
+4. Bump the service-worker cache name in `sw.js` and the version marker
+   comment at the top of `css/base.css`.
 5. Push to `experiment-edits`.
 
 Installed apps check on open, on return to the app, when back online, and every
@@ -21,7 +22,7 @@ fetch `version.json` from raw.githubusercontent.com with `cache: "no-store"`
 (githack branch files are CDN-cached for minutes and ignore query strings;
 jsDelivr branch files are cached up to 12 hours, so neither is the version
 source of truth). When a newer version exists, the app silently waits until
-`app-extras.js` and `sw.js` on the stable URL both contain
+`app-extras.js`, `sw.js`, and `css/base.css` on the stable URL all contain
 that version, then clears caches, activates the waiting service worker, and
 reloads the same stable URL automatically once it is safe (no open modal, no
 unsaved input). No tap, no reinstall, and no new link are ever needed after
