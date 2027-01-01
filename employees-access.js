@@ -543,8 +543,8 @@ function renderDetail(){
     </section>`;
   const tabs=[["permissions","الصلاحيات"],["activity","النشاط"],["security","الأمان"]];
   const accountBanner=!e.username&&detailTab!=="security"?`<section class="emp-account-banner">
-      <strong>لم عملتش حساب دخول للموظف</strong>
-      <p>اسم المستخدم وكلمة المرور يُنشآن من تبويب حساب الدخول، وحفظ الصلاحيات بمفرده لا ينشئ الحساب.</p>
+      <strong>لم يُنشأ حساب دخول للموظف بعد</strong>
+      <p>اسم المستخدم وكلمة المرور يُنشآن من تبويب الأمان، وحفظ الصلاحيات بمفرده لا ينشئ الحساب.</p>
       <button type="button" class="primary" id="empGoAccount">إنشاء اسم المستخدم وكلمة المرور</button>
     </section>`:"";
   const tabHtml=detailTab==="security"?accountHtml+controlsHtml
@@ -773,7 +773,7 @@ function bindDetail(){
   const rd=A.$("empResetDevice");if(rd)rd.onclick=()=>saveControls({reset_device:true});
   document.querySelectorAll("[data-emp-edit-person]").forEach(b=>b.onclick=()=>{
     permDraft=draftFromGrant(e,b.dataset.empEditPerson);permDraft.employee_id=e.id;
-    detailTab=e.username?"permissions":"account";renderDetail();scrollEmployeeTop();
+    detailTab=e.username?"permissions":"security";renderDetail();scrollEmployeeTop();
   });
   document.querySelectorAll("[data-emp-inventory-choice]").forEach(b=>b.onclick=()=>saveInventoryChoice(e,b.dataset.empInventoryItem,b.dataset.empInventoryChoice));
   document.querySelectorAll("[data-detail-grant-remove]").forEach(b=>b.onclick=async()=>{

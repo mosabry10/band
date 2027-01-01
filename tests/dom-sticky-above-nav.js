@@ -1,0 +1,18 @@
+"use strict";
+const fs = require("fs");
+const assert = require("assert");
+const read = f => fs.readFileSync(f, "utf8");
+const more = read("css/more.css");
+const ledger = read("css/ledger.css");
+const base = read("css/base.css");
+const employee = read("css/employee.css");
+const identity = read("css/identity.css");
+assert.ok(identity.includes("--bottom-nav-height:calc(84px + var(--bottom-nav-lift))"), "nav height var includes safe area lift");
+assert.ok(more.includes(".emp-save-sticky{position:sticky;bottom:calc(var(--bottom-nav-height,96px) + 12px)"), "save permissions button sits above bottom nav");
+assert.ok(!more.includes("bottom:92px"), "old covered offset removed");
+assert.ok(more.includes("@media(min-width:1100px){.emp-save-sticky{bottom:16px}}"), "laptop save button near bottom, nav hidden there");
+assert.ok(ledger.includes("bottom:calc(var(--bottom-nav-height,96px) + 10px)"), "ledger totals above nav");
+assert.ok(base.includes(".review-summary{position:sticky;bottom:calc(var(--bottom-nav-height,96px) + 10px)"), "review summary above nav");
+assert.ok(employee.includes(".emp-toast{position:fixed;inset-inline:16px;bottom:calc(var(--bottom-nav-height,96px) + 12px)"), "employee toast above nav");
+assert.ok(more.includes(".emp-page{padding-bottom:calc(var(--bottom-nav-height,96px) + 36px)}"), "employee page bottom padding clears nav");
+console.log("STICKY_ABOVE_NAV_OK");

@@ -91,7 +91,7 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(login.includes('functions.invoke("band-employee-auth"')&&login.includes("auth.setSession"),"username login via server intermediary");
   assert.ok(emp.includes("band_owner_create_employee_profile")&&emp.includes("إدارة الموظف")&&emp.includes("اختر ما تتحكم يوجد")&&emp.includes("حساب الدخول")&&emp.includes("الأشخاص")&&emp.includes("الحركات")&&emp.includes("المخزون")&&emp.includes("الفواتير")&&!emp.includes("اختر العنصر بعينه")&&!emp.includes("startWizard"),"employee v5 flow");
   assert.ok(!emp.includes('id="empInviteEmail"'),"no employee email in add flow");
-  assert.ok(emp.includes('detailTab=e&&!e.username?"account":(tab||"permissions")'),"pending employee opens on account creation, username/password first");
+  assert.ok(emp.includes('detailTab=e&&!e.username?"security":(tab||"permissions")'),"pending employee opens on account creation, username/password first");
   assert.ok(emp.includes("function scrollEmployeeTop()")&&emp.includes("renderDetail();scrollEmployeeTop();"),"opening an employee or permissions starts at the top of the page");
   assert.ok(emp.includes("إنشاء اسم المستخدم وكلمة المرور")&&emp.includes("حفظ الصلاحيات بمفرده لا ينشئ الحساب"),"pending employee banner points to username/password place");
   assert.ok(emp.includes("if(controls[k]!=null)payload[k]=controls[k]")&&emp.includes("p_controls:payload"),"employee controls save strips empty optional fields instead of failing step 39");

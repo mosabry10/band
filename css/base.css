@@ -152,7 +152,7 @@ input.invalid{border-color:var(--expense);outline:2px solid color-mix(in srgb,va
 .review-desc{grid-column:1/-1}
 .review-card.duplicate{outline:2px solid var(--accent)}
 .review-card.invalid-card{outline:2px solid var(--expense)}
-.review-summary{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px;padding:13px;border:2px solid var(--accent);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+.review-summary{position:sticky;bottom:calc(var(--bottom-nav-height,96px) + 10px);z-index:2;display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px;padding:13px;border:2px solid var(--accent);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
 @media(max-width:640px){
   .review-card{grid-template-columns:1fr;padding:14px}
   .review-card-head .conf{margin-inline-start:0}
