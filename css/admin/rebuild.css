@@ -1,0 +1,47 @@
+body.admin-page{background:#fff!important}
+.admin-page .admin-wrap{max-width:1180px}
+.admin-page .card,.admin-page .auth-card{border-radius:18px;padding:20px;box-shadow:none}
+.admin-page .admin-section{margin:16px 0}
+.admin-page #dashboardView>h2,.admin-page #dashboardView .row.spread>h2{font-size:30px;margin:18px 0 4px}
+.admin-page-subtitle{color:var(--adm-muted);margin:0 0 16px;line-height:1.8}
+.admin-page .admin-brand-name{font-weight:800;color:var(--adm-green);font-size:18px}
+.admin-page [data-admin-jump]{display:none!important}
+.admin-page .ac-feature{grid-template-columns:minmax(0,1fr);gap:12px;padding:18px}
+.admin-page .ac-feature>*{min-width:0;overflow-wrap:anywhere;word-break:normal}
+.admin-page .ac-feature-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;width:100%}
+.admin-page .ac-feature-controls select{flex:1 1 180px;min-width:0;min-height:46px}
+.admin-page .ac-feature-controls button{min-height:46px}
+.admin-page .ac-feature-controls label.row{display:flex;align-items:center;gap:8px;margin:0;white-space:nowrap}
+.admin-page .ac-item-head>*{min-width:0;overflow-wrap:anywhere;word-break:normal}
+.admin-page .filters,.admin-page .ac-tools,.admin-page .admin-controls{gap:10px}
+.admin-page input,.admin-page select,.admin-page textarea{min-height:46px;max-width:100%}
+.admin-page button{min-height:44px;white-space:normal;line-height:1.5}
+.admin-more-sheet{position:fixed;inset:0;z-index:80;background:rgba(10,25,18,.42);display:flex;align-items:flex-end;justify-content:center;padding:14px;box-sizing:border-box}
+.admin-more-sheet.hidden{display:none!important}
+.admin-more-panel{width:min(520px,100%);background:#fff;border-radius:24px;padding:18px;box-sizing:border-box;box-shadow:0 24px 60px rgba(0,0,0,.22)}
+.admin-more-panel h3{margin:2px 4px 14px;font-size:20px}
+.admin-more-panel button{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:start;padding:14px 16px;margin:8px 0;border-radius:14px;font-weight:700}
+.admin-more-close{justify-content:center!important;color:var(--adm-muted)}
+@media(min-width:901px){
+ body.admin-page{padding-right:248px}
+ .admin-page .topbar{width:248px;background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.38));backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);border-left:1px solid rgba(255,255,255,.86);box-shadow:-16px 0 38px rgba(17,59,47,.10),inset 0 1px 0 rgba(255,255,255,.95)}
+ .admin-page #adminTabs{right:16px;top:196px;width:216px;display:grid;gap:4px;padding:8px;border:1px solid rgba(255,255,255,.86);border-radius:24px;background:linear-gradient(180deg,rgba(255,255,255,.54),rgba(255,255,255,.32));backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:0 16px 38px rgba(17,59,47,.14),inset 0 1px 0 rgba(255,255,255,.95)}
+ .admin-page #adminTabs button{border:1px solid transparent;border-radius:999px;background:transparent;padding:11px 14px;min-height:48px}
+ .admin-page #adminTabs button.active{background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(255,255,255,.62));border-color:rgba(255,255,255,.92);color:var(--adm-green);box-shadow:0 6px 18px rgba(17,59,47,.10),inset 0 1px 0 #fff}
+ .admin-page .top-actions button{border-radius:999px}
+}
+@media(max-width:900px){
+ body.admin-page{padding-bottom:calc(max(env(safe-area-inset-bottom),10px) + 104px)}
+ .admin-page .card,.admin-page .auth-card{padding:16px}
+ .admin-page #adminTabs{position:fixed;left:14px;right:14px;bottom:calc(max(env(safe-area-inset-bottom),10px) + 8px);top:auto;height:72px;z-index:60;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr;gap:2px;padding:6px;border:1px solid rgba(255,255,255,.86);border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.54),rgba(255,255,255,.32));backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:0 16px 38px rgba(17,59,47,.16),inset 0 1px 0 rgba(255,255,255,.95)}
+ .admin-page #adminTabs button[data-admin-nav="secondary"]{display:none!important}
+ .admin-page #adminTabs button{flex-direction:column;gap:3px;justify-content:center;border:1px solid transparent;border-radius:999px;background:transparent;padding:5px 2px;min-height:60px;height:60px;font-size:11px}
+ .admin-page #adminTabs button.active,.admin-page #adminTabs button.more-active{background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.58));border-color:rgba(255,255,255,.9);color:var(--adm-text);font-weight:700;box-shadow:0 6px 18px rgba(17,59,47,.10),inset 0 1px 0 #fff}
+ .admin-page .top-actions #adminInstallBtn{display:none}
+ .admin-page .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+html[data-theme=dark] .admin-page #adminTabs,html[data-theme=dark] .admin-page .topbar{background:linear-gradient(180deg,rgba(28,42,37,.72),rgba(18,29,25,.55));border-color:rgba(255,255,255,.16)}
+html[data-theme=dark] .admin-page #adminTabs button.active,html[data-theme=dark] .admin-page #adminTabs button.more-active{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.12));border-color:rgba(255,255,255,.28);color:#fff}
+html[data-theme=dark] .admin-more-panel{background:#16211b;color:#edf5ef}
+
+.admin-page #adminRoleNote:empty{display:none}

@@ -1,0 +1,16 @@
+"use strict";
+const assert=require("assert"),fs=require("fs"),path=require("path");
+const root=path.join(__dirname,"..");
+const html=fs.readFileSync(path.join(root,"admin.html"),"utf8");
+const css=fs.readFileSync(path.join(root,"css/admin/rebuild.css"),"utf8");
+const js=fs.readFileSync(path.join(root,"admin/rebuild.js"),"utf8");
+assert.ok(html.includes("css/admin/rebuild.css")&&html.includes("admin/rebuild.js"),"rebuild assets loaded");
+assert.strictEqual((html.match(/data-admin-nav="primary"/g)||[]).length,4,"four primary mobile sections");
+assert.strictEqual((html.match(/data-admin-nav="secondary"/g)||[]).length,3,"three sections inside more");
+assert.ok(html.includes('id="adminMoreSheet"')&&html.includes('data-admin-more-target="features"'),"more sheet reaches remaining sections");
+assert.ok(css.includes("backdrop-filter:blur(14px) saturate(160%)")&&css.includes("border-radius:999px"),"liquid glass navigation");
+assert.ok(css.includes('@media(min-width:901px)')&&css.includes('.admin-page #adminTabs button.active'),"laptop sidebar selected capsule");
+assert.ok(css.includes('@media(max-width:900px)')&&css.includes('button[data-admin-nav="secondary"]{display:none!important}'),"mobile bottom bar only four");
+assert.ok(css.includes(".ac-feature{grid-template-columns:minmax(0,1fr)"),"feature rows not crushed");
+assert.ok(js.includes('matchMedia("(max-width:900px)")')&&js.includes("openSheet"),"mobile more opens sheet");
+console.log("ADMIN_REBUILD_OK");
