@@ -99,8 +99,8 @@ function openTab(a, tab) {
   assert.ok(!$("weeklyReport").textContent.includes("—\n"), "weekly values not blank");
   await waitFor(() => $("adminAlerts").textContent.includes("خامل ٣٠ يومًا أو أكثر (2)"), "inactive alert counts never-signed-in users");
   assert.ok($("adminAlerts").textContent.includes("never1@example.com"), "inactive alert lists users");
-  const zeroCard = [...d.querySelectorAll("[data-admin-stats] .kpi")].find(card => card.textContent.includes("مستخدمون جدد اليوم"));
-  assert.ok(zeroCard && zeroCard.querySelector(".v").textContent.trim() === "0", "zero renders as 0 not the Arabic-Indic diamond glyph");
+  const zeroCard = [...d.querySelectorAll("[data-admin-stats] .overview-mini")].find(card => card.textContent.includes("مستخدمون جدد اليوم"));
+  assert.ok(zeroCard && zeroCard.querySelector("b").textContent.trim() === "0", "zero renders as 0 not the Arabic-Indic diamond glyph");
 
   // 5: packages list/edit from control state, limits text, maintenance binding
   openTab(a, "packages");

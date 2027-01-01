@@ -27,3 +27,11 @@ assert.ok(packages.includes('مراجعة الطلب والإيصال')&&package
 assert.ok(controlPackages.includes('data-plan-discount'),"discount action inside plan");
 assert.ok(css.includes('.packages-subnav')&&css.includes('[data-admin-tab-btn="packages"] svg{color:#7c3aed}'),"compact colored navigation");
 console.log("ADMIN_PACKAGES_PAYMENT_OK");
+const overview=fs.readFileSync(path.join(root,"admin/overview.js"),"utf8");
+const overviewUsers=fs.readFileSync(path.join(root,"admin/control-overview-users.js"),"utf8");
+assert.ok(overview.includes('overview-primary')&&overview.includes('overview-activity-row'),"overview two key numbers and compact activity");
+assert.ok(overview.includes('admin-user-card')&&overview.includes('reviewReason')&&overview.includes('حساب موظف تجريبي'),"users compact cards with review reason");
+assert.ok(overviewUsers.includes('يحتاجون مراجعة')&&overviewUsers.includes('overview-need-row'),"status filters and compact needs");
+assert.ok(controlPackages.includes('admin-plan-grid')&&controlPackages.includes('admin-plan-limits')&&!controlPackages.includes('المتابعون:'),"small plan cards with accounts and invoices only");
+assert.ok(css.includes('.admin-page .admin-plan-grid{display:grid;grid-template-columns:repeat(3')&&css.includes('.admin-user-card>summary'),"approved admin layouts styled");
+console.log("ADMIN_APPROVED_PAGES_OK");

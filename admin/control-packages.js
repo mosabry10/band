@@ -20,27 +20,33 @@ function renderPlans() {
     box.innerHTML = '<p class="ac-muted">لا توجد باقات معروضة الآن لأن بيانات الباقات لم تصل. حدّث اللوحة لعرض الباقات الموجودة وأزرار تعديلها.</p><div class="ac-actions"><button type="button" data-refresh-admin>تحديث الباقات</button></div>';
     return;
   }
-  box.innerHTML = plans.map(p => {
+  box.innerHTML = `<div class="admin-plan-grid">${plans.map(p => {
     const feats = planFeatures(p);
-    const followers = p.followers_limit != null ? p.followers_limit : p.followers;
-    return `<div class="ac-item"><div class="ac-item-head"><span><b data-no-translate>${acEsc(p.name)}</b> <span dir="ltr" data-no-translate>(${acEsc(p.code)})</span>
-      <span class="ac-badge ${p.is_active ? "on" : "off"}">${p.is_active ? "مفعّلة" : "موقوفة"}</span>
-      ${p.is_hidden || p.hidden ? '<span class="ac-badge warn">مخفية عن المستخدمين</span>' : ""}
-      ${p.is_paid && Number(p.price_minor) > 0 ? '<span class="ac-badge">مدفوعة</span>'
-        : !p.is_paid && !(Number(p.price_minor) > 0) ? '<span class="ac-badge">مجانية</span>'
-        : '<span class="ac-badge warn">السعر والتصنيف غير متطابقين — عدّل الباقة</span>'}</span>
-      <span class="ac-muted">الترتيب: <b class="num">${num(p.sort_order || 0)}</b></span></div>
-      <p>السعر: <b class="num">${num((Number(p.price_minor) || 0) / 100)}</b> جنيه · المدة: <b class="num">${p.billing_period_days ? num(p.billing_period_days) : "—"}</b> يوم ·
-      الحسابات: ${p.accounts_limit == null ? "بلا حد" : num(p.accounts_limit)} · الفواتير: ${p.invoices_limit == null ? "بلا حد" : num(p.invoices_limit)} ·
-      المتابعون: ${followers == null ? "بلا حد" : num(followers)} · المساحة: ${p.storage_mb_limit == null ? "بلا حد" : num(p.storage_mb_limit) + " MB"}</p>
-      ${feats.length ? `<p>مزايا الباقة:</p><ul>${feats.map(f => `<li data-no-translate>${acEsc(f)}</li>`).join("")}</ul>`
-        : `<p class="ac-muted">لم تُكتب مزايا نصية؛ حدود الباقة الظاهرة أعلاه هي مزاياها الحالية.</p>`}
-      ${p.operating_notes || p.notes ? `<p class="ac-muted" data-no-translate>ملاحظات التشغيل: ${acEsc(p.operating_notes || p.notes)}</p>` : ""}
-      <div class="ac-actions"><button type="button" data-plan-edit="${acEsc(p.code)}">تعديل الباقة</button>
-      <button type="button" data-plan-discount="${acEsc(p.code)}">إضافة خصم على الباقة</button>
-      <button type="button" data-plan-toggle="${acEsc(p.code)}" ${can("owner") ? "" : "disabled"}>${p.is_active ? "إيقاف الباقة" : "تفعيل الباقة"}</button>
-      <button type="button" data-ac-jump="usersSection">تعيينها لمستخدم</button></div></div>`;
-  }).join("");
+    const price = (Number(p.price_minor) || 0) / 100;
+    const state = p.is_active ? "مفعّلة" : "موقوفة";
+    const kind = p.is_paid && price > 0 ? "مدفوعة" : !p.is_paid && !(price > 0) ? "مجانية" : "السعر والتصنيف غير متطابقين — عدّل الباقة";
+    return `<article class="admin-plan-card ${p.is_active ? "is-active" : "is-off"}">
+      <div class="admin-plan-top"><span class="ac-badge ${p.is_active ? "on" : "off"}">${state}</span><span class="ac-badge">${kind}</span>${p.is_hidden || p.hidden ? '<span class="ac-badge warn">مخفية عن المستخدمين</span>' : ""}</div>
+      <h4 data-no-translate>${acEsc(p.name)}</h4>
+      <div class="admin-plan-price"><b class="num">${num(price)}</b><span>جنيه</span><small>${p.billing_period_days ? num(p.billing_period_days) + " يوم" : "بلا مدة محددة"}</small></div>
+      <div class="admin-plan-limits">
+        <div><span>الحسابات</span><b class="num">${p.accounts_limit == null ? "بلا حد" : num(p.accounts_limit)}</b></div>
+        <div><span>الفواتير</span><b class="num">${p.invoices_limit == null ? "بلا حد" : num(p.invoices_limit)}</b></div>
+      </div>
+      ${(feats.length || p.operating_notes || p.notes) ? `<details class="admin-plan-details"><summary>مزايا وملاحظات الباقة</summary>
+        ${feats.length ? `<ul>${feats.map(f => `<li data-no-translate>${acEsc(f)}</li>`).join("")}</ul>` : ""}
+        ${p.operating_notes || p.notes ? `<p class="ac-muted" data-no-translate>${acEsc(p.operating_notes || p.notes)}</p>` : ""}
+      </details>` : ""}
+      <div class="admin-plan-actions">
+        <button type="button" class="primary" data-plan-edit="${acEsc(p.code)}">تعديل الباقة</button>
+        <button type="button" data-plan-discount="${acEsc(p.code)}">إضافة خصم على الباقة</button>
+      </div>
+      <div class="admin-plan-secondary">
+        <button type="button" data-plan-toggle="${acEsc(p.code)}" ${can("owner") ? "" : "disabled"}>${p.is_active ? "إيقاف الباقة" : "تفعيل الباقة"}</button>
+        <button type="button" data-ac-jump="usersSection">تعيينها لمستخدم</button>
+      </div>
+    </article>`;
+  }).join("")}</div>`;
 }
 function fillPlanExtras(code) {
   const p = mergedPlans().find(x => x.code === code);

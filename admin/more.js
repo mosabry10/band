@@ -7,7 +7,7 @@ function renderAdminExtras(suite, tab) {
     ? suite.alerts
     : (typeof deriveAdminAlerts === "function" && adminUsersComplete ? deriveAdminAlerts(adminUsers) : suite.alerts || {});
   const alertList = (title, items, dateKey, help, filter, action) => `<div class="admin-item"><h4>${title} (${(items||[]).length.toLocaleString(adminLocale())})</h4><p class="admin-help">${help}</p><div class="admin-controls"><button type="button" data-alert-filter="${filter}">${action}</button></div>` +
-    ((items||[]).length ? items.map(u=>`<div class="row spread"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u[dateKey])}</span></div>`).join("") : '<p class="muted">لا يوجد.</p>') + `</div>`;
+    ((items||[]).length ? items.slice(0,5).map(u=>`<div class="overview-activity-row"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u[dateKey])}</span></div>`).join("") : '<p class="muted">لا يوجد.</p>') + `</div>`;
   el("adminAlerts").innerHTML =
     alertList("سجل ولم يؤكد البريد", alerts.unconfirmed, "created_at", "هؤلاء عملوا حساب ولم ضغطوجه رابط تأكيد البريد، فممكن ما يمكنهوجه يدخلوا.", "unconfirmed", "عرض غير المؤكدين في المستخدمين") +
     alertList("خامل ٣٠ يومًا أو أكثر", alerts.inactive_30d, "last_sign_in_at", "هؤلاء لم يدخلوا بند من شهر أو أكثر، أو لم يسجل لهم دخول معروف.", "inactive", "عرض الخاملين في المستخدمين"); }
@@ -44,7 +44,7 @@ function renderAdminExtras(suite, tab) {
   }).join("") || '<p class="muted">لا توجد مصادر تسجيل بعد.</p>'; }
 
   if (showTabExtras("overview")) { const weekly = suite.weekly_report || {};
-  el("weeklyReport").innerHTML = `<div class="kpis">
+  el("weeklyReport").innerHTML = `<div class="kpis overview-weekly">
     ${[["مستخدمون جدد",weekly.new_users,"سجلوا خلال آخر ٧ أيام."],["نشطون",weekly.active_users,"دخلوا بند خلال آخر ٧ أيام."],["دعم مفتوح",weekly.support_open,"طلبات لم اتقفلتش وتحتاج رد أو متابعة."],
        ["أخطاء مفتوحة",weekly.errors_open,"أخطاء لم وُسمتش كمحلولة."],["تقييمات",weekly.feedback_count,"نجوم واقتراحات وصلت خلال الأسبوع."],
        ["متوسط التقييم",weekly.average_rating,"متوسط النجوم من واحد لخمسة."],["استخدام أدوات",weekly.tool_events,"مرات استخدام الفواتير والمسح وجدول والطباعة والبحث."],["فتح صفحات",weekly.page_events,"مرات فتح صفحات بند الأساسية."]]

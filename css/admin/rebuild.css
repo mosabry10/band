@@ -108,3 +108,91 @@ html[data-theme=dark] .admin-more-panel{background:#16211b;color:#edf5ef}
 html[data-theme=dark] .packages-subnav{background:rgba(22,33,27,.72);border-color:rgba(255,255,255,.16)}
 html[data-theme=dark] .packages-subnav button.active{background:rgba(255,255,255,.16);color:#fff}
 html[data-theme=dark] .payment-overview-alert{background:#2a1d12;border-color:#7c2d12}
+
+.admin-page #statsCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.admin-page .overview-primary{padding:16px;border-radius:16px}
+.admin-page .overview-primary .v{font-size:34px;line-height:1.15}
+.admin-page .overview-mini{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--adm-line);border-radius:12px;background:#fff;font-size:13px}
+.admin-page .overview-mini b{font-size:17px;color:var(--adm-green)}
+.admin-page .overview-activity{display:grid;gap:6px;margin-top:10px}
+.admin-page .overview-activity-row{display:flex;align-items:center;gap:10px;padding:9px 11px;border-bottom:1px solid var(--adm-line);font-size:13px}
+.admin-page .overview-activity-row>span:first-child{color:var(--adm-muted)}
+.admin-page .overview-activity-row>b,.admin-page .overview-activity-row>.num{margin-inline-start:auto}
+.admin-page .overview-activity-row button{min-height:34px;padding:5px 10px;border-radius:999px;font-size:12px}
+.admin-page .overview-needs{display:grid;gap:6px}
+.admin-page .overview-need-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:11px 13px;border:1px solid var(--adm-line);border-radius:12px;background:#fff;text-align:start}
+.admin-page .overview-need-row b{color:#c2410c;font-size:18px}
+.admin-page .overview-clear{margin:6px 0;color:var(--adm-muted)}
+.admin-page .overview-distribution{margin-top:12px}
+.admin-page .overview-distribution summary,.admin-page .admin-user-options summary,.admin-page .admin-plan-editor summary,.admin-page .admin-plan-details summary{cursor:pointer;font-weight:700;padding:9px 2px}
+.admin-page .overview-distribution-row{display:grid;gap:3px;padding:8px 0;border-bottom:1px solid var(--adm-line);font-size:13px}
+.admin-page .overview-distribution-row span{color:var(--adm-muted);line-height:1.7}
+.admin-page #chartSection .admin-controls{gap:6px}
+.admin-page #chartSection .admin-controls button{min-height:36px;padding:6px 10px;border-radius:999px;font-size:12px}
+.admin-page .overview-weekly{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.admin-page .overview-weekly .kpi{padding:10px}
+.admin-page .overview-weekly .kpi .v{font-size:20px}
+.admin-page #usersSection .filters{align-items:flex-start}
+.admin-page #usersSearch{flex:1 1 280px}
+.admin-page .admin-user-options{flex:0 1 auto}
+.admin-page .admin-user-options[open]{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px}
+.admin-page .admin-user-options summary{list-style:none;border:1px solid var(--adm-line);border-radius:999px;padding:9px 14px;background:#fff}
+.admin-page #userChips{display:flex;gap:6px;overflow-x:auto;padding:4px 1px 10px;scrollbar-width:none}
+.admin-page #userChips::-webkit-scrollbar{display:none}
+.admin-page #userChips .ac-chip{flex:0 0 auto;border-radius:999px;padding:8px 12px}
+.admin-page #usersSection .admin-table-wrap{overflow:visible}
+.admin-page #usersSection table.admin-users-table{min-width:0;width:100%;border-collapse:separate;border-spacing:0 8px}
+.admin-page #usersSection table.admin-users-table thead{display:none}
+.admin-page #usersSection table.admin-users-table td{padding:0;border:0;background:transparent}
+.admin-page .admin-user-card{border:1px solid var(--adm-line);border-radius:16px;background:#fff;overflow:hidden}
+.admin-page .admin-user-card>summary{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(130px,.8fr) auto;align-items:center;gap:14px;padding:13px 15px;cursor:pointer;list-style:none}
+.admin-page .admin-user-card>summary::-webkit-details-marker{display:none}
+.admin-page .admin-user-identity,.admin-page .admin-user-state{display:grid;gap:2px;min-width:0}
+.admin-page .admin-user-identity b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-page .admin-user-identity small,.admin-page .admin-user-state small{color:var(--adm-muted)}
+.admin-page .admin-user-email{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}
+.admin-page .admin-user-open{color:var(--adm-green);font-weight:800;font-size:13px;white-space:nowrap}
+.admin-page .admin-user-details{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 15px 13px}
+.admin-page .admin-user-details>div{padding:9px 10px;border-radius:11px;background:#f7faf8;display:grid;gap:2px}
+.admin-page .admin-user-details span{color:var(--adm-muted);font-size:12px}
+.admin-page .admin-user-card .admin-actions{display:flex;flex-wrap:wrap;gap:7px;padding:0 15px 15px}
+.admin-page .admin-user-card .admin-actions button,.admin-page .admin-user-card .admin-actions .button-link{min-height:38px;padding:7px 12px;border-radius:999px}
+.admin-page #plansSection{display:flex;flex-direction:column}
+.admin-page #plansList{order:2}
+.admin-page #planEditor{order:3;margin-top:14px;border-top:1px solid var(--adm-line)}
+.admin-page .admin-plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.admin-page .admin-plan-card{border:1px solid var(--adm-line);border-radius:18px;background:#fff;padding:15px;display:flex;flex-direction:column;gap:11px;min-width:0}
+.admin-page .admin-plan-card.is-off{opacity:.72}
+.admin-page .admin-plan-top{display:flex;flex-wrap:wrap;gap:6px}
+.admin-page .admin-plan-card h4{margin:0;font-size:19px;line-height:1.35;overflow-wrap:anywhere}
+.admin-page .admin-plan-price{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.admin-page .admin-plan-price b{font-size:30px;line-height:1;color:var(--adm-green)}
+.admin-page .admin-plan-price small{color:var(--adm-muted);margin-inline-start:auto}
+.admin-page .admin-plan-limits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.admin-page .admin-plan-limits>div{padding:10px;border-radius:12px;background:#f7faf8;display:grid;gap:2px;text-align:center}
+.admin-page .admin-plan-limits span{color:var(--adm-muted);font-size:12px}
+.admin-page .admin-plan-limits b{font-size:18px}
+.admin-page .admin-plan-details{font-size:13px}
+.admin-page .admin-plan-details ul{margin:6px 0;padding-inline-start:20px;line-height:1.8}
+.admin-page .admin-plan-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:auto}
+.admin-page .admin-plan-actions button,.admin-page .admin-plan-secondary button{min-height:40px;padding:7px 9px;border-radius:11px;font-size:13px}
+.admin-page .admin-plan-secondary{display:flex;gap:7px}
+.admin-page .admin-plan-secondary button{flex:1;background:transparent;border-color:transparent;color:var(--adm-muted)}
+@media(max-width:900px){
+ .admin-page #statsCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .admin-page .overview-primary{padding:13px}
+ .admin-page .overview-primary .v{font-size:28px}
+ .admin-page .overview-mini{padding:9px 10px;font-size:12px}
+ .admin-page .overview-weekly{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admin-page .admin-user-card>summary{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px}
+ .admin-page .admin-user-state{grid-column:1}
+ .admin-page .admin-user-open{grid-column:2;grid-row:1/3}
+ .admin-page .admin-user-details{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:12px}
+ .admin-page .admin-user-card .admin-actions{padding-inline:12px}
+ .admin-page .admin-plan-grid{grid-template-columns:1fr}
+ .admin-page .admin-plan-card{padding:14px}
+ .admin-page .overview-activity-row{flex-wrap:wrap}
+}
+@media(min-width:901px) and (max-width:1100px){.admin-page .admin-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+html[data-theme=dark] .admin-page .overview-mini,html[data-theme=dark] .admin-page .overview-need-row,html[data-theme=dark] .admin-page .admin-user-card,html[data-theme=dark] .admin-page .admin-plan-card,html[data-theme=dark] .admin-page .admin-user-options summary{background:#16211b;border-color:#2b3a30;color:#edf5ef}
+html[data-theme=dark] .admin-page .admin-user-details>div,html[data-theme=dark] .admin-page .admin-plan-limits>div{background:#1d2b23}

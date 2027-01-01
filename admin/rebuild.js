@@ -106,6 +106,10 @@
    setTimeout(()=>showPackagePanel("requests"),0);
    return;
   }
+  if(e.target.closest("[data-plan-edit]")){
+   const editor=document.getElementById("planEditor");
+   if(editor)editor.open=true;
+  }
   const discount=e.target.closest("[data-plan-discount]");
   if(discount){
    const code=discount.dataset.planDiscount;
