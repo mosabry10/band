@@ -8,7 +8,7 @@ assert(!index.includes('id="installBtn"')&&!nav.includes("installBtnSide"),"inst
 assert(extras.includes("data-install-home")&&home.includes("data-install-home"),"install card in home body");
 assert(home.includes("companySwitcherHome")&&nav.includes("companySwitcherHome")&&nav.includes('state.view.name==="home"'),"switcher home only");
 assert(nav.includes("company-edit-btn")&&nav.includes("company-add-btn")&&nav.includes('companyManageModal("edit")')&&nav.includes('companyManageModal("add")'),"compact switcher edit and add in same row");
-assert(identity.includes(".company-home-slot{margin:12px 0;width:fit-content;max-width:min(300px,100%)}"),"compact switcher keeps existing small size");
+assert(identity.includes(".company-home-slot{margin:12px 0;width:100%;max-width:none;box-sizing:border-box}"),"compact switcher one full-width line");
 assert(identity.includes(".band-header>*:not(.band-header-brand):not(#offlineBadge):not(.band-header-avatar)"),"mobile topbar decluttered all pages");
 assert(more.includes("renderMore._sig")&&more.includes('document.getElementById("mrEmployeesHero")'),"more rerender guard");
 assert(!/^\.mr-hero,/.test(css.split("\n").find(l=>l.includes("animation:v43-in"))||""),"hero animation removed");
