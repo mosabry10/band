@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const rawAdminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8");
 const adminHtml = rawAdminHtml.replace(/<script[^>]*><\/script>/g, "");
-assert.ok(rawAdminHtml.includes('admin.js?v=20270101-admin3') && fs.readFileSync(path.join(root,'admin/core.js'),'utf8').includes('admin-i18n.js?v=20270101-admin3') && !rawAdminHtml.includes('admin-i18n.js'), "bilingual scripts bypass stale cache");
+assert.ok(rawAdminHtml.includes('admin.js?v=20270101-admin4') && fs.readFileSync(path.join(root,'admin/core.js'),'utf8').includes('admin-i18n.js?v=20270101-admin4') && !rawAdminHtml.includes('admin-i18n.js'), "bilingual scripts bypass stale cache");
 const adminJs = require("./admin-app-source").read(root);
 assert.ok(adminJs.includes("saveAllSubscriptionSettings(false)") && adminJs.includes("saveAllSubscriptionSettings(true)") && adminJs.includes("حالة تفعيل حدود الباقات لم تتغير") && adminJs.includes("band_admin_set_subscriptions_enabled") && adminJs.includes("subscriptions_enabled_not_saved") && adminJs.includes("enabledResult.data!==true") && require("./admin-app-source").readTemplates(root).includes("admin-check-row") && adminJs.includes("تعذر تحديث عرض اللوحة بعد الحفظ") && adminJs.includes("button.disabled=false") && !adminJs.includes("تفعيل حدود الاشتراكات قد يمنع"), "subscription settings save verifies enabled state");
 assert.ok(adminJs.includes("subscriptionRequestAmount") && adminJs.includes("data-subscription-review-confirm") && adminJs.includes("subscription_review_not_saved") && !adminJs.includes('confirm(tr("رفض طلب الاشتراك؟"))'), "payment review uses in-app confirmation and corrected amount fallback");
@@ -284,6 +284,7 @@ async function login(dom, email) {
   assert.ok(a.d.querySelector('[data-admin-tab-btn="promos"]').textContent.includes("Offers and codes") && !a.d.querySelector('[data-admin-tab-btn="codes"]'), "merged offers/codes tab in English mode");
   assert.ok(a.d.body.textContent.includes("All accounts registered in Band"), "English section and card explanations");
   assert.ok(a.d.body.textContent.includes("Clear search and filters") && a.d.body.textContent.includes("Delete resolved errors"), "English control buttons");
+  assert.ok(a.d.body.textContent.includes("Search accounts, status, and last sign-in.") && a.d.body.textContent.includes("Payment requests") && a.d.body.textContent.includes("Your InstaPay number or account"), "English rebuilt admin content");
   assert.ok(a.d.body.textContent.includes("zeta@example.com") && a.d.body.textContent.includes("alpha@example.com"), "emails preserved in English mode");
   assert.ok(a.d.body.textContent.includes("الدقهلية"), "governorate user data preserved");
   assert.ok(a.d.body.textContent.includes("مشكلة") && a.d.body.textContent.includes("ساعدني"), "support user data preserved");

@@ -196,7 +196,7 @@ function loadAdminScript(src) {
   return adminScriptLoads[src];
 }
 async function loadAdminI18n() {
-  if (!window.BandAdminI18n) await loadAdminScript("admin-i18n.js?v=20270101-admin3");
+  if (!window.BandAdminI18n) await loadAdminScript("admin-i18n.js?v=20270101-admin4");
   return window.BandAdminI18n;
 }
 const adminLangButton = el("adminLangBtn");
