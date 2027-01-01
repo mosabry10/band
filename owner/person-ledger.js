@@ -664,6 +664,7 @@ function passcodeModal(pid,presetPin){
         <p class="muted">${locked?"البصمة على هذا الجهاز اختيارية، ويظل الرقم السري يعمل دائمًا.":"اختر رقمًا سريًا أولًا، وبعدها يمكنك تفعيل البصمة على هذا الجهاز."}</p>
         ${locked?`<label>الرقم السري الحالي<input id="pcCurrent" type="password" autocomplete="off" maxlength="32"></label>
         <div class="bio-box" id="pcBio"><div id="pcBioBody"><p class="muted">جارٍ فحص البصمة على هذا الجهاز…</p></div></div>
+        <p class="msg person-lock-msg" id="pcMsg" role="alert"></p>
         <ol class="person-lock-steps"><li>اكتب الرقم السري الحالي.</li><li>اضغط تفعيل البصمة.</li><li>أكّد بوجهك أو إصبعك.</li></ol>`:`<label>الرقم السري<input id="pcNew" type="password" autocomplete="new-password" maxlength="32"></label>
         <label>تأكيد الرقم السري<input id="pcConfirm" type="password" autocomplete="new-password" maxlength="32"></label>
         <p class="muted">فعّل القفل بالرقم السري أولًا، وبعدها سيظهر هنا زر «تفعيل البصمة على هذا الجهاز» مباشرة.</p>
@@ -680,7 +681,7 @@ function passcodeModal(pid,presetPin){
         <section class="person-lock-card person-lock-remove"><h4>إلغاء القفل</h4><p class="muted">يستخدم الرقم السري الحالي المكتوب في بطاقة البصمة.</p><button class="danger person-lock-wide" id="pcRemove" type="button">إلغاء القفل</button></section>
       </aside>`:""}
     </div>
-    <p class="msg" id="pcMsg"></p>
+    ${locked?"":`<p class="msg person-lock-msg" id="pcMsg" role="alert"></p>`}
     <div class="row person-lock-foot"><button type="button" data-close-modal>إلغاء</button></div>
   </div>`);
   $("pcSave").onclick=async()=>{
@@ -703,7 +704,7 @@ function passcodeModal(pid,presetPin){
       if(!status){bodyEl.innerHTML=`<p class="muted">البصمة غير مفعّلة على الخادم بعد. الرقم السري يعمل كالمعتاد.</p>`;if(devicesEl)devicesEl.innerHTML=`<p class="muted">لا توجد أجهزة مفعّلة.</p>`;return;}
       const devices=(status.devices||[]).map(d=>`<div class="row spread bio-device"><span data-no-translate>${esc(d.label||"جهاز")}${d.rp_id&&d.rp_id!==location.hostname?" · عنوان آخر":""}</span><button type="button" data-bio-revoke="${esc(d.id)}">إلغاء</button></div>`).join("");
       if(devicesEl)devicesEl.innerHTML=devices||`<p class="muted">لا توجد أجهزة مفعّلة بعد.</p>`;
-      bodyEl.innerHTML=`${supported?`<button type="button" id="pcBioEnroll">تفعيل البصمة على هذا الجهاز</button><p class="muted">سيطلب الرقم السري الحالي الذي كتبته فوق، وبعدها وجهك أو إصبعك.</p>`:`<p class="muted">هذا الجهاز أو المتصفح لا يدعم البصمة هنا. افتح الرابط في Safari أو Chrome، والرقم السري يعمل في جميع الحالات.</p>`}`;
+      bodyEl.innerHTML=`${supported?`<button class="primary person-lock-wide" type="button" id="pcBioEnroll">تفعيل البصمة على هذا الجهاز</button><p class="muted">سيطلب الرقم السري الحالي الذي كتبته فوق، وبعدها وجهك أو إصبعك.</p>`:`<p class="muted">هذا الجهاز أو المتصفح لا يدعم البصمة هنا. افتح الرابط في Safari أو Chrome، والرقم السري يعمل في جميع الحالات.</p>`}`;
       (devicesEl||bodyEl).querySelectorAll("[data-bio-revoke]").forEach(b=>b.onclick=async()=>{
         b.disabled=true;
         const{data,error}=await sb.rpc("band_webauthn_revoke",{p_credential_row_id:b.dataset.bioRevoke});

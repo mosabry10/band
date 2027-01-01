@@ -193,6 +193,20 @@ revoke all on function public.band_webauthn_verify_pin(uuid, uuid, text)
 grant execute on function public.band_webauthn_verify_pin(uuid, uuid, text)
   to service_role;
 
+-- The Edge Function runs as service_role. This project does not grant
+-- table access by default, so every table it touches needs an explicit
+-- grant (the same root cause previously fixed for employees/admin).
+grant usage on schema public to service_role;
+grant select on table public.persons, public.band_person_locks
+  to service_role;
+grant select, insert, update, delete
+  on table public.band_webauthn_credentials,
+           public.band_webauthn_challenges
+  to service_role;
+grant select, insert, update
+  on table public.band_person_unlock_sessions
+  to service_role;
+
 select true as band_webauthn_ready;
 
 commit;
