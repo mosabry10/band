@@ -23,25 +23,31 @@ const state={personId:o.personId&&accounts.some(a=>String(a.person_id)===String(
 const account=()=>accounts.find(a=>String(a.person_id)===String(state.personId))||accounts[0];
 function renderForm(){const acc=account();if(!state.categoryId&&acc.categories&&acc.categories.length)state.categoryId=acc.categories[0].category_id;if(state.categoryId&&!(acc.categories||[]).some(c=>String(c.category_id)===String(state.categoryId)))state.categoryId=acc.categories&&acc.categories[0]?acc.categories[0].category_id:null;
 const approval=acc.spend_mode==="approval";
-box.innerHTML='<button type="button" class="emp-modal-close" data-emp-modal-close aria-label="إغلاق">'+core.icon("close")+'</button><h2 class="emp-modal-title">'+(approval?"طلب صرف":"إضافة مصروف")+'</h2><p class="emp-modal-sub">على حساب مسموح لك به فقط</p><form data-emp-expense-form novalidate>'
-+'<label class="emp-field"><span class="emp-label">الحساب</span><select class="emp-input" data-emp-account>'+accounts.map(a=>'<option value="'+core.esc(a.person_id)+'"'+(String(a.person_id)===String(state.personId)?" selected":"")+">"+core.esc(a.name)+" — "+core.esc(core.spendModeLabel(a.spend_mode))+"</option>").join("")+"</select></label>"
-+'<div class="emp-field"><span class="emp-label">البند المسموح</span>'+((acc.categories||[]).length?categoryChips(acc.categories,state.categoryId,false):'<p class="emp-muted">لا توجد بنود مسموحة على هذا الحساب.</p>')+"</div>"
-+'<label class="emp-field"><span class="emp-label">المبلغ</span><span class="emp-amount-input"><input class="emp-input emp-amount-hero" data-emp-amount inputmode="decimal" autocomplete="off" placeholder="0" value="'+core.esc(box._amount||"")+'"><small>جنيه</small></span></label>'
-+'<label class="emp-field"><span class="emp-label">الوصف</span><input class="emp-input" data-emp-desc maxlength="300" placeholder="اكتب وصفًا واضحًا للمصروف" value="'+core.esc(box._desc||"")+'"></label>'
+const selectedCat=(acc.categories||[]).find(c=>String(c.category_id)===String(state.categoryId));
+box.innerHTML='<div class="emp-req-header'+(approval?" is-approval":"")+'"><button type="button" class="emp-modal-close" data-emp-modal-close aria-label="إغلاق">'+core.icon("close")+'</button><h2 class="emp-modal-title">'+(approval?"طلب إذن صرف":"صرف مباشرة")+'</h2><p class="emp-modal-sub">على حساب مسموح لك به فقط</p></div><form data-emp-expense-form novalidate>'
++'<label class="emp-amount-card"><span class="emp-label">المبلغ المطلوب</span><span class="emp-amount-input"><input class="emp-input emp-amount-hero" data-emp-amount inputmode="decimal" autocomplete="off" placeholder="0" value="'+core.esc(box._amount||"")+'"><small>جنيه</small></span></label>'
++'<label class="emp-field"><span class="emp-label">الحساب</span><select class="emp-input" data-emp-account>'+accounts.map(a=>'<option value="'+core.esc(a.person_id)+'"'+(String(a.person_id)===String(state.personId)?" selected":"")+">"+core.esc(a.name)+" — "+core.esc(core.spendModeLabel(a.spend_mode))+(a.balance_visible&&core.has(a.balance_minor)?" · المتبقي من العهدة "+core.esc(core.money(a.balance_minor)):"")+"</option>").join("")+"</select></label>"
++'<div class="emp-field"><span class="emp-label">البند</span>'+((acc.categories||[]).length?'<button type="button" class="emp-cat-box" data-emp-cat-open><span>'+core.esc(selectedCat?selectedCat.name:"اختر البند")+'</span><span aria-hidden="true">‹</span></button><div class="emp-cat-list" data-emp-cat-list hidden><input class="emp-input" data-emp-cat-search placeholder="ابحث في البنود…" aria-label="ابحث في البنود"><div class="emp-cat-scroll">'+(acc.categories||[]).map(c=>'<button type="button" class="emp-cat-row'+(String(c.category_id)===String(state.categoryId)?" is-active":"")+'" data-emp-cat="'+core.esc(c.category_id)+'" data-emp-cat-name="'+core.esc(c.name)+'">'+core.esc(c.name)+"</button>").join("")+"</div></div>":'<p class="emp-muted">لا توجد بنود مسموحة على هذا الحساب.</p>')+"</div>"
++'<label class="emp-field"><span class="emp-label">سبب الصرف</span><input class="emp-input" data-emp-desc maxlength="300" placeholder="اكتب سبب الصرف بوضوح" value="'+core.esc(box._desc||"")+'"></label>'
 +'<label class="emp-field"><span class="emp-label">التاريخ</span><input class="emp-input" type="date" data-emp-date value="'+core.esc(box._date||core.todayInput())+'"></label>'
-+(acc.can_upload_invoice===false?"":filePickerHtml("expense","الفاتورة",!!acc.invoice_required))
++(acc.can_upload_invoice===false?"":filePickerHtml("expense","إرفاق صورة الفاتورة أو عرض السعر",!!acc.invoice_required))
++(approval?'<p class="emp-req-note">لن يُصرف أي مبلغ قبل موافقة صاحب الحساب.</p>':"")
 +'<div data-emp-limit></div><p class="emp-form-msg" data-emp-msg role="alert"></p>'
 +'<button type="submit" class="emp-btn emp-btn-primary emp-btn-block emp-submit" data-emp-submit>'+(approval?"إرسال طلب الصرف للموافقة":"تأكيد إضافة المصروف")+"</button></form>";
 box.querySelector("[data-emp-modal-close]").addEventListener("click",core.closeModal);
 box.querySelector("[data-emp-account]").addEventListener("change",e=>{box._amount=box.querySelector("[data-emp-amount]").value;box._desc=box.querySelector("[data-emp-desc]").value;box._date=box.querySelector("[data-emp-date]").value;state.personId=e.target.value;state.categoryId=null;renderForm();});
-bindCategoryChips(box,id=>{state.categoryId=id;});
+const catOpen=box.querySelector("[data-emp-cat-open]");const catList=box.querySelector("[data-emp-cat-list]");
+if(catOpen&&catList)catOpen.addEventListener("click",()=>{catList.hidden=!catList.hidden;const search=box.querySelector("[data-emp-cat-search]");if(search&&!catList.hidden)search.focus();});
+const catSearch=box.querySelector("[data-emp-cat-search]");
+if(catSearch)catSearch.addEventListener("input",()=>{const q=catSearch.value.trim();box.querySelectorAll("[data-emp-cat]").forEach(row=>{row.hidden=!!q&&!(row.dataset.empCatName||"").includes(q);});});
+box.querySelectorAll("[data-emp-cat]").forEach(row=>row.addEventListener("click",()=>{state.categoryId=row.dataset.empCat;box.querySelectorAll("[data-emp-cat]").forEach(r=>r.classList.toggle("is-active",r===row));if(catOpen)catOpen.querySelector("span").textContent=row.dataset.empCatName;if(catList)catList.hidden=true;}));
 if(acc.can_upload_invoice!==false)bindFilePicker(box,"expense",file=>{if(state.createdInvoiceId&&state.file!==file){state.createdInvoiceId=null;state.invoiceId=null;}state.file=file;});
 const amountInput=box.querySelector("[data-emp-amount]");const limitBox=box.querySelector("[data-emp-limit]");const submitBtn=box.querySelector("[data-emp-submit]");
-const updateLimit=()=>{const minor=core.amountToMinor(amountInput.value);limitBox.innerHTML=limitWarningHtml(acc,Number.isNaN(minor)?null:minor);submitBtn.textContent=(approval?"إرسال طلب الصرف":"تأكيد إضافة المصروف")+(minor&&!Number.isNaN(minor)?" — "+core.money(minor):approval?" للموافقة":"");};
+const updateLimit=()=>{const minor=core.amountToMinor(amountInput.value);limitBox.innerHTML=limitWarningHtml(acc,Number.isNaN(minor)?null:minor);submitBtn.textContent=(approval?"إرسال طلب إذن الصرف":"تأكيد الصرف")+(minor&&!Number.isNaN(minor)?" — "+core.money(minor):approval?" للموافقة":"");};
 amountInput.addEventListener("input",updateLimit);updateLimit();
 box.querySelector("[data-emp-expense-form]").addEventListener("submit",async e=>{e.preventDefault();if(state.submitting)return;const msg=box.querySelector("[data-emp-msg]");msg.textContent="";
 const minor=core.amountToMinor(amountInput.value);const desc=box.querySelector("[data-emp-desc]").value.trim();const date=box.querySelector("[data-emp-date]").value;
-if(!state.categoryId){msg.textContent="اختر البند المسموح أولًا.";return;}
+if(!state.categoryId){msg.textContent="اختر البند أولًا.";return;}
 if(minor===null||Number.isNaN(minor)||minor<=0){msg.textContent="اكتب مبلغًا صحيحًا أكبر من صفر.";amountInput.focus();return;}
 if(!desc){msg.textContent="اكتب وصفًا للمصروف.";return;}
 if(!date){msg.textContent="اختر تاريخ المصروف.";return;}
