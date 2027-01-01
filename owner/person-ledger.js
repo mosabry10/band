@@ -592,6 +592,10 @@ async function bioStatus(pid){
   }catch(e){return null;}
 }
 const bioOfflineKey=pid=>"bio-offline:"+state.user.id+":"+pid;
+const faceLockKey=pid=>"band-face-lock:"+(state.user?state.user.id:"")+":"+pid;
+function faceLockKnown(pid){try{return !!state.user&&localStorage.getItem(faceLockKey(pid))==="1";}catch(e){return false;}}
+function faceLockMark(pid,on){try{if(on)localStorage.setItem(faceLockKey(pid),"1");else localStorage.removeItem(faceLockKey(pid));}catch(e){}}
+function bioAutoCancelledText(e){const n=e&&e.name?String(e.name):"",m=e&&e.message?String(e.message):"";return n==="NotAllowedError"||n==="AbortError"||m==="cancelled"?"اضغط زر البصمة للفتح ببصمتك، أو استخدم الرقم السري.":null;}
 async function bioHashHex(saltB64,prfBuf){
   const salt=new Uint8Array(bioB64ToBuf(saltB64)),prf=new Uint8Array(prfBuf);
   const data=new Uint8Array(salt.length+prf.length);data.set(salt);data.set(prf,salt.length);
@@ -617,10 +621,11 @@ async function bioStoreOfflineVerifier(pid,cred,saltB64){
     if(!prf||!state.user||!window.BandOfflineOutbox)return false;
     const hash=await bioHashHex(saltB64,prf);
     await BandOfflineOutbox.kvPut(bioOfflineKey(pid),{userId:state.user.id,personId:pid,credId:cred.id,salt:saltB64,hash,attempts:0,lockedUntil:0,storedAt:Date.now()});
+    faceLockMark(pid,true);
     return true;
   }catch(e){return false;}
 }
-async function bioOfflineUnlock(pid,msgEl,btn){
+async function bioOfflineUnlock(pid,msgEl,btn,auto){
   btn.disabled=true;
   try{
     const v=await bioLocalVerifier(pid);
@@ -646,14 +651,14 @@ async function bioOfflineUnlock(pid,msgEl,btn){
     toast("فُتح الحساب بالبصمة دون اتصال، للبيانات الموجودة على هذا الجهاز فقط");
     render();
   }catch(e){
-    msgEl.textContent=bioBrowserErrorText(e,"auth-browser");
+    msgEl.textContent=(auto&&bioAutoCancelledText(e))||bioBrowserErrorText(e,"auth-browser");
   }finally{btn.disabled=false;}
 }
-async function bioUnlock(pid,msgEl,btn){
+async function bioUnlock(pid,msgEl,btn,auto){
   btn.disabled=true;
   try{
     const opt=await bioInvoke({action:"auth-options",personId:pid});
-    if(opt.error){msgEl.textContent=bioErrorText(opt.error,opt.stage);return;}
+    if(opt.error){if(opt.error==="no_credentials"||opt.error==="not_activated")faceLockMark(pid,false);msgEl.textContent=bioErrorText(opt.error,opt.stage);return;}
     if(!opt.data.options||!opt.data.challengeId){msgEl.textContent=bioErrorText("malformed_response",opt.stage);return;}
     const salt=bioBufToB64(crypto.getRandomValues(new Uint8Array(32)).buffer);
     const cred=await navigator.credentials.get({publicKey:bioPrfOptions(opt.data.options,salt)});
@@ -661,10 +666,11 @@ async function bioUnlock(pid,msgEl,btn){
     const ver=await bioInvoke({action:"auth-verify",personId:pid,challengeId:opt.data.challengeId,response:bioCredentialToServer(cred)});
     if(ver.error){msgEl.textContent=bioErrorText(ver.error,ver.stage);return;}
     await bioStoreOfflineVerifier(pid,cred,salt);
+    faceLockMark(pid,true);
     state.unlocked[pid]=true;scheduleRelock(pid);
     await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   }catch(e){
-    msgEl.textContent=bioBrowserErrorText(e,"auth-browser");
+    msgEl.textContent=(auto&&bioAutoCancelledText(e))||bioBrowserErrorText(e,"auth-browser");
   }finally{btn.disabled=false;}
 }
 async function bioEnroll(pid,pin,msgEl,btn,onDone){
@@ -680,6 +686,7 @@ async function bioEnroll(pid,pin,msgEl,btn,onDone){
     if(!cred)throw new Error("cancelled");
     const ver=await bioInvoke({action:"register-verify",personId:pid,challengeId:opt.data.challengeId,response:bioCredentialToServer(cred),deviceLabel:bioDeviceLabel()});
     if(ver.error){msgEl.textContent=bioErrorText(ver.error,ver.stage);return;}
+    faceLockMark(pid,true);
     toast("فُعّلت البصمة على هذا الجهاز");
     if(onDone)await onDone();
   }catch(e){
@@ -716,30 +723,44 @@ function renderPersonGate(pid){
     await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   };
   btn.onclick=tryOpen;
-  (async()=>{
-    const box=$("lockBio");if(!box)return;
-    const supported=await bioSupported();
-    if(!supported||!document.body.contains(box))return;
-    if(!navigator.onLine){
-      const v=await bioLocalVerifier(pid);
-      if(!document.body.contains(box))return;
-      if(v){
-        box.innerHTML=`<button class="primary" id="lockBioBtn" type="button">افتح بالبصمة دون اتصال</button><p class="muted lock-bio-or">الرقم السري يحتاج اتصالًا</p>`;
-        $("lockBioBtn").onclick=()=>bioOfflineUnlock(pid,msg,$("lockBioBtn"));
-      }else{
-        box.innerHTML=`<p class="muted">فتح البصمة دون اتصال يحتاج تفعيلًا مرة واحدة بالاتصال على هذا الجهاز أولًا. الرقم السري يحتاج اتصالًا أيضًا.</p>`;
+  const box=$("lockBio");
+  let autoStarted=false;
+  const showBioBtn=offline=>{
+    if(!box)return null;
+    box.innerHTML=offline?`<button class="primary" id="lockBioBtn" type="button">افتح بالبصمة دون اتصال</button><p class="muted lock-bio-or">الرقم السري يحتاج اتصالًا</p>`:`<button class="primary" id="lockBioBtn" type="button">افتح بالبصمة</button><p class="muted lock-bio-or">أو استخدم الرقم السري</p>`;
+    const b=$("lockBioBtn");
+    if(b)b.onclick=()=>offline?bioOfflineUnlock(pid,msg,b):bioUnlock(pid,msg,b);
+    return b;
+  };
+  const autoBio=offline=>{
+    if(autoStarted||!box||!document.body.contains(box))return;
+    autoStarted=true;
+    const b=showBioBtn(offline);
+    if(b)(offline?bioOfflineUnlock(pid,msg,b,true):bioUnlock(pid,msg,b,true));
+  };
+  if(faceLockKnown(pid)){
+    autoBio(!navigator.onLine);
+  }else{
+    (async()=>{
+      if(!box)return;
+      const supported=await bioSupported();
+      if(!supported||!document.body.contains(box)){setTimeout(()=>code.focus({preventScroll:true}),50);return;}
+      if(!navigator.onLine){
+        const v=await bioLocalVerifier(pid);
+        if(!document.body.contains(box))return;
+        if(v){faceLockMark(pid,true);autoBio(true);}
+        else{box.innerHTML=`<p class="muted">فتح البصمة دون اتصال يحتاج تفعيلًا مرة واحدة بالاتصال على هذا الجهاز أولًا. الرقم السري يحتاج اتصالًا أيضًا.</p>`;setTimeout(()=>code.focus({preventScroll:true}),50);}
+        return;
       }
-      return;
-    }
-    const status=await bioStatus(pid);
-    if(!status||!status.enrolled||!document.body.contains(box))return;
-    box.innerHTML=`<button class="primary" id="lockBioBtn" type="button">افتح بالبصمة</button><p class="muted lock-bio-or">أو استخدم الرقم السري</p>`;
-    $("lockBioBtn").onclick=()=>bioUnlock(pid,msg,$("lockBioBtn"));
-  })();
+      const status=await bioStatus(pid);
+      if(!document.body.contains(box))return;
+      if(status&&status.enrolled){faceLockMark(pid,true);autoBio(false);}
+      else{faceLockMark(pid,false);setTimeout(()=>code.focus({preventScroll:true}),50);}
+    })();
+  }
   const forgot=$("lockForgotBtn");
   if(forgot)forgot.onclick=()=>lockRecoveryModal(pid);
   code.onkeydown=e=>{if(e.key==="Enter")tryOpen();};
-  setTimeout(()=>code.focus({preventScroll:true}),50);
 }
 /* Forgotten PIN (item 5): re-enter the ACCOUNT password. Supabase Auth
    verifies it (its rate limits/MFA apply); the database then only
@@ -836,7 +857,7 @@ function passcodeModal(pid,presetPin){
         b.disabled=true;
         const{data,error}=await sb.rpc("band_webauthn_revoke",{p_credential_row_id:b.dataset.bioRevoke});
         if(error||data!==true){$("pcMsg").textContent="تعذر إلغاء هذا الجهاز. حاول مرة أخرى.";b.disabled=false;return;}
-        try{await BandOfflineOutbox.kvDelete(bioOfflineKey(pid));}catch(e){}
+        faceLockMark(pid,false);try{await BandOfflineOutbox.kvDelete(bioOfflineKey(pid));}catch(e){}
         toast("أُلغيت بصمة الجهاز");await renderBio();
       });
       const enroll=$("pcBioEnroll");
@@ -853,7 +874,7 @@ function passcodeModal(pid,presetPin){
     const{data,error}=await sb.rpc("band_remove_person_lock",{p_person_id:pid,p_pin:$("pcCurrent").value});
     if(error||data!=="ok"){$("pcMsg").textContent=data==="temp_locked"?"محاولات خاطئة كثيرة. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري غير صحيح.":lockErrorText(error);return;}
     delete state.locks[pid];delete state.unlocked[pid];if(state.offlineUnlocked)delete state.offlineUnlocked[pid];
-    try{await BandOfflineOutbox.kvDelete(bioOfflineKey(pid));}catch(e){}
+    faceLockMark(pid,false);try{await BandOfflineOutbox.kvDelete(bioOfflineKey(pid));}catch(e){}
     closeModal();toast("أُلغي قفل الشخص");await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   };
 }

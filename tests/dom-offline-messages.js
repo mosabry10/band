@@ -49,7 +49,7 @@ const sb={rpc:async()=>{rpcCalls++;return{data:"ok",error:null};},from:()=>({upd
 const personById=id=>({id,name:"حساب مقفول"});
 const isSharedPerson=()=>false;
 const mvIco=()=>"";
-const bioSupported=async()=>false;const bioStatus=async()=>null;const bioUnlock=async()=>{};
+const bioSupported=async()=>false;const bioStatus=async()=>null;const bioUnlock=async()=>{};const faceLockKnown=()=>false;const faceLockMark=()=>{};const bioOfflineUnlock=async()=>{};const bioLocalVerifier=async()=>null;
 const scheduleRelock=()=>{};const loadAllKeepView=async()=>{};const lockRecoveryModal=()=>{};
 ${nav.slice(writeStart,writeEnd)}
 ${nav.slice(companyStart,companyEnd)}

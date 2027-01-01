@@ -635,9 +635,9 @@ function updateOfflineBadge(){
   const b=$("offlineBadge");if(!b||!window.BandOfflineOutbox)return;
   const uid=state.user&&state.user.id;
   const rows=BandOfflineOutbox.all().filter(e=>!e.user_id||e.user_id===uid);
-  b.classList.toggle("hidden",!rows.length||!state.user);
+  b.classList.toggle("hidden",(!rows.length&&!state.offlineSnapshotAt)||!state.user);
   const conflicts=rows.filter(e=>e.status==="conflict").length;
-  b.textContent=conflicts?("⚠ "+rows.length+" بانتظار المراجعة"):("⏳ "+rows.length+" بانتظار المزامنة");
+  b.textContent=conflicts?("⚠ "+rows.length+" بانتظار المراجعة"):rows.length?("⏳ "+rows.length+" بانتظار المزامنة"):"دون اتصال — آخر بيانات محفوظة";
   b.onclick=()=>offlineQueueModal();
 }
 function offlineKindLabel(e){

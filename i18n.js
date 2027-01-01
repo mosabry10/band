@@ -295,7 +295,7 @@ const EN={
 "اتسجلت الفاتورة دون اتصال بالإنترنت، وهتتزامن مرة واحدة بمجرد أن النت يرجع":"Invoice recorded offline; it will sync once when the connection returns",
 "تمت مزامنة ما سُجل دون اتصال بالإنترنت":"Everything recorded offline has synced",
 "يوجد عنصر مسجل دون اتصال بالإنترنت يحتاج مراجعة؛ افتح شارة الانتظار أعلاه":"An item recorded offline needs review; open the waiting badge above",
-"افتح بالبصمة دون اتصال":"Unlock with fingerprint offline","الرقم السري يحتاج اتصالًا":"The PIN needs a connection",
+"افتح بالبصمة دون اتصال":"Unlock with fingerprint offline","دون اتصال — آخر بيانات محفوظة":"Offline — last saved data","اضغط زر البصمة للفتح ببصمتك، أو استخدم الرقم السري.":"Press the fingerprint button to unlock with your fingerprint, or use the PIN.","الرقم السري يحتاج اتصالًا":"The PIN needs a connection",
 "فتح البصمة دون اتصال يحتاج تفعيلًا مرة واحدة بالاتصال على هذا الجهاز أولًا. الرقم السري يحتاج اتصالًا أيضًا.":"Offline fingerprint unlock needs one-time online activation on this device first. The PIN also needs a connection.",
 "فُتح الحساب بالبصمة دون اتصال، للبيانات الموجودة على هذا الجهاز فقط":"Account unlocked with fingerprint offline, for data on this device only",
 "حُفظت الإعدادات على جهازك، وستُحفظ في حسابك عند عودة الاتصال.":"Settings were saved on your device and will be saved to your account when the connection returns.",

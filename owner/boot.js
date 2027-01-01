@@ -12,6 +12,7 @@ async function boot(){
         return;
       }
       if(bootFailureAction({knownUserId:state.user&&state.user.id,loadingUserId:loadingForUser,generation:state.authGeneration,bootGeneration})==="keep-session")return;
+      if(!navigator.onLine&&typeof lastKnownUser==="function"&&typeof restoreSnapshot==="function"){const last=lastKnownUser();if(last&&await restoreSnapshot(last))return;}
       state.user=null;show("authView");return;
     }catch(e){
       lastError=e;
@@ -19,6 +20,7 @@ async function boot(){
     }
   }
   if(bootFailureAction({knownUserId:state.user&&state.user.id,loadingUserId:loadingForUser,generation:state.authGeneration,bootGeneration})==="keep-session")return;
+  if(!navigator.onLine&&typeof lastKnownUser==="function"&&typeof restoreSnapshot==="function"){const last=lastKnownUser();if(last&&await restoreSnapshot(last))return;}
   show("authView");
   $("authMsg").textContent="تعذر التحقق من الجلسة الآن — تحقق من الاتصال وسجل دخولك أو حدّث الصفحة.";
 }

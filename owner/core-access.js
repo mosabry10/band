@@ -394,6 +394,8 @@ function clearAccountState(){
   const employeeView=$("employeeView");if(employeeView){employeeView.innerHTML="";employeeView.classList.add("hidden");}
   state.role=null;state.roleForUserId=null;state.accountIdentity=null;state.accountIdentityFor=null;state.accountIdentityLoadingFor=null;state.accountIdentityVersion=(state.accountIdentityVersion||0)+1;
   if(window.BandEmployees&&window.BandEmployees.reset)window.BandEmployees.reset();
+  if(state.snapshotUserId&&typeof clearSnapshot==="function")clearSnapshot(state.snapshotUserId);
+  state.offlineSnapshotAt=null;
   state.loadedForUserId=null;state.lastLoadAttemptAt=0;
   state.persons=[];state.categories=[];state.transactions=[];state.invoices=[];state.companies=[];state.companyId=null;state.companyPersonalId=null;state.companyData=null;state.shares=[];state.inviteLinks=[];state.lastInvite=null;state.lastInviteLink=null;
   resetNavigation();
