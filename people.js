@@ -21,7 +21,7 @@ function cardHtml(p,shared){
   const avatar=photo?`<img class="pl-avatar-img" src="${A.esc(photo)}" alt="">`:`<span class="pl-avatar-initial" data-no-translate>${A.esc((p.name||"؟").trim().charAt(0))}</span>`;
   const pill=locked?`<span class="pl-pill is-locked">مغلق</span>`:t.balance<0?`<span class="pl-pill is-over">عجز</span>`:`<span class="pl-pill is-open">نشط</span>`;
   const sub=[last?`آخر حركة ${A.fmtDate(last.occurred_at)}`:"لا حركات بعد",shared?"يتابع حسابه":"",p.pending_offline?"⏳ بانتظار المزامنة":""].filter(Boolean).join(" · ");
-  const body=locked?`<div class="pl-locked"><span class="pl-lock-circle" aria-hidden="true">🔒</span><div><b>مغلق</b><small>افتح بالبصمة لعرض الأرقام</small></div></div>`
+  const body=locked?`<div class="pl-locked"><span class="pl-lock-circle" aria-hidden="true">${A.mvIco("lock")}</span><div><b>مغلق</b><small>افتح بالبصمة لعرض الأرقام</small></div></div>`
     :`<div class="pl-money"><b class="num ${t.balance<0?"is-over":"is-ok"}" dir="ltr">${A.mvMoney(t.balance)}</b><span>ج.م · مستخدم <span class="num" dir="ltr">${rawPct}%</span></span></div>
       <span class="pl-bar" aria-hidden="true"><i class="${t.balance<0?"is-red":used>=90?"is-gold":"is-green"}" style="width:${used}%"></i></span>
       <div class="pl-grid">

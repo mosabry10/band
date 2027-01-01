@@ -102,3 +102,4 @@ html[data-theme=dark] .inv-card:not(.has-photo){background:linear-gradient(180de
 .inv-btn.is-primary{background:#0B4F3A;border-color:transparent;color:#FFFFFF}
 .inv-pick{display:grid;gap:10px;margin-top:14px}
 @media(min-width:701px){.inv-cards{grid-template-columns:1fr 1fr}.inv-search,.inv-chiprow{max-width:520px;margin-inline:0}}
+.inv-add .mv-ico{width:18px;height:18px;vertical-align:-3px}

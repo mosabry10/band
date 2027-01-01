@@ -83,7 +83,7 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   assert.strictEqual(window.document.querySelectorAll(".inv-group").length,2,"group per person, locked included");
   const lockedCard=window.document.querySelector("[data-inv-open='p2']");
   assert.ok(lockedCard&&lockedCard.dataset.invLocked==="1","locked pharmacy stays on inventory hub");
-  assert.ok(lockedCard.textContent.includes("صيدلية")&&lockedCard.textContent.includes("🔒")&&lockedCard.textContent.includes("مقفول"),"locked card shows name and lock");
+  assert.ok(lockedCard.textContent.includes("صيدلية")&&lockedCard.querySelector("svg")&&lockedCard.textContent.includes("مقفول"),"locked card shows name and lock");
   assert.ok(!lockedCard.textContent.includes("900")&&!text().includes("فيتامين"),"locked items/value hidden on hub");
   assert.ok(!text().includes("130,900"),"locked value excluded from hub total");
   lockedCard.click();

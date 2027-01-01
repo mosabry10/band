@@ -177,7 +177,7 @@ function renderInvoicesHub(){
   $("content").innerHTML=`
     <div class="inv-head">
       <div><h1>الفواتير</h1><p class="mv-sub">كل فاتورة مربوطة بحركتها وبشخصها</p></div>
-      <button type="button" class="inv-add" id="invAdd">📷 فاتورة جديدة</button>
+      <button type="button" class="inv-add" id="invAdd">${mvIco("camera")} فاتورة جديدة</button>
     </div>
     <label class="inv-search">${mvIco("search")}<input id="invQ" type="search" data-no-translate value="${esc(f.q)}" placeholder="ابحث برقم الفاتورة أو مورد أو شخص..." aria-label="بحث في الفواتير"></label>
     <div class="inv-chiprow" role="group" aria-label="تصفية الفواتير">

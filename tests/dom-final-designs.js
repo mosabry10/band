@@ -159,7 +159,7 @@ async function waitFor(fn, label, timeout = 5000) {
   await clickNav("more");
   for(const t of ["الإعدادات","الوضع الداكن","اللغة"])assert.ok(text().includes(t),"more settings "+t);
   window.document.querySelector("[data-mr-row='settings']").click();await sleep(250);
-  for(const t of ["الإعدادات","بيانات الحساب","الأمان","تغيير كلمة المرور"])assert.ok(text().includes(t),"account settings "+t);
+  for(const t of ["الإعدادات","الحساب","الأمان","كلمة المرور"])assert.ok(text().includes(t),"account settings "+t);
   await clickNav("home");
   assert.ok(text().includes("التنبيهات"),"home alerts section");
   await clickNav("persons");

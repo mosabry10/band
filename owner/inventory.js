@@ -62,16 +62,16 @@ function renderInventoryHub(){
     ${groups.map(({p,items,lockedClosed})=>{
       if(lockedClosed)return `<button type="button" class="inv-group inv-hub-card is-locked" data-inv-group="${p.id}" data-inv-open="${p.id}" data-inv-locked="1" aria-label="فتح مخزون مقفول">
           <span class="inv-hub-ico">${mvIco("lock")}</span>
-          <strong data-no-translate>${esc(p.name)} 🔒</strong>
+          <strong data-no-translate>${esc(p.name)}</strong>
           <small>مقفول · اضغط واكتب الرقم السري</small>
-          <b aria-hidden="true">🔒</b><small>الأصناف والقيمة مخفيين لحد الفتح</small>
+          <b aria-hidden="true">${mvIco("lock")}</b><small>الأصناف والقيمة مخفيين لحد الفتح</small>
         </button>`;
       const gv=items.reduce((s,i)=>s+inventoryItemValueMinor(i),0);
       const gl=items.filter(i=>Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity)).length;
       return `<button type="button" class="inv-group inv-hub-card" data-inv-group="${p.id}" data-inv-open="${p.id}" aria-label="فتح مخزون">
           <span class="inv-hub-ico">${mvIco("box")}</span>
-          <strong data-no-translate>${esc(p.name)}${personLocked(p.id)?" 🔒":""}</strong>
-          <small>${items.length} صنف${gl?` · ${gl} أوشك على النفاد`:""}${isSharedPerson(p)?" · 👁 متابعة فقط":""}</small>
+          <strong data-no-translate>${esc(p.name)}</strong>
+          <small>${items.length} صنف${gl?` · ${gl} أوشك على النفاد`:""}${isSharedPerson(p)?" · متابعة فقط":""}</small>
           <b class="num" dir="ltr">${mvMoney(gv)}</b><small>ج.م بسعر شراء الدفعات</small>
         </button>`;}).join("")}
       <button type="button" class="inv-hub-new" id="invHubNew">+ نشاط جديد</button>
@@ -304,7 +304,7 @@ function renderInventory(pid,itemId){
     </section>`;
   $("content").innerHTML=`<div class="inv-page">
     <header class="inv-head">
-      <div><h1>${tab==="summary"?"ملخص المخزون":"المخزون"}</h1><p class="mv-sub"><span data-no-translate>${esc(p.name)}</span>${tab==="summary"?" · صفحة عرض مستقلة داخل مخزون الشخص":""}${readOnly?" · 👁 متابعة فقط":""}</p></div>
+      <div><h1>${tab==="summary"?"ملخص المخزون":"المخزون"}</h1><p class="mv-sub"><span data-no-translate>${esc(p.name)}</span>${tab==="summary"?" · صفحة عرض مستقلة داخل مخزون الشخص":""}${readOnly?" · متابعة فقط":""}</p></div>
       ${readOnly||tab!=="items"?"":`<span class="row"><button type="button" id="invInvoicePurchase">فاتورة شراء</button>
       <button type="button" id="invInvoiceSale">فاتورة بيع</button>
       <button type="button" class="pp-add" id="invAddItem">+ صنف جديد</button></span>`}

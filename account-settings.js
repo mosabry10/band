@@ -32,6 +32,17 @@ function createdText(){
   const d=user().created_at?new Date(user().created_at):null;
   return d&&!isNaN(d)?"منذ "+d.getFullYear():"—";
 }
+function companyName(){
+  const c=(A.state.companies||[]).find(x=>String(x.id)===String(A.state.companyId));
+  return c?c.name:"";
+}
+function subDaysLeft(){
+  const sub=A.state.subscription||{};
+  const end=sub.current_period_end||sub.expires_at||sub.trial_ends_at;
+  if(!end)return null;
+  const days=Math.ceil((new Date(end)-Date.now())/86400000);
+  return isNaN(days)?null:Math.max(0,days);
+}
 function lockCount(){
   return Object.values(A.state.locks||{}).filter(Boolean).length;
 }
@@ -82,23 +93,33 @@ function render(){
       </label>
       <strong class="acct-profile-name" data-no-translate>${esc(name()||"مالك الحساب")}</strong>
       <small class="acct-profile-email" dir="ltr" data-no-translate>${esc(u.email||"")}</small>
-      <span class="acct-chips"><i>مالك الحساب</i>${confirmed?`<i>بريد مؤكد ✓</i>`:`<i class="is-warn">بريد غير مؤكد</i>`}<i>${createdText()}</i></span>
-      <span class="acct-photo-caption">${avatarUrl()?"اضغط الصورة لتغييرها":"إضافة صورة الحساب"}</span>
+      <span class="acct-chips"><i>الاشتراك نشط</i>${subDaysLeft()!=null?`<i class="is-warn">ينتهي بعد ${subDaysLeft()} يوم</i>`:""}${companyName()?`<i data-no-translate>${esc(companyName())}</i>`:""}${confirmed?`<i>بريد مؤكد</i>`:`<i class="is-warn">بريد غير مؤكد</i>`}</span>
+      <span class="acct-photo-caption">${avatarUrl()?"اضغط على الصورة لتغييرها":"اضغط على الصورة لإضافتها"}</span>
       ${avatarUrl()?`<button type="button" class="acct-photo-remove" id="acctPhotoRemove">حذف الصورة</button>`:""}
     </section>
     <p class="msg" id="acctPhotoMsg" role="status"></p>
     ${profile&&profile.sql_missing?`<p class="acct-note is-warn">تعذر تحميل بيانات الحساب كاملة، حاول مرة أخرى بعد قليل.</p>`:""}
-    <section class="mr-sec"><h2>بيانات الحساب</h2><div class="mr-card">
+    <section class="mr-sec"><h2>الحساب</h2><div class="mr-card">
       ${row("name","people","green","الاسم","الاسم الظاهر في الحساب",esc(name()||"لم يُضبط بعد"))}
       ${row("email","invoice","blue","البريد الإليكتروني","بريد تسجيل الدخول واستعادة الحساب",esc(u.email||"")+(confirmed?` <em class="acct-ok">مؤكد ✓</em>`:` <em class="acct-warn">غير مؤكد</em>`))}
-      ${row("phone","help","gold","رقم الهاتف","للتواصل واستعادة الحساب عند الشيء",esc(phone()||"لم يُضبط بعد")+(phone()?` <em class="acct-warn">غير مؤكد</em>`:""))}
+      ${row("phone","help","gold","رقم الهاتف","للتواصل واستعادة الحساب",esc(phone()||"لم يُضبط بعد")+(phone()?` <em class="acct-warn">غير مؤكد</em>`:""))}
+      ${row("company","building","gold","الشركة الحالية","الاسم والشعار",esc(companyName()))}
+      ${row("subscription","star","violet","الاشتراك والباقات","الباقة الحالية والتجديد",subDaysLeft()!=null?subDaysLeft()+" يوم":"")}
     </div></section>
     <section class="mr-sec"><h2>الأمان</h2><div class="mr-card">
-      ${row("password","lock","blue","تغيير كلمة المرور",profile&&profile.password_changed_at?"آخر تغيير: "+A.fmtDate(profile.password_changed_at):"كلمة مرور قوية تحمي حسابك","")}
-      ${switchRow("person-lock","lock","green","قفل حسابات الأشخاص","برقم سري أو بصمة قبل فتح أي حساب",lockCount()>0)}
+      ${row("password","lock","blue","كلمة المرور",profile&&profile.password_changed_at?"آخر تغيير: "+A.fmtDate(profile.password_changed_at):"كلمة مرور قوية تحمي حسابك","")}
+      ${switchRow("person-lock","fingerprint","green","قفل الحسابات بالبصمة","فتح الحسابات المقفولة بالبصمة أو الرقم السري",lockCount()>0)}
       ${switchRow("login-alerts","shield","violet","تنبيهات تسجيل الدخول","إشعار عند الدخول من جهاز جديد",alertsOn())}
-      ${row("devices","box","rose","الأجهزة المسجلة",lastLogin?"آخر دخول: "+A.fmtDate(lastLogin):"أجهزة دخلت إلى حسابك",devices==null?"":String(devices))}
+      ${row("devices","device","rose","الأجهزة المسجلة",lastLogin?"آخر دخول: "+A.fmtDate(lastLogin):"أجهزة دخلت إلى حسابك",devices==null?"":String(devices))}
       ${row("signout-others","logout","gold","تسجيل الخروج من كل الأجهزة","إنهاء كل الجلسات بما فيها هذا الجهاز","")}
+    </div></section>
+    <section class="mr-sec"><h2>المظهر</h2><div class="mr-card">
+      ${switchRow("theme","moon","soft","الوضع الليلي","المظهر الداكن للبرنامج",document.documentElement.dataset.theme==="dark")}
+      ${row("lang","globe","blue","اللغة","لغة واجهة البرنامج",window.BandI18n&&window.BandI18n.lang==="en"?"English":"العربية")}
+      ${row("numerals","hash","gold","شكل الأرقام","شكل الأرقام في البرنامج",A.state.settings&&A.state.settings.numerals==="arab"?"١٢٣":"123")}
+    </div></section>
+    <section class="mr-sec"><h2>البيانات</h2><div class="mr-card">
+      ${row("backup","save","green","النسخة الاحتياطية","حفظ نسخة من بياناتك واستعادتها","")}
     </div></section>
     <section class="mr-card acct-danger">
       ${row("logout","logout","rose","تسجيل الخروج","الخروج من الحساب على هذا الجهاز فقط","")}
@@ -313,6 +334,12 @@ async function handle(key){
     }catch(e){A.toast("تعذر حفظ التنبيه الآن، حاول مرة أخرى");}
     render();
   }
+  else if(key==="company")A.navigate({name:"home"});
+  else if(key==="subscription")A.navigate({name:"subscription"});
+  else if(key==="theme"){A.toggleTheme();setTimeout(render,60);}
+  else if(key==="lang"){A.toggleLang();setTimeout(render,60);}
+  else if(key==="numerals"){A.toggleNumerals();setTimeout(render,60);}
+  else if(key==="backup")A.cloudBackupsModal();
   else if(key==="devices")devicesModal();
   else if(key==="signout-others")signOutOthers();
   else if(key==="logout")A.logout();

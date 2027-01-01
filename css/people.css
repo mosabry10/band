@@ -74,3 +74,5 @@ html[data-theme=dark] .pl-more{background:#151D1A;border-color:#27312D;color:#EC
 .pl-sec-head button{border:1px solid #E7E4DD;border-radius:999px;background:#FFFFFF;padding:7px 14px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 html[data-theme=dark] .pl-sec-head button{background:#151D1A;border-color:#27312D;color:#ECF1EE}
 @media(min-width:701px){.pl-list{grid-template-columns:1fr 1fr}.pl-search,.pl-chips{max-width:520px;margin-inline:0}}
+
+.pl-lock-circle .mv-ico{width:22px;height:22px;color:#5B6B62}
