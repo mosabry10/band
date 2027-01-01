@@ -1,0 +1,10 @@
+const fs=require("fs"),assert=require("assert");
+const read=f=>fs.readFileSync(f,"utf8");
+const helpers=read("shared/helpers.js"),acct=read("account-settings.js"),nav=read("owner/navigation-shell.js"),data=read("owner/data.js");
+assert(helpers.includes("resizeImageFile")&&helpers.includes("createImageBitmap"),"shared resize");
+assert(acct.includes("إضافة صورة الحساب")&&acct.includes("acctPhotoInput")&&acct.includes("حذف الصورة"),"account photo controls");
+assert(acct.includes("avatar_url")&&acct.includes("band-avatar-"),"avatar saved account+device");
+assert(nav.includes("band-header-avatar-img")&&nav.includes("صورة الحساب والإعدادات"),"header shows photo not letter");
+assert(nav.includes("companyLogoPreview")&&nav.includes("حذف اللوجو")&&nav.includes("band-documents"),"company logo preview/remove/storage");
+assert(data.includes("logo_path")&&data.includes("createSignedUrl"),"company logo loads across devices");
+console.log("dom-avatar-company-logo ok");

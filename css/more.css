@@ -509,3 +509,9 @@ html[data-theme=dark] .emp-section-row>button{background:#12241D;color:#8FD8BE;b
 .own-emp-photo.is-large{width:68px;height:68px;border-radius:19px}
 .own-emp-detail-head{display:flex;align-items:center;gap:14px}
 html[data-theme=dark] .own-emp-photo{background:#173A2E;color:#8FD8BE;border-color:#27312D}
+.acct-hero-ico{overflow:hidden}
+.acct-hero-photo{width:100%;height:100%;object-fit:cover;display:block}
+.acct-hero-actions{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.acct-photo-btn{cursor:pointer;text-align:center}
+.acct-photo-remove{border:0;background:transparent;color:#fff;font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}
+@media(max-width:560px){.acct-hero{flex-wrap:wrap}.acct-hero-actions{flex-direction:row;flex-wrap:wrap;width:100%}}

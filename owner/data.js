@@ -462,10 +462,15 @@ async function loadCompanies(user){
     const mem=await fetchAllPaged(()=>ownerData.from("organization_members").select("organization_id,role_code,status").eq("user_id",user.id).eq("status","active").order("organization_id"));
     const ids=[...new Set((mem.data||[]).map(m=>m.organization_id))];
     let rows=[];
-    if(ids.length){const orgs=await fetchAllPaged(()=>ownerData.from("organizations").select("id,owner_user_id,name,is_personal,created_at").in("id",ids).order("created_at").order("id"));rows=orgs.data||[];}
+    if(ids.length){const orgs=await fetchAllPaged(()=>ownerData.from("organizations").select("id,owner_user_id,name,is_personal,created_at,logo_path").in("id",ids).order("created_at").order("id"));rows=orgs.data||[];}
     if(!rows.length&&personalId)rows=[{id:personalId,owner_user_id:user.id,name:"مساحة عملي",is_personal:true}];
     let logos={};try{logos=JSON.parse(localStorage.getItem("band-company-logos")||"{}");}catch(e){}
     state.companies=rows.map(c=>({...c,logo_url:logos[c.id]||c.logo_url||""}));
+    for(const c of state.companies){
+      if(!c.logo_url&&c.logo_path&&sb.storage){
+        try{const r=await sb.storage.from("band-documents").createSignedUrl(c.logo_path,3600);if(!r.error&&r.data&&r.data.signedUrl)c.logo_url=r.data.signedUrl;}catch(e){}
+      }
+    }
     const personal=state.companies.find(c=>c.is_personal)||state.companies[0];
     state.companyPersonalId=personal?personal.id:null;
     let saved=null;try{saved=localStorage.getItem("band-company-"+user.id);}catch(e){}

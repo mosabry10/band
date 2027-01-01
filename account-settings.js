@@ -10,6 +10,17 @@ function meta(){return user().user_metadata||{};}
 function name(){return (profile&&profile.display_name)||meta().display_name||meta().full_name||meta().name||"";}
 function phone(){return (profile&&profile.phone)||user().phone||meta().phone||"";}
 function alertsOn(){return !profile||profile.login_alerts!==false;}
+function avatarUrl(){
+  let photo=meta().avatar_url||"";
+  if(!photo&&user().id){try{photo=localStorage.getItem("band-avatar-"+user().id)||"";}catch(e){}}
+  return /^(data:image\/|https:\/\/)/.test(photo)?photo:"";
+}
+async function saveAvatar(dataUrl){
+  if(user().id){try{if(dataUrl)localStorage.setItem("band-avatar-"+user().id,dataUrl);else localStorage.removeItem("band-avatar-"+user().id);}catch(e){}}
+  if(A.state.user){A.state.user.user_metadata={...(A.state.user.user_metadata||{}),avatar_url:dataUrl};}
+  try{await A.sb.auth.updateUser({data:{avatar_url:dataUrl}});}catch(e){}
+  if(typeof updateBandHeader==="function")updateBandHeader();
+}
 function createdText(){
   const d=user().created_at?new Date(user().created_at):null;
   return d&&!isNaN(d)?"منذ "+d.getFullYear():"—";
@@ -55,12 +66,17 @@ function render(){
     <h1 class="mr-title">الإعدادات</h1>
     <p class="mr-sub">إعدادات حسابك نفسه فقط: الاسم والبريد ورقم الهاتف وكلمة المرور والأمان.</p>
     <section class="acct-hero">
-      <span class="acct-hero-ico">${A.mvIco("people")}</span>
+      <span class="acct-hero-ico">${avatarUrl()?`<img class="acct-hero-photo" src="${esc(avatarUrl())}" alt="صورة الحساب">`:A.mvIco("people")}</span>
       <span class="acct-hero-txt"><strong data-no-translate>${esc(name()||"صاحب الحساب")}</strong>
         <small dir="ltr" data-no-translate>${esc(u.email||"")}</small>
         <span class="acct-chips"><i>صاحب الحساب</i>${confirmed?`<i>بريد مؤكد ✓</i>`:`<i class="is-warn">بريد غير مؤكد</i>`}</span></span>
-      <button type="button" class="acct-edit" id="acctEditBtn">تعديل</button>
+      <span class="acct-hero-actions">
+        <label class="acct-edit acct-photo-btn">${avatarUrl()?"تغيير صورة الحساب":"إضافة صورة الحساب"}<input type="file" id="acctPhotoInput" accept="image/png,image/jpeg,image/webp" hidden></label>
+        ${avatarUrl()?`<button type="button" class="acct-photo-remove" id="acctPhotoRemove">حذف الصورة</button>`:""}
+        <button type="button" class="acct-edit" id="acctEditBtn">تعديل</button>
+      </span>
     </section>
+    <p class="msg" id="acctPhotoMsg" role="status"></p>
     <div class="acct-stats">
       <span><b>${createdText()}</b><small>تاريخ إنشاء الحساب</small></span>
       <span><b>${devices==null?"—":devices===1?"جهاز واحد":devices===2?"جهازان":devices+" أجهزة"}</b><small>أجهزة مسجلة</small></span>
@@ -68,6 +84,7 @@ function render(){
     </div>
     ${profile&&profile.sql_missing?`<p class="acct-note is-warn">حفظ الاسم ورقم الهاتف داخل الحساب يحتاج خطوة قاعدة البيانات 34 على نسخة التجربة.</p>`:""}
     <section class="mr-sec"><h2>بيانات الحساب</h2><div class="mr-card">
+      ${row("photo","people","green","صورة الحساب","تظهر فوق بدل الحرف الأول من اسمك",avatarUrl()?"محطوطة ✓":"لم تُضبط بعد")}
       ${row("name","people","green","الاسم","اسم صاحب الحساب الظاهر في حسابك",esc(name()||"لم يُضبط بعد"))}
       ${row("email","invoice","blue","البريد الإلكتروني","بريد تسجيل الدخول واستعادة الحساب",esc(u.email||"")+(confirmed?` <em class="acct-ok">مؤكد ✓</em>`:` <em class="acct-warn">غير مؤكد</em>`))}
       ${row("phone","help","gold","رقم الهاتف","للتواصل واستعادة الحساب عند الحاجة",esc(phone()||"لم يُضبط بعد")+(phone()?` <em class="acct-warn">غير مؤكد</em>`:""))}
@@ -85,6 +102,18 @@ function render(){
     </section>
   </div>`;
   A.$("acctEditBtn").onclick=editProfile;
+  const photoInput=A.$("acctPhotoInput");
+  if(photoInput)photoInput.onchange=async()=>{
+    const f=photoInput.files&&photoInput.files[0];if(!f)return;
+    const msg=A.$("acctPhotoMsg");if(msg)msg.textContent="جارٍ حفظ الصورة…";
+    try{
+      const r=await BandShared.resizeImageFile(f,{max:256,square:true});
+      await saveAvatar(r.dataUrl);
+      A.toast("حُفظت صورة الحساب");render();
+    }catch(err){if(msg)msg.textContent=err.message||"تعذر حفظ الصورة";photoInput.value="";}
+  };
+  const photoRemove=A.$("acctPhotoRemove");
+  if(photoRemove)photoRemove.onclick=async()=>{await saveAvatar("");A.toast("حُذفت صورة الحساب");render();};
   document.querySelectorAll("[data-acct-row]").forEach(b=>{
     b.onclick=()=>handle(b.dataset.acctRow);
   });
@@ -233,7 +262,8 @@ function deleteModal(){
   };
 }
 async function handle(key){
-  if(key==="name"||key==="phone")editProfile();
+  if(key==="photo"){const i=A.$("acctPhotoInput");if(i)i.click();}
+  else if(key==="name"||key==="phone")editProfile();
   else if(key==="email")editEmail();
   else if(key==="password")changePassword();
   else if(key==="person-lock"){

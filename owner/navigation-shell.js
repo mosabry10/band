@@ -667,6 +667,7 @@ function companyManageModal(){
   <form id="companyForm">
     <label>اسم الشركة الحالية<input id="companyName" data-no-translate required maxlength="160" value="${esc(c?c.name:"")}"></label>
     <label>لوجو الشركة<input id="companyLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <div class="identity-preview-row"><span id="companyLogoPreview" class="identity-preview">${c&&c.logo_url?`<img src="${esc(c.logo_url)}" alt="لوجو الشركة">`:`<span aria-hidden="true">${esc(c?(c.name||"ب")[0]:"ب")}</span>`}</span><span class="muted">اللوجو بيظهر جنب اسم الشركة في الرئيسية وفي الطباعة.</span>${c&&c.logo_url?'<button type="button" id="companyLogoRemove">حذف اللوجو</button>':""}</div>
     <div class="row"><button class="primary" type="submit">حفظ الاسم واللوجو</button></div>
     <p class="msg" id="companyMsg"></p>
   </form>
@@ -675,16 +676,35 @@ function companyManageModal(){
     <button class="primary" type="submit">إضافة شركة والتبديل لها</button>
     <p class="msg" id="companyNewMsg"></p>
   </form>`);
+  let companyLogoCleared=false;
+  const logoInput=$("companyLogo");
+  if(logoInput)logoInput.onchange=async()=>{const f=logoInput.files&&logoInput.files[0];if(!f)return;try{const r=await BandShared.resizeImageFile(f,{max:384});companyLogoCleared=false;const pv=$("companyLogoPreview");if(pv)pv.innerHTML=`<img src="${r.dataUrl}" alt="لوجو الشركة">`;}catch(err){$("companyMsg").textContent=err.message;logoInput.value="";}};
+  const logoRemove=$("companyLogoRemove");
+  if(logoRemove)logoRemove.onclick=()=>{companyLogoCleared=true;if(logoInput)logoInput.value="";const pv=$("companyLogoPreview");if(pv)pv.innerHTML=`<span aria-hidden="true">${esc(c?(c.name||"ب")[0]:"ب")}</span>`;};
   $("companyForm").onsubmit=async e=>{e.preventDefault();if(!c)return;
     const name=$("companyName").value.trim();if(!name)return;
     const{error}=await sb.from("organizations").update({name}).eq("id",c.id);
     if(error){$("companyMsg").textContent=bandWriteErrorText(error);return;}
     c.name=name;
     const file=$("companyLogo").files&&$("companyLogo").files[0];
+    const saveLocalLogo=url=>{c.logo_url=url;try{const logos=JSON.parse(localStorage.getItem("band-company-logos")||"{}");if(url)logos[c.id]=url;else delete logos[c.id];localStorage.setItem("band-company-logos",JSON.stringify(logos));}catch(err){}};
+    if(companyLogoCleared&&!file){
+      saveLocalLogo("");
+      try{await sb.from("organizations").update({logo_path:null}).eq("id",c.id);}catch(err){}
+    }
     if(file){
-      if(file.size>512000){$("companyMsg").textContent="اللوجو أكبر من نصف ميجا؛ اختر صورة أصغر.";return;}
-      const url=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>res("");r.readAsDataURL(file);});
-      if(url){c.logo_url=url;try{const logos=JSON.parse(localStorage.getItem("band-company-logos")||"{}");logos[c.id]=url;localStorage.setItem("band-company-logos",JSON.stringify(logos));}catch(err){}}
+      let resized;
+      try{resized=await BandShared.resizeImageFile(file,{max:384});}
+      catch(err){$("companyMsg").textContent=err.message;return;}
+      saveLocalLogo(resized.dataUrl);
+      try{
+        const path=c.id+"/logo-"+Date.now()+"."+resized.ext;
+        const up=await sb.storage.from("band-documents").upload(path,resized.blob,{contentType:resized.type,upsert:true,cacheControl:"300"});
+        if(!up.error){
+          const upd=await sb.from("organizations").update({logo_path:path}).eq("id",c.id);
+          if(!upd.error)c.logo_path=path;
+        }
+      }catch(err){}
     }
     updateCompanyHeader();closeModal();toast("تم حفظ هوية الشركة");render();};
   $("companyNewForm").onsubmit=async e=>{e.preventDefault();
@@ -705,9 +725,19 @@ function updateBandHeader(){
   updateCompanyHeader();
   if(avatar){
     const meta=state.user&&state.user.user_metadata||{};
-    const name=String(meta.full_name||meta.name||(state.user&&state.user.email)||"ب").trim();
-    avatar.textContent=(name[0]||"ب").toUpperCase();
-    avatar.title=state.user?state.user.email:"";
+    const name=String(meta.display_name||meta.full_name||meta.name||(state.user&&state.user.email)||"ب").trim();
+    let photo=meta.avatar_url||"";
+    if(!photo&&state.user){try{photo=localStorage.getItem("band-avatar-"+state.user.id)||"";}catch(e){}}
+    if(photo&&/^(data:image\/|https:\/\/)/.test(photo)){
+      if(avatar.dataset.photo!==photo){avatar.dataset.photo=photo;avatar.innerHTML=`<img class="band-header-avatar-img" src="${esc(photo)}" alt="صورة الحساب">`;}
+    }else{
+      delete avatar.dataset.photo;
+      avatar.textContent=(name[0]||"ب").toUpperCase();
+    }
+    avatar.title=state.user?"صورة الحساب والإعدادات":"";
+    avatar.setAttribute("role","button");avatar.setAttribute("tabindex","0");
+    avatar.onclick=()=>{if(state.user)navigate({name:"settings"});};
+    avatar.onkeydown=e=>{if(state.user&&(e.key==="Enter"||e.key===" ")){e.preventDefault();navigate({name:"settings"});}};
   }
 }
 function closeHeaderSearch(){const r=$("headerSearchResults");if(r){r.classList.add("hidden");r.innerHTML="";}const h=document.querySelector(".band-header");if(h)h.classList.remove("search-open");const b=$("headerSearchBtn");if(b)b.setAttribute("aria-expanded","false");}
