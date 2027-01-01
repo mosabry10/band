@@ -11,7 +11,7 @@ for(const file of ["css/people.css","css/person.css","css/inventory.css","css/in
 for(const bundle of ["people","person","movements","reports","invoices","inventory","more","notifications","actions"])
   assert.ok(lazy.includes(bundle+":{")||lazy.includes(bundle+": {"),"lazy bundle "+bundle);
 assert.ok(lazy.includes("prefetchIdle")&&lazy.includes("saveData")&&fs.readFileSync(path.join(root,"owner/navigation-shell.js"),"utf8").includes("جارٍ تحميل الشاشة"),"idle prefetch respects data saver with loading state");
-assert.ok(!sw.includes('"more.js?')&&!sw.includes('"employees-access.js?')&&/band-shell-v\d+-/.test(sw),"service worker precaches shell only");
+assert.ok(!sw.includes('"more.js?')&&!sw.includes('"employees-access.js?')&&/band-program-shell-/.test(sw),"service worker precaches shell only");
 console.log("OWNER_LAZY_OK");
 
 assert.ok(!html.includes('id="installBtn"')&&fs.readFileSync(path.join(root,"home.js"),"utf8").includes("data-install-home"),"install card home only, not shell header");

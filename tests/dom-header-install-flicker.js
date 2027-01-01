@@ -37,3 +37,5 @@ for(const [ua,pf,touch,want] of cases)assert.strictEqual(env(ua,pf,touch),want,u
 assert(nav.includes('side.classList.add("hidden")'),"sidebar switcher never duplicates home switcher");
 assert(more.includes("renderMore._ntAt")&&more.includes("after!==before"),"notifications refresh cannot loop rerender");
 console.log("install-env matrix ok",cases.length);
+
+dom.window.close();
