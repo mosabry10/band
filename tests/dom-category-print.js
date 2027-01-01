@@ -116,7 +116,7 @@ function assertCategoryOnlyPrint(window,label){
   o$("printBtn").click();
   assert.strictEqual(ow.__printCalls,2,"full statement print invoked");
   const fullText=o$("printArea").textContent;
-  for(const expected of ["كشف حساب","ملخص البنود","الطنطجدًا","الطوب","المصروفات","مستلم الفترة","مصروفات الفترة","صافي الفترة","الرصيد الحالي الكلي"]){
+  for(const expected of ["كشف حساب","المستلم","المصروف","المتبقي لديه","الطنطجدًا","الطوب"]){
     assert.ok(fullText.includes(expected),"full statement still includes "+expected);
   }
   ownerDom.window.close();

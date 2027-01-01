@@ -466,7 +466,7 @@ function loadXlsx(){
   if(window.BandXlsx)return Promise.resolve(window.BandXlsx);
   if(!xlsxLoadPromise)xlsxLoadPromise=new Promise((resolve,reject)=>{
     const script=document.createElement("script");
-    script.src="xlsx.js?v=20270101-program33";
+    script.src="xlsx.js?v=20270101-program34";
     script.onload=()=>window.BandXlsx?resolve(window.BandXlsx):reject(new Error("xlsx"));
     script.onerror=()=>{xlsxLoadPromise=null;script.remove();reject(new Error("xlsx"));};
     document.head.appendChild(script);
@@ -483,7 +483,7 @@ async function exportExcel(pid,txs){
   try{xlsx=await loadXlsx();}
   catch(e){toast("تعذر تحميل أداة Excel الآن؛ تحقق من الاتصال وحاول مرة أخرى");return null;}
   let logoBytes=null;
-  for(const src of ["assets/logo.png?v=20270101-program33","assets/favicon-192.png?v=20270101-program33"]){
+  for(const src of ["assets/logo.png?v=20270101-program34","assets/favicon-192.png?v=20270101-program34"]){
     try{
       const response=await fetch(src);
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}
@@ -542,32 +542,40 @@ function printCategoryStatement(pid,cid,txs,filter){recordToolUse("print");
   window.print();
   return true;
 }
+function statementHtml(p,txs,periodLabel){
+  const tot=computeTotals(personTxs(p.id)),period=computeTotals(txs);
+  const rows=withRunningBalance(personTxs(p.id));const bal=new Map(rows.map(t=>[t.id,t._balance]));
+  const sorted=[...txs].sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0));
+  const photo=(typeof bandPersonLocalPhoto==="function"&&bandPersonLocalPhoto(p.id))||p.photo_url||p.avatar_url||"";
+  const avatar=photo?`<img src="${esc(photo)}" alt="">`:`<span data-no-translate>${esc((p.name||"؟").trim().charAt(0))}</span>`;
+  const status=tot.balance<0?"عجز":"نشط";
+  const company=typeof currentCompany==="function"?currentCompany():null;
+  return `<div class="stmt">
+    <div class="stmt-strip">${companyPrintBrand("كشف حساب")}</div>
+    <div class="stmt-person"><span class="stmt-avatar">${avatar}</span>
+      <div><strong data-no-translate>${esc(p.name)}</strong>
+      <small>${esc(periodLabel||"كل الفترة")} · ${status} · تاريخ الطباعة: ${fmtDate(new Date().toISOString())}</small></div></div>
+    <table class="stmt-totals">
+      <tr><th>المستلم</th><td>${fmt(period.received)}</td></tr>
+      <tr><th>المصروف</th><td>${fmt(period.expenses)}</td></tr>
+      <tr><th>المتبقي لديه</th><td><b>${tot.balance<0?"عجز ":""}${fmt(Math.abs(tot.balance))}</b></td></tr>
+    </table>
+    <table class="stmt-table"><thead><tr><th>م</th><th>الحركة</th><th>المبلغ</th><th>الرصيد بعدها</th></tr></thead>
+    <tbody>${sorted.length?sorted.map((t,i)=>`<tr>
+      <td>${i+1}</td>
+      <td data-no-translate>${esc(txDescriptionText(t))}<br><small>${fmtDate(t.occurred_at)} · ${esc(txCategoryName(t))} · ${t.tx_type==="cash_in"?"استلام":"صرف"}</small></td>
+      <td>${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</td>
+      <td>${fmt(bal.get(t.id))}</td></tr>`).join(""):`<tr><td colspan="4">لا توجد حركات.</td></tr>`}</tbody></table>
+    <p class="print-footer">عدد الحركات: ${sorted.length} · <span data-no-translate>${esc(company?company.name:"بند")}</span> — بند Band</p>
+  </div>`;
+}
 function printStatement(pid,txs){
   const ep=state.employeePersonPermissions&&state.employeePersonPermissions[pid];
   if(ep&&!ep.can_print){toast("الطباعة غير مسموحة لك من صاحب الحساب");return false;}
   recordToolUse("print");
-  const p=personById(pid),tot=computeTotals(personTxs(pid)),period=computeTotals(txs),cats=personCats(pid);
-  const rows=withRunningBalance(personTxs(pid));const bal=new Map(rows.map(t=>[t.id,t._balance]));
-  const catRows=cats.map(c=>{
-    const ct=txs.filter(t=>t.tx_type==="expense"&&t.category_id===c.id);
-    const sum=ct.reduce((s,t)=>s+Number(t.amount_minor),0);
-    return `<tr><td data-no-translate>${esc(c.name)}</td><td>${ct.length}</td><td>${fmt(sum)}</td><td>${period.expenses?Math.round(sum/period.expenses*100):0}%</td></tr>`;}).join("");
-  $("printArea").innerHTML=`
-    ${companyPrintBrand("كشف حساب")}
-    <p>الحساب: <b data-no-translate>${esc(p?p.name:"")}</b> · تاريخ الطباعة: ${fmtDate(new Date().toISOString())}</p>
-    <table><tr><th>مستلم الفترة</th><th>مصروفات الفترة</th><th>صافي الفترة</th><th>الرصيد الحالي الكلي</th><th>عدد البنود</th></tr>
-    <tr><td>${fmt(period.received)}</td><td>${fmt(period.expenses)}</td><td>${period.balance<0?"عجز ":""}${fmt(Math.abs(period.balance))}</td><td><b>${tot.balance<0?"عجز ":""}${fmt(Math.abs(tot.balance))}</b></td><td>${cats.length}</td></tr></table>
-    <h2>ملخص البنود</h2>
-    <table><tr><th>البند</th><th>عدد الحركات</th><th>الإجمالي</th><th>النسبة</th></tr>${catRows||"<tr><td colspan=4>لا توجد بنود</td></tr>"}</table>
-    <h2>دفتر الحركات</h2>
-    <table><tr><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>المبلغ</th><th>الرصيد بعد الحركة</th></tr>
-    ${[...txs].sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)).map(t=>`<tr>
-      <td>${fmtDate(t.occurred_at)}</td><td>${t.tx_type==="cash_in"?"نقدية مستلمة":"مصروف"}</td>
-      <td data-no-translate>${esc(txCategoryName(t))}</td>
-      <td data-no-translate>${esc(txDescriptionText(t))}</td>
-      <td>${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</td>
-      <td>${fmt(bal.get(t.id))}</td></tr>`).join("")}</table>
-    <p class="print-footer">بند Band — كشف حساب <span data-no-translate>${esc(p?p.name:"")}</span></p>`;
+  const p=personById(pid);
+  if(!p)return false;
+  $("printArea").innerHTML=statementHtml(p,txs,"كل الفترة");
   if(window.BandI18n)window.BandI18n.apply($("printArea"));
   toast("جارٍ فتح معاينة الطباعة…");
   window.print();
