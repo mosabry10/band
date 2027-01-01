@@ -243,26 +243,7 @@ function enhanceHome(){
   }
   return true;
 }
-function enhancePeople(){
-  if(!A)return false;
-  const box=content();
-  if(!box)return false;
-  box.querySelectorAll(".pl-card[data-person]").forEach(card=>{
-    if(card.dataset.bpOpen)return;
-    card.dataset.bpOpen="1";
-    const old=card.querySelector(".pl-open");
-    if(old)old.remove();
-    card.insertAdjacentHTML("beforeend",`<div class="bp-card-foot"><button type="button" class="bp-add-btn">إضافة حركة</button><button type="button" class="bp-open-btn">فتح الحساب</button></div>`);
-    const addBtn=card.querySelector(".bp-add-btn");
-    if(addBtn)addBtn.onclick=e=>{e.stopPropagation();if(A.txModal)A.txModal(card.dataset.person,"expense");};
-    const btn=card.querySelector(".bp-open-btn");
-    if(btn)btn.onclick=e=>{
-      e.stopPropagation();
-      A.navigate({name:"person",personId:card.dataset.person});
-    };
-  });
-  return true;
-}
+function enhancePeople(){return true;}
 function itemStatus(item){
   const qty=Number(item.quantity||0);
   const min=Number(item.min_quantity||0);
@@ -444,6 +425,7 @@ function enhanceInvoices(){
   const box=content();
   if(!box)return false;
   const view=A.state.view||{};
+  if(view.name==="invoicesHub")return true;
   const personId=view.name==="invoices"?view.personId:null;
   const all=personId?personInvoices(personId):(A.state.invoices||[]);
   if(!box.querySelector(".bp-inv-hero")){

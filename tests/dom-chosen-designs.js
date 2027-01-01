@@ -140,7 +140,7 @@ async function waitFor(fn, label, timeout = 5000) {
   // bottom nav: invoices hub -> person invoices; add movement modal; home back
   click(window.document.querySelector("[data-bottom-nav='more']")); await sleep(200);
   click(window.document.querySelector("[data-more-row='invoices']"));
-  await waitFor(() => text().includes("تصوير فاتورة"), "invoices list");
+  await waitFor(() => text().includes("فاتورة جديدة"), "invoices list");
   click(window.document.querySelector("[data-bottom-nav='movements']"));
   await waitFor(() => text().includes("الحركات"), "movements view from bottom tab");
   click(window.document.querySelector("[data-bottom-nav='home']"));

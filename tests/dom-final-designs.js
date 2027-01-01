@@ -172,7 +172,7 @@ async function waitFor(fn, label, timeout = 5000) {
   await clickNav("more");await clickText("المخزون");
   assert.ok(text().includes("المخزون"),"inventory opens");
   await clickNav("more");await clickText("الفواتير");
-  for(const t of ["الفواتير","تصوير فاتورة"])assert.ok(text().includes(t),"invoices "+t);
+  for(const t of ["الفواتير","فاتورة جديدة"])assert.ok(text().includes(t),"invoices "+t);
   console.log("DOM_FINAL_DESIGNS_OK");
   window.close();
 })().catch(e => { console.error(e); process.exit(1); });

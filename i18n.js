@@ -1,6 +1,7 @@
 "use strict";
 (function(){
 const EN={
+"كل فاتورة مربوطة بحركتها وبشخصها":"Every invoice linked to its transaction and person","📷 فاتورة جديدة":"📷 New invoice","تحتاج مراجعة":"Needs review","معتمدة":"Approved","ناقصة":"Missing","إجمالي اليوم":"Day total","مراجعة واعتماد":"Review and approve","عرض الصورة":"View photo","لا توجد صورة":"No photo","رقم الفاتورة":"Invoice number","المورد":"Supplier",
 "إجمالي الباقي":"Total remaining","يتابع حسابه":"Following his account","افتح بالبصمة لعرض الأرقام":"Unlock with fingerprint to see figures","استلم":"Received","أكبر بند":"Top category","عجز":"Deficit","نشط":"Active","مغلق":"Locked","لهم رصيد":"With balance","مقفولة":"Closed",
 "المصروف كل أسبوع":"Weekly spending","المصروف كل شهر":"Monthly spending","أكبر بنود الصرف":"Top spending categories","فرق المصروف عن السابق":"Spending change vs previous","متوسط المصروف الأسبوعي":"Average weekly spending","الحالي":"Current","الأسبوع":"Week","دون بند":"No category","لا توجد مصروفات في هذه الفترة.":"No expenses in this period.","حساب التصدير والطباعة":"Export and print account","طباعة":"Print",
 "المتبقي من المستلم":"Remaining of received","لا يوجد أشخاص بعد. أضف أول شخص من صفحة الأشخاص لتبدأ تسجيل عهدتك.":"No people yet. Add the first person from the People page to start recording your custody.","الشركة الحالية":"Current company","تبديل":"Switch","تبديل الشركة":"Switch company","تعديل الشركة":"Edit company","إضافة شركة":"Add company",

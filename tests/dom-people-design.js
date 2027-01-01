@@ -68,5 +68,12 @@ for(const view of ["invoices","invoice","inventory","employees","settings","invo
   assert.ok(navSrc.includes('"'+view+'"'),"more parent includes "+view);
 assert.ok(navSrc.includes('v==="persons"||v==="person"||v==="category"'),"persons active only persons pages");
 assert.ok(!/item\("persons"[^)]*invoices/.test(navSrc),"persons never active on invoices");
+const personSrc=fs.readFileSync(path.join(root,"person.js"),"utf8");
+assert.ok(!personSrc.includes("bp-card-foot"),"no duplicate buttons enhancer");
+for(const card of cards){
+  const adds=[...card.querySelectorAll("button")].filter(b=>b.textContent.trim()==="إضافة حركة");
+  const opens=[...card.querySelectorAll("button")].filter(b=>b.textContent.trim()==="فتح الحساب");
+  assert.ok(adds.length<=1&&opens.length===1,"exactly one add/open per card");
+}
 console.log("DOM_PEOPLE_DESIGN_OK");
 window.close();

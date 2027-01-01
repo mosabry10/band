@@ -109,6 +109,19 @@ function invStatusChip(inv){
   if(inv.status==="paid")return{key:"paid",label:"مكتملة",cls:"is-done"};
   return{key:"open",label:"مربوطة",cls:"is-linked"};
 }
+function invPhotoUrls(shown){
+  if(!state.invPhotoUrls)state.invPhotoUrls={};
+  const need=shown.filter(inv=>inv.file_path&&/\.(png|jpe?g|webp|gif)$/i.test(inv.file_name||inv.file_path)&&!(inv.id in state.invPhotoUrls));
+  if(need.length&&typeof sb!=="undefined"&&sb.storage&&sb.storage.from("band-invoices").createSignedUrls){
+    need.forEach(inv=>{state.invPhotoUrls[inv.id]="";});
+    sb.storage.from("band-invoices").createSignedUrls(need.map(inv=>inv.file_path),300).then(({data})=>{
+      let changed=false;
+      (data||[]).forEach((row,i)=>{if(row&&row.signedUrl){state.invPhotoUrls[need[i].id]=row.signedUrl;changed=true;}});
+      if(changed&&state.view&&state.view.name==="invoicesHub")renderInvoicesHub();
+    }).catch(()=>{});
+  }
+  return state.invPhotoUrls;
+}
 function renderInvoicesHub(){
   document.body.classList.add("page-warm");
   const f=invListState();
@@ -117,82 +130,91 @@ function renderInvoicesHub(){
   const all=(state.invoices||[]).slice().sort((a,b)=>invDateKey(b).localeCompare(invDateKey(a)));
   const q=normalizeSearchText(f.q);
   const matchQ=inv=>!q||[inv.supplier,inv.invoice_number,inv.description,invPersonName(inv)].some(v=>normalizeSearchText(v||"").includes(q));
-  const now=new Date(),monthKey=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
-  const monthInvoices=all.filter(inv=>invDateKey(inv).slice(0,7)===monthKey);
-  const monthTotal=monthInvoices.reduce((sum,inv)=>sum+Number(inv.amount_minor||0),0);
   const review=all.filter(invNeedsReview);
   const missing=all.filter(invIsMissing);
-  const late=all.filter(invIsLate).sort((a,b)=>String(a.due_at).localeCompare(String(b.due_at)))[0]||null;
   let visible=all.filter(matchQ);
   if(f.filter==="review")visible=visible.filter(invNeedsReview);
   else if(f.filter==="missing")visible=visible.filter(invIsMissing);
   const shown=visible.slice(0,f.limit);
-  const rows=shown.map(inv=>{
-    const st=invStatusChip(inv);
-    const person=invPersonName(inv);
-    return `<article class="inv-row" data-inv-row="${inv.id}">
-      <span class="inv-file" aria-hidden="true">${mvIco("invoice")}</span>
-      <div class="inv-mid">
+  const photoUrls=invPhotoUrls(shown);
+  const todayKey=new Date().toLocaleDateString("en-CA");
+  const yestKey=new Date(Date.now()-864e5).toLocaleDateString("en-CA");
+  const dayLabel=key=>key===todayKey?"اليوم":key===yestKey?"أمس":fmtDate(key+"T12:00:00");
+  const groups=[];
+  for(const inv of shown){
+    const key=invDateKey(inv)||todayKey;
+    let g=groups.find(x=>x.key===key);
+    if(!g){g={key,items:[],total:0};groups.push(g);}
+    g.items.push(inv);g.total+=Number(inv.amount_minor||0);
+  }
+  const cardHtml=inv=>{
+    const needs=invNeedsReview(inv);
+    const badge=invIsMissing(inv)?`<span class="inv-badge is-missing">ناقصة</span>`:needs?`<span class="inv-badge is-review">تحتاج مراجعة</span>`:`<span class="inv-badge is-approved">معتمدة</span>`;
+    const cat=inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"دون بند";
+    const photo=photoUrls[inv.id]||inv.photo_url||"";
+    const bg=photo?`style="background-image:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.88)),url('${esc(photo)}')"`:"";
+    return `<article class="inv-card${photo?" has-photo":""}" data-inv-row="${inv.id}" ${bg}>
+      <div class="inv-card-top">
         <strong data-no-translate>${esc(inv.supplier||"فاتورة")}</strong>
-        <small><span data-no-translate>${esc(person||"بدون شخص")}</span>${inv.amount_minor==null?" · دون مبلغ":` · <span class="num" dir="ltr">${mvMoney(inv.amount_minor)}</span> ج.م`}${inv.pending_offline?" · ⏳ بانتظار المزامنة":""}</small>
+        <b class="inv-amount num" dir="ltr">${inv.amount_minor==null?"—":"−"+mvMoney(inv.amount_minor)}</b>
       </div>
-      <div class="inv-end">
-        <span class="inv-chip ${st.cls}">${st.label}</span>
-        ${(st.key==="missing"||st.key==="unlinked")?`<button type="button" class="inv-link" data-inv-link="${inv.id}">ربط</button>`:""}
+      <div class="inv-card-badges">${badge}${inv.pending_offline?`<span class="inv-badge is-pending">⏳ بانتظار المزامنة</span>`:""}${photo?"":`<span class="inv-badge is-nophoto">لا توجد صورة</span>`}</div>
+      <div class="inv-grid">
+        <div><small>الشخص</small><b class="is-person" data-no-translate>${esc(invPersonName(inv)||"—")}</b></div>
+        <div><small>البند</small><b class="is-cat" data-no-translate>${esc(cat)}</b></div>
+        <div><small>المورد</small><b data-no-translate>${esc(inv.supplier||"—")}</b></div>
+        <div><small>رقم الفاتورة</small><b data-no-translate>${esc(inv.invoice_number||"—")}</b></div>
       </div>
+      ${needs?`<div class="inv-actions">
+        <button type="button" class="inv-btn is-primary" data-inv-review="${inv.id}">مراجعة واعتماد</button>
+        <button type="button" class="inv-btn" data-inv-view="${inv.id}">عرض الصورة</button>
+      </div>`:""}
     </article>`;
-  }).join("");
-  const lateHtml=late?`<button type="button" class="inv-late" data-inv-late="${late.id}">
-      <span class="inv-late-ico" aria-hidden="true">${mvIco("calendar")}</span>
-      <span class="inv-late-text"><strong>فاتورة متأخرة</strong>
-        <small><span data-no-translate>${esc(late.supplier||"فاتورة")}</span> — مستحقة ${fmtDate(late.due_at+"T12:00:00")}، متأخرة ${invLateDays(late)===1?"يوم":invLateDays(late)===2?"يومين":invLateDays(late)+" أيام"}</small></span>
-      <span class="inv-late-open">افتح</span>
-    </button>`:"";
-  const sumHtml=review.length?`<section class="inv-sum" aria-label="تحتاج مراجعتك">
-      <div class="inv-sum-head"><span>تحتاج مراجعتك</span>
-        <strong>${review.length} ${review.length===1?"فاتورة":"فواتير"}</strong>
-        <i class="inv-sum-arrow" aria-hidden="true">‹</i></div>
-      <div class="inv-sum-row">
-        <button type="button" data-inv-filter="missing"><b class="num" dir="ltr">${missing.length}</b> ناقصة مبلغ</button>
-        <button type="button" data-inv-filter="review"><b class="num" dir="ltr">${review.length-missing.length}</b> غير مربوطة بحركة</button>
-      </div>
-    </section>`:"";
+  };
+  const listHtml=groups.map(g=>`
+    <div class="inv-day"><h2>${dayLabel(g.key)}</h2><span>إجمالي اليوم <b class="num" dir="ltr">−${mvMoney(g.total)}</b></span></div>
+    <div class="inv-cards">${g.items.map(cardHtml).join("")}</div>`).join("");
   $("content").innerHTML=`
     <div class="inv-head">
-      <h1>الفواتير</h1>
-      <p class="mv-sub">كل فاتورة مربوطة بحركتها وبشخصها.</p>
+      <div><h1>الفواتير</h1><p class="mv-sub">كل فاتورة مربوطة بحركتها وبشخصها</p></div>
+      <button type="button" class="inv-add" id="invAdd">📷 فاتورة جديدة</button>
     </div>
-    <section class="inv-sum" aria-label="فواتير هذا الشهر"><div class="inv-sum-head"><span>إجمالي فواتير هذا الشهر</span><strong><span class="num" dir="ltr">${mvMoney(monthTotal)}</span> ج.م · ${monthInvoices.length} فاتورة</strong></div><small>الفاتورة بلا تاريخ تُحسب بتاريخ إضافتها.</small></section>
     <label class="inv-search">${mvIco("search")}<input id="invQ" type="search" data-no-translate value="${esc(f.q)}" placeholder="ابحث برقم الفاتورة أو مورد أو شخص..." aria-label="بحث في الفواتير"></label>
-    ${lateHtml}
-    ${sumHtml}
     <div class="inv-chiprow" role="group" aria-label="تصفية الفواتير">
-      <button type="button" data-inv-filter="all" aria-pressed="${f.filter==="all"}">الكل</button>
-      <button type="button" data-inv-filter="review" aria-pressed="${f.filter==="review"}">تحتاج مراجعة</button>
-      <button type="button" data-inv-filter="missing" aria-pressed="${f.filter==="missing"}">ناقصة</button>
+      <button type="button" data-inv-filter="all" aria-pressed="${f.filter==="all"}">الكل (${all.length})</button>
+      <button type="button" data-inv-filter="review" aria-pressed="${f.filter==="review"}">تحتاج مراجعة (${review.length})</button>
+      <button type="button" data-inv-filter="missing" aria-pressed="${f.filter==="missing"}">ناقصة (${missing.length})</button>
     </div>
     <div class="inv-list">
-      ${shown.length?rows:`<p class="inv-none">${all.length?"لا يوجد فواتير مطابقة للبحث أو التصفية.":"لا يوجد فواتير ما زال."}</p>`}
+      ${shown.length?listHtml:`<p class="inv-none">${all.length?"لا توجد فواتير مطابقة للبحث أو التصفية.":"لا توجد فواتير بعد. أضف أول فاتورة من زر فاتورة جديدة."}</p>`}
       ${visible.length>shown.length?`<button type="button" class="inv-more" id="invMore">عرض المزيد (${shown.length} من ${visible.length})</button>`:""}
     </div>`;
-  const bind=(id,fn)=>{const el=$(id);if(el)el.onclick=fn;};
   document.querySelectorAll("[data-inv-filter]").forEach(b=>b.onclick=()=>{
     f.filter=b.dataset.invFilter;f.limit=60;renderInvoicesHub();});
   const input=$("invQ");
   if(input)input.oninput=()=>{
     f.q=input.value;f.limit=60;renderInvoicesHub();
     const again=$("invQ");if(again){again.focus();try{again.setSelectionRange(again.value.length,again.value.length);}catch(e){}}};
-  bind("invMore",()=>{f.limit+=60;renderInvoicesHub();});
-  document.querySelectorAll("[data-inv-row]").forEach(el=>el.onclick=()=>{
-    const inv=(state.invoices||[]).find(i=>i.id===el.dataset.invRow);
-    if(inv)navigate({name:"invoice",personId:inv.person_id,invoiceId:inv.id});});
-  document.querySelectorAll("[data-inv-link]").forEach(el=>el.onclick=(e)=>{
+  const more=$("invMore");if(more)more.onclick=()=>{f.limit+=60;renderInvoicesHub();};
+  const openInv=id=>{
+    const inv=(state.invoices||[]).find(i=>i.id===id);
+    if(inv)navigate({name:"invoice",personId:inv.person_id,invoiceId:inv.id});};
+  document.querySelectorAll("[data-inv-row]").forEach(el=>el.onclick=()=>openInv(el.dataset.invRow));
+  document.querySelectorAll("[data-inv-review]").forEach(el=>el.onclick=e=>{e.stopPropagation();openInv(el.dataset.invReview);});
+  document.querySelectorAll("[data-inv-view]").forEach(el=>el.onclick=e=>{
     e.stopPropagation();
-    const inv=(state.invoices||[]).find(i=>i.id===el.dataset.invLink);
-    if(inv)navigate({name:"invoice",personId:inv.person_id,invoiceId:inv.id});});
-  document.querySelectorAll("[data-inv-late]").forEach(el=>el.onclick=()=>{
-    const inv=(state.invoices||[]).find(i=>i.id===el.dataset.invLate);
-    if(inv)navigate({name:"invoice",personId:inv.person_id,invoiceId:inv.id});});
+    const inv=(state.invoices||[]).find(i=>i.id===el.dataset.invView);
+    if(inv&&inv.file_path&&typeof openInvoiceFile==="function")openInvoiceFile(inv.id,false);
+    else openInv(el.dataset.invView);});
+  const add=$("invAdd");
+  if(add)add.onclick=async()=>{
+    const mine=ownPersons().filter(p=>!p.is_archived);
+    if(!mine.length){toast("أضف شخصًا أولًا من صفحة الأشخاص.");return;}
+    if(window.BandLazy)await window.BandLazy.loadBundle("invoices");
+    if(mine.length===1){invoiceModal(mine[0].id);return;}
+    modal(`<h3>فاتورة جديدة — اختر الشخص</h3><div class="inv-pick">${mine.map(p=>`<button type="button" class="inv-btn" data-inv-pick="${p.id}" data-no-translate>${esc(p.name)}</button>`).join("")}</div>`);
+    document.querySelectorAll("[data-inv-pick]").forEach(b=>b.onclick=()=>{closeModal();invoiceModal(b.dataset.invPick);});
+  };
 }
 function renderHome(){return window.BandHome.renderHome();}
 function homeStatusOf(t,pid){return window.BandHome.homeStatusOf(t,pid);}
