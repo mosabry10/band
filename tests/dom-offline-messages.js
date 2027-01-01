@@ -15,12 +15,12 @@ assert(i18n.includes('"اختيار صورة":"Choose image"')&&i18n.includes('"
 assert(i18n.includes('"هذا الإجراء يحتاج اتصالًا بالإنترنت. وصّل الإنترنت ثم حاول مرة أخرى.":"This action needs an internet connection.'),"offline message english");
 const personStart=ledger.indexOf("function renderPerson(pid)"),personEnd=ledger.indexOf("/* المخزون */");
 const personSrc=ledger.slice(personStart,personEnd);
-const idxLedgerHead=personSrc.indexOf("<h2>دفتر الحركات</h2>"),idxActions=personSrc.indexOf('id="reportsBtn"'),idxCats=personSrc.indexOf('class="ps-categories"'),idxAddCat=personSrc.indexOf('id="addCat"'),idxTimeline=personSrc.indexOf("${timelineHtml(txs,6)}"),idxLedger=personSrc.indexOf('id="ledger"');
-assert(idxLedgerHead>=0&&idxLedgerHead<idxActions&&idxActions<idxCats&&idxCats<idxAddCat&&idxAddCat<idxTimeline&&idxTimeline<idxLedger,"categories directly under ledger header/actions, before timeline and movements");
+const idxLedgerHead=personSrc.indexOf("<h2>دفتر الحركات</h2>"),idxActions=personSrc.indexOf('tool("reportsBtn"'),idxCats=personSrc.indexOf('class="ps-categories"'),idxAddCat=personSrc.indexOf('id="addCat"'),idxFilters=personSrc.indexOf("${filtersHtml(undefined,ledgerFilter)}"),idxTable=personSrc.indexOf("جدول الحساب كامل"),idxLedger=personSrc.indexOf('id="ledger"');
+assert(idxLedgerHead>=0&&idxLedgerHead<idxActions&&idxActions<idxCats&&idxCats<idxAddCat&&idxAddCat<idxFilters&&idxFilters<idxTable&&idxTable<idxLedger,"tools then categories then search/filter then full table last");
 assert.strictEqual((personSrc.match(/id="addCat"/g)||[]).length,1,"only one add-category button");
 assert(!personSrc.includes("البنود والمشاركة"),"categories not hidden in collapsed tools");
-assert(personSrc.includes("<summary>المشاركة</summary>")&&personSrc.indexOf("shareSectionHtml(p)")>idxLedger,"sharing single place below ledger");
-assert(personSrc.includes('readOnly?"":`<div class="row"><button id="addCat">'),"viewer sees categories without add buttons");
+assert(ledger.includes('data-bp-act="share"')&&!personSrc.includes("shareSectionHtml(p)"),"sharing single button on account card, sheet only");
+assert(personSrc.includes('readOnly?"":`<div class="ps-sec-actions"><button type="button" id="addCat">'),"viewer sees categories without add buttons");
 assert(i18n.includes('"البنود":"Categories"')&&i18n.includes('"+ بند جديد":"+ New category"'),"categories english labels");
 const {JSDOM}=require("jsdom");
 const dom=new JSDOM('<!doctype html><body><div id="modalBox"></div><div id="content"></div></body>',{runScripts:"dangerously",url:"https://example.test/"});

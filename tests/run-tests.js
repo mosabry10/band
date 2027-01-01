@@ -96,8 +96,8 @@ console.log("ALL_FRONTEND_TESTS_OK");
   assert.ok(emp.includes("إنشاء اسم المستخدم وكلمة المرور")&&emp.includes("حفظ الصلاحيات بمفرده لا ينشئ الحساب"),"pending employee banner points to username/password place");
   assert.ok(emp.includes("if(controls[k]!=null)payload[k]=controls[k]")&&emp.includes("p_controls:payload"),"employee controls save strips empty optional fields instead of failing step 39");
   assert.ok(emp.includes("اختر تاريخ الانتهاء، أو اختر «بدون انتهاء»")&&emp.includes("step39Missing(error)"),"employee controls errors name the real cause, step 39 only when function missing");
-  {const person=fs.readFileSync("person.js","utf8");
-   assert.ok(person.includes('data-bp-act="employees"')&&person.includes("صلاحياتهم على هذا الحساب")&&emp.includes("openForPerson")&&emp.includes("موظفو حساب"),"employees live inside the person account, scoped to that person");}
+  {const ledger=fs.readFileSync("owner/person-ledger.js","utf8");
+   assert.ok(ledger.includes('id="employeesBtn"')&&ledger.includes("BandEmployees.openForPerson(pid)")&&emp.includes("openForPerson")&&emp.includes("موظفو حساب"),"employees live inside the person account, scoped to that person");}
   const fn=fs.readFileSync("supabase/functions/band-employee-auth/index.ts","utf8");
   assert.strictEqual((fn.match(/\{/g)||[]).length,(fn.match(/\}/g)||[]).length,"employee auth function braces balanced");
   assert.ok(!fn.includes("}} const owner"),"no duplicated closing braces before owner check");

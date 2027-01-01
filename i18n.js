@@ -113,6 +113,7 @@ const EN={
 "البنود":"Categories","+ بند جديد":"+ New category","بدون بند":"No category","من المصروفات":"of expenses",
 "لا توجد بنود بعد.":"No categories yet.","أضف بندًا مثل «مواد بناء» أو «نقل» أو «أجور».":"Add a category such as “Building materials”, “Transport” or “Wages”.",
 "دفتر الحركات":"Transaction ledger","تصدير Excel":"Export Excel","كشف للطباعة / PDF":"Statement for print / PDF",
+"الباقي عنده":"Remaining with him","مشاركة الحساب":"Share account","جدول الحساب كامل":"Full account table","كل الحركات: المستلم والمصروف والرصيد بعد كل حركة":"All transactions: received, spent and the balance after each one","استلم نقدًا":"Received in cash","صرفت":"Spent","كشف PDF":"PDF statement","الحركات":"Transactions","التقارير":"Reports","ابحث في حركاته…":"Search his transactions…","استلام":"Received","صرف":"Expense","مسح كشف ضوئيًا":"Scan statement","مسح ضوئي لهذا البند":"Scan for this category","قفل الحساب":"Lock account","تغيير/إلغاء القفل":"Change/remove lock","متابعة فقط":"View only","لا حركات بعد":"No transactions yet","بانتظار المزامنة":"Waiting to sync","جنيه · مستخدم":"EGP · used","المجموع":"Total","المصروف":"Spent",
 "تعديل الشخص":"Edit person","📷 مسح كشف ضوئيًا":"📷 Scan statement","+ نقدية مستلمة":"+ Cash received","+ مصروف":"+ Expense",
 "📷 مسح ضوئي لهذا البند":"📷 Scan for this category","فتح بند":"Open category",
 "تعديل البند":"Edit category","📷 مسح كشف ضوئيًا لهذا البند":"📷 Scan statement for this category",

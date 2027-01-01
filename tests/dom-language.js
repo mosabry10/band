@@ -140,7 +140,7 @@ window.supabase = { createClient() {
   assert.ok(document.body.textContent.includes("EGP"));
 
   document.querySelector("[data-bottom-nav='persons']").click(); await sleep(100); document.querySelector("[data-work-row][data-person='p1']").click();
-  await waitFor(() => document.body.textContent.includes("Share for viewing"), "English person");
+  await waitFor(() => document.body.textContent.includes("Share account"), "English person");
   assert.ok(document.body.textContent.includes("Today"));
   assert.ok(document.body.textContent.includes("Yesterday"));
   assert.ok(document.body.textContent.includes("Week"));

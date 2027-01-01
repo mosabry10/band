@@ -27,7 +27,7 @@ function dispatch(){
   const name=A.state.view.name;
   if(name==="home"&&!box.querySelector(".skeleton-wrap")&&!box.querySelector(".bp-home-title"))enhanceHome();
   else if(name==="persons"&&box.querySelector(".pl-card:not([data-bp-open])"))enhancePeople();
-  else if(name==="person"){if(!box.querySelector(".bp-actions")&&!box.querySelector(".lock-gate"))enhancePerson(A.state.view.personId);refreshShareViewers(A.state.view.personId);}
+  else if(name==="person"){if(!box.querySelector(".lock-gate"))enhancePerson(A.state.view.personId);refreshShareViewers(A.state.view.personId);}
   else if((name==="inventory"||name==="inventoryHub")&&needsInventory(box))enhanceInventory();
   else if((name==="invoices"||name==="invoicesHub")&&needsInvoices(box))enhanceInvoices();
 }
@@ -114,100 +114,19 @@ function refreshShareViewers(pid){
   });
   if(changed&&A.bindShareSection)A.bindShareSection(p);
 }
-function movesHtml(pid){
-  const txs=[...A.personTxs(pid)].sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0));
-  let balance=0;
-  const withBalance=txs.map(t=>{
-    const amount=Number(t.amount_minor||0);
-    balance+=t.tx_type==="cash_in"?amount:-amount;
-    return{t,balance};
-  });
-  const last=withBalance.slice(-5).reverse();
-  if(!last.length)return `<section class="bp-moves" aria-label="حركات الحساب"><p class="bp-moves-empty">لا حركات بعد في هذا الحساب.</p></section>`;
-  const rows=last.map(({t,balance:after})=>{
-    const income=t.tx_type==="cash_in";
-    const cat=t.category_id?(A.state.categories||[]).find(c=>c.id===t.category_id):null;
-    const sub=[cat?cat.name:(income?"استلام":"مصروف"),A.fmtDate(t.occurred_at)].join(" · ");
-    return `<article class="bp-move ${income?"is-in":"is-out"}">
-      <span class="bp-move-ico" aria-hidden="true">${icon(income?"up":"down")}</span>
-      <div class="bp-move-text">
-        <strong data-no-translate>${A.esc(t.description||(income?"استلام عهدة":"مصروف"))}</strong>
-        <small><span data-no-translate>${A.esc(sub)}</span></small>
-      </div>
-      <div class="bp-move-money">
-        <b class="num" dir="ltr">${income?"+":"−"}${A.mvMoney(Math.abs(Number(t.amount_minor||0)))}</b>
-        <small>الباقي <span class="num" dir="ltr">${A.mvMoney(after)}</span></small>
-      </div>
-    </article>`;
-  }).join("");
-  return `<section class="bp-moves" aria-label="حركات الحساب">${rows}</section>`;
-}
 function enhancePerson(personId){
   if(!A)return false;
   const box=content();
   const p=A.personById(personId);
   if(!box||!p||box.querySelector(".lock-gate"))return false;
   removeShareDuplication(box);
-  const readOnly=A.isSharedPerson?A.isSharedPerson(p):false;
-  if(!box.querySelector(".bp-actions")){
-    const invoices=personInvoices(personId);
-    const review=invoices.filter(invoiceNeedsReview).length;
-    const invSub=review?`${review} ${review===1?"تحتاج":"تحتاج"} مراجعة`:invoices.length?`${invoices.length} ${invoices.length===1?"فاتورة":"فواتير"}`:"لا فواتير بعد";
-    const lockTitle=A.personLocked&&A.personLocked(personId)?"القفل مفعّل":"قفل الحساب";
-    const html=`<nav class="bp-actions${readOnly?" is-readonly":""}" aria-label="إجراءات الحساب">
-      <button type="button" class="bp-action" data-bp-act="invoices">
-        <span class="bp-action-ico" aria-hidden="true">${depIcon("invoice")}</span>
-        <span class="bp-action-title">فواتيره</span>
-        <span class="bp-action-sub">${invSub}</span>
-        ${review?`<span class="bp-action-badge" aria-label="${review} تحتاج مراجعة">${review}</span>`:""}
-      </button>
-      ${readOnly?"":`<button type="button" class="bp-action" data-bp-act="lock">
-        <span class="bp-action-ico" aria-hidden="true">${depIcon("lock")}</span>
-        <span class="bp-action-title">${lockTitle}</span>
-        <span class="bp-action-sub">برقم سري وبصمة</span>
-      </button>
-      <button type="button" class="bp-action" data-bp-act="employees">
-        <span class="bp-action-ico" aria-hidden="true">${depIcon("people")}</span>
-        <span class="bp-action-title">الموظفون</span>
-        <span class="bp-action-sub">صلاحياتهم على هذا الحساب</span>
-      </button>
-      <button type="button" class="bp-action is-share" data-bp-act="share">
-        <span class="bp-action-ico" aria-hidden="true">${icon("share")}</span>
-        <span class="bp-action-title">مشاركة للمتابعة</span>
-        <span class="bp-action-sub">رابط دعوة · مشاهدة فقط</span>
-      </button>`}
-    </nav>`;
-    const head=box.querySelector(":scope > .row.spread");
-    const hero=box.querySelector(".ps-hero");
-    if(head)head.insertAdjacentHTML("afterend",html);
-    else if(hero)hero.insertAdjacentHTML("beforebegin",html);
-    else box.insertAdjacentHTML("afterbegin",html);
-    const actions=box.querySelector(".bp-actions");
-    if(actions){
-      actions.querySelectorAll("[data-bp-act]").forEach(btn=>{
-        btn.onclick=()=>{
-          const act=btn.dataset.bpAct;
-          if(act==="invoices")A.navigate({name:"invoices",personId});
-          else if(act==="lock")A.passcodeModal(personId);
-          else if(act==="employees"){
-            if(window.BandEmployees&&window.BandEmployees.openForPerson)window.BandEmployees.openForPerson(personId);
-            else A.navigate({name:"employees",personId});
-          }
-          else if(act==="share")openShareSheet(p);
-        };
-      });
-    }
-    const oldLock=box.querySelector("#lockPersonBtn");
-    if(oldLock)oldLock.classList.add("bp-hidden-duplicate");
+  const share=box.querySelector("[data-bp-act='share']");
+  if(share&&!share.dataset.bpBound){
+    share.dataset.bpBound="1";
+    share.onclick=()=>openShareSheet(p);
   }
-  if(!box.querySelector(".bp-moves")){
-    const timeline=box.querySelector('section.card[data-design="6"]');
-    const ledger=box.querySelector("#ledger");
-    const filters=box.querySelector(".filters");
-    if(timeline)timeline.outerHTML=movesHtml(personId);
-    else if(filters)filters.insertAdjacentHTML("beforebegin",movesHtml(personId));
-    else if(ledger)ledger.insertAdjacentHTML("beforebegin",movesHtml(personId));
-  }
+  const oldLock=box.querySelector("#lockPersonBtn");
+  if(oldLock)oldLock.classList.remove("bp-hidden-duplicate");
   return true;
 }
 function enhanceHome(){
@@ -506,5 +425,5 @@ function enhanceInvoices(){
   });
   return true;
 }
-window.BandPerson={init,enhancePerson,enhanceInventory,enhanceInvoices,enhanceHome,enhancePeople};
+window.BandPerson={init,enhancePerson,enhanceInventory,enhanceInvoices,enhanceHome,enhancePeople,openShareSheet};
 })();

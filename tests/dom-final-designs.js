@@ -164,8 +164,8 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.ok(text().includes("التنبيهات"),"home alerts section");
   await clickNav("persons");
   window.document.querySelector("[data-work-row][data-person='p1']").click();await sleep(300);
-  for(const t of ["فواتيره","قفل الحساب","مشاركة للمتابعة","دفتر الحركات"])assert.ok(text().includes(t),"person "+t);
-  await clickText("مشاركة للمتابعة");
+  for(const t of ["الفواتير","قفل الحساب","مشاركة الحساب","دفتر الحركات","جدول الحساب كامل"])assert.ok(text().includes(t),"person "+t);
+  await clickText("مشاركة الحساب");
   assert.ok(!$("modal").classList.contains("hidden"),"share sheet opens");
   assert.ok(text().includes("أنشئ الرابط")||text().includes("إنشاء رابط"),"share steps");
   window.document.querySelector("[data-close-modal]").click();

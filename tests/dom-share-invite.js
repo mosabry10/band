@@ -197,9 +197,9 @@ function openApp(url, mode, opts) {
   await waitFor(() => od.body.textContent.includes("الباقي من عهدتك"), "owner home");
   assert.ok(!o$("headerAddPersonBtn") && o$("moreBtn"), "owner retains home management, no duplicate header add person");
   od.querySelector("[data-bottom-nav='persons']").click(); await sleep(100); od.querySelector("[data-work-row][data-person='p1']").click();
-  await waitFor(() => od.body.textContent.includes("مشاركة للمتابعة"), "share section");
+  await waitFor(() => od.body.textContent.includes("مشاركة الحساب"), "share section");
   od.querySelector("[data-bp-act='share']").click(); await sleep(150);
-  assert.ok(o$("addExpense") && o$("addCash") && o$("editPerson") && o$("scanBtn") && o$("addCat"), "owner retains person management");
+  assert.ok(o$("addExpense") && o$("editPerson") && o$("scanBtn") && o$("addCat") && o$("shareBtn") && o$("employeesBtn") && o$("lockPersonBtn"), "owner retains person management");
   assert.ok(od.body.textContent.includes("إنشاء رابط دعوة"), "owner sees token invite option");
   assert.ok(od.body.textContent.includes("دعوة ببريد المتابع"), "owner sees email invite option");
   const viewers = od.querySelector("[data-account-viewers]");
@@ -289,7 +289,7 @@ function openApp(url, mode, opts) {
   assert.ok(vd.body.textContent.includes("أسمنت"), "initial shared movement");
   assert.ok(!vd.body.textContent.includes("permission denied for table persons"), "viewer permission denial handled via shared_persons");
   assert.strictEqual(vw.__personsNeqCalls, 0, "viewer never falls back to persons neq query");
-  for (const id of ["addCash","addCat","editPerson","scanBtn","shareForm","createInviteLink"]) {
+  for (const id of ["addExpense","addCat","editPerson","scanBtn","shareBtn","employeesBtn","lockPersonBtn","shareForm","createInviteLink"]) {
     assert.strictEqual(v$(id), null, "viewer has no management control " + id);
   }
   assert.strictEqual(vd.querySelector("[data-edit-tx]"), null, "viewer cannot edit transactions");

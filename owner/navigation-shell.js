@@ -50,7 +50,7 @@ function crumbs(){
   const showBack=v.name!=="home"&&canGoBack(currentNav(),isValidView);
   if(["home","movements","invoicesHub","invoice","reports","persons","more"].includes(v.name)){$("crumbs").innerHTML="";return;}
   let h=`${showBack?`<button type="button" id="backBtn" class="back-btn" aria-label="رجوع للصفحة السابقة" title="رجوع للصفحة السابقة المستلم بند"><span aria-hidden="true">→</span> رجوع</button>`:""}<span class="crumbs-path"><button data-nav="home">الرئيسية</button>`;
-  if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="person" data-no-translate>${esc(p?p.name:"")}</button>${isSharedPerson(p)?` <span class="badge-view">👁 متابعة فقط</span>`:""}`;}
+  if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="persons">الأشخاص</button> ← <button data-nav="person" data-no-translate>${esc(p?p.name:"")}</button>${isSharedPerson(p)?` <span class="badge-view">متابعة فقط</span>`:""}`;}
   if(v.name==="category"&&v.categoryId){const c=catById(v.categoryId);h+=` ← <span data-no-translate>${esc(c?c.name:"")}</span>`;}
   if(v.name==="persons")h+=` ← الأشخاص`;
   if(v.name==="invoicesHub")h+=` ← الفواتير`;
@@ -60,7 +60,7 @@ function crumbs(){
   $("crumbs").innerHTML=h;
   const back=$("backBtn");if(back)back.onclick=()=>goBack();
   $("crumbs").querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{
-    navigate(b.dataset.nav==="home"?{name:"home"}:{name:"person",personId:v.personId});});
+    navigate(b.dataset.nav==="home"?{name:"home"}:b.dataset.nav==="persons"?{name:"persons"}:{name:"person",personId:v.personId});});
 }
 function kpis(tot,extra=""){
   const balCls=tot.balance>0?"income":tot.balance<0?"expense":"";
