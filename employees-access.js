@@ -137,8 +137,9 @@ function employees(){
   const ids=companyScopeIds(),all=rawGrants();
   return list.filter(e=>{
     const mine=all.filter(g=>g.employee_id===e.id);
-    if(mine.some(g=>grantInCurrentCompany(g,ids)))return true;
-    return !mine.some(g=>g.item_type&&g.item_type!=="section");
+    if(mine.some(g=>g.item_type!=="section"&&grantInCurrentCompany(g,ids)))return true;
+    if(mine.some(g=>g.item_type&&g.item_type!=="section"))return false;
+    return String(A.state.companyId)===String(A.state.companyPersonalId||A.state.companyId);
   });
 }
 function summary(){
@@ -282,13 +283,13 @@ function empCard(e){
     <div class="own-emp-card-top">
       ${e.photo_path?empPhotoHtml(e):`<span class="own-emp-photo emp-initial" aria-hidden="true">${initial}</span>`}
       <span class="emp-id"><strong data-no-translate>${esc(e.display_name||e.email)}</strong>
-      <small>اسم الدخول: <span dir="ltr" data-no-translate>${esc(e.username?"@"+e.username:(e.email||"لم يُنشأ بعد"))}</span> · ${pending?"لم يسجل الدخول بعد":e.last_activity_at?"آخر دخول: "+A.fmtDate(e.last_activity_at):"لم يسجل الدخول بعد"}</small></span>
+      <small>اسم الدخول: <span dir="ltr" data-no-translate>${esc(e.username?"@"+e.username:(e.email||"لم يُنشأ بعد"))}</span> · ${(e.last_login_at||e.last_activity_at)?"آخر دخول: "+A.fmtDate(e.last_login_at||e.last_activity_at):"لم يسجل الدخول بعد"}</small></span>
       <span class="mr-emp-chip ${e.status==="active"?"is-active":pending?"is-low":"is-locked"}">${statusText(e.status)}</span>
     </div>
     <div class="emp-grid">
       <div><small>الحسابات المسموحة</small><b class="num" dir="ltr">${personGrants.length}</b></div>
       <div><small>البنود المسموحة</small><b class="num" dir="ltr">${allowedCatIds.length}</b></div>
-      <div><small>آخر نشاط</small><b>${e.last_activity_at?A.fmtDate(e.last_activity_at):"—"}</b></div>
+      <div><small>آخر نشاط</small><b>${(e.last_activity_at||e.last_login_at)?A.fmtDate(e.last_activity_at||e.last_login_at):"—"}</b></div>
     </div>
     <div class="emp-grants">${gs.length||extraCatChips.length?[...gs,...extraCatChips].map(g=>`<span data-no-translate>${esc(itemLabel(g))}</span>`).join(""):`<span>لا صلاحيات مضافة بعد</span>`}</div>
     ${badges.length?`<div class="emp-badges">${badges.map(b=>`<span>${b}</span>`).join("")}</div>`:""}

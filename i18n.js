@@ -292,7 +292,7 @@ const EN={
 "مسجل دون اتصال بالإنترنت":"Recorded offline","بانتظار المزامنة":"Waiting to sync","⏳ بانتظار المزامنة":"⏳ Waiting to sync",
 "بانتظار المزامنة، وسيُرسل مرة واحدة عند رجوع النت.":"Waiting to sync; it will be sent once when the connection returns.",
 "لا يوجد شيء بانتظار المزامنة.":"Nothing is waiting to sync.","حذف من الانتظار":"Delete from queue","إعادة المحاولة":"Retry",
-"شركة":"Company","شخص":"Person","بند":"Category","حركة":"Movement","فاتورة":"Invoice","شعار الشركة الجديدة":"New company logo",
+"شركة":"Company","شخص":"Person","حركة":"Movement","فاتورة":"Invoice","شعار الشركة الجديدة":"New company logo",
 "اتسجلت الشركة دون اتصال بالإنترنت، وهتتزامن مرة واحدة بمجرد أن النت يرجع":"Company recorded offline; it will sync once when the connection returns",
 "اتسجل الشخص دون اتصال بالإنترنت، وهيتزامن مرة واحدة بمجرد أن النت يرجع":"Person recorded offline; it will sync once when the connection returns",
 "اتسجل البند دون اتصال بالإنترنت، وهيتزامن مرة واحدة بمجرد أن النت يرجع":"Category recorded offline; it will sync once when the connection returns",

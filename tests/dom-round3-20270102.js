@@ -1,0 +1,17 @@
+const fs=require("fs"),assert=require("assert");
+const read=p=>fs.readFileSync(p,"utf8");
+const core=read("employee/emp-core.js");
+assert.ok(core.includes('m.tx_type==="cash_in"')&&!core.includes('"income"'),"cash_in sign");
+assert.ok(core.includes("سجلها صاحب الحساب")&&core.includes("is_own"),"owner label");
+const inv=read("owner/invoices.js");
+assert.ok(inv.includes("تأكيد الرفض؟")&&!inv.includes('confirm("رفض هذه الفاتورة'),"reject two-tap");
+assert.ok(inv.includes("state.invoices=state.invoices.filter"),"stale detail");
+const emp=read("employees-access.js");
+assert.ok(emp.includes("e.last_login_at||e.last_activity_at"),"last login");
+assert.ok(emp.includes("companyPersonalId"),"company scope");
+const i18n=read("i18n.js");
+assert.strictEqual((i18n.match(/"بند":/g)||[]).length,1,"band name once");
+assert.ok(i18n.includes('"بند":"Band"')&&i18n.includes('"البند":"Category"'),"band vs category");
+const sql=read("sql/band-employee-round3-2027-01-02.sql");
+for(const t of ["is_own boolean","then 'pending'","band_employee_round3_ready","g.resource_id = t.person_id"])assert.ok(sql.includes(t),t);
+console.log("DOM_ROUND3_OK");

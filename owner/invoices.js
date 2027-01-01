@@ -314,7 +314,7 @@ function renderInvoiceDetail(v){
   if(reject)reject.onclick=async()=>{
     if(reject.disabled)return;
     if(employeeInvoice){await reviewEmployeeInvoice(inv,"reupload");return;}
-    if(!confirm("رفض هذه الفاتورة سيحذفها وملفها، وحركة المصروف المرتبطة بها ستبقى. هل أنت متأكد؟"))return;
+    if(reject.dataset.armed!=="1"){reject.dataset.armed="1";reject.textContent="تأكيد الرفض؟";const m=$("ivrMsg");if(m)m.textContent="رفض هذه الفاتورة سيحذفها وملفها، وحركة المصروف المرتبطة بها ستبقى. اضغط تأكيد الرفض للإتمام.";return;}
     reject.disabled=true;reject.textContent="جارٍ الرفض…";
     const deleted=await deleteInvoice(inv.person_id,inv.id,{skipConfirm:true});
     if(deleted){replaceView({name:"invoicesHub"});return;}
@@ -502,7 +502,7 @@ async function deleteInvoice(pid,id,options){
   const{error}=await sb.from("invoices").delete().eq("id",id);
   if(error){toast(bandWriteErrorText(error));return false;}
   if(inv.file_path)await sb.storage.from(INVOICE_BUCKET).remove([inv.file_path]).catch(()=>{});
-  toastUndo("حُذفت الفاتورة");await loadAllKeepView({scopes:["invoices"]});
+  state.invoices=state.invoices.filter(i=>i.id!==id);toastUndo("حُذفت الفاتورة");loadAllKeepView({scopes:["invoices"]});
   return true;
 }
 function exportInvoicesCsv(pid,list){recordToolUse("excel");

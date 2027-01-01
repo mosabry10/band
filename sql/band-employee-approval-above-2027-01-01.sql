@@ -177,8 +177,8 @@ set search_path = public, auth as $$
 declare v_person jsonb; v_cat jsonb := '{}'::jsonb;
 begin
   select g.permissions into v_person from public.band_employee_grants g
-   where g.employee_id=p_employee_id and g.item_type='person'
-     and g.item_id=p_person_id;
+   where g.employee_id=p_employee_id and g.resource_type='person'
+     and g.resource_id=p_person_id;
   if p_category_id is not null then
     v_cat := public.band_emp_category_permissions(
       p_employee_id, p_person_id, p_category_id);

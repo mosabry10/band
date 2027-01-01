@@ -967,7 +967,7 @@ function scopeFingerprint(scopes){
     mix(slice.length);
     for(const row of slice){
       if(!row||typeof row!=="object"){mix(row);continue;}
-      mix(row.id);mix(row.amount_minor);mix(row.quantity);mix(row.qty_remaining);mix(row.status);mix(row.name);mix(row.updated_at);mix(row.created_at);mix(row.occurred_at);mix(row.seq);mix(row.is_archived);
+      mix(row.id);mix(row.amount_minor);mix(row.quantity);mix(row.qty_remaining);mix(row.status);mix(row.name);mix(row.updated_at);mix(row.created_at);mix(row.occurred_at);mix(row.seq);mix(row.is_archived);mix(row.review_status);mix(row.review_reason);mix(row.transaction_id);
     }
   }
   return hash>>>0;
