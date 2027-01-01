@@ -146,20 +146,21 @@ ctx.root.querySelector("[data-emp-lock-logout]").addEventListener("click",()=>ct
 return new Promise(resolve=>{const btn=ctx.root.querySelector("[data-emp-unlock]");const msg=ctx.root.querySelector("[data-emp-lock-msg]");const attempt=async()=>{btn.disabled=true;msg.textContent="";try{if(!window.PublicKeyCredential||!navigator.credentials)throw new Error("unsupported");await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{id:b64urlToBytes(state.credentialId),type:"public-key"}],userVerification:"required",timeout:60000}});resolve(true);}catch(e){btn.disabled=false;msg.textContent="تعذر التحقق بالبصمة على هذا الجهاز. حاول مرة أخرى أو سجّل الخروج.";}};btn.addEventListener("click",attempt);attempt();});}
 async function mount(opts){const o=opts||{};document.body.classList.add("employee-mode");let root=document.getElementById("employeeView");if(!root){root=document.createElement("section");root.id="employeeView";const main=document.querySelector("main")||document.body;main.appendChild(root);}root.classList.remove("hidden");
 const emp=employeeOf(o.role);const accounts=accountsOf(o.role);const status=emp.status||o.role&&o.role.status;const blockedReason=emp.blocked_reason||(o.role&&o.role.blocked_reason)||"";
-const prefs=Object.assign({theme:"light"},(emp.preferences&&typeof emp.preferences==="object")?emp.preferences:{});
+const prefs=Object.assign({theme:"light",language:"ar"},(emp.preferences&&typeof emp.preferences==="object")?emp.preferences:{});
 ctx={sb:o.sb,user:o.user,role:o.role||{},initialHome:o.initialHome||null,loadPage:typeof o.loadPage==="function"?o.loadPage:null,logout:typeof o.logout==="function"?o.logout:()=>{},root:root,content:null,page:"home",params:{},prefs:prefs,waiting:false,blockedReason:"",blockedShown:false,
 navigate:(page,params)=>navigate(page,params),
 refresh:()=>navigate(ctx.page,ctx.params),
 showBlocked:(reason)=>showBlocked(reason),
 remount:(role)=>mount({sb:ctx.sb,user:ctx.user,role:role,logout:ctx.logout,loadPage:ctx.loadPage})};
 window.BandEmployeeCore.ctx=ctx;
-applyTheme();
+applyTheme();applyLanguage();
 const unlocked=await requireFingerprint();if(!unlocked)return;
 if(blockedReason||(has(status)&&status!=="active")){ctx.waiting=true;ctx.blockedReason=blockedReason||("حالة حسابك الآن: "+statusLabel(status)+". تواصل مع صاحب الحساب.");ctx.page="home";renderShell();if(Pages.waiting)Pages.waiting(ctx,{blocked:true,reason:ctx.blockedReason});return;}
 if(accounts!==null&&accounts.length===0){ctx.waiting=true;ctx.page="home";renderShell();if(Pages.waiting)Pages.waiting(ctx,{});return;}
 navigate("home");}
 function applyTheme(){if(!ctx)return;ctx.root.classList.toggle("emp-dark",ctx.prefs.theme==="dark");}
-window.BandEmployeeCore={esc,num,has,digits,fmtNum,money,moneyNum,fmtDate,fmtDateTime,relDate,todayInput,dateInput,uuid,amountToMinor,minorToInput,icon,modeBadge,spendModeLabel,statusLabel,statusClass,statusBadge,toast,friendlyError,rpc,loadingHtml,emptyHtml,errorHtml,pageHead,chipsHtml,searchHtml,bindSearch,bindChips,createList,openModal,closeModal,movementCard,invoiceCard,viewInvoice,invoiceSignedUrl,bindMovementActions,bindInvoiceActions,bindThumbs,openExpense,openUpload,employeeOf,accountsOf,displayName,avatarHtml,hydratePhotos,setPhoto,photoOf,deviceKey,fingerprintState,fingerprintKey,bytesToB64url,applyTheme,ctx:null};
+function applyLanguage(){if(!ctx||!window.BandI18n)return;window.BandI18n.setLang(ctx.prefs.language==="en"?"en":"ar");}
+window.BandEmployeeCore={esc,num,has,digits,fmtNum,money,moneyNum,fmtDate,fmtDateTime,relDate,todayInput,dateInput,uuid,amountToMinor,minorToInput,icon,modeBadge,spendModeLabel,statusLabel,statusClass,statusBadge,toast,friendlyError,rpc,loadingHtml,emptyHtml,errorHtml,pageHead,chipsHtml,searchHtml,bindSearch,bindChips,createList,openModal,closeModal,movementCard,invoiceCard,viewInvoice,invoiceSignedUrl,bindMovementActions,bindInvoiceActions,bindThumbs,openExpense,openUpload,employeeOf,accountsOf,displayName,avatarHtml,hydratePhotos,setPhoto,photoOf,deviceKey,fingerprintState,fingerprintKey,bytesToB64url,applyTheme,applyLanguage,ctx:null};
 function unmount(){closeModal();if(ctx&&ctx.list&&ctx.list.destroy)ctx.list.destroy();if(ctx&&ctx.root){ctx.root.innerHTML="";ctx.root.classList.add("hidden");}document.body.classList.remove("employee-mode","emp-modal-open");ctx=null;}
 window.BandEmployeeInterface={mount,unmount};
 })();

@@ -70,7 +70,7 @@ begin
          case when r.status = 'pending' and r.expires_at <= now()
               then 'expired' else r.status end,
          r.invoice_id, r.invoice_id is not null, false,
-         coalesce(r.decision_reason, '')
+         coalesce(r.decision_reason, ''), true
     from public.band_employee_spend_requests r
     join public.band_employee_grants g
       on g.employee_id = p_employee.id
