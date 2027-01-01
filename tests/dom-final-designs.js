@@ -149,8 +149,8 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.ok(text().indexOf("أكبر بنود الصرف")<text().indexOf("تصدير Excel"),"export above category");
   await clickNav("more");
   for(const t of ["المزيد","الموظفون","المخزون","الفواتير","الباقات والاشتراك"])assert.ok(text().includes(t),"more "+t);
-  window.document.querySelector("#mrEmployeesHero").click(); await waitFor(() => text().includes("إضافة موظف"), "employees page");
-  for(const t of ["الموظفون","إضافة موظف"])assert.ok(text().includes(t),"employees "+t);
+  window.document.querySelector("#mrEmployeesHero").click(); await waitFor(() => text().includes("بانتظار التفعيل"), "employees page");
+  for(const t of ["الموظفون","+ موظف"])assert.ok(text().includes(t),"employees "+t);
   assert.ok(![...window.document.querySelectorAll("button")].some(b=>b.textContent.trim()==="إضافة حركة"),"no add movement on employee cards");
   await clickNav("more"); await clickText("الباقات والاشتراك");
   for(const t of ["الباقة الحالية","اشترك الآن"])assert.ok(text().includes(t),"subscription "+t);
@@ -171,7 +171,7 @@ async function waitFor(fn, label, timeout = 5000) {
   window.document.querySelector("[data-close-modal]").click();
   await clickNav("more");await clickText("المخزون");
   assert.ok(text().includes("المخزون"),"inventory opens");
-  await clickNav("more");await clickText("الفواتير");
+  await clickNav("more");window.document.querySelector("[data-mr-row='invoices']").click();await waitFor(()=>text().includes("فاتورة جديدة"),"invoices hub");
   for(const t of ["الفواتير","فاتورة جديدة"])assert.ok(text().includes(t),"invoices "+t);
   console.log("DOM_FINAL_DESIGNS_OK");
   window.close();

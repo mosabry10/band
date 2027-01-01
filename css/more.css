@@ -508,3 +508,28 @@ html[data-theme=dark] .emp-section-row>button{background:#12241D;color:#8FD8BE;b
 .own-emp-photo.is-large{width:68px;height:68px;border-radius:19px}
 .own-emp-detail-head{display:flex;align-items:center;gap:14px}
 html[data-theme=dark] .own-emp-photo{background:#173A2E;color:#8FD8BE;border-color:#27312D}
+.mr-hero{background:#FFFFFF;color:#17211D;border:1px solid #D8E6DE;border-radius:22px;padding:16px;box-shadow:0 10px 26px rgba(0,0,0,.05)}
+html[data-theme=dark] .mr-hero{background:#151D1A;border-color:#27312D;color:#ECF1EE}
+.mr-hero-ico{flex-basis:44px;width:44px;height:44px;border-radius:13px;background:#E7F2EC;color:#0B4F3A}
+.mr-hero-head strong{font-size:17px}
+.mr-hero-head small{color:#6B7671}
+.mr-hero-chev{color:#9AA8A1}
+.mr-hero-big{margin-top:12px}
+.mr-hero-big b{font-size:26px}
+.mr-hero-lbl{color:#6B7671}
+.mr-emp-badges{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.mr-emp-badges span{padding:5px 11px;border-radius:999px;background:#E7F2EC;color:#0B4F3A;font-size:11px;font-weight:800}
+.emp-counts{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#5F6D67;margin:8px 0 14px}
+.emp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px;padding-top:13px;border-top:1px dashed rgba(23,33,29,.18)}
+.emp-grid small{display:block;font-size:11px;color:#6B7671}
+.emp-grid b{display:block;margin-top:4px;font-size:14px;white-space:nowrap}
+.emp-badges{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.emp-badges span{padding:5px 11px;border-radius:999px;background:#E7F2EC;color:#0B4F3A;font-size:11px;font-weight:800}
+.emp-initial{display:grid;place-items:center;background:linear-gradient(150deg,#12805C,#0B4F3A);color:#FFFFFF;font-weight:800}
+.emp-actions2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.emp-actions2 button{border-radius:13px;padding:12px;font-weight:800}
+.mr-chips{display:flex;gap:6px;padding:4px;border-radius:999px;background:#EEF1EF}
+html[data-theme=dark] .mr-chips{background:#151D1A}
+.mr-chips button{flex:1;border:0;border-radius:999px;background:transparent;padding:9px 4px;font-size:12px;font-weight:700;color:#5F6D67;white-space:nowrap}
+.mr-chips button.active{background:#FFFFFF;color:#17211D;box-shadow:0 1px 5px rgba(0,0,0,.12)}
+html[data-theme=dark] .mr-chips button.active{background:#22302B;color:#ECF1EE}

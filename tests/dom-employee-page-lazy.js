@@ -40,7 +40,7 @@ async function wait(fn,label){for(let i=0;i<250;i++){if(fn())return;await sleep(
  
  const row=d.querySelector("#mrEmployeesHero");row.click();
  await sleep(1500);
- const ownerEmployeesOk=d.getElementById('content').textContent.includes('الموظفون والصلاحيات')&&d.getElementById('content').textContent.includes('موظف تجريبي');
+ const ownerEmployeesOk=d.getElementById('content').textContent.includes('الموظفون')&&d.getElementById('content').textContent.includes('موظف تجريبي');
   // logout via header
  $('logoutBtn').click();await sleep(200);const conf=$('logoutConfirmBtn');if(conf)conf.click();
  await wait(()=>!$('authView').classList.contains('hidden'),'auth2');

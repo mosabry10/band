@@ -336,9 +336,9 @@ function renderMore(){
     ?(new Date(A.state.lastBackupAt).toDateString()===new Date().toDateString()?"اليوم":A.fmtDate(A.state.lastBackupAt))
     :"";
   const work=[
-    rowHtml({key:"inventory",icon:"box",tone:"green",title:"المخزون",sub:"الأصناف والدفعات والمرتجع والآجل",badge:low?`${low} صنف منخفض`:"",badgeTone:"gold"}),
-    rowHtml({key:"invoices",icon:"invoice",tone:"gold",title:"الفواتير",sub:"فواتير الشراء والمصروفات",badge:review?`${review} تحتاج مراجعة`:"",badgeTone:"rose"}),
-    rowHtml({key:"followers",icon:"eye",tone:"blue",title:"المتابعون",sub:"يشاهدون حساباتهم قراءة فقط",badge:followers?`${followers} متابعين`:""})
+    rowHtml({key:"inventory",icon:"box",tone:"green",title:"المخزون",sub:"الأصناف والدفعات والمرتجع والآجل",badge:`${(A.state.inventoryItems||[]).filter(i=>!i.is_archived).length} صنف`,badgeTone:"gold"}),
+    rowHtml({key:"invoices",icon:"invoice",tone:"gold",title:"الفواتير",sub:"فواتير الشراء والمصروفات",badge:`${review} للمراجعة`,badgeTone:"rose"}),
+    rowHtml({key:"followers",icon:"eye",tone:"blue",title:"المتابعون",sub:"يشاهدون حساباتهم قراءة فقط",badge:`${followers} متابع`})
   ].join("");
   const data=[
     rowHtml({key:"backup",icon:"shield",tone:"green",title:"النسخ الاحتياطي",sub:"نسخة من حسابك واستعادتها",badge:backupBadge,badgeTone:"green"}),
@@ -369,7 +369,7 @@ function renderMore(){
       <span class="mr-hero-top"><span class="mr-hero-ico">${ico("people")}</span>
         <span class="mr-hero-head"><strong>الموظفون</strong><small>صلاحيات تحددها بنفسك لكل موظف</small></span>
         <span class="mr-hero-chev" aria-hidden="true">‹</span></span>
-      <span data-emp-hero-slot>${employeeHeroHtml(empSum)}</span>
+      <span data-emp-hero-slot>${employeeHeroHtml(empSum)}</span><span class="mr-emp-badges"><span>تسجيل المصروفات</span><span>رفع الفواتير</span><span>مراجعة الطلبات</span></span>
     </button>
     ${sectionHtml("الشغل",work)}
     ${sectionHtml("البيانات",data)}

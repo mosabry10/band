@@ -953,7 +953,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   const app=require("./owner-app-source").read("."),index=fs.readFileSync("index.html","utf8");
   assert.ok(index.includes('id="employeeView"')&&fs.readFileSync("owner/settings-employee.js","utf8").includes("css/employee.css"),"employee interface has its own view and stylesheet");
   const ownerEmployees=fs.readFileSync("employees-access.js","utf8"),moreCss=fs.readFileSync("css/more.css","utf8");
-  assert.ok(ownerEmployees.includes('class="own-emp-hero"')&&moreCss.includes(".own-emp-hero{")&&!ownerEmployees.includes('class="emp-hero"'),"owner employees hero does not collide with employee interface CSS");
+  assert.ok(ownerEmployees.includes("emp-counts")&&moreCss.includes(".emp-counts{")&&!ownerEmployees.includes('class="emp-hero"'),"owner employees hero does not collide with employee interface CSS");
   const deleteSql=fs.readFileSync("sql/band-employee-delete.sql","utf8"),edge=fs.readFileSync("supabase/functions/band-employee-auth/index.ts","utf8");
   assert.ok(ownerEmployees.includes('data-emp-delete')&&ownerEmployees.includes('empDeleteConfirmName')&&ownerEmployees.includes('action:"delete-employee"'),"permanent employee delete requires typed-name confirmation");
   assert.ok(deleteSql.includes("band_owner_delete_employee")&&deleteSql.includes("status not in ('suspended','revoked')")&&deleteSql.includes("created_by_name")&&deleteSql.includes("employee_deleted"),"step 43 preserves attribution and only deletes suspended or revoked employees");
