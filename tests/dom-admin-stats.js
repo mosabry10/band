@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const root = path.join(__dirname, "..");
 const rawAdminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8");
 const adminHtml = rawAdminHtml.replace(/<script[^>]*><\/script>/g, "");
-assert.ok(rawAdminHtml.includes('admin.js?v=20270101-update2') && fs.readFileSync(path.join(root,'admin/core.js'),'utf8').includes('admin-i18n.js?v=20270101-update2') && !rawAdminHtml.includes('admin-i18n.js'), "bilingual scripts bypass stale cache");
+assert.ok(rawAdminHtml.includes('admin.js?v=20270101-glass2') && fs.readFileSync(path.join(root,'admin/core.js'),'utf8').includes('admin-i18n.js?v=20270101-glass2') && !rawAdminHtml.includes('admin-i18n.js'), "bilingual scripts bypass stale cache");
 const adminJs = require("./admin-app-source").read(root);
 assert.ok(adminJs.includes("saveAllSubscriptionSettings(false)") && adminJs.includes("saveAllSubscriptionSettings(true)") && adminJs.includes("حالة تفعيل حدود الباقات لم تتغير") && adminJs.includes("band_admin_set_subscriptions_enabled") && adminJs.includes("subscriptions_enabled_not_saved") && adminJs.includes("enabledResult.data!==true") && require("./admin-app-source").readTemplates(root).includes("admin-check-row") && adminJs.includes("تعذر تحديث عرض اللوحة بعد الحفظ") && adminJs.includes("button.disabled=false") && !adminJs.includes("تفعيل حدود الاشتراكات قد يمنع"), "subscription settings save verifies enabled state");
 assert.ok(adminJs.includes("subscriptionRequestAmount") && adminJs.includes("data-subscription-review-confirm") && adminJs.includes("subscription_review_not_saved") && !adminJs.includes('confirm(tr("رفض طلب الاشتراك؟"))'), "payment review uses in-app confirmation and corrected amount fallback");

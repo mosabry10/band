@@ -21,11 +21,11 @@ body.emp-modal-open{overflow:hidden}
 .emp-head p{margin:6px 0 0;color:var(--emp-muted);font-size:16px;line-height:1.6}
 .emp-account-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .emp-account-head p{flex-basis:100%}
-.emp-nav{position:fixed;inset-inline:0;bottom:0;z-index:60;display:grid;background:var(--emp-card);border-top:1px solid var(--emp-border);padding:8px 4px calc(max(env(safe-area-inset-bottom),10px) + 8px)}
+.emp-nav{position:fixed;left:14px;right:14px;bottom:calc(max(env(safe-area-inset-bottom),10px) + 8px);z-index:60;display:grid;gap:2px;background:linear-gradient(180deg,rgba(255,255,255,.54),rgba(255,255,255,.32));border:1px solid rgba(255,255,255,.86);border-radius:999px;backdrop-filter:blur(26px) saturate(190%);-webkit-backdrop-filter:blur(26px) saturate(190%);box-shadow:0 16px 38px rgba(17,59,47,.16),inset 0 1px 0 rgba(255,255,255,.95);padding:6px}
 .emp-nav-2{grid-template-columns:repeat(2,1fr)}
 .emp-nav-5{grid-template-columns:repeat(5,1fr)}
 .emp-nav-6{grid-template-columns:repeat(6,1fr)}
-.emp-nav-item{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:var(--emp-muted);font:inherit;font-size:12.5px;font-weight:600;padding:7px 2px;min-height:60px;cursor:pointer;border-radius:12px}
+.emp-nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:transparent;border:1px solid transparent;color:var(--emp-muted);font:inherit;font-size:12.5px;font-weight:600;padding:5px 2px;min-height:60px;cursor:pointer;border-radius:999px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .emp-nav-item .emp-ico{width:24px;height:24px}
 .emp-nav-item[data-emp-nav="home"] .emp-ico{color:var(--emp-green)}
 .emp-nav-item[data-emp-nav="accounts"] .emp-ico{color:var(--emp-blue)}
@@ -33,7 +33,7 @@ body.emp-modal-open{overflow:hidden}
 .emp-nav-item[data-emp-nav="inventory"] .emp-ico{color:#0e7490}
 .emp-nav-item[data-emp-nav="invoices"] .emp-ico{color:var(--emp-red)}
 .emp-nav-item[data-emp-nav="myaccount"] .emp-ico{color:#d97706}
-.emp-nav-item.is-active{color:var(--emp-green);font-weight:800}
+.emp-nav-item.is-active{color:var(--emp-green);font-weight:800;background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.58));border-color:rgba(255,255,255,.9);box-shadow:0 6px 18px rgba(17,59,47,.10),inset 0 1px 0 rgba(255,255,255,1)}
 .emp-ico{width:20px;height:20px;flex:0 0 auto}
 .emp-num{font-variant-numeric:tabular-nums}
 .emp-muted{color:var(--emp-muted)}
@@ -281,7 +281,7 @@ button.emp-row{cursor:pointer}
 .emp-logo{width:64px;height:64px}
 .emp-brand-name{display:none}
 .emp-waiting-badge{margin:0 0 14px;align-self:flex-start}
-.emp-nav{position:static;display:grid;grid-template-columns:1fr!important;background:none;border:0;padding:0;gap:4px}
+.emp-nav{position:static;display:grid;grid-template-columns:1fr!important;background:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0;gap:4px}
 .emp-nav-item{flex-direction:row;justify-content:flex-start;gap:12px;font-size:16.5px;padding:12px 14px;min-height:52px;border-radius:13px}
 .emp-nav-item.is-active{background:var(--emp-green-soft)}
 .emp-side-foot{display:block;margin-top:auto;border-top:1px solid var(--emp-border);padding-top:16px}
