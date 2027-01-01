@@ -26,10 +26,10 @@ async function refetchInvoiceReview(inv){
     return data;
   }catch(e){return null;}
 }
-function reviewButtonsDisabled(disabled){
-  ["ivdReviewAccept","ivdReviewReupload"].forEach(id=>{
-    const b=$(id);if(b)b.disabled=disabled;
-  });
+function reviewButtonsDisabled(disabled,inv){
+  const accept=$("ivdReviewAccept"),reupload=$("ivdReviewReupload");
+  if(accept)accept.disabled=disabled||!!(inv&&inv.review_status==="accepted");
+  if(reupload)reupload.disabled=disabled||!!(inv&&inv.review_status==="reupload");
 }
 function invoiceReviewErrorText(error){
   const text=String((error&&(error.message||error.code))||error||"");
@@ -40,14 +40,14 @@ function invoiceReviewErrorText(error){
   return "تعذر حفظ قرار المراجعة الآن؛ لم تتغير حالة الفاتورة، حاول مرة أخرى.";
 }
 async function submitInvoiceReview(inv,decision,reason){
-  if(invoiceReviewInFlight.has(inv.id))return;
+  if(invoiceReviewInFlight.has(inv.id)){toast("جارٍ حفظ قرار المراجعة…");return;}
   if(!inv.uploaded_by_employee_id){toast("هذه ليست فاتورة موظف حالية، لذلك لا يمكن طلب إعادة رفعها.");render();return;}
   if(inv.review_status===decision){
     toast(decision==="accepted"?"الفاتورة مقبولة بالفعل":"إعادة الرفع مطلوبة بالفعل");
     render();return;
   }
   invoiceReviewInFlight.add(inv.id);
-  reviewButtonsDisabled(true);
+  reviewButtonsDisabled(true,inv);
   let rpcError=null,rpcData=null;
   try{
     const{data,error}=await sb.rpc("band_owner_review_invoice",
@@ -56,7 +56,7 @@ async function submitInvoiceReview(inv,decision,reason){
   }catch(e){rpcError=e;}
   const fresh=await refetchInvoiceReview(inv);
   invoiceReviewInFlight.delete(inv.id);
-  reviewButtonsDisabled(false);
+  reviewButtonsDisabled(false,inv);
   if(fresh&&fresh.review_status===decision){
     toast(decision==="accepted"?"قُبلت الفاتورة":"طُلبت إعادة رفع الفاتورة");
     render();return;
@@ -75,9 +75,9 @@ async function submitInvoiceReview(inv,decision,reason){
   render();
 }
 function reviewEmployeeInvoice(inv,decision){
-  if(invoiceReviewInFlight.has(inv.id))return;
+  if(invoiceReviewInFlight.has(inv.id)){toast("جارٍ حفظ قرار المراجعة…");return;}
   if(decision!=="reupload"){submitInvoiceReview(inv,decision,"");return;}
-  modal(`<h3>طلب إعادة رفع الفاتورة</h3>
+  modal(`<div class="row spread"><h3>طلب إعادة رفع الفاتورة</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
     <form id="invReuploadForm">
       <label>سبب طلب إعادة الرفع<textarea id="invReuploadReason" rows="3" maxlength="500" required placeholder="اكتب السبب الذي سيراه الموظف"></textarea></label>
       <div class="row"><button type="submit" class="primary" id="invReuploadSubmit">إرسال الطلب</button>
@@ -88,9 +88,10 @@ function reviewEmployeeInvoice(inv,decision){
     e.preventDefault();
     const reason=$("invReuploadReason").value.trim();
     if(!reason){$("invReuploadMsg").textContent="اكتب سبب إعادة الرفع أولًا.";return;}
-    $("invReuploadSubmit").disabled=true;
-    closeModal();
-    await submitInvoiceReview(inv,decision,reason);
+    const submit=$("invReuploadSubmit");
+    submit.disabled=true;submit.textContent="جارٍ إرسال الطلب…";
+    try{await submitInvoiceReview(inv,decision,reason);closeModal();}
+    catch(e){submit.disabled=false;submit.textContent="إرسال الطلب";$("invReuploadMsg").textContent="تعذر إرسال الطلب الآن؛ حاول مرة أخرى.";}
   };
 }
 function invIsLate(inv){
@@ -156,7 +157,7 @@ function renderInvoicesHub(){
     return `<article class="inv-card${photo?" has-photo":""}" data-inv-row="${inv.id}" ${bg}>
       <div class="inv-card-top">
         <strong data-no-translate>${esc(inv.supplier||"فاتورة")}</strong>
-        <b class="inv-amount num" dir="ltr">${inv.amount_minor==null?"—":"−"+mvMoney(inv.amount_minor)}</b>
+        <b class="inv-amount num" dir="ltr">${inv.amount_minor==null?"—":(Number(inv.amount_minor)===0?"":"−")+mvMoney(inv.amount_minor)}</b>
       </div>
       <div class="inv-card-badges">${badge}${inv.pending_offline?`<span class="inv-badge is-pending">⏳ بانتظار المزامنة</span>`:""}${photo?"":`<span class="inv-badge is-nophoto">لا توجد صورة</span>`}</div>
       <div class="inv-grid">
@@ -172,7 +173,7 @@ function renderInvoicesHub(){
     </article>`;
   };
   const listHtml=groups.map(g=>`
-    <div class="inv-day"><h2>${dayLabel(g.key)}</h2><span>إجمالي اليوم <b class="num" dir="ltr">−${mvMoney(g.total)}</b></span></div>
+    <div class="inv-day"><h2>${dayLabel(g.key)}</h2><span>إجمالي اليوم <b class="num" dir="ltr">${g.total?"−":""}${mvMoney(g.total)}</b></span></div>
     <div class="inv-cards">${g.items.map(cardHtml).join("")}</div>`).join("");
   $("content").innerHTML=`
     <div class="inv-head">
@@ -212,7 +213,7 @@ function renderInvoicesHub(){
     if(!mine.length){toast("أضف شخصًا أولًا من صفحة الأشخاص.");return;}
     if(window.BandLazy)await window.BandLazy.loadBundle("invoices");
     if(mine.length===1){invoiceModal(mine[0].id);return;}
-    modal(`<h3>فاتورة جديدة — اختر الشخص</h3><div class="inv-pick">${mine.map(p=>`<button type="button" class="inv-btn" data-inv-pick="${p.id}" data-no-translate>${esc(p.name)}</button>`).join("")}</div>`);
+    modal(`<div class="row spread"><h3>فاتورة جديدة — اختر الشخص</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div><div class="inv-pick">${mine.map(p=>`<button type="button" class="inv-btn" data-inv-pick="${p.id}" data-no-translate>${esc(p.name)}</button>`).join("")}</div>`);
     document.querySelectorAll("[data-inv-pick]").forEach(b=>b.onclick=()=>{closeModal();invoiceModal(b.dataset.invPick);});
   };
 }

@@ -35,10 +35,7 @@ function sortDesc(txs){
   return txs.slice().sort((a,b)=>txDate(b)-txDate(a)||Number(b.seq||0)-Number(a.seq||0));
 }
 function countLabel(n){
-  if(n===1)return "حركة واحدة";
-  if(n===2)return "حركتان";
-  if(n>=3&&n<=10)return n+" حركات";
-  return n+" حركة";
+  return arabicCount(n,{zero:"لا حركات",one:"حركة واحدة",two:"حركتان",few:"حركات",many:"حركة"});
 }
 function norm(s){
   return A.normalizeSearchText?A.normalizeSearchText(s||""):String(s||"").trim().toLowerCase();
@@ -82,7 +79,7 @@ function rowHtml(t){
     <span class="mvx-row-main">
       <span class="mvx-row-top">
         <strong data-no-translate>${A.esc(titleOf(t))}</strong>
-        <b class="num mvx-amount ${expense?"is-out":"is-in"}" dir="ltr">${expense?"-":"+"}${A.mvMoney(t.amount_minor)}</b>
+        <b class="num mvx-amount ${expense?"is-out":"is-in"}" dir="ltr">${Number(t.amount_minor)===0?"":expense?"-":"+"}${A.mvMoney(t.amount_minor)}</b>
       </span>
       <span class="mvx-info">
         <span><span class="mvx-info-label">الشخص</span><b class="mvx-info-value is-person" data-no-translate>${A.esc(p?p.name:"")}</b></span>
@@ -109,9 +106,9 @@ function renderMovements(personId){
   if(personId==="all")view.personId="all";
   else if(personId&&personOf(personId))view.personId=personId;
   if(view.personId!=="all"&&!personOf(view.personId))view.personId="all";
-  if(!view.month){
-    const now=new Date();
-    view.month={y:now.getFullYear(),m:now.getMonth()};
+  const nowForMonth=new Date();
+  if(!view.month||view.month.y>nowForMonth.getFullYear()||(view.month.y===nowForMonth.getFullYear()&&view.month.m>nowForMonth.getMonth())){
+    view.month={y:nowForMonth.getFullYear(),m:nowForMonth.getMonth()};
   }
   const y=view.month.y,m=view.month.m;
   if(A.ensureRangeTxs&&!A.state.txComplete){const from=new Date(y,m-1,1),to=new Date(y,m+1,1);const key=from.toISOString()+"|"+to.toISOString();if(!(A.state.txLoadedRanges&&A.state.txLoadedRanges[key]))A.ensureRangeTxs(from,to).then(ok=>{if(ok)renderMovements();});}
@@ -153,7 +150,9 @@ function renderMovements(personId){
   </div>`;
   A.bindSubscriptionReadOnlyBanner(A.$("content"));
   document.querySelectorAll("[data-mvx-month]").forEach(b=>b.onclick=()=>{
+    const now=new Date();
     const d=new Date(view.month.y,view.month.m+Number(b.dataset.mvxMonth),1);
+    if(d>new Date(now.getFullYear(),now.getMonth(),1))return;
     view.month={y:d.getFullYear(),m:d.getMonth()};view.limit=60;
     renderMovements();
   });

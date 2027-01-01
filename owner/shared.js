@@ -25,6 +25,10 @@ function inventoryItemExpectedProfitMinor(i){
 }
 function download(name,content,type){
   const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  const url=URL.createObjectURL(new Blob([content],{type}));
+  a.href=url;a.download=name;a.style.display="none";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{a.remove();URL.revokeObjectURL(url);},4000);
+  return true;
 }

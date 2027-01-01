@@ -34,7 +34,7 @@ function startLoad(user){
     if(typeof renderBottomNav==="function")renderBottomNav();
     if(!$("content").children.length||$("content").querySelector(".skeleton-wrap"))$("content").innerHTML='<div class="skeleton-wrap"><div class="skeleton"></div><div class="skeleton"></div></div>';
   }
-  const accessPromise=likelyEmployee?null:checkBandAccess(user);
+  const accessPromise=checkBandAccess(user);
   const promise=(async()=>{
    try{
     if(!likelyEmployee&&!navigator.onLine){
@@ -44,9 +44,13 @@ function startLoad(user){
     const role=await resolveBandRole(user);
     document.body.classList.remove("role-resolving");
     if(generation!==state.authGeneration||!state.user||state.user.id!==user.id)return false;
-    if(role.role==="employee")return startEmployeeInterface(user,role);
+    if(role.role==="employee"){
+      if(!(await accessPromise))return false;
+      if(generation!==state.authGeneration||!state.user||state.user.id!==user.id)return false;
+      return startEmployeeInterface(user,role);
+    }
     state.role="owner";state.roleForUserId=user.id;
-    return await loadAll(user,generation,accessPromise||checkBandAccess(user));
+    return await loadAll(user,generation,accessPromise);
    }catch(error){
     document.body.classList.remove("role-resolving");
     if(generation===state.authGeneration&&state.user&&state.user.id===user.id)showLoadRetry(user,likelyEmployee);
@@ -399,7 +403,7 @@ async function fetchCoreDataOnce(user,scopes){
         state.inviteLinkReady=false;
         state.inviteClaimError=inviteRpcErrorText(e).replace("لم يُنشأ رابط الدعوة:","تعذر تفعيل رابط الدعوة:");
       }else if(/EMAIL_NOT_CONFIRMED|email.*confirm/i.test(message)){
-        state.inviteClaimError="أكّد بريدك الإليكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.";
+        state.inviteClaimError="أكّد بريدك الإلكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.";
       }else{
         state.inviteClaimError=/INVITE_EXPIRED/.test(message)?"انتهت صلاحية رابط الدعوة؛ اطلب رابطًا جديدًا.":
           /INVITE_REVOKED/.test(message)?"أُلغي رابط الدعوة؛ اطلب رابطًا جديدًا.":
@@ -425,7 +429,7 @@ async function fetchCoreDataOnce(user,scopes){
       if(String(e&&e.code||"")==="PGRST202"||/schema cache|could not find the function/i.test(message)){
         state.inviteClaimError="تعذر تفعيل دعوة البريد الآن؛ اطلب من صاحب الحساب رابط دعوة جديدًا.";
       }else if(/EMAIL_NOT_CONFIRMED|email.*confirm/i.test(message)){
-        state.inviteClaimError="أكّد بريدك الإليكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.";
+        state.inviteClaimError="أكّد بريدك الإلكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.";
       }else if(/INVITE_AMBIGUOUS/.test(message)){
         state.inviteClaimError="رابط الدعوة القديم لا يحدد الحساب بدقة؛ اطلب رابط دعوة جديدًا لهذا الحساب.";
         clearPendingInviteStorage();clearPendingInviteMetadata(user);

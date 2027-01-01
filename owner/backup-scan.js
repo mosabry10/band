@@ -41,18 +41,19 @@ async function exportBackup(){
   toast("تم تنزيل النسخة الاحتياطية: "+fileName);
   return fileName;
 }
-async function restoreBackup(file){
-  const msg=$("rMsg");if(!msg)return;msg.className="msg";
-  if(file.size>25*1024*1024){msg.textContent="ملف النسخة أكبر من 25 ميغابايت؛ توقفت الاستعادة.";return;}
+async function restoreBackup(file,msgEl){
+  const msg=msgEl||$("rMsg")||{set className(v){},get className(){return "";},set textContent(v){if(v)toast(v);},get textContent(){return "";}};
+  msg.className="msg";
+  if(file.size>25*1024*1024){msg.textContent="ملف النسخة أكبر من 25 ميغابايت؛ توقفت الاستعادة.";return false;}
   let data;
-  try{data=JSON.parse(await file.text());}catch{msg.textContent="هذا الملف ليس JSON صالحًا.";return;}
+  try{data=JSON.parse(await file.text());}catch{msg.textContent="هذا الملف ليس JSON صالحًا.";return false;}
   const valid=validateBackup(data);
-  if(!valid.ok){msg.textContent=valid.error+" توقفت الاستعادة وبقيت بياناتك كما هي.";return;}
+  if(!valid.ok){msg.textContent=valid.error+" توقفت الاستعادة وبقيت بياناتك كما هي.";return false;}
   if(data.meta.checksum){
     const copy=JSON.parse(JSON.stringify(data));const given=copy.meta.checksum;delete copy.meta.checksum;
     const actual=await sha256Hex(canonicalStringify(copy));
-    if(actual!==given){msg.textContent="بصمة التحقق غير مطابقة؛ فالملف تالف أو تغيّر بعد تنزيله. تكشف البصمة التلف فقط ولا تثبت ملكية الملف. توقفت الاستعادة.";return;}
-  }else if(data.meta.schemaVersion>=2){msg.textContent="نسخة v2/v3/v4 بلا بصمة تحقق؛ توقفت الاستعادة حفاظًا على الأمان.";return;}
+    if(actual!==given){msg.textContent="بصمة التحقق غير مطابقة؛ فالملف تالف أو تغيّر بعد تنزيله. تكشف البصمة التلف فقط ولا تثبت ملكية الملف. توقفت الاستعادة.";return false;}
+  }else if(data.meta.schemaVersion>=2){msg.textContent="نسخة v2/v3/v4 بلا بصمة تحقق؛ توقفت الاستعادة حفاظًا على الأمان.";return false;}
   const persons=valid.persons,cats=valid.categories,txs=valid.transactions;
   const decision=restoreShareDecision(data,state.user.id);
   const otherOwner=decision.otherOwner;
@@ -67,27 +68,28 @@ async function restoreBackup(file){
     `\nبصمة SHA-256 في الملف تكشف تلف الملف أو تغيّره بعد تنزيله فقط؛ فهي بلا مفتاح سري ولا تثبت ملكية الملف ولا تمنع تجهيز ملف آخر ببصمة صحيحة.`+
     `\nقبل الاستعادة ستُنزّل نسخة احتياطية من حالتك الحالية تلقائيًا.`+
     `\nستستبدل الاستعادة بيانات مساحتك الخاصة فقط، ولن تؤثر في الحسابات المشتركة معك للمتابعة. ستُلغى مشاركات المتابعة الحالية${otherOwner?" ولن تُستعاد دعوات الملف":""}؛ أما نسخ v1/v2 فلا تحتوي على دعوات، ولذلك يجب دعوة المتابعين من جديد. هل أنت متأكد؟`);
-  if(ok&&!otherOwner&&shares.length&&!confirm("تأكيد منفصل لدعوات المتابعة:\n"+decision.emails.join("\n")+"\nهل تؤكد استعادة هذه الدعوات معلقة؟")){msg.textContent="أُلغيت الاستعادة، وبقيت بياناتك كما هي.";return;}
+  if(ok&&!otherOwner&&shares.length&&!confirm("تأكيد منفصل لدعوات المتابعة:\n"+decision.emails.join("\n")+"\nهل تؤكد استعادة هذه الدعوات معلقة؟")){msg.textContent="أُلغيت الاستعادة، وبقيت بياناتك كما هي.";return false;}
   const restorePayload=otherOwner?{...data,personShares:[],meta:{...data.meta,counts:data.meta.counts?{...data.meta.counts,personShares:0}:data.meta.counts}}:data;
   if(otherOwner){
     const copy=JSON.parse(JSON.stringify(restorePayload));delete copy.meta.checksum;
     restorePayload.meta.checksum=await sha256Hex(canonicalStringify(copy));
   }
-  if(!ok){msg.textContent="أُلغيت الاستعادة، وبقيت بياناتك كما هي.";return;}
+  if(!ok){msg.textContent="أُلغيت الاستعادة، وبقيت بياناتك كما هي.";return false;}
   msg.className="msg info";msg.textContent="جارٍ تنزيل نسخة من حالتك الحالية قبل الاستعادة…";
-  try{await exportBackup();}catch(e){msg.textContent="تعذر تنزيل نسخة من حالتك الحالية، فتوقفت الاستعادة وبقيت بياناتك كما هي.";return;}
+  try{await exportBackup();}catch(e){msg.textContent="تعذر تنزيل نسخة من حالتك الحالية، فتوقفت الاستعادة وبقيت بياناتك كما هي.";return false;}
   msg.className="msg info";msg.textContent="جارٍ الاستعادة الآمنة…";
   const{data:res,error}=await sb.rpc("restore_backup",{payload:restorePayload});
   if(error){
     msg.textContent=/restore_backup|function|schema cache|PGRST202/i.test(error.message||"")
       ?"تعذرت الاستعادة الآن؛ حاول مرة أخرى. بقيت بياناتك كما هي ولم يُحذف أي شيء."
       :"توقفت الاستعادة وبقيت بياناتك كما هي. "+bandWriteErrorText(error);
-    return;
+    return false;
   }
   if(data.settings){state.settings={numerals:data.settings.numerals||"latn",theme:data.settings.theme||"light",lowStockAlert:state.settings.lowStockAlert!==false,lowStockThreshold:state.settings.lowStockThreshold??10};
     applyTheme();await saveSettings({quiet:true});}
   msg.className="msg ok";msg.textContent="تمت الاستعادة بنجاح في حسابك الحالي.";
   toast("تمت الاستعادة");await loadAllKeepView();
+  return true;
 }
 
 let tesseractLoading=null,tesseractWorkerPromise=null,ocrProgressHandler=null;

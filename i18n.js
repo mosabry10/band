@@ -6,7 +6,7 @@ const EN={
 "المصروف كل أسبوع":"Weekly spending","المصروف كل شهر":"Monthly spending","أكبر بنود الصرف":"Top spending categories","فرق المصروف عن السابق":"Spending change vs previous","متوسط المصروف الأسبوعي":"Average weekly spending","الحالي":"Current","الأسبوع":"Week","دون بند":"No category","لا توجد مصروفات في هذه الفترة.":"No expenses in this period.","حساب التصدير والطباعة":"Export and print account","طباعة":"Print",
 "المتبقي من المستلم":"Remaining of received","لا يوجد أشخاص بعد. أضف أول شخص من صفحة الأشخاص لتبدأ تسجيل عهدتك.":"No people yet. Add the first person from the People page to start recording your custody.","الشركة الحالية":"Current company","تبديل":"Switch","تبديل الشركة":"Switch company","تعديل الشركة":"Edit company","إضافة شركة":"Add company",
 "الاشتراك":"Subscription","احترافية":"Pro","فترة تجريبية حتى":"Free trial until","مجانية":"Free","الباقة الحالية: تجريبية":"Current plan: Trial","الباقة الحالية: منتهية":"Current plan: Expired","اشتراك مفعّل حتى":"Active subscription until","انتهى في":"Ended on","باقي من التجربة":"Trial remaining","باقي من اشتراكك":"Subscription remaining","يومًا":"days","انتهى الاشتراك":"Subscription ended","الباقة المجانية":"Free plan","باقي":"Remaining","يومًا على انتهاء التجربة":"days until the trial ends","يومًا على انتهاء الاشتراك":"days until the subscription ends","اشترك الآن":"Subscribe now","ابدأ":"Start","يوم فترة تجريبية مجانية":"-day free trial","استخدامك الآن":"Your usage now","الباقات":"Plans","الحسابات":"Accounts","مساحة الملفات":"File storage","بلا حد":"Unlimited","السعر يحدده المسؤول":"Price set by admin","باقتك الحالية":"Current plan","الدفع":"Payment","الموظفون":"Employees","الباقي مع الموظفين":"Remaining with employees","استلموا":"Received","صرفوا":"Spent","فتح الحساب":"Open account","الإعدادات":"Settings","الصرف حسب البند":"Spending by category","الصرف حسب الشخص":"Spending by person","تصدير Excel":"Export Excel","مشاركة PDF":"Share PDF","هذا الشهر":"This month","الشهر الماضي":"Last month","السنة":"Year","فترة مخصصة":"Custom period","إجمالي الصرف":"Total spending","فواتيره":"His invoices","قفل الحساب":"Lock account","مشاركة للمتابعة":"Share for viewing","مشاهدة فقط":"View only","أنشئ الرابط":"Create the link","أرسله":"Send it","يفعّل حسابه":"He activates his account","تصوير فاتورة جديدة":"Photograph a new invoice","إجمالي فواتير الشهر":"Total invoices this month","الشغل":"Work","المخزون":"Inventory","ابحث في المزيد":"Search in More","بطاقة بنكية":"Bank card","فوري":"Fawry",
-"الأشخاص":"People","الباقي من عهدتك":"Remaining from your custody","الأموال المتبقية مما استلمته":"The money with you from what you received","استلمت من الأشخاص":"Received from people","صرفت":"Spent","التنبيهات":"Alerts","صنف مخزون ناقص":"Low stock item","أصناف مخزون ناقصة":"Low stock items","نزل عن حد الإنذار الذي ضبطته":"Below the alert level you set","راجعها قبل اعتمادها":"Review before approving","بنود بلا تصنيف واضح":"Items without a clear category","تنبيهات أخرى تحتاج مراجعة":"Other alerts needing review","حسابات ودعوات تحتاج قرارك":"Accounts and invitations needing your decision","لا تنبيهات تحتاج مراجعة الآن.":"No alerts need review now.","ابحث عن شخص أو حركة أو فاتورة":"Search for a person, transaction or invoice","لا يوجد أشخاص بعد. أضف أول شخص لتبدأ تسجيل عهدتك.":"No people yet. Add the first person to start recording your custody.","+ إضافة شخص":"+ Add person","إضافة شخص":"Add person","مراجعة الفاتورة":"Invoice review","تكبير الصورة":"Zoom photo","إجمالي الفاتورة":"Invoice total","اعتماد الفاتورة":"Approve invoice","رفض":"Reject","حفظ البيانات فقط":"Save details only","لا توجد صورة للفاتورة":"No invoice photo","إجمالي الباقي":"Total remaining","لهم رصيد":"With balance","استلمت منه":"Received from him","الباقي":"Remaining","نشط":"Active","أوشك على النفاد":"Nearly finished","لا شخص مطابق للبحث أو التصفية.":"No person matches the search or filter.","لا شخص بهذا الاسم.":"No person with this name.","لا حركات بعد":"No transactions yet","متابعة للقراءة فقط":"Following, read only","افتح الحساب بكلمة السر لعرض الأرقام":"Open the account with its password to see the figures","الموظفين":"Employees","الحركات":"Transactions","المتبقي من عُهد الموظفين":"Remaining from employee custodies","قيمة المخزون":"Stock value","بمتوسط التكلفة":"At average cost","فواتير تحتاج مراجعة":"Invoices needing review","بنود تحتاج مراجعة":"Items needing review","أصناف عند حد الطلب":"Items at reorder level","تحتاج إلى طلب":"Need reordering","آخر الحركات":"Latest transactions","كل الحركات":"All transactions","أعلى عُهدة":"Highest custody","التاريخ":"Date","الموظف":"Employee","النوع":"Type","المبلغ":"Amount","عُهدة":"Custody","صرف":"Expense","صُرف":"Spent","لا توجد حركات بعد.":"No transactions yet.","إضافة أول حركة":"Add first transaction","لا يوجد موظفون بعد.":"No employees yet.","+ إضافة موظف":"+ Add employee","إضافة موظف":"Add employee","+ حركة":"+ Transaction","اسم المستخدم أو البريد الإليكتروني أو رقم الموبايل":"Username, email or mobile number","كلمة المرور":"Password","نسيت كلمة المرور؟":"Forgot your password?","ليس لديك حساب؟ أنشئ حسابًا جديدًا":"No account? Create a new account","رجوع إلى تسجيل الدخول":"Back to sign in","إن كنت موظفًا، فبيانات دخولك تأتي من صاحب الحساب":"If you are an employee, your sign-in details come from the account owner","دفتر العُهد والمصاريف — كل جنيه في مكانه":"Custodies and expenses ledger — every pound in its place","تسجيل الخروج":"Sign out","الخروج من الحساب على هذا الجهاز":"Sign out on this device","إظهار كلمة المرور":"Show password","إخفاء كلمة المرور":"Hide password",
+"الأشخاص":"People","الباقي من عهدتك":"Remaining from your custody","الأموال المتبقية مما استلمته":"The money with you from what you received","استلمت من الأشخاص":"Received from people","صرفت":"Spent","التنبيهات":"Alerts","صنف مخزون ناقص":"Low stock item","أصناف مخزون ناقصة":"Low stock items","نزل عن حد الإنذار الذي ضبطته":"Below the alert level you set","راجعها قبل اعتمادها":"Review before approving","بنود بلا تصنيف واضح":"Items without a clear category","تنبيهات أخرى تحتاج مراجعة":"Other alerts needing review","حسابات ودعوات تحتاج قرارك":"Accounts and invitations needing your decision","لا تنبيهات تحتاج مراجعة الآن.":"No alerts need review now.","ابحث عن شخص أو حركة أو فاتورة":"Search for a person, transaction or invoice","لا يوجد أشخاص بعد. أضف أول شخص لتبدأ تسجيل عهدتك.":"No people yet. Add the first person to start recording your custody.","+ إضافة شخص":"+ Add person","إضافة شخص":"Add person","مراجعة الفاتورة":"Invoice review","تكبير الصورة":"Zoom photo","إجمالي الفاتورة":"Invoice total","اعتماد الفاتورة":"Approve invoice","رفض":"Reject","حفظ البيانات فقط":"Save details only","لا توجد صورة للفاتورة":"No invoice photo","إجمالي الباقي":"Total remaining","لهم رصيد":"With balance","استلمت منه":"Received from him","الباقي":"Remaining","نشط":"Active","أوشك على النفاد":"Nearly finished","لا شخص مطابق للبحث أو التصفية.":"No person matches the search or filter.","لا شخص بهذا الاسم.":"No person with this name.","لا حركات بعد":"No transactions yet","متابعة للقراءة فقط":"Following, read only","افتح الحساب بكلمة السر لعرض الأرقام":"Open the account with its password to see the figures","الموظفين":"Employees","الحركات":"Transactions","المتبقي من عُهد الموظفين":"Remaining from employee custodies","قيمة المخزون":"Stock value","بمتوسط التكلفة":"At average cost","فواتير تحتاج مراجعة":"Invoices needing review","بنود تحتاج مراجعة":"Items needing review","أصناف عند حد الطلب":"Items at reorder level","تحتاج إلى طلب":"Need reordering","آخر الحركات":"Latest transactions","كل الحركات":"All transactions","أعلى عُهدة":"Highest custody","التاريخ":"Date","الموظف":"Employee","النوع":"Type","المبلغ":"Amount","عُهدة":"Custody","صرف":"Expense","صُرف":"Spent","لا توجد حركات بعد.":"No transactions yet.","إضافة أول حركة":"Add first transaction","لا يوجد موظفون بعد.":"No employees yet.","+ إضافة موظف":"+ Add employee","إضافة موظف":"Add employee","+ حركة":"+ Transaction","اسم المستخدم أو البريد الإلكتروني أو رقم الموبايل":"Username, email or mobile number","كلمة المرور":"Password","نسيت كلمة المرور؟":"Forgot your password?","ليس لديك حساب؟ أنشئ حسابًا جديدًا":"No account? Create a new account","رجوع إلى تسجيل الدخول":"Back to sign in","إن كنت موظفًا، فبيانات دخولك تأتي من صاحب الحساب":"If you are an employee, your sign-in details come from the account owner","دفتر العُهد والمصاريف — كل جنيه في مكانه":"Custodies and expenses ledger — every pound in its place","تسجيل الخروج":"Sign out","الخروج من الحساب على هذا الجهاز":"Sign out on this device","إظهار كلمة المرور":"Show password","إخفاء كلمة المرور":"Hide password",
 "نسخة تجربة وتعديلات — ليست النسخة الأصلية ولا تصل للمستخدمين":"Experiment and edits version — not the original and not delivered to users",
 "استلمت":"Total received","صرفت":"Total spent","عرض الكل":"Show all","آخر حركة":"Last transaction","جنيه متبقي":"EGP remaining","افتح الحساب":"Open account",
 "الأشخاص":"People","المزيد":"More","حركة":"Transaction","ملخص الأشخاص":"People summary","افتح الحساب":"Open account","إضافة حركة":"Add transaction","حفظ الصرف":"Save expense","حفظ الاستلام":"Save received","المتبقي لديه بعد الحركة":"His remaining after this transaction","إرفاق صورة فاتورة":"Attach invoice photo","مبالغ سريعة":"Quick amounts","ابحث عن بند...":"Search categories...","اسم البند الجديد":"New category name","حفظ البند":"Save category","تعديل حركة":"Edit transaction","حفظ التعديل":"Save changes","المبلغ بالجنيه":"Amount in EGP","اكتب بيان الحركة...":"Write the transaction description...","اختر حسابًا لعرض فواتيره":"Choose an account to view its invoices","الإعدادات والنسخ الاحتياطي":"Settings and backup","نسخي والمحذوفات":"My backups and trash","الباقات والاشتراك":"Plans and subscription","حسابات أتابعها":"Accounts I follow","المؤرشفون":"Archived","شخص جديد":"New person",
@@ -83,7 +83,7 @@ const EN={
 "تبديل الأرقام":"Toggle numerals","تبديل الأرقام العربية والإنجليزية":"Toggle Arabic and Latin numerals",
 "الوضع الليلي":"Dark mode","تبديل الوضع الليلي والنهاري":"Toggle dark and light mode",
 "تسجيل الخروج":"Log out","تسجيل الدخول":"Log in","حساب جديد":"Create account","نسيت كلمة المرور":"Forgot password",
-"البريد الإليكتروني أو اسم المستخدم أو رقم الموبايل":"Email, username or mobile number","الدخول باسم المستخدم أو رقم الموبايل غير مفعّل بعد، سجّل الدخول بالبريد الإليكتروني الآن.":"Signing in with a username or mobile number is not activated yet; use your email for now.","اكتب البريد الإليكتروني أو اسم المستخدم أو رقم الموبايل.":"Enter your email, username or mobile number.","دخول":"Sign in","نسيت كلمة السر؟":"Forgot password?","رجوع لتسجيل الدخول":"Back to sign in","حساب جديد؟":"New here?","أنشئ حسابًا في دقيقة":"Create an account in a minute","استعادة كلمة السر":"Reset password","دفتر القُهد والمصاريف — كل جنيه في مكانه":"The ledger of trusts and expenses — every pound in its place","نسخة تجريبية — البيانات هنا توضيحية":"Demo version — the data here is illustrative","البريد الإليكتروني":"Email","كلمة المرور":"Password","إنشاء الحساب":"Create account","إرسال رابط الاستعادة":"Send recovery link",
+"البريد الإلكتروني أو اسم المستخدم أو رقم الموبايل":"Email, username or mobile number","الدخول باسم المستخدم أو رقم الموبايل غير مفعّل بعد، سجّل الدخول بالبريد الإلكتروني الآن.":"Signing in with a username or mobile number is not activated yet; use your email for now.","اكتب البريد الإلكتروني أو اسم المستخدم أو رقم الموبايل.":"Enter your email, username or mobile number.","دخول":"Sign in","نسيت كلمة السر؟":"Forgot password?","رجوع لتسجيل الدخول":"Back to sign in","حساب جديد؟":"New here?","أنشئ حسابًا في دقيقة":"Create an account in a minute","استعادة كلمة السر":"Reset password","دفتر القُهد والمصاريف — كل جنيه في مكانه":"The ledger of trusts and expenses — every pound in its place","نسخة تجريبية — البيانات هنا توضيحية":"Demo version — the data here is illustrative","البريد الإلكتروني":"Email","كلمة المرور":"Password","إنشاء الحساب":"Create account","إرسال رابط الاستعادة":"Send recovery link",
 "كلمة مرور جديدة":"New password","كلمة المرور الجديدة":"New password","حفظ كلمة المرور":"Save password",
 "جارٍ التحميل":"Loading","نافذة":"Dialog","الرئيسية":"Home","رجوع":"Back",
 "رجوع للصفحة السابقة":"Back to the previous page","رجوع للصفحة السابقة داخل بند":"Back to the previous page in Band",
@@ -140,10 +140,10 @@ const EN={
 "هذا بريدك أنت؛ اكتب بريد المتابع الشخصي، فهو لا علاقة له ببريدك.":"This is your email; enter the viewer's personal email, which is unrelated to yours.",
 "هذا بريدك أنت؛ اكتب بريد المتابع الشخصي.":"This is your email; enter the viewer's personal email.",
 "دعوة لمتابعة حساب":"Invitation to view account","على بند Band":"on Band",
-"افتح الرابط وسجّل ببريدك الإليكتروني الشخصي:":"Open the link and register with your personal email:",
+"افتح الرابط وسجّل ببريدك الإلكتروني الشخصي:":"Open the link and register with your personal email:",
 "هذا بريدك أنت، وليس بريد صاحب الحساب. بعد تأكيد البريد ستتمكن من متابعة هذا الحساب فقط، وسيظهر لديك كل جديد.":"This is your email, not the account owner's email. After confirming your email, you will be able to view this account only, and new activity will appear for you.",
 "👁 دعوة لمتابعة حساب":"👁 Invitation to view account","مشترك":"shared",
-"سجّل ببريدك الإليكتروني الشخصي:":"Register with your personal email:",
+"سجّل ببريدك الإلكتروني الشخصي:":"Register with your personal email:",
 "هذا بريدك أنت، وليس بريد صاحب الحساب. إذا كان لديك حساب، فاضغط «تسجيل الدخول» وادخل ببريدك نفسه.":"This is your email, not the account owner's email. If you already have an account, tap “Log in” and sign in with the same email.",
 "هذه الدعوة مخصصة لبريد المتابع الشخصي؛ سجّل الخروج وادخل ببريد الدعوة نفسه.":"This invitation is for the viewer's personal email; log out and sign in with the invited email.",
 "هذه صفحة المتابعة الخاصة بك؛ ستتمكن من رؤية هذا الحساب فقط، وسيظهر هنا كل جديد.":"This is your viewing page; you can see this account only, and new activity will appear here.",
@@ -153,7 +153,7 @@ const EN={
 "لم تظهر الدعوة بعد؛ تأكد من تأكيد بريدك الشخصي واضغط «تحديث» في الرئيسية.":"The invitation has not appeared yet; make sure your personal email is confirmed and tap “Refresh” on the home page.",
 "👁 دعوة متابعة":"👁 View invitation",
 "جارٍ ربط الدعوة بحسابك. إذا أكّدت بريدك للتو، اضغط تحديث.":"Linking the invitation to your account. If you just confirmed your email, tap Refresh.",
-"تم إنشاء الحساب. افتح بريدك الإليكتروني واضغط رابط التأكيد، ثم سجّل دخولك؛ سيظهر لك الحساب المشترك تلقائيًا حتى لو فُتح التأكيد في متصفح آخر.":"Account created. Open your email, tap the confirmation link, then log in; the shared account will appear automatically even if confirmation opened in another browser.",
+"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك؛ سيظهر لك الحساب المشترك تلقائيًا حتى لو فُتح التأكيد في متصفح آخر.":"Account created. Open your email, tap the confirmation link, then log in; the shared account will appear automatically even if confirmation opened in another browser.",
 "أنت تتابع حساب":"You are viewing account",
 "للمتابعة فقط: يمكنك رؤية المستلم والمصروفات والمتبقي وكل حركة أولًا بأول، ولا يمكنك إضافة أي شيء أو تعديله أو حذفه. يحدث التحديث تلقائيًا أثناء فتح الصفحة، أو اضغط «تحديث».":"for viewing only: you can see cash received, expenses, the remaining balance and every transaction as it happens, and you cannot add, edit or delete anything. Updates happen automatically while the page is open, or tap “Refresh”.",
 "هذا حساب للمتابعة فقط، ولا يمكنك تعديله":"This is a view-only account; you cannot edit it",
@@ -271,12 +271,12 @@ const EN={
 "جارٍ التنفيذ…":"Working…",
 "انتهت مهلة إنشاء الحساب؛ تحقق من الاتصال وحاول مرة أخرى.":"Account creation timed out; check your connection and try again.",
 "تم إنشاء الحساب. جارٍ تحميل بياناتك…":"Account created. Loading your data…",
-"تم إنشاء الحساب. افتح بريدك الإليكتروني واضغط رابط التأكيد، ثم سجّل دخولك من هنا.":"Account created. Open your email, tap the confirmation link, then log in here.",
+"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك من هنا.":"Account created. Open your email, tap the confirmation link, then log in here.",
 "إذا كان البريد مسجلًا، فسيصلك رابط لاستعادة كلمة المرور. افتحه واكتب كلمة مرور جديدة.":"If the email is registered, you will receive a password recovery link. Open it and enter a new password.",
 "انتهت مهلة تسجيل الدخول؛ تحقق من الاتصال وحاول مرة أخرى.":"Login timed out; check your connection and try again.",
 "تم تسجيل الدخول. جارٍ تحميل بياناتك…":"Logged in. Loading your data…",
-"البريد الإليكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد من رابط التأكيد.":"Email or password is incorrect, or your email has not been confirmed yet.",
-"لم تؤكد بريدك الإليكتروني بعد. افتح رابط التأكيد الذي وصلك في البريد أولًا.":"Your email is not confirmed yet. Open the confirmation link sent to your email first.",
+"البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد من رابط التأكيد.":"Email or password is incorrect, or your email has not been confirmed yet.",
+"لم تؤكد بريدك الإلكتروني بعد. افتح رابط التأكيد الذي وصلك في البريد أولًا.":"Your email is not confirmed yet. Open the confirmation link sent to your email first.",
 "هذا البريد مسجل من قبل. سجّل دخولك أو استعد كلمة المرور.":"This email is already registered. Log in or recover your password.",
 "كلمة المرور قصيرة؛ اجعلها":"Password is too short; make it",
 "رموز على الأقل. يمكنك كتابة ما تريد: أرقامًا أو حروفًا عربية أو إنجليزية أو رموزًا أو مزيجًا منها، دون أي شروط أخرى.":"characters at least. You may use digits, Arabic or English letters, symbols, or a mix, with no other requirements.",
@@ -329,10 +329,10 @@ const EN={
 "في Supabase SQL Editor مرة واحدة، ثم حدّث الصفحة.":"in the Supabase SQL Editor once, then refresh the page.",
 "هل تريد إلغاء رابط الدعوة؟ لن يتمكن من يفتحه من المتابعة.":"Revoke this invitation link? Anyone opening it will not be able to view the account.",
 "أُلغي رابط الدعوة":"Invitation link revoked",
-"سجّل ببريدك الإليكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب. بعد تأكيد البريد ستتمكن من متابعة الحساب المشترك فقط.":"Register with your personal email, or log in if you already have an account. After confirming your email, you will be able to view the shared account only.",
-"افتح الرابط وسجّل ببريدك الإليكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب. بعد تأكيد البريد ستتمكن من متابعة هذا الحساب فقط، وسيظهر لديك كل جديد.":"Open the link and register with your personal email, or log in if you already have an account. After confirming your email, you will be able to view this account only, and new activity will appear for you.",
+"سجّل ببريدك الإلكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب. بعد تأكيد البريد ستتمكن من متابعة الحساب المشترك فقط.":"Register with your personal email, or log in if you already have an account. After confirming your email, you will be able to view the shared account only.",
+"افتح الرابط وسجّل ببريدك الإلكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب. بعد تأكيد البريد ستتمكن من متابعة هذا الحساب فقط، وسيظهر لديك كل جديد.":"Open the link and register with your personal email, or log in if you already have an account. After confirming your email, you will be able to view this account only, and new activity will appear for you.",
 "رابط الدعوة غير مفعّل بعد في قاعدة البيانات؛ شغّل ملف band-invite-links.sql مرة واحدة ثم افتح الرابط مرة أخرى.":"Invitation links are not enabled in the database yet; run band-invite-links.sql once, then open the link again.",
-"أكّد بريدك الإليكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.":"Confirm your email first, then open the invitation link again.",
+"أكّد بريدك الإلكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.":"Confirm your email first, then open the invitation link again.",
 "انتهت صلاحية رابط الدعوة؛ اطلب رابطًا جديدًا.":"The invitation link has expired; request a new link.",
 "أُلغي رابط الدعوة؛ اطلب رابطًا جديدًا.":"The invitation link was revoked; request a new link.",
 "استُخدم رابط الدعوة بالفعل؛ اطلب رابطًا جديدًا.":"The invitation link has already been used; request a new link.",
@@ -699,7 +699,14 @@ const EN={
 "نقدي":"Cash",
 "تصفية الحركات":"Filter transactions",
 "تصفية حسب الشخص":"Filter by person",
-"عرض أقل":"Show less"
+"عرض أقل":"Show less",
+"الأكثر اختيارًا":"Most popular",
+"جارٍ تحميل الباقات…":"Loading plans…",
+"لا توجد باقات متاحة الآن، حاول مرة أخرى بعد قليل.":"No plans are available right now. Please try again shortly.",
+"باقتك واستخدامك وباقات الاشتراك":"Your plan, usage, and subscription plans",
+"بالضغط على «اشترك الآن» تنتقل إلى صفحة الدفع.":"Tap Subscribe now to go to the payment page.",
+"حسابات تتم متابعتها":"Accounts being followed",
+"يحتاج متابعتك":"Needs your follow-up"
 };
 const keys=Object.keys(EN).sort((a,b)=>b.length-a.length);
 let lang="ar";
@@ -722,10 +729,14 @@ const originalText=new WeakMap(),originalAttrs=new WeakMap();
 function translateNode(node){
   if(node.nodeType===3){
     if(node.parentElement&&node.parentElement.closest("[data-no-translate]"))return;
-    if(!originalText.has(node))originalText.set(node,node.nodeValue);
-    const original=originalText.get(node);
-    const next=lang==="en"?translateString(original):original;
+    let state=originalText.get(node);
+    if(!state||(node.nodeValue!==state.original&&node.nodeValue!==state.applied)){
+      state={original:node.nodeValue,applied:node.nodeValue};
+      originalText.set(node,state);
+    }
+    const next=lang==="en"?translateString(state.original):state.original;
     if(node.nodeValue!==next)node.nodeValue=next;
+    state.applied=next;
     return;
   }
   if(node.nodeType!==1)return;
@@ -736,10 +747,12 @@ function translateNode(node){
     if(!node.hasAttribute||!node.hasAttribute(attr))continue;
     let saved=originalAttrs.get(node);
     if(!saved){saved={};originalAttrs.set(node,saved);}
-    if(!(attr in saved))saved[attr]=node.getAttribute(attr);
-    const original=saved[attr];
-    const next=lang==="en"?translateString(original):original;
-    if(node.getAttribute(attr)!==next)node.setAttribute(attr,next);
+    const current=node.getAttribute(attr);
+    if(!saved[attr]||(current!==saved[attr].original&&current!==saved[attr].applied))
+      saved[attr]={original:current,applied:current};
+    const next=lang==="en"?translateString(saved[attr].original):saved[attr].original;
+    if(current!==next)node.setAttribute(attr,next);
+    saved[attr].applied=next;
   }
   node.childNodes.forEach(translateNode);
 }

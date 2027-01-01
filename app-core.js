@@ -183,6 +183,15 @@ function unpackCoreData(core){
   return{p:core&&core.p,c:core&&core.c,t:core&&core.t,sh:core&&core.sh,links:core&&core.links,inv:core&&core.inv,invItems:core&&core.invItems,invMoves:core&&core.invMoves,invBatches:core&&core.invBatches,invAllocs:core&&core.invAllocs};
 }
 function minorToMajor(m){return (Number(m||0)/100);}
+function arabicCount(n,forms){
+  const count=Math.max(0,Math.trunc(Number(n)||0));
+  if(count===0)return forms.zero;
+  if(count===1)return forms.one;
+  if(count===2)return forms.two;
+  if(count>=3&&count<=10)return count+" "+forms.few;
+  return count+" "+forms.many;
+}
+function arabicDays(n){return arabicCount(n,{zero:"لا أيام",one:"يوم واحد",two:"يومان",few:"أيام",many:"يومًا"});}
 function formatMoney(minor,numerals,lang){
   const n=BigInt(Math.trunc(Number(minor||0))),neg=n<0n,a=neg?-n:n;
   let whole=(a/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,",");
@@ -253,11 +262,11 @@ function inventoryProfitReport(movements,items,from,to){
 }
 function inventorySalePriceMinor(item){
   const avg=inventoryAvgCostMinor(item);
-  if(item&&item.margin_type==="amount")return Math.round(avg)+Number(item.margin_amount_minor||0);
-  return Math.round(avg*(1+Number(item&&item.margin_percent||0)/100));
+  if(item&&item.margin_type==="amount")return Math.max(0,Math.round(avg)+Number(item.margin_amount_minor||0));
+  return Math.max(0,Math.round(avg*(1+Number(item&&item.margin_percent||0)/100)));
 }
 function inventoryQtyText(qty,unit){
-  const n=Math.round(Number(qty||0)*1e6)/1e6;
+  const n=Math.round(Number(qty||0)*1e6)/1e6||0;
   const s=Number.isInteger(n)?String(n):String(n).replace(/0+$/,"").replace(/\.$/,"");
   return s+" "+(INVENTORY_UNITS[unit]?INVENTORY_UNITS[unit].label:unit);
 }
@@ -300,8 +309,8 @@ function inventoryTxDescription(tx,move,itemUnit){
    unified price overrides every batch price for that sale only. */
 function inventoryBatchSalePriceMinor(batch){
   const buy=Number(batch&&batch.purchase_price_minor||0);
-  if(batch&&batch.margin_type==="amount")return Math.round(buy)+Number(batch.margin_amount_minor||0);
-  return Math.round(buy*(1+Number(batch&&batch.margin_percent||0)/100));
+  if(batch&&batch.margin_type==="amount")return Math.max(0,Math.round(buy)+Number(batch.margin_amount_minor||0));
+  return Math.max(0,Math.round(buy*(1+Number(batch&&batch.margin_percent||0)/100)));
 }
 function inventorySortBatches(batches){
   return [...(batches||[])].filter(b=>Number(b.qty_remaining)>0)
@@ -716,12 +725,12 @@ function inviteTokenLinkFor(baseUrl,token){
 function inviteLinkMessage(accountName,link){
   if(typeof window!=="undefined"&&window.BandI18n&&window.BandI18n.lang==="en")
     return `Hello,\nI invite you to view the “${accountName}” account on Band through this link:\n${link}\nRegister with your personal email, or log in if you already have an account, then confirm your email. You will be able to view cash received, expenses, the balance and new activity, for viewing only.\nIf you face any problem, please contact me.`;
-  return `السلام علكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإليكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
+  return `السلام عليكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإلكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
 }
 function inviteMessage(accountName,email,link){
   if(typeof window!=="undefined"&&window.BandI18n&&window.BandI18n.lang==="en")
     return `Hello,\nI invite you to view the “${accountName}” account on Band through this link:\n${link}\nRegister with your personal email: ${email}\nOr log in if you already have an account, then confirm your email. You will be able to view cash received, expenses, the balance and new activity, for viewing only.\nIf you face any problem, please contact me.`;
-  return `السلام علكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإليكتروني الشخصي: ${email}\nأو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
+  return `السلام عليكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإلكتروني الشخصي: ${email}\nأو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
 }
 
 
@@ -798,8 +807,8 @@ function loadBandNotifications(){
   if(window.BandNotifications)return Promise.resolve(window.BandNotifications);
   if(window.__bandNotificationsLoading)return window.__bandNotificationsLoading;
   window.__bandNotificationsLoading=new Promise((resolve,reject)=>{
-    if(!document.querySelector('link[href^="css/notifications.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/notifications.css?v=20270101-program38";document.head.appendChild(css);}
-    const script=document.createElement("script");script.src="notifications.js?v=20270101-program38";script.onload=()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));return;}if(window.__bandDeps)window.BandNotifications.init(window.__bandDeps);resolve(window.BandNotifications);};script.onerror=()=>{window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));};setTimeout(()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications timeout"));}},15000);document.head.appendChild(script);
+    if(!document.querySelector('link[href^="css/notifications.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/notifications.css?v=20270101-program39";document.head.appendChild(css);}
+    const script=document.createElement("script");script.src="notifications.js?v=20270101-program39";script.onload=()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));return;}if(window.__bandDeps)window.BandNotifications.init(window.__bandDeps);resolve(window.BandNotifications);};script.onerror=()=>{window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));};setTimeout(()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications timeout"));}},15000);document.head.appendChild(script);
   });
   return window.__bandNotificationsLoading;
 }
@@ -808,10 +817,10 @@ function loadBandReports(){
   if(window.BandReports){if(window.__bandDeps)window.BandReports.init(window.__bandDeps);return Promise.resolve(window.BandReports);}
   if(window.__bandReportsLoading)return window.__bandReportsLoading;
   window.__bandReportsLoading=new Promise((resolve,reject)=>{
-    if(!document.querySelector('link[href^="css/reports.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/reports.css?v=20270101-program38";css.onload=()=>start();css.onerror=()=>start();document.head.appendChild(css);let started=false;const start=()=>{if(started)return;started=true;const script=document.createElement("script");script.src="reports.js?v=20270101-program38";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);};setTimeout(start,1500);return;}
-    const script=document.createElement("script");script.src="reports.js?v=20270101-program38";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);
+    if(!document.querySelector('link[href^="css/reports.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/reports.css?v=20270101-program39";css.onload=()=>start();css.onerror=()=>start();document.head.appendChild(css);let started=false;const start=()=>{if(started)return;started=true;const script=document.createElement("script");script.src="reports.js?v=20270101-program39";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);};setTimeout(start,1500);return;}
+    const script=document.createElement("script");script.src="reports.js?v=20270101-program39";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);
   });
   return window.__bandReportsLoading;
 }
 if(typeof window!=="undefined"){window.loadBandNotifications=loadBandNotifications;window.loadBandReports=loadBandReports;}
-if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText,LARGE_AMOUNT_MINOR,cleanAppUrl,authRedirectUrl,restoreShareDecision,cleanOcrDescription,INVENTORY_UNITS,inventoryConvertQty,inventoryAvgCostMinor,inventoryLastPriceMinor,inventorySalePriceMinor,inventoryMovePreview,parsePercentValue,inventoryQtyText,inventoryTxCategoryName,inventoryTxDetailsText,inventoryTxDescription,inventoryBatchSalePriceMinor,inventorySortBatches,inventoryBatchAllocations,parseQuantityValue,INVENTORY_MAX_QTY,INVENTORY_MAX_MARGIN_PERCENT,inventoryProfitReport,subscriptionPeriod,subscriptionEffectiveLimits,subscriptionRenewal,ocrTotalCheck};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseAmountToMinor,computeTotals,withRunningBalance,canonicalStringify,parseOcrText,parseOcrData,scoreOcrResult,ocrDescriptionQuality,arabicToLatinDigits,formatMoney,localDateInput,occurredAtForDate,displayDateInput,parseDisplayDate,weekStartSaturday,csvCell,buildCsvRows,validateBackup,MAX_OCR_MINOR,withTimeout,unpackCoreData,bootFailureAction,sameView,pushNavHistory,popNavHistory,createNavState,navigateNavState,backNavState,canGoBack,splitPastedAmounts,summarizeBulkAmounts,buildBulkExpenseRows,MAX_BULK_AMOUNTS,normalizeSearchText,txMatchesSearch,normalizeInviteEmail,isValidInviteEmail,inviteLinkFor,parseInviteParams,inviteMessage,inviteTokenLinkFor,inviteLinkMessage,inviteRpcErrorText,LARGE_AMOUNT_MINOR,cleanAppUrl,authRedirectUrl,restoreShareDecision,cleanOcrDescription,INVENTORY_UNITS,inventoryConvertQty,inventoryAvgCostMinor,inventoryLastPriceMinor,inventorySalePriceMinor,inventoryMovePreview,parsePercentValue,inventoryQtyText,inventoryTxCategoryName,inventoryTxDetailsText,inventoryTxDescription,inventoryBatchSalePriceMinor,inventorySortBatches,inventoryBatchAllocations,parseQuantityValue,INVENTORY_MAX_QTY,INVENTORY_MAX_MARGIN_PERCENT,inventoryProfitReport,subscriptionPeriod,subscriptionEffectiveLimits,subscriptionRenewal,ocrTotalCheck,arabicCount,arabicDays};}

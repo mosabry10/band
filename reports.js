@@ -1,4 +1,6 @@
 "use strict";
+const arabicCountFallback=(n,f)=>n===0?f.zero:n===1?f.one:n===2?f.two:n<=10?`${n} ${f.few}`:`${n} ${f.many}`;
+const arabicCountRef=typeof arabicCount!=="undefined"?arabicCount:arabicCountFallback;
 (function(){
 let A=null;
 const MONTHS=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
@@ -34,9 +36,13 @@ function inputValue(d){
 }
 function anchorDate(){
   const now=new Date();
-  if(!view.anchor)view.anchor=inputValue(new Date(now.getFullYear(),now.getMonth(),1));
+  const current=new Date(now.getFullYear(),now.getMonth(),1);
+  if(!view.anchor)view.anchor=inputValue(current);
   const d=new Date(view.anchor+"T00:00:00");
-  return Number.isNaN(d.getTime())?new Date(now.getFullYear(),now.getMonth(),1):new Date(d.getFullYear(),d.getMonth(),1);
+  if(Number.isNaN(d.getTime()))return current;
+  const anchor=new Date(d.getFullYear(),d.getMonth(),1);
+  if(anchor>current){view.anchor=inputValue(current);return current;}
+  return anchor;
 }
 function dateLabel(d){
   return d.getDate()+" "+MONTHS[d.getMonth()]+" "+d.getFullYear();
@@ -101,7 +107,7 @@ function barsHtml(txs,range){
   }
   const max=Math.max.apply(null,buckets.map(b=>b.value).concat([1]));
   const html=`<div class="rpx-bars">${buckets.map(b=>`
-    <span class="rpx-bar-col"><i class="${b.current?"is-current":""}" style="height:${b.value?Math.max(12,Math.round(b.value/max*100)):4}%"></i><small>${b.label}</small><b class="rpx-bar-value num" dir="ltr">−${A.mvMoney(b.value)}</b></span>`).join("")}</div>`;
+    <span class="rpx-bar-col"><i class="${b.current?"is-current":""}" style="height:${b.value?Math.max(12,Math.round(b.value/max*100)):4}%"></i><small>${b.label}</small><b class="rpx-bar-value num" dir="ltr">${b.value?"−":""}${A.mvMoney(b.value)}</b></span>`).join("")}</div>`;
   return{html,count:buckets.length};
 }
 function categoryRows(txs,range,totalExpense){
@@ -128,8 +134,8 @@ function categoryRows(txs,range,totalExpense){
   const max=rows[0].amount||1;
   return rows.map(r=>{
     const pct=totalExpense?Math.round(r.amount/totalExpense*100):0;
-    const txLabel=r.count===1?"حركة واحدة":r.count===2?"حركتان":r.count+" حركة";
-    const invLabel=r.invoices===1?"فاتورة واحدة":r.invoices===2?"فاتورتان":r.invoices+" فاتورة";
+    const txLabel=arabicCountRef(r.count,{zero:"لا حركات",one:"حركة واحدة",two:"حركتان",few:"حركات",many:"حركة"});
+    const invLabel=arabicCountRef(r.invoices,{zero:"لا فواتير",one:"فاتورة واحدة",two:"فاتورتان",few:"فواتير",many:"فاتورة"});
     return `<div class="rpx-cat-row">
       <div class="rpx-cat-head"><strong data-no-translate>${A.esc(r.name)}</strong><b class="rpx-cat-amount num" dir="ltr">${A.mvMoney(r.amount)} · ${pct}%</b></div>
       <span class="rpx-cat-bar" aria-hidden="true"><i style="width:${Math.max(3,Math.round(r.amount/max*100))}%"></i></span>
@@ -168,15 +174,15 @@ function renderReports(personId){
   const exportPerson=view.exportPersonId?personOf(view.exportPersonId):null;
   const anchor=anchorDate();
   const rangeEnd=new Date(range.to.getFullYear(),range.to.getMonth(),range.to.getDate()-1);
-  const txCountLabel=txs.length===1?"حركة واحدة":txs.length===2?"حركتان":txs.length+" حركة";
+  const txCountLabel=arabicCountRef(txs.length,{zero:"لا حركات",one:"حركة واحدة",two:"حركتان",few:"حركات",many:"حركة"});
   const rangeText=(view.period==="monthly"?range.from.getDate()+" إلى "+rangeEnd.getDate()+" "+MONTHS[range.from.getMonth()]:dateLabel(range.from)+" إلى "+dateLabel(rangeEnd))+" · "+txCountLabel;
   const periodBar=view.period==="custom"?`<div class="rpx-custom">
-      <label>من تاريخ<input type="date" id="rpxFrom" value="${A.esc(view.from)}"></label>
-      <label>إلى تاريخ<input type="date" id="rpxTo" value="${A.esc(view.to)}"></label>
+      <label>من تاريخ<input type="date" id="rpxFrom" max="${inputValue(now)}" value="${A.esc(view.from)}"></label>
+      <label>إلى تاريخ<input type="date" id="rpxTo" max="${inputValue(now)}" value="${A.esc(view.to)}"></label>
     </div>`:`<div class="rpx-period-bar">
       <button type="button" class="rpx-period-nav" data-rpx-shift="-1" aria-label="${view.period==="yearly"?"العام السابق":"الشهر السابق"}">›</button>
       <div class="rpx-period-main"><strong>${A.esc(range.label)}</strong><span>${A.esc(rangeText)}</span></div>
-      <button type="button" class="rpx-period-nav" data-rpx-shift="1" aria-label="${view.period==="yearly"?"العام التالي":"الشهر التالي"}">‹</button>
+      <button type="button" class="rpx-period-nav" data-rpx-shift="1" aria-label="${view.period==="yearly"?"العام التالي":"الشهر التالي"}" ${(view.period==="yearly"?anchor.getFullYear()>=now.getFullYear():anchor>=new Date(now.getFullYear(),now.getMonth(),1))?"disabled":""}>‹</button>
     </div>`;
   A.$("content").innerHTML=`${A.subscriptionReadOnlyBannerHtml()}
   <div class="rpx-page">
@@ -227,12 +233,15 @@ function renderReports(personId){
   });
   document.querySelectorAll("[data-rpx-shift]").forEach(b=>b.onclick=()=>{
     const d=anchorDate();const step=Number(b.dataset.rpxShift)||0;
-    view.anchor=inputValue(view.period==="yearly"?new Date(d.getFullYear()+step,d.getMonth(),1):new Date(d.getFullYear(),d.getMonth()+step,1));
+    const now=new Date(),current=new Date(now.getFullYear(),now.getMonth(),1);
+    const next=view.period==="yearly"?new Date(d.getFullYear()+step,d.getMonth(),1):new Date(d.getFullYear(),d.getMonth()+step,1);
+    if(next>current)return;
+    view.anchor=inputValue(next);
     renderReports();
   });
   const from=A.$("rpxFrom"),to=A.$("rpxTo");
-  if(from)from.onchange=()=>{view.from=from.value;renderReports();};
-  if(to)to.onchange=()=>{view.to=to.value;renderReports();};
+  if(from)from.onchange=()=>{view.from=from.value>inputValue(new Date())?inputValue(new Date()):from.value;renderReports();};
+  if(to)to.onchange=()=>{view.to=to.value>inputValue(new Date())?inputValue(new Date()):to.value;renderReports();};
   const sel=A.$("rpxPerson");
   if(sel)sel.onchange=()=>{view.exportPersonId=sel.value;};
   const exportTxs=()=>txs.filter(t=>t.person_id===view.exportPersonId)

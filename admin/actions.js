@@ -243,7 +243,7 @@ adminBindEl("exportAuditCsvBtn").onclick = () => {
     ((adminSuite && adminSuite.audit_log) || []).map(a => [a.action, a.admin_email || "", a.target_email || "", statDate(a.created_at)]));
 };
 adminBindEl("exportFeedbackCsvBtn").onclick = () => {
-  downloadCsv("band-feedback.csv", ["البريد الإليكتروني","التقييم","النوع","النص","الوقت"],
+  downloadCsv("band-feedback.csv", ["البريد الإلكتروني","التقييم","النوع","النص","الوقت"],
     ((adminSuite && adminSuite.feedback) || []).map(f => [f.user_email || "", f.rating || "", f.category || "", f.body || "", statDate(f.created_at)]));
 };
 adminBindEl("exportPagesCsvBtn").onclick = () => {

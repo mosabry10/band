@@ -44,7 +44,7 @@ adminBindEl("announcementForm").onsubmit = async event => {
     return;
   }
   if (!starts && ends && new Date(ends) <= new Date()) {
-    el("announcementMsg").textContent = "وقت الانتهاء عدى خلاص، فالإشعار لن يظهر. اختر وقتًا لاحقًا أو اتركه فاضي.";
+    el("announcementMsg").textContent = "مرّ وقت الانتهاء، فلن يظهر الإشعار. اختر وقتًا لاحقًا أو اتركه فارغًا.";
     return;
   }
   const wasActive = el("announcementActive").checked;

@@ -194,7 +194,7 @@ function ledgerHtml(txs,personId,readOnly,emptyText,filter){
   if(!shown.length)return `<div class="card center muted">${esc(emptyText||"لا توجد حركات في هذه الفترة.")}</div>`;
   const received=sorted.filter(t=>t.tx_type==="cash_in").reduce((sum,t)=>sum+Number(t.amount_minor),0);
   const expenses=sorted.filter(t=>t.tx_type==="expense").reduce((sum,t)=>sum+Number(t.amount_minor),0);
-  return `<div class="ledger-total-bar" data-ledger-total-bar><span>المجموع: <b class="num">${fmt(received-expenses)}</b></span><span>المستلم: <b class="num income">${fmt(received)}</b></span><span>المصروف: <b class="num expense">${fmt(expenses)}</b></span><span>${sorted.length} حركة</span></div>
+  return `<div class="ledger-total-bar" data-ledger-total-bar><span>المجموع: <b class="num">${fmt(received-expenses)}</b></span><span>المستلم: <b class="num income">${fmt(received)}</b></span><span>المصروف: <b class="num expense">${fmt(expenses)}</b></span><span>${arabicCount(sorted.length,{zero:"لا حركات",one:"حركة واحدة",two:"حركتان",few:"حركات",many:"حركة"})}</span></div>
   <div class="table-wrap ledger-wrap"><table class="ledger-table ledger-sheet"><thead><tr><th class="ledger-num-col">م</th><th>التاريخ</th><th>النوع</th><th>البند</th><th>الوصف</th><th>ملاحظات</th><th>المبلغ</th><th>الرصيد بعد الحركة</th>${readOnly?"":'<th class="no-print" aria-label="إجراءات الحركة"></th>'}</tr></thead>
   <tbody>${shown.map((t,i)=>`<tr data-ledger-row="${t.id}">
     <td class="num ledger-row-num" data-label="م">${i+1}</td>
@@ -203,11 +203,11 @@ function ledgerHtml(txs,personId,readOnly,emptyText,filter){
     <td class="ledger-category" data-label="البند"><span class="ledger-value" data-no-translate>${esc(txCategoryName(t))}</span></td>
     <td class="ledger-desc" data-label="الوصف"><span class="ledger-value" data-no-translate>${esc(txDescriptionText(t))}</span></td>
     <td class="ledger-notes" data-label="ملاحظات"><span class="ledger-value" data-no-translate>${t.notes?esc(t.notes):"—"}</span></td>
-    <td class="num ledger-amount ${t.tx_type==="cash_in"?"income":"expense"}" data-label="المبلغ"><span class="ledger-value">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</span></td>
+    <td class="num ledger-amount ${t.tx_type==="cash_in"?"income":"expense"}" data-label="المبلغ"><span class="ledger-value">${Number(t.amount_minor)===0?"":t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</span></td>
     <td class="num ledger-balance" data-label="الرصيد بعد الحركة"><span class="ledger-value"><b>${fmt(balMap.get(t.id))}</b></span></td>
     ${readOnly?"":`<td class="no-print ledger-actions"><details class="ledger-row-menu"><summary aria-label="إجراءات الحركة" title="إجراءات الحركة">⋯</summary><div class="ledger-row-menu-items"><button type="button" data-edit-tx="${t.id}">تعديل</button><button type="button" class="danger" data-del-tx="${t.id}">حذف</button></div></details></td>`}
   </tr>`).join("")}</tbody></table></div>
-  <p class="muted small center">عرض ${shown.length} من ${sorted.length} حركة</p>
+  <p class="muted small center">عرض ${arabicCount(shown.length,{zero:"لا حركات",one:"حركة واحدة",two:"حركتان",few:"حركات",many:"حركة"})} من ${arabicCount(sorted.length,{zero:"لا حركات",one:"حركة واحدة",two:"حركتان",few:"حركات",many:"حركة"})}</p>
   `;
 }
 function bindLedger(){
@@ -358,13 +358,22 @@ function bindShareSection(p){
     if(state.lastInviteLink)copyText(inviteLinkMessage(p.name,inviteTokenLinkFor(location.href,state.lastInviteLink.token)),"تم نسخ نص الدعوة");
   });
   document.querySelectorAll("[data-revoke-invite-link]").forEach(b=>b.onclick=async()=>{
+    if(b.disabled)return;
     if(!confirm("هل تريد إلغاء رابط الدعوة؟ لن يتمكن من يفتحه من المتابعة."))return;
-    const{error}=await rpcWithTimeout("revoke_person_invite_link",{p_link_id:b.dataset.revokeInviteLink});
-    if(error){toast(bandWriteErrorText(error));return;}
-    if(state.lastInviteLink&&state.lastInviteLink.id===b.dataset.revokeInviteLink)state.lastInviteLink=null;
-    toast("أُلغي رابط الدعوة");await loadAllKeepView({scopes:["inviteLinks"]});
+    b.disabled=true;const old=b.textContent;b.textContent="جارٍ الإلغاء…";
+    try{
+      const{error}=await rpcWithTimeout("revoke_person_invite_link",{p_link_id:b.dataset.revokeInviteLink});
+      if(error)throw error;
+      const link=state.inviteLinks.find(x=>x.id===b.dataset.revokeInviteLink);
+      if(link)link.revoked_at=new Date().toISOString();
+      if(state.lastInviteLink&&state.lastInviteLink.id===b.dataset.revokeInviteLink)state.lastInviteLink=null;
+      const row=b.closest(".share-row");
+      if(row){row.dataset.inviteLinkStatus="revoked";const badge=row.querySelector(".badge-view");if(badge)badge.textContent="أُلغي";b.remove();}
+      toast("أُلغي رابط الدعوة");
+      loadAllKeepView({scopes:["inviteLinks"]}).catch(()=>{});
+    }catch(e){b.disabled=false;b.textContent=old;toast(bandWriteErrorText(e,"تعذر إلغاء رابط الدعوة الآن؛ حاول مرة أخرى."));}
   });
-  const form=$("shareForm");if(!form)return;
+  const form=$("shareForm");
   document.querySelectorAll("[data-email-invite]").forEach(b=>b.onclick=async()=>{
     if(b.disabled)return;b.disabled=true;const old=b.textContent;b.textContent="جارٍ إرسال الدعوة…";
     try{
@@ -382,27 +391,41 @@ function bindShareSection(p){
     const email=b.dataset.copyInviteMessage;
     copyText(inviteMessage(p.name,email,inviteLinkFor(location.href,email,p.name,b.dataset.shareId)),"تم نسخ نص الدعوة");
   });
-  form.onsubmit=async e=>{e.preventDefault();
+  if(form)form.onsubmit=async e=>{e.preventDefault();
+    const submit=form.querySelector("[type=submit]");
     const email=normalizeInviteEmail($("shareEmail").value),msg=$("shareMsg");msg.className="msg";
     if(!isValidInviteEmail(email)){msg.textContent="اكتب بريد المتابع الشخصي بصورة صحيحة.";return;}
     if(email===normalizeInviteEmail(state.user.email)){msg.textContent="هذا بريدك أنت؛ اكتب بريد المتابع الشخصي، فهو لا علاقة له ببريدك.";return;}
     msg.className="msg info";msg.textContent="جارٍ إنشاء الدعوة…";
-    const{data,error}=await sb.from("person_shares")
-      .insert({person_id:p.id,owner_user_id:state.user.id,viewer_email:email})
-      .select("id,status").single();
-    if(error&&!/duplicate|unique/i.test(error.message)){
-      msg.textContent=/SELF_SHARE/.test(error.message)?"هذا بريدك أنت؛ اكتب بريد المتابع الشخصي.":bandWriteErrorText(error,"لم تتم الدعوة الآن، حاول مرة أخرى.");return;}
+    if(submit){submit.disabled=true;submit.textContent="جارٍ إنشاء الدعوة…";}
+    let data=null,error=null;
+    try{
+      ({data,error}=await withTimeout(sb.from("person_shares")
+        .insert({person_id:p.id,owner_user_id:state.user.id,viewer_email:email})
+        .select("id,status").single(),10000,"انتهت مهلة إنشاء الدعوة؛ تحقق من الاتصال وحاول مرة أخرى."));
+    }catch(e){error=e;}
+    if(submit){submit.disabled=false;submit.textContent="دعوة للمتابعة";}
+    if(error&&!/duplicate|unique/i.test(error.message||"")){
+      msg.textContent=/SELF_SHARE/.test(error.message||"")?"هذا بريدك أنت؛ اكتب بريد المتابع الشخصي.":bandWriteErrorText(error,"لم تتم الدعوة الآن، حاول مرة أخرى.");return;}
     let shareId=data&&data.id||"";
     if(!shareId){const existing=state.shares.find(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id&&normalizeInviteEmail(sh.viewer_email)===email);shareId=existing&&existing.id||"";}
     state.lastInvite={personId:p.id,email,shareId};
     toast(error?"هذا البريد مدعو بالفعل، والدعوة جاهزة في الأسفل":"أُنشئت الدعوة؛ أرسلها بالبريد من الزر في الأسفل أو انسخ الرابط");
     await loadAllKeepView({scopes:["shares"]});};
   document.querySelectorAll("[data-revoke-share]").forEach(b=>b.onclick=async()=>{
+    if(b.disabled)return;
     if(!confirm("هل تريد إلغاء المشاركة؟ لن يتمكن المتابع من رؤية هذا الحساب مرة أخرى."))return;
-    const{error}=await sb.from("person_shares").delete().eq("id",b.dataset.revokeShare);
-    if(error){toast(bandWriteErrorText(error));return;}
-    if(state.lastInvite&&state.lastInvite.personId===p.id)state.lastInvite=null;
-    toast("أُلغيت المشاركة");await loadAllKeepView({scopes:["shares"]});});
+    b.disabled=true;const old=b.textContent;b.textContent="جارٍ الإلغاء…";
+    try{
+      const{error}=await withTimeout(sb.from("person_shares").delete().eq("id",b.dataset.revokeShare),10000,"انتهت مهلة الإلغاء؛ تحقق من الاتصال وحاول مرة أخرى.");
+      if(error)throw error;
+      state.shares=(state.shares||[]).filter(sh=>sh.id!==b.dataset.revokeShare);
+      if(state.lastInvite&&state.lastInvite.personId===p.id)state.lastInvite=null;
+      const row=b.closest(".share-row");if(row)row.remove();
+      toast("أُلغيت المشاركة");
+      loadAllKeepView({scopes:["shares"]}).catch(()=>{});
+    }catch(e){b.disabled=false;b.textContent=old;toast(bandWriteErrorText(e,"تعذر إلغاء الدعوة الآن؛ حاول مرة أخرى."));}
+  });
 }
 function personHeroHtml(tot,txs,pid,p,readOnly){
   const over=tot.balance<0;
@@ -1078,7 +1101,7 @@ function renderPerson(pid){
       return `<div class="ps-cat" data-cat="${c.id}" role="button" tabindex="0" aria-label="فتح بند">
         <div class="ps-cat-top"><strong data-no-translate>${esc(c.name)}</strong>${c.pending_offline?`<span class="badge-view">بانتظار المزامنة</span>`:""}</div>
         <div class="ps-cat-money num" dir="ltr">${mvMoney(ct)}</div>
-        <p class="ps-cat-sub">ج.م · <span class="num" dir="ltr">${pct}%</span> من المصروفات · ${txs.filter(t=>t.category_id===c.id).length} حركة</p>
+        <p class="ps-cat-sub">ج.م · <span class="num" dir="ltr">${pct}%</span> من المصروفات · ${arabicCount(txs.filter(t=>t.category_id===c.id).length,{zero:"لا حركات",one:"حركة واحدة",two:"حركتان",few:"حركات",many:"حركة"})}</p>
         <span class="ps-cat-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
         ${readOnly?"":`<button type="button" class="ps-cat-scan" data-scan-cat="${c.id}">مسح ضوئي لهذا البند</button>`}</div>`;}).join("")}
       ${uncat?`<div class="ps-cat is-uncat"><div class="ps-cat-top"><strong>بدون بند</strong></div><div class="ps-cat-money num" dir="ltr">${mvMoney(uncat)}</div><p class="ps-cat-sub">ج.م</p></div>`:""}</div>`
@@ -1086,7 +1109,7 @@ function renderPerson(pid){
     </section>
     ${filtersHtml(undefined,ledgerFilter)}
     <section class="ps-ledger" aria-label="جدول الحساب كامل">
-      <div class="ps-ledger-head"><div><h2>جدول الحساب كامل</h2><p>كل الحركات: المستلم والمصروف والرصيد بعد كل حركة</p></div><span>${txs.length} حركة</span></div>
+      <div class="ps-ledger-head"><div><h2>جدول الحساب كامل</h2><p>كل الحركات: المستلم والمصروف والرصيد بعد كل حركة</p></div><span>${arabicCount(txs.length,{zero:"لا حركات",one:"حركة واحدة",two:"حركتان",few:"حركات",many:"حركة"})}</span></div>
       <div id="ledger">${ledgerHtml(filterTxs(txs,ledgerFilter),pid,readOnly,undefined,ledgerFilter)}</div>
     </section>
   </div>`;

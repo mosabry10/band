@@ -36,12 +36,17 @@ function companyName(){
   const c=(A.state.companies||[]).find(x=>String(x.id)===String(A.state.companyId));
   return c?c.name:"";
 }
-function subDaysLeft(){
-  const sub=A.state.subscription||{};
-  const end=sub.current_period_end||sub.expires_at||sub.trial_ends_at;
-  if(!end)return null;
-  const days=Math.ceil((new Date(end)-Date.now())/86400000);
-  return isNaN(days)?null:Math.max(0,days);
+function subPeriod(){
+  const catalog=A.state.subscriptionCatalog||{};
+  return subscriptionPeriod(catalog.state||A.state.subscription||{});
+}
+function subDaysLeft(){return subPeriod().daysLeft;}
+function subStatusText(){
+  const period=subPeriod();
+  if(period.kind==="trial"&&period.entitled)return "الفترة التجريبية نشطة";
+  if(period.kind==="active"&&period.entitled)return "الاشتراك نشط";
+  if(period.expired)return "الاشتراك منتهٍ";
+  return "الباقة المجانية";
 }
 function lockCount(){
   return Object.values(A.state.locks||{}).filter(Boolean).length;
@@ -93,7 +98,7 @@ function render(){
       </label>
       <strong class="acct-profile-name" data-no-translate>${esc(name()||"مالك الحساب")}</strong>
       <small class="acct-profile-email" dir="ltr" data-no-translate>${esc(u.email||"")}</small>
-      <span class="acct-chips"><i>الاشتراك نشط</i>${subDaysLeft()!=null?`<i class="is-warn">ينتهي بعد ${subDaysLeft()} يوم</i>`:""}${companyName()?`<i data-no-translate>${esc(companyName())}</i>`:""}${confirmed?`<i>بريد مؤكد</i>`:`<i class="is-warn">بريد غير مؤكد</i>`}</span>
+      <span class="acct-chips"><i>${subStatusText()}</i>${subDaysLeft()!=null?`<i class="is-warn">ينتهي بعد ${arabicDays(subDaysLeft())}</i>`:""}${companyName()?`<i data-no-translate>${esc(companyName())}</i>`:""}${confirmed?`<i>بريد مؤكد</i>`:`<i class="is-warn">بريد غير مؤكد</i>`}</span>
       <span class="acct-photo-caption">${avatarUrl()?"اضغط على الصورة لتغييرها":"اضغط على الصورة لإضافتها"}</span>
       ${avatarUrl()?`<button type="button" class="acct-photo-remove" id="acctPhotoRemove">حذف الصورة</button>`:""}
     </section>
@@ -101,10 +106,10 @@ function render(){
     ${profile&&profile.sql_missing?`<p class="acct-note is-warn">تعذر تحميل بيانات الحساب كاملة، حاول مرة أخرى بعد قليل.</p>`:""}
     <section class="mr-sec"><h2>الحساب</h2><div class="mr-card">
       ${row("name","people","green","الاسم","الاسم الظاهر في الحساب",esc(name()||"لم يُضبط بعد"))}
-      ${row("email","invoice","blue","البريد الإليكتروني","بريد تسجيل الدخول واستعادة الحساب",esc(u.email||"")+(confirmed?` <em class="acct-ok">مؤكد ✓</em>`:` <em class="acct-warn">غير مؤكد</em>`))}
+      ${row("email","invoice","blue","البريد الإلكتروني","بريد تسجيل الدخول واستعادة الحساب",esc(u.email||"")+(confirmed?` <em class="acct-ok">مؤكد ✓</em>`:` <em class="acct-warn">غير مؤكد</em>`))}
       ${row("phone","help","gold","رقم الهاتف","للتواصل واستعادة الحساب",esc(phone()||"لم يُضبط بعد")+(phone()?` <em class="acct-warn">غير مؤكد</em>`:""))}
       ${row("company","building","gold","الشركة الحالية","الاسم والشعار",esc(companyName()))}
-      ${row("subscription","star","violet","الاشتراك والباقات","الباقة الحالية والتجديد",subDaysLeft()!=null?subDaysLeft()+" يوم":"")}
+      ${row("subscription","star","violet","الاشتراك والباقات","الباقة الحالية والتجديد",subDaysLeft()!=null?arabicDays(subDaysLeft()):"")}
     </div></section>
     <section class="mr-sec"><h2>الأمان</h2><div class="mr-card">
       ${row("password","lock","blue","كلمة المرور",profile&&profile.password_changed_at?"آخر تغيير: "+A.fmtDate(profile.password_changed_at):"كلمة مرور قوية تحمي حسابك","")}
@@ -176,7 +181,7 @@ function editProfile(){
   };
 }
 function editEmail(){
-  A.modal(`<h3>تغيير البريد الإليكتروني</h3>
+  A.modal(`<h3>تغيير البريد الإلكتروني</h3>
     <p>سيصلك رابط تأكيد على البريد الجديد، ويظل بريدك الحالي صالحًا حتى تؤكد التغيير.</p>
     <form id="acctEmailForm">
       <label>البريد الجديد<input id="acctEmail" type="email" required dir="ltr" data-no-translate autocomplete="email"></label>

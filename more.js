@@ -2,7 +2,7 @@
 (function(){
 let A=null;
 let payMethod="card";
-let payFields={reference:"",sender:"",mobile:"",receiptName:""};
+let payFields={reference:"",sender:"",mobile:"",receiptName:"",receiptFile:null};
 let catalogLoading=false;
 function init(deps){A=deps;}
 function ico(name){
@@ -120,8 +120,7 @@ function inviteLinkState(link){
 }
 function catalog(){
   if(A.state.subscriptionCatalog)return A.state.subscriptionCatalog;
-  if(A.demoSubscriptionCatalog)return A.demoSubscriptionCatalog();
-  return {state:{},plans:[]};
+  return {state:A.state.subscription||{},plans:[],loading:true};
 }
 function ensureCatalog(rerender){
   if(A.state.subscriptionCatalog||catalogLoading||!A.loadSubscriptionCatalog)return;
@@ -147,7 +146,7 @@ function currentPlan(){
 }
 function subDays(){return subPeriod().daysLeft;}
 function subProgress(){return subPeriod().progress;}
-function limitText(v){return v==null?"بلا حد":Number(v).toLocaleString("en-GB");}
+function limitText(v){return v==null?(window.BandI18n&&window.BandI18n.lang==="en"?"Unlimited":"بلا حد"):Number(v).toLocaleString("en-GB");}
 function usageRow(label,used,limit,unit){
   const pct=limit==null||Number(limit)<=0?null:pctOf(used,limit);
   const warn=pct!=null&&pct>=80;
@@ -166,16 +165,16 @@ function planCard(p,featured){
   const renewal=current&&typeof subscriptionRenewal==="function"?subscriptionRenewal(subState(),p):null;
   const price=p.price_minor?`<span class="num" dir="ltr">${(Number(p.price_minor)/100).toLocaleString("en-GB")}</span> ${en?"EGP":"جنيه"}`:(p.is_paid?(en?"Price set by admin":"السعر يحدده المسؤول"):(en?"Free":"مجاني"));
   return `<article class="mr-plan${featured?" is-featured":""}">
-    ${featured?`<span class="mr-plan-tag">الأكثر اختيارًا</span>`:""}
+    ${featured?`<span class="mr-plan-tag">${en?"Most popular":"الأكثر اختيارًا"}</span>`:""}
     <h3 data-no-translate>${A.esc(en&&p.name_en?p.name_en:(p.name||p.code))}</h3>
-    <p class="mr-plan-price">${price}${p.billing_period_days?` <small>/ ${p.billing_period_days} يومًا</small>`:""}</p>
+    <p class="mr-plan-price">${price}${p.billing_period_days?` <small>/ ${en?p.billing_period_days+" days":arabicDays(p.billing_period_days)}</small>`:""}</p>
     ${(en&&p.description_en||p.description)?`<p data-no-translate>${A.esc(en&&p.description_en?p.description_en:p.description)}</p>`:""}
     <ul>
-      <li>${ico("check")}الحسابات: ${limitText(p.accounts_limit)}</li>
-      <li>${ico("check")}الفواتير: ${limitText(p.invoices_limit)}</li>
-      <li>${ico("check")}مساحة الملفات: ${limitText(p.storage_mb_limit)}${p.storage_mb_limit!=null?" ميجا":""}</li>
+      <li>${ico("check")}${en?"Accounts":"الحسابات"}: ${limitText(p.accounts_limit)}</li>
+      <li>${ico("check")}${en?"Invoices":"الفواتير"}: ${limitText(p.invoices_limit)}</li>
+      <li>${ico("check")}${en?"File storage":"مساحة الملفات"}: ${limitText(p.storage_mb_limit)}${p.storage_mb_limit!=null?(en?" MB":" ميجا"):""}</li>
     </ul>
-    ${renewal?`<button type="button" class="mr-plan-btn" data-mr-subscribe="${A.esc(p.code)}" data-mr-renew="${A.esc(p.code)}">${renewal.kind==="renewal"?(en?"Renew subscription":"جدّد الاشتراك"):(en?"Subscribe now":"اشترك الآن")}</button><small class="mr-plan-renew-note">${en?"Extends from":"يُمدَّد من"} ${A.fmtDate(renewal.baseEnd)} ${en?"to":"إلى"} ${A.fmtDate(renewal.newEnd)} ${en?"after payment approval":"بعد الموافقة على الدفع"}</small>`:current?`<button type="button" class="mr-plan-btn is-current" disabled>${en?"Current plan":"باقتك الحالية"}</button>`:`<button type="button" class="mr-plan-btn" data-mr-subscribe="${A.esc(p.code)}">${p.is_paid?(en?"Subscribe now":"اشترك الآن"):(en?"Choose free plan":"اختر المجانية")}</button>`}
+    ${renewal?`<button type="button" class="mr-plan-btn" data-mr-subscribe="${A.esc(p.code)}" data-mr-renew="${A.esc(p.code)}">${renewal.kind==="renewal"?(en?"Renew subscription":"جدّد الاشتراك"):(en?"Subscribe now":"اشترك الآن")}</button><small class="mr-plan-renew-note">${en?"Extends from":"يُمدَّد من"} ${A.fmtDate(renewal.baseEnd)} ${en?"to":"إلى"} ${A.fmtDate(renewal.newEnd)} ${en?"after payment approval":"بعد الموافقة على الدفع"}</small>`:current?`<button type="button" class="mr-plan-btn is-current" disabled>${en?"Current plan":"باقتك الحالية"}</button>`:`<button type="button" class="mr-plan-btn" data-mr-subscribe="${A.esc(p.code)}">${p.is_paid?(en?"Subscribe now":"اشترك الآن"):(en?"Choose free plan":"اختر الباقة المجانية")}</button>`}
   </article>`;
 }
 function rowHtml(o){
@@ -274,7 +273,7 @@ function renderFollowers(){
     <p class="mr-sub">كل متابع والحسابات التي يتابعها قراءة فقط، من هنا دون الدخول إلى حساب الشخص.</p>
     <div class="fl-stats">
       <span><b class="num" dir="ltr">${activeGroups.length}</b><small>متابعون نشطون</small></span>
-      <span><b class="num" dir="ltr">${accountCount}</b><small>حسابات تتم متأرسلها</small></span>
+      <span><b class="num" dir="ltr">${accountCount}</b><small>حسابات تتم متابعتها</small></span>
       <span><b class="num" dir="ltr">${pendingOnly.length+validLinks.length}</b><small>دعوات في الانتظار</small></span>
     </div>
     ${searchHtml("flSearch","ابحث ببريد المتابع أو اسم الحساب...","بحث في المتابعين")}
@@ -303,22 +302,31 @@ function renderFollowers(){
     if(none)none.classList.toggle("mr-hidden",shown>0||(!groups.length&&!links.length));
   };
   document.querySelectorAll("[data-fl-revoke-share]").forEach(b=>b.onclick=async()=>{
+    if(b.disabled)return;
     if(!confirm("هل تريد إلغاء هذه المتابعة؟ لن يتمكن المتابع من رؤية هذا الحساب مرة أخرى."))return;
-    b.disabled=true;
-    const{error}=await A.sb.from("person_shares").delete().eq("id",b.dataset.flRevokeShare);
-    if(error){b.disabled=false;A.toast("تعذر الإلغاء الآن، حاول مرة أخرى.");return;}
-    A.toast("أُلغيت المتابعة");
-    await A.loadAllKeepView({scopes:["shares"]});
-    if(A.state.view&&A.state.view.name==="followers")renderFollowers();
+    b.disabled=true;const old=b.textContent;b.textContent="جارٍ الإلغاء…";
+    try{
+      const{error}=await A.withTimeout(A.sb.from("person_shares").delete().eq("id",b.dataset.flRevokeShare),10000,"انتهت مهلة الإلغاء");
+      if(error)throw error;
+      A.state.shares=(A.state.shares||[]).filter(sh=>sh.id!==b.dataset.flRevokeShare);
+      A.toast("أُلغيت المتابعة");
+      if(A.state.view&&A.state.view.name==="followers")renderFollowers();
+      A.loadAllKeepView({scopes:["shares"]}).catch(()=>{});
+    }catch(e){b.disabled=false;b.textContent=old;A.toast("تعذر الإلغاء الآن، حاول مرة أخرى.");}
   });
   document.querySelectorAll("[data-fl-revoke-link]").forEach(b=>b.onclick=async()=>{
+    if(b.disabled)return;
     if(!confirm("هل تريد إلغاء رابط الدعوة؟ لن يتمكن من يفتحه من المتابعة."))return;
-    b.disabled=true;
-    const{error}=await A.sb.rpc("revoke_person_invite_link",{p_link_id:b.dataset.flRevokeLink});
-    if(error){b.disabled=false;A.toast("تعذر إلغاء الرابط الآن، حاول مرة أخرى.");return;}
-    A.toast("أُلغي رابط الدعوة");
-    await A.loadAllKeepView({scopes:["inviteLinks"]});
-    if(A.state.view&&A.state.view.name==="followers")renderFollowers();
+    b.disabled=true;const old=b.textContent;b.textContent="جارٍ الإلغاء…";
+    try{
+      const{error}=await A.withTimeout(A.sb.rpc("revoke_person_invite_link",{p_link_id:b.dataset.flRevokeLink}),10000,"انتهت مهلة الإلغاء");
+      if(error)throw error;
+      const link=(A.state.inviteLinks||[]).find(x=>x.id===b.dataset.flRevokeLink);
+      if(link)link.revoked_at=new Date().toISOString();
+      A.toast("أُلغي رابط الدعوة");
+      if(A.state.view&&A.state.view.name==="followers")renderFollowers();
+      A.loadAllKeepView({scopes:["inviteLinks"]}).catch(()=>{});
+    }catch(e){b.disabled=false;b.textContent=old;A.toast("تعذر إلغاء الرابط الآن، حاول مرة أخرى.");}
   });
 }
 function renderMore(){
@@ -335,9 +343,9 @@ function renderMore(){
     ?(new Date(A.state.lastBackupAt).toDateString()===new Date().toDateString()?"اليوم":A.fmtDate(A.state.lastBackupAt))
     :"";
   const work=[
-    rowHtml({key:"inventory",icon:"box",tone:"green",title:"المخزون",sub:"الأصناف والدفعات والمرتجع والآجل",badge:`${(A.state.inventoryItems||[]).filter(i=>!i.is_archived).length} صنف`,badgeTone:"gold"}),
-    rowHtml({key:"invoices",icon:"invoice",tone:"gold",title:"الفواتير",sub:"فواتير الشراء والمصروفات",badge:`${review} للمراجعة`,badgeTone:"rose"}),
-    rowHtml({key:"followers",icon:"eye",tone:"blue",title:"المتابعون",sub:"يشاهدون حساباتهم قراءة فقط",badge:`${followers} متابع`})
+    rowHtml({key:"inventory",icon:"box",tone:"green",title:"المخزون",sub:"الأصناف والدفعات والمرتجع والآجل",badge:arabicCount((A.state.inventoryItems||[]).filter(i=>!i.is_archived).length,{zero:"لا أصناف",one:"صنف واحد",two:"صنفان",few:"أصناف",many:"صنفًا"}),badgeTone:"gold"}),
+    rowHtml({key:"invoices",icon:"invoice",tone:"gold",title:"الفواتير",sub:"فواتير الشراء والمصروفات",badge:review?arabicCount(review,{zero:"",one:"فاتورة للمراجعة",two:"فاتورتان للمراجعة",few:"فواتير للمراجعة",many:"فاتورة للمراجعة"}):"لا فواتير للمراجعة",badgeTone:"rose"}),
+    rowHtml({key:"followers",icon:"eye",tone:"blue",title:"المتابعون",sub:"يشاهدون حساباتهم قراءة فقط",badge:arabicCount(followers,{zero:"لا متابعين",one:"متابع واحد",two:"متابعان",few:"متابعين",many:"متابعًا"})})
   ].join("");
   const data=[
     rowHtml({key:"backup",icon:"shield",tone:"green",title:"النسخ الاحتياطي",sub:"نسخة من حسابك واستعادتها",badge:backupBadge,badgeTone:"green"}),
@@ -346,10 +354,10 @@ function renderMore(){
     rowHtml({key:"trash",icon:"trash",tone:"rose",title:"المحذوفات",sub:"تُستعاد خلال 30 يومًا"})
   ].join("");
   const account=[
-    rowHtml({key:"notifications",icon:"alert",tone:"gold",title:"الإشعارات",sub:"داخل بند وعلى الجهاز والبريد",badge:window.BandNotifications&&window.BandNotifications.unread()?`${window.BandNotifications.unread()} غير مقروء`:"",badgeTone:"rose"}),
+    rowHtml({key:"notifications",icon:"alert",tone:"gold",title:"الإشعارات",sub:"داخل بند وعلى الجهاز والبريد",badge:window.BandNotifications&&window.BandNotifications.unread()?arabicCount(window.BandNotifications.unread(),{zero:"",one:"إشعار غير مقروء",two:"إشعاران غير مقروءين",few:"إشعارات غير مقروءة",many:"إشعارًا غير مقروء"}):"",badgeTone:"rose"}),
     rowHtml({key:"settings",icon:"gear",tone:"soft",title:"الإعدادات",sub:"الحساب والأمان"}),
     rowHtml({key:"plans",icon:"card",tone:"violet",title:"الباقات والاشتراك",sub:"الخطة الحالية والاشتراك",
-      value:days!=null?`باقي ${days} يومًا`:"",
+      value:days!=null?"باقي "+arabicDays(days):"",
       extra:progress!=null?`<span class="mr-mini-bar" aria-hidden="true"><i style="width:${progress}%"></i></span>`:""}),
     rowHtml({key:"lang",icon:"globe",tone:"blue",title:"اللغة",value:langLabel()}),
     rowHtml({key:"numerals",icon:"hash",tone:"gold",title:"الأرقام",value:numeralsLabel()}),
@@ -411,7 +419,11 @@ function renderSubscription(){
   document.body.classList.add("page-warm");
   ensureCatalog(()=>{if(A.state.view&&A.state.view.name==="subscription")renderSubscription();});
   const st=subState();
-  const plans=(catalog().plans||[]).filter(p=>p.is_active!==false);
+  const plans=(()=>{const seen=new Set();return (catalog().plans||[]).filter(p=>{
+    const code=String(p&&p.code||"").trim(),name=String(p&&(p.name||p.name_en)||"").trim();
+    if(!code||!name||p.is_active===false||p.is_hidden||seen.has(code))return false;
+    seen.add(code);return true;
+  });})();
   const cur=currentPlan();
   const period=subPeriod();
   const days=period.daysLeft;
@@ -419,24 +431,24 @@ function renderSubscription(){
   const trial=period.kind==="trial"&&period.entitled;
   const en=window.BandI18n&&window.BandI18n.lang==="en";
   const curName=cur?(en&&cur.name_en?cur.name_en:cur.name):(en?"Free":"المجانية");
-  const barLabel=trial?(en?"Current plan: Trial":"الباقة الحالية: تجريبية"):period.expired?(en?"Current plan: Expired":"الباقة الحالية: منتهية"):`${en?"Current plan":"الباقة الحالية"}: ${A.esc(curName)}`;
+  const barLabel=catalog().loading?(en?"Loading plan…":"جارٍ تحميل الباقة…"):trial?(en?"Current plan: Trial":"الباقة الحالية: تجريبية"):period.expired?(en?"Current plan: Expired":"الباقة الحالية: منتهية"):`${en?"Current plan":"الباقة الحالية"}: ${A.esc(curName)}`;
   const periodDate=period.kind==="trial"&&period.entitled?`<small>${en?"Free trial until":"فترة تجريبية حتى"} ${A.fmtDate(period.end)}</small>`:period.kind==="active"&&period.entitled&&period.end?`<small>${en?"Active subscription until":"اشتراك مفعّل حتى"} ${A.fmtDate(period.end)}</small>`:period.expired&&period.end?`<small>${en?"Ended on":"انتهى في"} ${A.fmtDate(period.end)}</small>`:"";
   const limits=subscriptionEffectiveLimits(st,cur);
   const accounts=A.ownPersons().filter(p=>!p.is_archived).length;
   const invoices=(A.state.invoices||[]).filter(inv=>!A.state.user||!inv.owner_user_id||inv.owner_user_id===A.state.user.id).length;
   const storageUsed=A.state.storageUsedMb!=null?Number(A.state.storageUsedMb):null;
   const firstPaid=plans.find(p=>p.is_paid);
-  A.$("content").innerHTML=`<div class="mr-page">
+  const subscriptionHtml=`<div class="mr-page" data-subscription-page>
     <div class="mr-head">${brandHtml()}</div>
     <h1 class="mr-title">الباقات والاشتراك</h1>
     <p class="mr-sub">باقتك واستخدامك وباقات الاشتراك</p>
     <div class="mr-trial-bar">
       <span class="mr-trial-chip">${barLabel}</span>${periodDate}
       ${days!=null?`<div class="mr-trial-days"><small>${trial?(en?"Trial remaining":"باقي من التجربة"):(en?"Subscription remaining":"باقي من اشتراكك")}</small>
-        <span><b class="num" dir="ltr">${days}</b><i>${en?"days":"يومًا"}</i></span></div>`:""}
+        <span><b class="num" dir="ltr">${days}</b><i>${en?(days===1?"day":"days"):(days===1?"يوم":days===2?"يومان":days<=10?"أيام":"يومًا")}</i></span></div>`:""}
       ${progress!=null?`<span class="mr-hero-bar" aria-hidden="true"><i style="width:${progress}%"></i></span>`:""}
     </div>
-    ${st.trial_available&&st.status!=="active"&&!(st.status==="trial"&&st.trial_ends_at&&new Date(st.trial_ends_at)>new Date())?`<button type="button" class="mr-plan-btn" id="startTrialBtn">ابدأ ${st.trial_days||14} يوم فترة تجريبية مجانية</button>`:""}
+    ${st.trial_available&&st.status!=="active"&&!(st.status==="trial"&&st.trial_ends_at&&new Date(st.trial_ends_at)>new Date())?`<button type="button" class="mr-plan-btn" id="startTrialBtn">${en?"Start "+(st.trial_days||14)+"-day free trial":"ابدأ فترة تجريبية مجانية لمدة "+arabicDays(st.trial_days||14)}</button>`:""}
     <section class="mr-sec"><h2>استخدامك الآن</h2>
       <div class="mr-card mr-usage">
         ${usageRow(en?"Accounts":"الحسابات",accounts,limits.accounts,"")}
@@ -450,9 +462,12 @@ function renderSubscription(){
       ${plans.length
         ?`<div class="mr-plans">${plans.map(p=>planCard(p,firstPaid&&p.code===firstPaid.code)).join("")}</div>
           <p class="mr-plans-note">بالضغط على «اشترك الآن» تنتقل إلى صفحة الدفع.</p>`
-        :`<div class="mr-card"><p class="mr-none">لا توجد باقات متاحة الآن، حاول مرة أخرى بعد قليل.</p></div>`}
+        :`<div class="mr-card"><p class="mr-none">${catalog().loading?"جارٍ تحميل الباقات…":"لا توجد باقات متاحة الآن، حاول مرة أخرى بعد قليل."}</p></div>`}
     </section>
   </div>`;
+  if(renderSubscription._html===subscriptionHtml&&A.$("content").querySelector("[data-subscription-page]"))return;
+  renderSubscription._html=subscriptionHtml;
+  A.$("content").innerHTML=subscriptionHtml;
   document.querySelectorAll("[data-mr-subscribe]").forEach(b=>{
     b.onclick=()=>A.navigate({name:"payment",planCode:b.dataset.mrSubscribe});
   });
@@ -513,7 +528,7 @@ function payField(id,label,placeholder,value,inputMode){
 function renderPayment(planCode){
   document.body.classList.add("page-warm");
   ensureCatalog(()=>{if(A.state.view&&A.state.view.name==="payment")renderPayment(planCode);});
-  const plan=(catalog().plans||[]).find(p=>p.code===planCode)||null;
+  const plan=(catalog().plans||[]).find(p=>p.code===planCode&&p.is_active!==false&&!p.is_hidden&&String(p.name||p.name_en||"").trim())||null;
   const price=planPrice(plan);
   const payState=(catalog().state||{});
   const instapayDest=String(payState.payment_instapay_destination||"").trim();
@@ -562,14 +577,14 @@ function renderPayment(planCode){
   const swipeLabels={card:"اسحب لفتح صفحة الدفع الآمنة",fawry:"اسحب لإنشاء كود فوري",instapay:"اسحب لإرسال طلب الدفع",cash:"اسحب لإرسال طلب الدفع"};
   A.$("content").innerHTML=`<div class="mr-page">
     <button type="button" class="mr-back-link" id="mrPayBack">رجوع للباقات <span aria-hidden="true">→</span></button>
-    <h1 class="mr-title">${isRenewal?"تجديد الاشتراك":"إحسنًا الاشتراك"}</h1>
-    <p class="mr-sub">${isRenewal?"جدّد اشتراكك في الباقة":"أكمل اشتراكك في الباقة"} ${plan?A.esc(plan.name):""}</p>
+    <h1 class="mr-title">${isRenewal?"تجديد الاشتراك":"إتمام الاشتراك"}</h1>
+    <p class="mr-sub">${plan?(isRenewal?"جدّد اشتراكك في الباقة ":"أكمل اشتراكك في الباقة ")+A.esc(plan.name):"هذه الباقة غير متاحة الآن؛ ارجع واختر باقة متاحة."}</p>
     <div class="mr-pay-steps" aria-hidden="true">
       <span class="is-now"><b>١</b> الطريقة</span><i></i><span class="is-now"><b>٢</b> البيانات</span><i></i><span><b>٣</b> التأكيد</span>
     </div>
     <section class="mr-sec"><div class="mr-card mr-summary">
-        <div class="mr-summary-row"><span>الباقة المختارة</span><b data-no-translate>${plan?A.esc(plan.name):A.esc(planCode||"")}</b></div>
-        <div class="mr-summary-row"><span>المدة</span><b>${plan&&plan.billing_period_days?`${plan.billing_period_days} يومًا`:"حسب الباقة"}</b></div>
+        <div class="mr-summary-row"><span>الباقة المختارة</span><b data-no-translate>${plan?A.esc(plan.name):"باقة غير متاحة"}</b></div>
+        <div class="mr-summary-row"><span>المدة</span><b>${plan&&plan.billing_period_days?arabicDays(plan.billing_period_days):"حسب الباقة"}</b></div>
         ${renewal?`<div class="mr-summary-row"><span>${isRenewal?"اشتراكك الحالي ينتهي في":"فترتك التجريبية تنتهي في"}</span><b>${A.fmtDate(renewal.baseEnd)}</b></div>
         <div class="mr-summary-row"><span>بعد الموافقة على الدفع يمتد إلى</span><b>${A.fmtDate(renewal.newEnd)}</b></div>
         <p class="mr-pay-note">التجديد يُحسب من تاريخ انتهاء اشتراكك الحالي، فلا تخسر الأيام المتبقية.</p>`:""}
@@ -599,6 +614,7 @@ function renderPayment(planCode){
       <span class="mr-swipe-label" id="mrSwipeLabel">${swipeLabels[payMethod]}</span>
       <span class="mr-swipe-thumb" id="mrSwipeThumb" aria-hidden="true">←</span>
     </div>
+    <p class="msg" id="mrPayMsg" role="status" aria-live="polite">${plan?"":"هذه الباقة غير متاحة الآن، فلا يمكن إرسال طلب دفع لها."}</p>
     <p class="mr-pay-foot">اسحب المقبض لليسار حتى النهاية، وإن تركته قبلها عاد لمكانه دون دفع. بياناتك لا تُحذف عند انتهاء التجربة.</p>
   </div>`;
   A.$("mrPayBack").onclick=()=>A.navigate({name:"subscription"});
@@ -613,7 +629,8 @@ function renderPayment(planCode){
   bindField("mrPayReference","reference");bindField("mrPaySender","sender");bindField("mrPayMobile","mobile");
   const receipt=A.$("mrPayReceipt");
   if(receipt)receipt.onchange=()=>{
-    payFields.receiptName=receipt.files&&receipt.files[0]?receipt.files[0].name:"";
+    payFields.receiptFile=receipt.files&&receipt.files[0]?receipt.files[0]:null;
+    payFields.receiptName=payFields.receiptFile?payFields.receiptFile.name:"";
     const name=A.$("mrPayReceiptName");
     if(name)name.textContent=payFields.receiptName||"ارفعها أو غيّرها قبل الإرسال";
   };
@@ -663,19 +680,23 @@ function bindSwipe(plan,price,planCode,pay){
   }
   function reset(){drag=null;thumb.style.transition="transform .25s";fill.style.transition="width .25s";setPos(0);
     setTimeout(()=>{thumb.style.transition="";fill.style.transition="";},260);}
-  function complete(){
+  async function complete(){
     if(done)return;
-    if(plan&&!plan.is_paid){A.toast("هذه باقة مجانية، لا تحتاج إلى دفع");reset();return;}
-    if(price==null){A.toast("لم يُحدَّد سعر هذه الباقة بعد، سيُعلن عنه المسؤول قريبًا");reset();return;}
+    const msg=A.$("mrPayMsg");
+    const fail=text=>{if(msg){msg.className="msg";msg.textContent=text;}A.toast(text);reset();};
+    if(!plan){fail("هذه الباقة غير متاحة الآن؛ ارجع واختر باقة متاحة.");return;}
+    if(plan&&!plan.is_paid){fail("هذه باقة مجانية، لا تحتاج إلى دفع");return;}
+    if(price==null){fail("لم يُحدَّد سعر هذه الباقة بعد، سيُعلن عنه المسؤول قريبًا");return;}
     if(payMethod==="card"||payMethod==="fawry"){
-      A.toast(payMethod==="card"?"الدفع بالبطاقة غير مفعّل بعد حتى تُربط بوابة الدفع":"الدفع بفوري غير مفعّل بعد حتى تُربط بوابة الدفع");
-      reset();return;
+      fail(payMethod==="card"?"الدفع بالبطاقة غير مفعّل بعد حتى تُربط بوابة الدفع":"الدفع بفوري غير مفعّل بعد حتى تُربط بوابة الدفع");
+      return;
     }
     const dest=payMethod==="instapay"?pay.instapayDest:pay.cashDest;
-    if(!dest){A.toast("رقم الاستلام لم يُضبط بعد من الإدارة، فلا تحوّل إلى أي رقم آخر");reset();return;}
-    if(String(payFields.reference||"").trim().length<4){A.toast("اكتب رقم العملية كاملًا من إيصال التحويل");reset();return;}
-    if(String(payFields.sender||"").trim().length<7){A.toast("اكتب الرقم الذي حوّلت منه");reset();return;}
-    done=true;setPos(1);label.textContent="تم السحب ✓";label.style.opacity="1";
+    if(!dest){fail("رقم الاستلام لم يُضبط بعد من الإدارة، فلا تحوّل إلى أي رقم آخر");return;}
+    if(String(payFields.reference||"").trim().length<4){fail("اكتب رقم العملية كاملًا من إيصال التحويل");return;}
+    if(String(payFields.sender||"").trim().length<7){fail("اكتب الرقم الذي حوّلت منه");return;}
+    done=true;setPos(1);label.textContent="جارٍ إرسال الطلب…";label.style.opacity="1";
+    if(msg){msg.className="msg info";msg.textContent="جارٍ إرسال طلب الدفع…";}
     thumb.textContent="✓";bar.classList.add("is-done");bar.setAttribute("aria-label","تم السحب");
     try{
       const ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -684,7 +705,17 @@ function bindSwipe(plan,price,planCode,pay){
       osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+0.18);
     }catch(e){}
     const note="كود الطلب: "+pay.orderCode+" · حوّل من: "+String(payFields.sender).trim()+(payFields.receiptName?" · إيصال: "+payFields.receiptName:"");
-    setTimeout(()=>{A.subscriptionCheckoutModal(planCode,{method:payMethod==="instapay"?"InstaPay":"محفظة كاش",reference:String(payFields.reference).trim(),note,amountText:A.$("mrPayTotal")?A.$("mrPayTotal").textContent:""});done=false;label.textContent=idleLabel;thumb.textContent="←";bar.classList.remove("is-done");reset();},650);
+    const result=A.submitSubscriptionRequest
+      ?await A.submitSubscriptionRequest(planCode,{method:payMethod==="instapay"?"InstaPay":"محفظة كاش",reference:String(payFields.reference).trim(),note,receiptFile:payFields.receiptFile})
+      :{ok:false,error:"تعذر إرسال طلب الدفع الآن؛ حدّث الصفحة وحاول مرة أخرى."};
+    if(result.ok){
+      label.textContent="تم إرسال الطلب ✓";thumb.textContent="✓";
+      if(msg){msg.className="msg ok";msg.textContent=result.warning||"تم إرسال طلب الاشتراك، وهو بانتظار مراجعة الدفع. لا تدفع مرة أخرى.";}
+      A.toast("تم إرسال طلب الاشتراك");
+      return;
+    }
+    done=false;label.textContent=idleLabel;thumb.textContent="←";bar.classList.remove("is-done");
+    fail(result.error||"تعذر إرسال طلب الدفع الآن؛ حاول مرة أخرى.");
   }
   thumb.addEventListener("pointerdown",e=>{
     if(done)return;

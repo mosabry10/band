@@ -15,6 +15,7 @@ let credentialsRevealed=false;
 let detailTab="permissions";
 let permDraft=null;
 let personFilterId=null;
+const pendingEmployeePhotos=new Map();
 function init(deps){A=deps;}
 function scrollEmployeeTop(){window.scrollTo({top:0,left:0,behavior:"auto"});requestAnimationFrame(()=>window.scrollTo({top:0,left:0,behavior:"auto"}));}
 function currentUserId(){return A&&A.state&&A.state.user?A.state.user.id:null;}
@@ -25,7 +26,7 @@ function scheduleCredentialsClear(employeeId){
     if(credentials&&credentials.employeeId===employeeId){clearCredentials();if(detailId===employeeId)renderDetail();}
   },60000);
 }
-function reset(){data=null;dataOwnerId=null;sqlMissing=false;detailId=null;clearCredentials();permDraft=null;personFilterId=null;filter="all";query="";}
+function reset(){data=null;dataOwnerId=null;sqlMissing=false;detailId=null;clearCredentials();permDraft=null;personFilterId=null;filter="all";query="";pendingEmployeePhotos.clear();}
 function esc(s){return A.esc(s==null?"":String(s));}
 function defaults(){return globalThis.BandEmployeeDefaults.defaults.apply(null,arguments);}
 function defaultControls(){return globalThis.BandEmployeeDefaults.defaultControls.apply(null,arguments);}
@@ -123,6 +124,42 @@ function grantsOf(id){return grants().filter(g=>g.employee_id===id);}
 function empPhotoHtml(e,cls){return e.photo_path?`<span class="own-emp-photo ${cls||""}" data-owner-emp-photo="${esc(e.photo_path)}" data-owner-emp-photo-updated="${esc(e.photo_updated_at||"")}" aria-hidden="true">${A.mvIco("people")}</span>`:`<span class="own-emp-photo ${cls||""}" aria-hidden="true">${A.mvIco("people")}</span>`;}
 const ownerPhotoCache=new Map();
 function hydrateOwnerPhotos(root){(root||document).querySelectorAll("[data-owner-emp-photo]:not([data-owner-photo-bound])").forEach(el=>{el.dataset.ownerPhotoBound="1";const path=el.dataset.ownerEmpPhoto,key=path+"|"+(el.dataset.ownerEmpPhotoUpdated||"");const show=url=>{el.innerHTML=`<img src="${esc(url)}" alt="">`;};const cached=ownerPhotoCache.get(key);if(cached&&cached.expires>Date.now()){show(cached.url);return;}A.sb.storage.from("band-employee-photos").createSignedUrl(path,300).then(res=>{if(res.error||!res.data||!res.data.signedUrl)return;ownerPhotoCache.set(key,{url:res.data.signedUrl,expires:Date.now()+270000});show(res.data.signedUrl);}).catch(()=>{});});}
+function validEmployeePhoto(file){
+  if(!file)return true;
+  if(!/^image\/(jpeg|png|webp)$/.test(file.type)){A.toast("اختر صورة صالحة للموظف.");return false;}
+  if(file.size>8*1024*1024){A.toast("الصورة كبيرة جدًا؛ اختر صورة أصغر من 8 ميجابايت.");return false;}
+  return true;
+}
+async function uploadEmployeePhoto(e,file){
+  if(!e||!file||!validEmployeePhoto(file))return false;
+  if(!e.employee_user_id){pendingEmployeePhotos.set(e.id,file);return false;}
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((resolve,reject)=>{
+      const image=new Image();
+      image.onload=()=>resolve(image);
+      image.onerror=reject;
+      image.src=url;
+    });
+    const size=256,canvas=document.createElement("canvas");
+    canvas.width=size;canvas.height=size;
+    const ctx=canvas.getContext("2d"),side=Math.min(img.width,img.height);
+    ctx.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,size,size);
+    const blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.85));
+    if(!blob){A.toast("تعذر تجهيز الصورة؛ اختر صورة أخرى.");return false;}
+    const path=e.employee_user_id+"/"+e.id+"/avatar.jpg";
+    const up=await A.sb.storage.from("band-employee-photos").upload(path,blob,{contentType:"image/jpeg",upsert:true});
+    if(up.error){A.toast("تعذر رفع صورة الموظف الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return false;}
+    const res=await A.sb.rpc("band_owner_set_employee_photo",{p_employee_id:e.id,p_path:path});
+    if(res.error){A.toast("رُفعت الصورة، وتعذر ربطها بالموظف؛ حاول مرة أخرى.");return false;}
+    e.photo_path=path;e.photo_updated_at=new Date().toISOString();
+    pendingEmployeePhotos.delete(e.id);
+    return true;
+  }catch(err){
+    A.toast("تعذر قراءة الصورة؛ اختر صورة أخرى.");
+    return false;
+  }finally{URL.revokeObjectURL(url);}
+}
 function statusText(){return globalThis.BandEmployeeDefaults.statusText.apply(null,arguments);}
 function itemLabel(g){return globalThis.BandEmployeeDefaults.itemLabel(g,A.state);}
 function money(minor){return A.mvMoney(Number(minor||0));}
@@ -275,14 +312,28 @@ async function setStatus(id,status,stayDetail){
 }
 function inviteModal(){
   A.modal(`<h3>إضافة موظف</h3>
-    <p>اكتب اسمه فقط. بعد الحفظ تفتح صفحة الموظف على حساب الدخول، ومنها تنشئ اسم المستخدم وكلمة المرور ثم تختار صلاحياته.</p>
+    <p>اكتب اسمه، ويمكنك اختيار صورته الآن. بعد الحفظ تفتح صفحة الموظف على حساب الدخول، ومنها تنشئ اسم المستخدم وكلمة المرور ثم تختار صلاحياته، وتُرفع الصورة تلقائيًا بعد إنشاء الحساب. إذا أغلقت الصفحة قبل إنشاء الحساب فلن تُحفظ الصورة، ويمكنك إضافتها لاحقًا من صفحة الموظف.</p>
     <form id="empAddForm">
       <label>اسم الموظف<input id="empAddName" data-no-translate required maxlength="120"></label>
+      <label>صورة الموظف (اختيارية)<span class="file-picker"><label class="file-btn" for="empAddPhoto">اختيار صورة</label><span class="file-picker-name" id="empAddPhotoName">لم تُختر صورة بعد</span><input id="empAddPhoto" class="hidden-file" type="file" accept="image/jpeg,image/png,image/webp"></span></label>
+      <img id="empAddPhotoPreview" class="hidden" alt="معاينة صورة الموظف" style="width:72px;height:72px;object-fit:cover;border-radius:50%">
       <label>ملحوظة اختيارية<input id="empAddNote" data-no-translate maxlength="500"></label>
       <p class="msg" id="empAddMsg" role="status"></p>
       <button type="submit" class="primary big">حفظ وإدارة الموظف</button>
     </form>
     <button type="button" data-close-modal>إلغاء</button>`);
+  const addPhoto=A.$("empAddPhoto");
+  if(addPhoto)addPhoto.onchange=()=>{
+    const file=addPhoto.files&&addPhoto.files[0];
+    const name=A.$("empAddPhotoName"),preview=A.$("empAddPhotoPreview");
+    if(file&&!validEmployeePhoto(file)){addPhoto.value="";return;}
+    if(name)name.textContent=file?file.name:"لم تُختر صورة بعد";
+    if(preview){
+      if(preview.dataset.url)URL.revokeObjectURL(preview.dataset.url);
+      if(file){preview.dataset.url=URL.createObjectURL(file);preview.src=preview.dataset.url;preview.classList.remove("hidden");}
+      else{preview.removeAttribute("src");preview.classList.add("hidden");}
+    }
+  };
   A.$("empAddForm").onsubmit=async e=>{
     e.preventDefault();
     const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
@@ -294,6 +345,8 @@ function inviteModal(){
       ?"تعذر إضافة الموظف الآن، تحقق من الاتصال وحاول مرة أخرى."
       :"تعذر إضافة الموظف الآن؛ حاول مرة أخرى، وإذا استمرت أرسل صورة الرسالة.");btn.disabled=false;return;}
     const row=Array.isArray(d)?d[0]||{}:d||{};
+    const photoFile=addPhoto&&addPhoto.files&&addPhoto.files[0];
+    if(photoFile&&row.employee_id)pendingEmployeePhotos.set(row.employee_id,photoFile);
     A.closeModal();
     await load(true);
     openEmployee(row.employee_id,row);
@@ -601,8 +654,8 @@ async function saveControls(extra){
   if(error){
     const m=String(error.message||"");
     A.toast(step39Missing(error)?"تعذر حفظ تحكم الحساب؛ خطوة 39 لم تُشغَّل بعد"
-      :/EMPLOYEE_NOT_FOUND/.test(m)?"الموظف هذا غير موجود في حسابك؛ ارجع لقائمة الموظفين وافتحه مرة أخرى"
-      :/EMPLOYEE_CONTROLS_INVALID/.test(m)?"راجع الأرقام الذي كتبتها في تحكم الحساب وحاول مرة أخرى"
+      :/EMPLOYEE_NOT_FOUND/.test(m)?"هذا الموظف غير موجود في حسابك؛ ارجع إلى قائمة الموظفين وافتحه مرة أخرى"
+      :/EMPLOYEE_CONTROLS_INVALID/.test(m)?"راجع الأرقام التي كتبتها في تحكم الحساب وحاول مرة أخرى"
       :"تعذر حفظ تحكم الحساب الآن؛ حاول مرة أخرى، وإذا استمرت أرسل صورة الرسالة");
     return false;}
   e.controls=controls;A.toast("حُفظ تحكم الحساب كما اخترته");renderDetail();return true;
@@ -615,27 +668,13 @@ function bindDetail(){
   const photoFile=A.$("empPhotoFile");
   if(photoFile)photoFile.onchange=async()=>{
     const file=photoFile.files[0];if(!file)return;
-    if(!/^image\//.test(file.type)){A.toast("اختر صورة صالحة للموظف.");return;}
-    if(file.size>8*1024*1024){A.toast("الصورة كبيرة جدًا؛ اختر صورة أصغر من 8 ميجابايت.");return;}
-    if(!e.employee_user_id){A.toast("أنشئ حساب دخول الموظف أولًا، ثم أضف صورته.");return;}
-    const url=URL.createObjectURL(file),img=new Image();
-    img.onload=async()=>{
-      const size=256,canvas=document.createElement("canvas");canvas.width=size;canvas.height=size;
-      const ctx=canvas.getContext("2d"),side=Math.min(img.width,img.height);
-      ctx.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,size,size);
-      URL.revokeObjectURL(url);
-      const blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.85));
-      if(!blob){A.toast("تعذر تجهيز الصورة؛ اختر صورة أخرى.");return;}
-      const path=e.employee_user_id+"/"+e.id+"/avatar.jpg";
-      const up=await A.sb.storage.from("band-employee-photos").upload(path,blob,{contentType:"image/jpeg",upsert:true});
-      if(up.error){A.toast("تعذر رفع صورة الموظف الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return;}
-      const res=await A.sb.rpc("band_owner_set_employee_photo",{p_employee_id:e.id,p_path:path});
-      if(res.error){A.toast("رُفعت الصورة، وتعذر ربطها بالموظف؛ حاول مرة أخرى.");return;}
-      e.photo_path=path;e.photo_updated_at=new Date().toISOString();
-      A.toast("تمت إضافة صورة الموظف");renderDetail();
-    };
-    img.onerror=()=>{URL.revokeObjectURL(url);A.toast("تعذر قراءة الصورة؛ اختر صورة أخرى.");};
-    img.src=url;
+    if(!validEmployeePhoto(file)){photoFile.value="";return;}
+    if(!e.employee_user_id){
+      pendingEmployeePhotos.set(e.id,file);
+      A.toast("حُفظ اختيار الصورة، وستُرفع تلقائيًا بعد إنشاء حساب دخول الموظف.");
+      return;
+    }
+    if(await uploadEmployeePhoto(e,file)){A.toast("تمت إضافة صورة الموظف");renderDetail();}
   };
   const photoDelete=A.$("empPhotoDelete");
   if(photoDelete)photoDelete.onclick=async()=>{
@@ -683,13 +722,13 @@ function bindDetail(){
     try{fresh=await verifyEmployee(e.id);}catch(err){
       if(btn)btn.disabled=false;
       msg.textContent=String(err&&err.message||err)==="verify_timeout"
-        ?"الاتصال بطيء والتأكد خد وقت أطول من اللازم؛ اضغط إنشاء الحساب آخر، وإذا استمرت جرّب شبكة أسرع."
-        :"تعذر التأكد من الموظف في حسابك الآن؛ اضغط إنشاء الحساب آخر، وإذا استمرت أرسل صورة الرسالة هذه.";
+        ?"الاتصال بطيء واستغرق التأكد وقتًا أطول من اللازم؛ اضغط إنشاء الحساب مرة أخرى، وإذا استمرت المشكلة جرّب شبكة أسرع."
+        :"تعذر التأكد من الموظف في حسابك الآن؛ اضغط إنشاء الحساب مرة أخرى، وإذا استمرت المشكلة أرسل صورة هذه الرسالة.";
       return;
     }
     if(!fresh){
       if(btn)btn.disabled=false;
-      msg.textContent="الموظف هذا غير موجود في حسابك الحالي؛ ارجع لقائمة الموظفين وافتحه من هناك، ولو غير موجود أضفه من جديد.";
+      msg.textContent="هذا الموظف غير موجود في حسابك الحالي؛ ارجع إلى قائمة الموظفين وافتحه من هناك، وإن لم يكن موجودًا فأضفه من جديد.";
       return;
     }
     e.username=fresh.username;e.status=fresh.status;
@@ -703,16 +742,16 @@ function bindDetail(){
       msg.textContent=/username_taken/.test(m)?"اسم المستخدم مستخدم من قبل، اختر غيره.":
         /username_invalid/.test(m)?"اسم المستخدم حروف إنجليزية وأرقام ونقطة أو شرطة، من 3 إلى 40.":
         /password_invalid/.test(m)?"كلمة المرور ٨ رموز على الأقل.":
-        /session_required/.test(m)?"جلستك انتهت وحاولت أجددها تلقائيًا وما نفعش؛ سجّل الخروج وادخل تاني، ثم ارجع للموظف وأنشئ حسابه.":
-        /not_owner/.test(m)?"الموظف موجود في حسابك، لكن دالة الخادم رفضته؛ هذه نسخة دالة قديمة على التجربة ولازم تتحدث من ملف الريبو، وبعدها حاول مرة أخرى.":
+        /session_required/.test(m)?"انتهت جلستك وتعذر تجديدها تلقائيًا؛ سجّل الخروج ثم الدخول مرة أخرى، وبعدها ارجع إلى الموظف وأنشئ حسابه.":
+        /not_owner/.test(m)?"الموظف موجود في حسابك، لكن دالة الخادم رفضته؛ هذه نسخة قديمة من الدالة على التجربة ويجب تحديثها، وبعدها حاول مرة أخرى.":
         /password_weak/.test(m)?"كلمة المرور هذه مرفوضة من الخادم لأنها ضعيفة أو معروفة؛ اختر كلمة أخرى من لديك أو اضغط «توليد كلمة مرور» وحاول مرة أخرى.":
-        /employee_lookup_failed/.test(m)?"الخادم لم يتمكن من يقرأ بيانات الموظف ("+m.replace(/.*employee_lookup_failed:?/,"").slice(0,40)+")؛ حاول مرة أخرى، وإذا استمرت أرسل صورة الرسالة هذه.":
-        /server_not_configured/.test(m)?"دالة الخادم ناقصها مفتاح الخادم على نسخة التجربة؛ هذه تحتاج تظبيط من لوحة Supabase.":
+        /employee_lookup_failed/.test(m)?"لم يتمكن الخادم من قراءة بيانات الموظف ("+m.replace(/.*employee_lookup_failed:?/,"").slice(0,40)+")؛ حاول مرة أخرى، وإذا استمرت أرسل صورة الرسالة هذه.":
+        /server_not_configured/.test(m)?"ينقص دالة الخادم مفتاح الخادم على نسخة التجربة؛ يحتاج ذلك إلى ضبط من لوحة Supabase.":
         /account_create_failed/.test(m)?"الخادم رفض إنشاء حساب الدخول نفسه ("+m.replace(/.*account_create_failed:?/,"").slice(0,40)+")؛ جرّب كلمة مرور أخرى من لديك أو مولّدة، وإذا استمرت أرسل صورة الرسالة هذه.":
-        /account_save_failed/.test(m)?"اتعمل حساب الدخول لكن حفظه على الموظف فشل؛ حاول مرة أخرى وسيكمل من مكانه.":
-        /server_error/.test(m)?"حدث خطأ في الخادم أثناء إنشاء الحساب؛ حاول مرة أخرى بعد شوية، وإذا استمرت أرسل صورة الرسالة هذه.":
+        /account_save_failed/.test(m)?"أُنشئ حساب الدخول، لكن تعذر حفظه على الموظف؛ حاول مرة أخرى وسيكمل من مكانه.":
+        /server_error/.test(m)?"حدث خطأ في الخادم أثناء إنشاء الحساب؛ حاول مرة أخرى بعد قليل، وإذا استمرت المشكلة أرسل صورة هذه الرسالة.":
         /origin_not_allowed/.test(m)?"رابط النسخة هذه غير مسموح له بإنشاء حسابات الموظفين.":
-        /invoke_timeout/.test(m)?"إنشاء الحساب خد وقت أطول من اللازم؛ اضغط إنشاء الحساب آخر وسيكمل من مكانه دون أن يعمل حسابين.":
+        /invoke_timeout/.test(m)?"استغرق إنشاء الحساب وقتًا أطول من اللازم؛ اضغط إنشاء الحساب مرة أخرى وسيكمل من مكانه دون إنشاء حسابين.":
         "تعذر إنشاء الحساب الآن؛ حاول مرة أخرى، وإذا استمرت المشكلة أرسل صورة الرسالة هذه.";
       return;
     }
@@ -725,7 +764,12 @@ function bindDetail(){
     }
     A.toast(actionNow==="create-account"?"أُنشئ حساب الموظف":"حُدث حساب الموظف");
     detailId=e.id;renderDetail();
-    load(true).then(()=>{if(detailId===e.id)renderDetail();}).catch(()=>{});
+    load(true).then(async()=>{
+      const fresh=employees().find(x=>x.id===e.id);
+      const pending=pendingEmployeePhotos.get(e.id);
+      if(fresh&&pending&&await uploadEmployeePhoto(fresh,pending))A.toast("رُفعت صورة الموظف");
+      if(detailId===e.id)renderDetail();
+    }).catch(()=>{});
   };
   const copy=A.$("empCopyCred");
   if(copy)copy.onclick=async()=>{

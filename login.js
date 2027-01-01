@@ -5,8 +5,16 @@ function init(deps){A=deps;document.querySelectorAll("[data-auth-tab]").forEach(
   const eye=A.$("authEye");
   if(eye)eye.onclick=()=>{const pw=A.$("authPassword"),show=pw.type==="password";pw.type=show?"text":"password";eye.setAttribute("aria-pressed",String(show));eye.setAttribute("aria-label",show?"إخفاء كلمة المرور":"إظهار كلمة المرور");eye.innerHTML=show?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';pw.focus();};
   bindAuthForm();}
+function clearPassword(){
+  if(!A)return;
+  const pw=A.$("authPassword");
+  if(pw){pw.value="";pw.type="password";}
+  const eye=A.$("authEye");
+  if(eye){eye.setAttribute("aria-pressed","false");eye.setAttribute("aria-label","إظهار كلمة المرور");}
+}
 function setAuthTab(tab){
   if(!A)return;
+  if(A.state.authTab&&A.state.authTab!==tab)clearPassword();
   A.state.authTab=tab;
   document.querySelectorAll("[data-auth-tab]").forEach(x=>x.classList.toggle("active",x.dataset.authTab===tab));
   A.$("passwordLabel").style.display=tab==="reset"?"none":"block";
@@ -19,7 +27,7 @@ function setAuthTab(tab){
   if(back)back.classList.toggle("hidden",tab==="login");
   if(forgot){forgot.classList.toggle("hidden",tab!=="login");const wrap=forgot.closest(".lg-forgot");if(wrap)wrap.classList.toggle("hidden",tab!=="login");}
   const idLabel=document.querySelector("#authView .lgf>span");
-  if(idLabel)idLabel.textContent=tab==="login"?"اسم المستخدم أو البريد الإليكتروني أو رقم الموبايل":"البريد الإليكتروني";
+  if(idLabel)idLabel.textContent=tab==="login"?"اسم المستخدم أو البريد الإلكتروني أو رقم الموبايل":"البريد الإلكتروني";
   if(signupLine)signupLine.classList.toggle("hidden",tab!=="login");
   const idHint=A.$("authIdentifierHint");if(idHint)idHint.classList.toggle("hidden",tab!=="login");
 }
@@ -31,10 +39,10 @@ function authGuardClear(email){try{localStorage.removeItem(authGuardKey(email));
 function authMinutesLeft(until){return Math.max(1,Math.ceil((until-Date.now())/60000));}
 function authLockMessage(g){return "محاولات تسجيل دخول فاشلة كثيرة. انتظر "+authMinutesLeft(g.lockedUntil)+" دقيقة ثم حاول مرة أخرى، أو استعد كلمة المرور من «نسيت كلمة المرور».";}
 function validateAuthInput(tab,email,password){
-  if(!email)return{field:"authEmail",message:tab==="login"?"اكتب البريد الإليكتروني أو اسم المستخدم أو رقم الموبايل.":"اكتب البريد الإليكتروني."};
+  if(!email)return{field:"authEmail",message:tab==="login"?"اكتب البريد الإلكتروني أو اسم المستخدم أو رقم الموبايل.":"اكتب البريد الإلكتروني."};
   if(email.length>254||!A.isValidInviteEmail(email)){
     if(tab==="login"&&(/^[a-z0-9][a-z0-9._-]{2,39}$/i.test(email)||/^\+?[0-9 ()-]{7,20}$/.test(email)))return null;
-    return{field:"authEmail",message:tab==="login"?"اكتب البريد الإليكتروني أو رقم الموبايل أو اسم المستخدم بصورة صحيحة.":"اكتب البريد الإليكتروني بصورة صحيحة، مثل name@example.com."};
+    return{field:"authEmail",message:tab==="login"?"اكتب البريد الإلكتروني أو رقم الموبايل أو اسم المستخدم بصورة صحيحة.":"اكتب البريد الإلكتروني بصورة صحيحة، مثل name@example.com."};
   }
   if(tab!=="login"&&/@(example\.(com|org|net)|test|invalid|localhost)$/i.test(email))return{field:"authEmail",message:"اكتب بريدًا حقيقيًا تستطيع فتحه؛ البريد الوهمي لن يصله رابط التأكيد."};
   if(tab==="reset")return null;
@@ -65,8 +73,8 @@ function bindAuthForm(){A.$("authForm").onsubmit=async e=>{e.preventDefault();
       const{data,error}=await A.withTimeout(A.sb.auth.signUp({email,password,options:{emailRedirectTo:A.authRedirectUrl(location.href),data:A.pendingInviteSignupData()}}),20000,"انتهت مهلة إنشاء الحساب؛ تحقق من الاتصال وحاول مرة أخرى.");
       if(error)throw error;
       guard.cooldownUntil=Date.now()+AUTH_EMAIL_COOLDOWN_MS;authGuardWrite(email,guard);
-      if(data.session){msg.textContent="تم إنشاء الحساب. جارٍ تحميل بياناتك…";await A.beginFreshLogin(data.session.user);msg.textContent="";}
-      else{msg.className="msg ok";msg.textContent=A.state.pendingInvite?"تم إنشاء الحساب. افتح بريدك الإليكتروني واضغط رابط التأكيد، ثم سجّل دخولك؛ سيطلب منك تأكيد تفعيل الدعوة على بريدك حتى لو فُتح التأكيد في متصفح آخر.":"تم إنشاء الحساب. افتح بريدك الإليكتروني واضغط رابط التأكيد، ثم سجّل دخولك من هنا.";}
+      if(data.session){clearPassword();msg.textContent="تم إنشاء الحساب. جارٍ تحميل بياناتك…";await A.beginFreshLogin(data.session.user);msg.textContent="";}
+      else{clearPassword();msg.className="msg ok";msg.textContent=A.state.pendingInvite?"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك؛ سيطلب منك تأكيد تفعيل الدعوة على بريدك حتى لو فُتح التأكيد في متصفح آخر.":"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك من هنا.";}
     }else if(A.state.authTab==="reset"){
       const{error}=await A.withTimeout(A.sb.auth.resetPasswordForEmail(email,{redirectTo:A.authRedirectUrl(location.href)}),20000,"انتهت مهلة إرسال رابط الاستعادة؛ تحقق من الاتصال وحاول مرة أخرى.");
       if(error)throw error;
@@ -86,14 +94,14 @@ function bindAuthForm(){A.$("authForm").onsubmit=async e=>{e.preventDefault();
         throw new Error(invoked.data&&invoked.data.error==="login_locked"?"login_locked":"invalid login credentials");
       const {data,error}=await A.sb.auth.setSession(invoked.data.session);
       if(error)throw error;
-      authGuardClear(email);
+      authGuardClear(email);clearPassword();
       msg.textContent="تم تسجيل الدخول. جارٍ تحميل بياناتك…";
       await A.beginFreshLogin(data&&data.user);
       msg.textContent="";
     }else{
       const{data,error}=await A.withTimeout(A.sb.auth.signInWithPassword({email,password}),20000,"انتهت مهلة تسجيل الدخول؛ تحقق من الاتصال وحاول مرة أخرى.");
       if(error)throw error;
-      authGuardClear(email);
+      authGuardClear(email);clearPassword();
       msg.textContent="تم تسجيل الدخول. جارٍ تحميل بياناتك…";
       await A.beginFreshLogin(data&&data.user);
       msg.textContent="";
@@ -112,11 +120,11 @@ function bindAuthForm(){A.$("authForm").onsubmit=async e=>{e.preventDefault();
 function authErrorAr(err){
   const m=String(err&&err.message||err);
   if(/login_locked/i.test(m))return "قُفل الدخول مؤقتًا بعد محاولات فاشلة. انتظر أو اطلب من صاحب الحساب فتح القفل.";
-  if(/invalid login credentials/i.test(m))return "اسم المستخدم أو البريد الإليكتروني أو كلمة المرور غير صحيحة.";
-  if(/email not confirmed/i.test(m))return "لم تؤكد بريدك الإليكتروني بعد. افتح رابط التأكيد الذي وصلك في البريد أولًا.";
+  if(/invalid login credentials/i.test(m))return "اسم المستخدم أو البريد الإلكتروني أو كلمة المرور غير صحيحة.";
+  if(/email not confirmed/i.test(m))return "لم تؤكد بريدك الإلكتروني بعد. افتح رابط التأكيد الذي وصلك في البريد أولًا.";
   if(/already registered|user already exists/i.test(m))return "هذا البريد مسجل من قبل. جرّب تسجيل الدخول أو استعادة كلمة المرور.";
   if(/over_email_send_rate_limit|email rate limit|rate limit.*email/i.test(m))return "أُرسلت رسائل تأكيد كثيرة في وقت قصير. انتظر ساعة تقريبًا ثم حاول مرة واحدة، أو سجّل دخولك إن كان الحساب قد أُنشئ.";
-  if(/invalid.*email|email.*invalid|unable to validate email/i.test(m))return "البريد الإليكتروني غير مقبول. اكتب بريدًا حقيقيًا تستطيع فتحه، لأن رابط التأكيد سيصل إليه؛ البريد الوهمي لن يعمل.";
+  if(/invalid.*email|email.*invalid|unable to validate email/i.test(m))return "البريد الإلكتروني غير مقبول. اكتب بريدًا حقيقيًا تستطيع فتحه، لأن رابط التأكيد سيصل إليه؛ البريد الوهمي لن يعمل.";
   if(/signup.*disabled|signups not allowed/i.test(m))return "إنشاء حسابات جديدة موقوف مؤقتًا من إدارة البرنامج. حاول لاحقًا أو تواصل مع الدعم.";
   if(/captcha/i.test(m))return "تعذر التحقق من أنك لست روبوتًا. حدّث الصفحة وحاول مرة أخرى.";
   if(/password/i.test(m)&&/least|short|weak/i.test(m)){const n=(m.match(/\d+/)||[])[0];return "كلمة المرور قصيرة؛ اجعلها "+(n||"٨")+" رموز على الأقل. يمكنك كتابة ما تريد: أرقامًا أو حروفًا عربية أو إنجليزية أو رموزًا أو مزيجًا منها، دون أي شروط أخرى.";}
@@ -124,5 +132,5 @@ function authErrorAr(err){
   if(/failed to fetch|network/i.test(m))return "تعذر الوصول إلى الخادم؛ تحقق من اتصال الإنترنت وحاول مرة أخرى.";
   return "حدثت مشكلة غير متوقعة؛ حاول مرة أخرى بعد قليل.";
 }
-window.BandLogin={init,setAuthTab};
+window.BandLogin={init,setAuthTab,clearPassword};
 })();

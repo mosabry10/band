@@ -376,7 +376,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(!/email|amount|balance|account/.test(link));
   assert.deepStrictEqual(m.parseInviteParams(parsed.search), {type:"link", token});
   const tokenMessage = m.inviteLinkMessage("شخص تجريبي", link);
-  assert.ok(tokenMessage.includes("السلام علكم") && tokenMessage.includes("المستلم والمصروفات والرصيد") &&
+  assert.ok(tokenMessage.includes("السلام عليكم") && tokenMessage.includes("المستلم والمصروفات والرصيد") &&
     tokenMessage.includes("للمتابعة فقط دون تعديل") && tokenMessage.includes("إذا واجهتك أي مشكلة، تواصل معي"));
   const emailMessage = m.inviteMessage("شخص تجريبي", "viewer@example.com", link);
   assert.ok(emailMessage.includes("viewer@example.com") && emailMessage.includes("أكّد بريدك"));
@@ -958,7 +958,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(ownerEmployees.includes('data-emp-delete')&&ownerEmployees.includes('empDeleteConfirmName')&&ownerEmployees.includes('action:"delete-employee"'),"permanent employee delete requires typed-name confirmation");
   assert.ok(deleteSql.includes("band_owner_delete_employee")&&deleteSql.includes("status not in ('suspended','revoked')")&&deleteSql.includes("created_by_name")&&deleteSql.includes("employee_deleted"),"step 43 preserves attribution and only deletes suspended or revoked employees");
   assert.ok(edge.includes('action === "delete-employee"')&&edge.includes("deleteUser"),"edge function removes the employee login after delete");
-  assert.ok(app.includes('rpcWithTimeout("band_my_role"')&&app.includes("const accessPromise=likelyEmployee?null:checkBandAccess(user)")&&app.slice(app.indexOf("function startLoad(user)")).indexOf("const role=await resolveBandRole(user)")<app.slice(app.indexOf("function startLoad(user)")).indexOf("return await loadAll"),"access checks in parallel but owner data loads only after role");
+  assert.ok(app.includes('rpcWithTimeout("band_my_role"')&&app.includes("const accessPromise=checkBandAccess(user)")&&app.slice(app.indexOf("function startLoad(user)")).indexOf("const role=await resolveBandRole(user)")<app.slice(app.indexOf("function startLoad(user)")).indexOf("return await loadAll"),"access checks in parallel but owner data loads only after role");
   assert.ok(app.includes('state.role==="employee"'),"owner render and settings are blocked for employees");
   assert.ok(app.includes("employee/emp-core.js")&&app.includes("BandEmployeeInterface.mount"),"employee modules load lazily only for employees");
   const sql=fs.readFileSync("sql/band-employee-interface.txt","utf8");

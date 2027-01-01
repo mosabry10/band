@@ -45,7 +45,7 @@ function renderAdminExtras(suite, tab) {
 
   if (showTabExtras("overview")) { const weekly = suite.weekly_report || {};
   el("weeklyReport").innerHTML = `<div class="kpis overview-weekly">
-    ${[["مستخدمون جدد",weekly.new_users,"سجلوا خلال آخر ٧ أيام."],["نشطون",weekly.active_users,"دخلوا بند خلال آخر ٧ أيام."],["دعم مفتوح",weekly.support_open,"طلبات لم اتقفلتش وتحتاج رد أو متابعة."],
+    ${[["مستخدمون جدد",weekly.new_users,"سجلوا خلال آخر ٧ أيام."],["نشطون",weekly.active_users,"دخلوا بند خلال آخر ٧ أيام."],["دعم مفتوح",weekly.support_open,"طلبات لم تُغلق بعد وتحتاج رد أو متابعة."],
        ["أخطاء مفتوحة",weekly.errors_open,"أخطاء لم وُسمتش كمحلولة."],["تقييمات",weekly.feedback_count,"نجوم واقتراحات وصلت خلال الأسبوع."],
        ["متوسط التقييم",weekly.average_rating,"متوسط النجوم من واحد لخمسة."],["استخدام أدوات",weekly.tool_events,"مرات استخدام الفواتير والمسح وجدول والطباعة والبحث."],["فتح صفحات",weekly.page_events,"مرات فتح صفحات بند الأساسية."]]
       .map(([label,value,help])=>`<div class="kpi"><div class="muted">${label}</div><div class="v num">${value==null?"—":statValue(value)}</div>${cardHelp(help)}</div>`).join("")}
@@ -90,7 +90,7 @@ function renderAdminExtras(suite, tab) {
   el("maintenanceStarts").value = localInput(settings.maintenance_starts_at);
   el("maintenanceEnds").value = localInput(settings.maintenance_ends_at);
   const now = Date.now(), starts = settings.maintenance_starts_at ? Date.parse(settings.maintenance_starts_at) : null, ends = settings.maintenance_ends_at ? Date.parse(settings.maintenance_ends_at) : null;
-  el("maintenanceStatus").textContent = !settings.maintenance_enabled ? "الصيانة موقوفة الآن، والمستخدمون يدخلون كالمعتاد." : starts && starts > now ? "الصيانة مجدولة ولم بدأتش؛ المستخدمون يدخلون لحد وقت البدء." : ends && ends <= now ? "وقت الصيانة انتهى؛ المستخدمون يدخلون كالمعتاد." : "الصيانة تعمل الآن: المستخدم العادي يرى رسالة الصيانة ومش يدخل حساباته، والمالك والمساعدون والدعم شغالين.";
+  el("maintenanceStatus").textContent = !settings.maintenance_enabled ? "الصيانة موقوفة الآن، والمستخدمون يدخلون كالمعتاد." : starts && starts > now ? "الصيانة مجدولة ولم تبدأ بعد؛ يدخل المستخدمون حتى وقت البدء." : ends && ends <= now ? "وقت الصيانة انتهى؛ المستخدمون يدخلون كالمعتاد." : "الصيانة تعمل الآن: يرى المستخدم العادي رسالة الصيانة ولا يدخل حساباته، أما المالك والمساعدون والدعم فيعملون.";
   updateMaintenanceButtons(settings);
   bindSubscriptionsEnabled(settings);
   el("trialDays").value = settings.trial_days ?? 14;

@@ -62,6 +62,7 @@ window.supabase={createClient(){
     else if(name==="get_my_subscription_catalog")data={state:{status:"free",trial_days:14,trial_ends_at:"2027-01-08",trial_plan_code:"pro",plan_code:"free",payment_instapay_destination:"01001234567",payment_vodafone_cash_destination:"01007654321"},
       plans:[{code:"free",name:"مجانية",price_minor:0,is_paid:false,is_active:true,accounts_limit:3,invoices_limit:20,storage_mb_limit:50},
              {code:"pro",name:"احترافية",price_minor:10000,is_paid:true,is_active:true,billing_period_days:30,accounts_limit:null,invoices_limit:null,storage_mb_limit:null}],requests:[]};
+    else if(name==="request_my_band_subscription")data={ok:true,promo:{code:"TEST50"}};
     return Promise.resolve({data,error:null}).then(res,rej);
    }};
    return q;
@@ -98,7 +99,7 @@ async function waitFor(fn,label){
 
   await click("[data-bottom-nav='more']","more");
   await click("[data-mr-row='settings']","settings row");
-  for(const t of ["الإعدادات","الحساب","البريد الإليكتروني","رقم الهاتف","كلمة المرور","تنبيهات تسجيل الدخول","الأجهزة المسجلة","حذف الحساب نهائيًا"])
+  for(const t of ["الإعدادات","الحساب","البريد الإلكتروني","رقم الهاتف","كلمة المرور","تنبيهات تسجيل الدخول","الأجهزة المسجلة","حذف الحساب نهائيًا"])
     assert.ok(text().includes(t),"settings "+t);
   assert.ok(window.document.querySelector("[data-acct-row='numerals']"),"approved settings design includes numerals row");
   await click("[data-acct-row=name]","edit profile");
@@ -202,12 +203,13 @@ async function waitFor(fn,label){
   const swipe=$("mrSwipe");
   swipe.dispatchEvent(new window.KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true,cancelable:true}));
   await sleep(120);
-  assert.strictEqual($("mrSwipeLabel").textContent,"تم السحب ✓","swipe done inside bar");
+  assert.ok(["جارٍ إرسال الطلب…","تم إرسال الطلب ✓"].includes($("mrSwipeLabel").textContent),"swipe submits inside bar");
   await sleep(800);
-  assert.ok(text().includes("رقم العملية"),"checkout after swipe");
-  assert.ok(text().includes("01001234567"),"checkout destination shown");
-  assert.ok(text().includes("كتابة أي رقم بمفردها لا تفعّل الاشتراك"),"operation number explanation");
-  assert.strictEqual($("subscriptionPaymentReference").value,"987654321","reference prefilled from payment fields");
-  assert.ok($("subscriptionNote").value.includes("BND-"),"order code carried into request note");
+  assert.ok(!$("subscriptionPaymentReference"),"no duplicate manual payment form after swipe");
+  assert.ok(text().includes("تم إرسال طلب الاشتراك"),"manual payment submitted directly");
+  const payReq=window.__rpc.find(r=>r.name==="request_my_band_subscription");
+  assert.ok(payReq,"subscription request rpc sent");
+  assert.strictEqual(payReq.args.p_payment_reference,"987654321","reference sent from payment fields");
+  assert.ok(payReq.args.p_note.includes("BND-"),"order code carried into request note");
   console.log("dom-account-employees-payment ok");process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

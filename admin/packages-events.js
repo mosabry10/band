@@ -105,12 +105,12 @@ adminBindEl("maintenanceForm").onsubmit = async event => {
   if (!el("maintenanceMessage").value.trim()) { el("maintenanceMsg").textContent = "اكتب رسالة الصيانة بالعربي أولًا؛ الإنجليزية اختيارية."; return; }
   const starts = el("maintenanceStarts").value, ends = el("maintenanceEnds").value;
   if (starts && ends && new Date(ends) <= new Date(starts)) { el("maintenanceMsg").textContent = "وقت انتهاء الصيانة يجب أن يكون بعد وقت البدء."; return; }
-  if (el("maintenanceEnabled").checked && !starts && ends && new Date(ends) <= new Date()) { el("maintenanceMsg").textContent = "وقت انتهاء الصيانة عدى خلاص؛ اختر وقتًا لاحقًا أو اتركه فاضي."; return; }
+  if (el("maintenanceEnabled").checked && !starts && ends && new Date(ends) <= new Date()) { el("maintenanceMsg").textContent = "مرّ وقت انتهاء الصيانة؛ اختر وقتًا لاحقًا أو اتركه فارغًا."; return; }
   const dt = id => el(id).value ? new Date(el(id).value).toISOString() : null;
   const { error, bilingualSqlMissing } = await setMaintenanceRpc({
     p_enabled:el("maintenanceEnabled").checked,p_message:el("maintenanceMessage").value.trim(),p_message_en:el("maintenanceMessageEn").value.trim(),
     p_starts_at:dt("maintenanceStarts"),p_ends_at:dt("maintenanceEnds")});
-  el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ الصيانة.") : bilingualSqlMissing ? "حُفظت الرسالة العربية، ولم تُحفظ الرسالة الإنجليزية لأن هذا الجزء غير مفعّل بعد." : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، ستظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يمكنهوا يدخلوا كالمعتاد.";
+  el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ الصيانة.") : bilingualSqlMissing ? "حُفظت الرسالة العربية، ولم تُحفظ الرسالة الإنجليزية لأن هذا الجزء غير مفعّل بعد." : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. إذا كان وقت البدء فارغًا أو قد حان، فستظهر فورًا للمستخدم العادي خلال ثوانٍ." : "توقفت الصيانة، ويمكن للمستخدمين الدخول كالمعتاد.";
   if (!error) await loadSuite();
 };
 async function saveAllSubscriptionSettings(includeEnabled=false) {
@@ -119,7 +119,7 @@ async function saveAllSubscriptionSettings(includeEnabled=false) {
   const enabledBox=el("subscriptionsEnabled");
   if(includeEnabled&&enabledBox.dataset.subscriptionsBound!=="1"){
     const rebound=typeof bindSubscriptionsEnabled==="function"&&bindSubscriptionsEnabled(BandAdminSettings.get(adminSuite));
-    el("subscriptionSettingsMsg").textContent=rebound?"حُدّثت حالة تفعيل حدود الاشتراكات؛ راجع الاختيار واضغط حفظ مرة أخرى.":"حالة تفعيل حدود الاشتراكات لم اتحمّلتش؛ حدّث الصفحة قبل الحفظ.";
+    el("subscriptionSettingsMsg").textContent=rebound?"حُدّثت حالة تفعيل حدود الاشتراكات؛ راجع الاختيار واضغط حفظ مرة أخرى.":"لم تُحمَّل حالة تفعيل حدود الاشتراكات؛ حدّث الصفحة قبل الحفظ.";
     return;
   }
   const enabled=enabledBox.checked;
@@ -146,7 +146,7 @@ async function saveAllSubscriptionSettings(includeEnabled=false) {
     if(includeEnabled&&adminSuite&&adminSuite.settings)BandAdminSettings.setSubscriptionsEnabled(adminSuite,enabled);
     if(includeEnabled){enabledBox.checked=enabled;enabledBox.dataset.subscriptionsBound="1";}
     el("subscriptionSettingsMsg").textContent=destinationsMissing?"حُفظت الإعدادات، لكن أرقام استلام الأموال لم تُحفظ لأن هذا الجزء غير مفعّل بعد.":!includeEnabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحالة تفعيل حدود الباقات لم تتغير.":enabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحدود الباقات بقت مطبقة.":"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحدود الباقات موقوفة.";
-    if(!confirmed)el("subscriptionSettingsMsg").textContent+=" تعذر تحديث عرض اللوحة بعد الحفظ، لكن حالة الاشتراكات اتحفظت.";
+    if(!confirmed)el("subscriptionSettingsMsg").textContent+=" تعذر تحديث عرض اللوحة بعد الحفظ، لكن حُفظت حالة الاشتراكات.";
   } catch(e) {
     el("subscriptionSettingsMsg").textContent=e&&e.message==="subscriptions_enabled_not_saved"?"تعذر تأكيد حفظ حالة الاشتراكات؛ راجع الحالة قبل إعادة المحاولة.":adminError(e,"تعذر حفظ إعدادات الاشتراك والتجربة الآن. حاول مرة أخرى بعد قليل.");
   } finally {

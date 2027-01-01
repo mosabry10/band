@@ -11,7 +11,7 @@ adminBindEl("loginForm").onsubmit = async event => {
   const email = el("loginEmail").value.trim().toLowerCase();
   const password = el("loginPassword").value;
   if (!email || email.length > 254 || !password || password.length > 128) {
-    el("loginMsg").textContent = "اكتب البريد الإليكتروني وكلمة المرور بصورة صحيحة.";
+    el("loginMsg").textContent = "اكتب البريد الإلكتروني وكلمة المرور بصورة صحيحة.";
     return;
   }
   submit.disabled = true;
@@ -26,7 +26,7 @@ adminBindEl("loginForm").onsubmit = async event => {
     el("loginMsg").textContent = e.status === 423
       ? adminLockMessage(e)
       : (e.status === 401 && e.code === "invalid_credentials"
-        ? "البريد الإليكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد."
+        ? "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد."
         : (e.code === "unknown_action" || e.code === "bad_request"
           ? "خدمة حماية لوحة الإدارة غير متاحة الآن. حاول مرة أخرى بعد قليل."
           : "تعذر تسجيل الدخول الآن لخلل مؤقت في خدمة حماية لوحة الإدارة. حاول مرة أخرى بعد قليل."));
@@ -36,6 +36,10 @@ adminBindEl("loginForm").onsubmit = async event => {
 };
 
 async function logout() {
+  ["loginPassword", "adminRecoveryPassword", "mfaCode", "enrollCode"].forEach(id => {
+    const field = el(id);
+    if (field) field.value = "";
+  });
   currentUser = null;
   await ensureAdminClient();
   await sb.auth.signOut();
@@ -53,7 +57,7 @@ adminBindEl("refreshStatsBtn").onclick = async () => {
 
 adminBindEl("adminForgotBtn").onclick = async () => {
   const email = el("loginEmail").value.trim().toLowerCase();
-  if (!email) { el("loginMsg").textContent = "اكتب البريد الإليكتروني أولًا."; el("loginEmail").focus(); return; }
+  if (!email) { el("loginMsg").textContent = "اكتب البريد الإلكتروني أولًا."; el("loginEmail").focus(); return; }
   el("adminForgotBtn").disabled = true;
   el("loginMsg").textContent = "جارٍ إرسال رابط الاستعادة…";
   const redirectTo = location.origin + location.pathname;

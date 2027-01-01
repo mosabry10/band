@@ -230,7 +230,7 @@ function openApp(url, mode, opts) {
   assert.strictEqual(tokenParsed.searchParams.get("token"), "A".repeat(43));
   assert.ok(!/email|amount|balance|account|owner@example/.test(tokenLink), "token link has no email or financial data");
   const tokenMessage = od.querySelector("[data-token-invite-message]").value;
-  assert.ok(tokenMessage.includes("بريدك الإليكتروني الشخصي") && tokenMessage.includes(tokenLink), "token message complete");
+  assert.ok(tokenMessage.includes("بريدك الإلكتروني الشخصي") && tokenMessage.includes(tokenLink), "token message complete");
   od.querySelector("[data-copy-token-invite]").click();
   await waitFor(() => ow.__copied === tokenLink, "copy token invite link");
   assert.ok(od.body.textContent.includes("صالح حتى"), "token expiry status shown");
@@ -247,7 +247,7 @@ function openApp(url, mode, opts) {
   assert.ok(!/amount|balance|token|2500/i.test(link), "no financial data or token in invite link");
   const message = od.querySelector("[data-invite-message]").value;
   assert.ok(message.includes("شخص تجريبي") && message.includes("viewer@band-fixture.com") && message.includes(link), "ready message complete");
-  assert.ok(message.includes("السلام علكم") && message.includes("بريدك الإليكتروني الشخصي") && message.includes("للمتابعة فقط دون تعديل") && message.includes("إذا واجهتك أي مشكلة، تواصل معي"), "polite invite message complete");
+  assert.ok(message.includes("السلام عليكم") && message.includes("بريدك الإلكتروني الشخصي") && message.includes("للمتابعة فقط دون تعديل") && message.includes("إذا واجهتك أي مشكلة، تواصل معي"), "polite invite message complete");
   assert.ok(!/2500|جنيه|EGP/.test(message), "no financial data in invite message");
   assert.ok(!message.includes("owner@band-fixture.com"), "owner email absent from message");
   od.querySelector("[data-copy-invite='viewer@band-fixture.com']").click();
@@ -271,7 +271,7 @@ function openApp(url, mode, opts) {
   const v$ = id => vd.getElementById(id);
   await waitFor(() => !v$("authView").classList.contains("hidden"), "viewer auth");
   assert.strictEqual(v$("authEmail").value, "viewer@band-fixture.com", "invite fills viewer email");
-  assert.ok(vd.body.textContent.includes("سجّل ببريدك الإليكتروني الشخصي"), "viewer banner own email");
+  assert.ok(vd.body.textContent.includes("سجّل ببريدك الإلكتروني الشخصي"), "viewer banner own email");
   assert.ok(vd.body.textContent.includes("ليس بريد صاحب الحساب"), "viewer banner not owner email");
   assert.ok(vd.querySelector("[data-auth-tab='signup']").classList.contains("active"), "signup tab active");
   v$("authPassword").value = "12345678";
@@ -345,7 +345,7 @@ function openApp(url, mode, opts) {
   const t$ = id => td.getElementById(id);
   await waitFor(() => !t$("authView").classList.contains("hidden"), "token viewer auth");
   assert.strictEqual(t$("authEmail").value, "", "token invite does not prefill email");
-  assert.ok(td.body.textContent.includes("سجّل ببريدك الإليكتروني الشخصي"), "token viewer banner");
+  assert.ok(td.body.textContent.includes("سجّل ببريدك الإلكتروني الشخصي"), "token viewer banner");
   assert.ok(td.querySelector("[data-auth-tab='signup']").classList.contains("active"), "token signup tab active");
   t$("authEmail").value = "another@band-fixture.com";
   t$("authPassword").value = "12345678";

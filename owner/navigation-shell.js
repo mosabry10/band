@@ -187,15 +187,18 @@ function renderAppSidebar(){
   const planLabel=!planKnown?(en?"Loading plan…":"جارٍ تحميل الباقة…"):period.kind==="trial"&&period.entitled?(en?"Current plan: Trial":"الباقة الحالية: تجريبية"):period.expired?(en?"Current plan: Expired":"الباقة الحالية: منتهية"):planName?`${en?"Current plan":"الباقة الحالية"}: ${planName}`:(en?"Current plan: Free":"الباقة الحالية: مجانية");
   const daysLeft=period.daysLeft;
   const progress=period.progress;
-  box.innerHTML=`<div class="mv-brand"><img class="mv-logo" src="${BAND_LOGO_SRC}" alt="بند Band"><div class="mv-brand-text"><strong>بند</strong><small>BAND</small></div></div><div id="companySwitcherSide" class="company-switcher company-switcher-side hidden" aria-label="الشركة الحالية"></div>
+  const sidebarHtml=`<div class="mv-brand"><img class="mv-logo" src="${BAND_LOGO_SRC}" alt="بند Band"><div class="mv-brand-text"><strong>بند</strong><small>BAND</small></div></div><div id="companySwitcherSide" class="company-switcher company-switcher-side hidden" aria-label="الشركة الحالية"></div>
     <nav class="mv-nav">${groups.map(([label,items])=>`${label?`<p class="mv-side-label">${label}</p>`:""}${items.map(([key,icon,text,badge])=>`<button type="button" class="mv-nav-item ${key===active?"active":""}" data-mv-nav="${key}" ${key===active?'aria-current="page"':""}>${mvIco(icon)}<span>${text}</span>${badge?`<span class="mv-nav-badge num" dir="ltr">${badge}</span>`:""}</button>`).join("")}`).join("")}</nav>
     <div class="mv-side-plan">
       <strong>${planLabel}</strong>
-      ${daysLeft!=null?`<small>${en?"Remaining":"باقي"} <span class="num" dir="ltr">${daysLeft}</span> ${en?"days until the":"يومًا على انتهاء"} ${period.kind==="trial"?(en?"trial ends":"التجربة"):(en?"subscription ends":"الاشتراك")}</small>`:period.expired&&period.end?`<small>${en?"Ended on":"انتهى في"} ${fmtDate(period.end)}</small>`:""}
+      ${daysLeft!=null?`<small>${en?"Remaining "+daysLeft+(daysLeft===1?" day":" days")+" until the ":"باقي "+arabicDays(daysLeft)+" على انتهاء "}${period.kind==="trial"?(en?"trial ends":"التجربة"):(en?"subscription ends":"الاشتراك")}</small>`:period.expired&&period.end?`<small>${en?"Ended on":"انتهى في"} ${fmtDate(period.end)}</small>`:""}
       ${progress!=null?`<span class="mv-side-plan-bar" aria-hidden="true"><i style="width:${progress}%"></i></span>`:""}
       <button type="button" class="mv-side-plan-btn" data-mv-plans>عرض الباقات</button>
     </div>
     <button type="button" class="mv-side-logout" data-mv-logout>تسجيل الخروج</button>`;
+  if(box._sidebarHtml===sidebarHtml&&box.querySelector("[data-mv-nav]")){updateCompanyHeader();return;}
+  box._sidebarHtml=sidebarHtml;
+  box.innerHTML=sidebarHtml;
   box.querySelectorAll("[data-mv-nav]").forEach(b=>b.onclick=()=>{
     const key=b.dataset.mvNav;
     const pid=(person&&person.id)||null;
@@ -332,23 +335,27 @@ async function cloudBackupsModal(){
     const lastEl=$("bkLastBackup");
     if(lastEl)lastEl.textContent=backups.error?"تعذر تحميل آخر نسخة الآن":((backups.data||[]).length?"آخر نسخة: "+fmtDate(backups.data[0].created_at):"لا توجد نسخة محفوظة بعد");
     bb.innerHTML=backups.error?'<p class="muted">تعذر تحميل النسخ داخل الحساب الآن؛ حاول مرة أخرى.</p>'
-      :(backups.data||[]).length?backups.data.map(b=>`<div class="row spread"><span>${esc(b.label)} · ${fmtDate(b.created_at)} · ${(Number(b.size_bytes)/1024).toFixed(1)} KB</span>
+      :(backups.data||[]).length?backups.data.map(b=>`<div class="row spread"><span>${esc(b.label||"نسخة احتياطية")} · ${fmtDate(b.created_at)} · ${(Number(b.size_bytes)/1024).toFixed(1)} KB</span>
         <span><button type="button" data-cloud-restore="${b.id}">استعادة</button>
         <button type="button" class="danger" data-cloud-delete="${b.id}">حذف</button></span></div>`).join("")
       :'<p class="muted">لا توجد نسخ محفوظة داخل الحساب بعد.</p>';
     tb.innerHTML=trash.error?'<p class="muted">تعذر تحميل سجل المحذوفات الآن؛ حاول مرة أخرى.</p>'
-      :(trash.data||[]).length?trash.data.map(t=>`<div class="row spread"><span>${tableNames[t.table_name]||esc(t.table_name)} · حُذف ${fmtDate(t.deleted_at)} · ينتهي ${fmtDate(t.expires_at)}</span>
+      :(trash.data||[]).length?trash.data.map(t=>{const row=t.row_data||{};const name=t.label||t.name||row.name||row.description||row.supplier||row.invoice_number||"";const shortId=String(t.row_id||t.id||"").slice(0,8);return `<div class="row spread"><span>${tableNames[t.table_name]||esc(t.table_name)}: <b data-no-translate>${esc(name||"دون اسم محفوظ")}</b>${name?"":` <small dir="ltr" data-no-translate>#${esc(shortId)}</small>`} · حُذف ${fmtDate(t.deleted_at)} · ينتهي ${fmtDate(t.expires_at)}</span>
         <span><button type="button" data-trash-restore="${t.id}">استرجاع</button>
-        <button type="button" class="danger" data-trash-delete="${t.id}">حذف نهائي</button></span></div>`).join("")
+        <button type="button" class="danger" data-trash-delete="${t.id}">حذف نهائي</button></span></div>`;}).join("")
       :'<p class="muted">لا توجد محذوفات قابلة للاسترجاع.</p>';
     bb.querySelectorAll("[data-cloud-restore]").forEach(b=>b.onclick=async()=>{
-      if(!confirm("استعادة هذه النسخة واستبدال مساحتك الخاصة الحالية؟"))return;
-      const{data,error}=await sb.rpc("get_my_band_backup",{p_id:b.dataset.cloudRestore});
-      if(error||!data){toast((globalThis.BandShared&&BandShared.connectionErrorText(error))||"تعذر تحميل النسخة");return;}
-      closeModal();
-      const file=new File([JSON.stringify(data)],"band-cloud-backup.json",{type:"application/json"});
-      navigate({name:"reports",personId:ownPersons()[0]?ownPersons()[0].id:null});
-      window.BandLazy.loadBundle("reports").then(()=>restoreBackup(file)).catch(()=>toast("تعذر تحميل النسخة الاحتياطية الآن"));
+      if(b.disabled)return;b.disabled=true;const old=b.textContent;b.textContent="جارٍ التحميل…";
+      const msg=$("cloudBackupMsg");
+      try{
+        const{data,error}=await sb.rpc("get_my_band_backup",{p_id:b.dataset.cloudRestore});
+        if(error||!data)throw error||new Error("backup missing");
+        const file=new File([JSON.stringify(data)],"band-cloud-backup.json",{type:"application/json"});
+        await window.BandLazy.loadBundle("reports");
+        const restored=await restoreBackup(file,msg);
+        if(restored)loadLists();
+      }catch(e){if(msg){msg.className="msg";msg.textContent=(globalThis.BandShared&&BandShared.connectionErrorText(e))||"تعذر تحميل النسخة الاحتياطية الآن؛ بقيت بياناتك كما هي.";}}
+      finally{b.disabled=false;b.textContent=old;}
     });
     bb.querySelectorAll("[data-cloud-delete]").forEach(b=>b.onclick=async()=>{
       if(!confirm("حذف هذه النسخة الاحتياطية؟"))return;
@@ -371,10 +378,9 @@ async function cloudBackupsModal(){
     dlBtn.disabled=true;
     try{
       const payload=await buildBackup();
-      const blob=new Blob([JSON.stringify(payload)],{type:"application/json"});
-      const a=document.createElement("a");a.href=URL.createObjectURL(blob);
-      a.download="band-backup-"+todayInput()+".json";document.body.appendChild(a);a.click();a.remove();
-      setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+      const fileName="band-backup-"+todayInput()+".json";
+      download(fileName,JSON.stringify(payload,null,2),"application/json");
+      const msg=$("bkRestoreMsg");if(msg){msg.className="msg ok";msg.textContent="تم تنزيل النسخة الاحتياطية: "+fileName;}
       toast("نُزّلت النسخة الاحتياطية على جهازك");
     }catch(e){toast((e&&/مقفول/.test(e.message||"")?e.message:"تعذر تنزيل النسخة الآن"));}
     dlBtn.disabled=false;
@@ -384,13 +390,12 @@ async function cloudBackupsModal(){
     const file=restoreInput.files&&restoreInput.files[0];if(!file)return;
     const msg=$("bkRestoreMsg");
     try{
-      const data=JSON.parse(await file.text());
-      const counts={persons:(data.persons||[]).length,categories:(data.categories||[]).length,transactions:(data.transactions||[]).length,invoices:(data.invoices||[]).length};
-      if(!confirm("استعادة هذه النسخة؟\nالأشخاص: "+counts.persons+"\nالبنود: "+counts.categories+"\nالحركات: "+counts.transactions+"\nالفواتير: "+counts.invoices+"\nستستبدل مساحتك الخاصة الحالية.")){restoreInput.value="";return;}
-      closeModal();
-      navigate({name:"reports",personId:ownPersons()[0]?ownPersons()[0].id:null});
-      window.BandLazy.loadBundle("reports").then(()=>restoreBackup(file)).catch(()=>toast("تعذر تحميل الاستعادة الآن"));
-    }catch(e){if(msg){msg.className="msg";msg.textContent="هذا الملف ليس نسخة صالحة.";}restoreInput.value="";}
+      if(msg){msg.className="msg info";msg.textContent="جارٍ فحص ملف النسخة: "+file.name+"…";}
+      await window.BandLazy.loadBundle("reports");
+      const restored=await restoreBackup(file,msg);
+      if(restored)loadLists();
+    }catch(e){if(msg){msg.className="msg";msg.textContent="تعذر استيراد الملف الآن؛ بقيت بياناتك كما هي.";}}
+    finally{restoreInput.value="";}
   };
   $("saveCloudBackupBtn").onclick=async()=>{
     try{
@@ -443,20 +448,34 @@ function subscriptionStatusText(st){
   return en?"Free plan":"الباقة المجانية";
 }
 function planLimitText(v,en){return v==null?(en?"Unlimited":"بلا حد"):v;}
+function visibleSubscriptionPlans(catalog){
+  const seen=new Set();
+  return ((catalog&&catalog.plans)||[]).filter(plan=>{
+    const code=String(plan&&plan.code||"").trim(),name=String(plan&&(plan.name||plan.name_en)||"").trim();
+    if(!code||!name||plan.is_active===false||plan.is_hidden||seen.has(code))return false;
+    seen.add(code);return true;
+  });
+}
+function subscriptionRequestStatusText(status,en){
+  const labels=en?{pending:"Pending review",approved:"Approved",rejected:"Rejected",cancelled:"Cancelled",expired:"Expired"}
+    :{pending:"بانتظار المراجعة",approved:"تمت الموافقة",rejected:"مرفوض",cancelled:"ملغي",expired:"منتهي"};
+  return labels[status]||(en?"Pending review":"بانتظار المراجعة");
+}
 function subscriptionPlansHtml(catalog){
   const en=currentBandLang()==="en",st=catalog.state||{},period=subscriptionPeriod(st);
-  return `<div class="subscription-status"><b>${esc(subscriptionStatusText(st))}</b><br>${en?"Choose a plan yourself. After the trial ends, choose a paid plan to continue.":"اختار باقتك بنفسك. بعد انتهاء التجربة اختار باقة مدفوعة لكي تكمل."}</div>
-  ${st.trial_available&&st.status!=="active"&&!(st.status==="trial"&&st.trial_ends_at&&new Date(st.trial_ends_at)>new Date())?`<button class="primary big" id="startTrialBtn" type="button">${en?"Start":"ابدأ"} ${st.trial_days||14} ${en?"-day free trial":"يوم فترة تجريبية مجانية"}</button>`:""}
-  <div class="subscription-grid">${(catalog.plans||[]).map(plan=>`<article class="plan-card ${plan.is_paid?"featured":""}">
+  const plans=visibleSubscriptionPlans(catalog);
+  return `<div class="subscription-status"><b>${esc(subscriptionStatusText(st))}</b><br>${en?"Choose a plan yourself. After the trial ends, choose a paid plan to continue.":"اختر باقتك بنفسك. بعد انتهاء التجربة اختر باقة مدفوعة لكي تواصل."}</div>
+  ${st.trial_available&&st.status!=="active"&&!(st.status==="trial"&&st.trial_ends_at&&new Date(st.trial_ends_at)>new Date())?`<button class="primary big" id="startTrialBtn" type="button">${en?"Start":"ابدأ"} ${st.trial_days||14} ${en?"-day free trial":"يومًا من الفترة التجريبية المجانية"}</button>`:""}
+  <div class="subscription-grid">${plans.map(plan=>`<article class="plan-card ${plan.is_paid?"featured":""}">
     <h3 data-no-translate>${esc(en&&plan.name_en?plan.name_en:plan.name)}</h3>
     <div class="plan-price">${plan.price_minor?esc((plan.price_minor/100).toLocaleString(en?"en-GB":"ar-EG"))+" "+esc(plan.currency||"EGP"):(plan.is_paid?(en?"Price set by admin":"السعر يحدده المسؤول"):(en?"Free":"مجاني"))}${plan.billing_period_days?`<small> / ${plan.billing_period_days} ${en?"days":"يوم"}</small>`:""}</div>
     <p data-no-translate>${esc(en&&plan.description_en?plan.description_en:plan.description||"")}</p>
     <ul><li>${en?"Accounts":"الحسابات"}: ${planLimitText(plan.accounts_limit,en)}</li><li>${en?"Invoices":"الفواتير"}: ${planLimitText(plan.invoices_limit,en)}</li><li>${en?"Storage":"المساحة"}: ${plan.storage_mb_limit==null?planLimitText(null,en):plan.storage_mb_limit+" MB"}</li></ul>
     ${(()=>{const renewal=period.effectivePlanCode===plan.code&&typeof subscriptionRenewal==="function"?subscriptionRenewal(st,plan):null;
       if(renewal)return `<button class="primary" type="button" data-subscribe-plan="${esc(plan.code)}" data-renew-plan="${esc(plan.code)}">${renewal.kind==="renewal"?(en?"Renew subscription":"جدّد الاشتراك"):(en?"Subscribe now":"اشترك الآن")}</button><small>${en?"Extends from":"يُمدَّد من"} ${fmtDate(renewal.baseEnd)} ${en?"to":"إلى"} ${fmtDate(renewal.newEnd)} ${en?"after payment approval":"بعد الموافقة على الدفع"}</small>`;
-      return period.effectivePlanCode===plan.code?`<button type="button" disabled>${en?"Current plan":"باقتك الحالية"}</button>`:`<button class="primary" type="button" data-subscribe-plan="${esc(plan.code)}">${plan.is_paid?(en?"Subscribe now":"اشترك الآن"):(en?"Choose free plan":"اختر المجانية")}</button>`;})()}
+      return period.effectivePlanCode===plan.code?`<button type="button" disabled>${en?"Current plan":"باقتك الحالية"}</button>`:`<button class="primary" type="button" data-subscribe-plan="${esc(plan.code)}">${plan.is_paid?(en?"Subscribe now":"اشترك الآن"):(en?"Choose free plan":"اختر الباقة المجانية")}</button>`;})()}
   </article>`).join("")}</div>
-  ${(catalog.requests||[]).length?`<div class="subscription-status"><b>${en?"Latest subscription request":"آخر طلب اشتراك"}</b><br>${esc(catalog.requests[0].plan_code)} · ${esc(catalog.requests[0].status)}</div>`:""}
+  ${(catalog.requests||[]).length?`<div class="subscription-status"><b>${en?"Latest subscription request":"آخر طلب اشتراك"}</b><br>${esc((()=>{const req=catalog.requests[0],plan=plans.find(x=>x.code===req.plan_code);return (plan?(en&&plan.name_en?plan.name_en:plan.name):(en?"Unavailable plan":"باقة غير متاحة"))+" · "+subscriptionRequestStatusText(req.status,en);})())}</div>`:""}
   <p id="subscriptionMsg" class="msg" role="status"></p>`;
 }
 function bindSubscriptionActions(root=document){
@@ -482,13 +501,62 @@ async function subscriptionModal(){
   modal(`<h3>الباقات والاشتراك</h3><p class="muted">🧪 نسخة تجربة وتعديلات</p>${subscriptionPlansHtml(state.subscriptionCatalog||demoSubscriptionCatalog())}<button type="button" data-close-modal>إغلاق</button>`);
   bindSubscriptionActions($("modalBox"));
 }
+
+async function submitSubscriptionRequest(planCode,details){
+  const catalog=state.subscriptionCatalog||demoSubscriptionCatalog(),st=catalog.state||{},en=currentBandLang()==="en";
+  const plan=visibleSubscriptionPlans(catalog).find(p=>p.code===planCode)||null;
+  const method=String(details&&details.method||""),reference=String(details&&details.reference||"").trim();
+  const destinations={"InstaPay":String(st.payment_instapay_destination||"").trim(),"محفظة كاش":String(st.payment_vodafone_cash_destination||"").trim()};
+  if(!plan)return{ok:false,error:en?"This plan is not available now. Go back and choose an available plan.":"هذه الباقة غير متاحة الآن؛ ارجع واختر باقة متاحة."};
+  if((method==="InstaPay"||method==="محفظة كاش")&&!destinations[method])
+    return{ok:false,error:en?"The receiving number is not set yet, so this request cannot be sent by this method.":"لم يُضبط رقم الاستلام، فلا يمكنك إرسال الطلب بهذه الطريقة الآن."};
+  if(reference.length<4)
+    return{ok:false,error:en?"Enter the full transaction reference from your transfer receipt.":"اكتب رقم العملية كاملًا من إيصال التحويل."};
+  const receiptFile=details&&details.receiptFile||null;
+  if(receiptFile&&receiptFile.size>5242880)
+    return{ok:false,error:en?"The receipt image is larger than 5 MB.":"صورة الإيصال أكبر من 5 ميغابايت."};
+  try{
+    if(catalog.demo){
+      localStorage.setItem("band-experiment-subscription-request",JSON.stringify({id:"demo",plan_code:planCode,status:"pending",payment_method:method,payment_reference:reference,created_at:new Date().toISOString()}));
+    }else{
+      let promoCode="";
+      try{promoCode=(sessionStorage.getItem("band-promo-code")||"").trim();}catch(e){}
+      const requestArgs={p_plan_code:planCode,p_payment_method:method,p_payment_reference:reference,p_note:String(details&&details.note||""),p_promo_code:promoCode||null,p_receipt_path:null};
+      if(receiptFile){
+        const ext=(receiptFile.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");
+        const path=state.user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
+        const up=await sb.storage.from("band-payment-receipts").upload(path,receiptFile,{contentType:receiptFile.type,upsert:false});
+        if(up.error)throw up.error;
+        requestArgs.p_receipt_path=path;
+      }
+      const result=await sb.rpc("request_my_band_subscription",requestArgs);
+      if(result.error)throw result.error;
+      if(result.data&&result.data.error){
+        return{ok:false,error:result.data.promo_error==="locked"
+          ?(en?"Too many wrong discount-code attempts. Try again in 15 minutes.":"محاولات كثيرة غير صحيحة على كود الخصم، حاول مرة أخرى بعد 15 دقيقة.")
+          :(en?"The discount code is not valid for this subscription. Check or remove it, then send again.":"كود الخصم غير صالح لهذا الاشتراك، راجعه أو احذفه ثم أعد الإرسال.")};
+      }
+      if(promoCode&&!(result.data&&result.data.promo)){
+        await loadSubscriptionCatalog();
+        return{ok:true,warning:"أُرسل الطلب لكن لم يظهر تطبيق كود الخصم؛ لا تدفع مبلغًا آخر وتواصل مع المسؤول قبل الموافقة."};
+      }
+      if(promoCode)try{sessionStorage.removeItem("band-promo-code");}catch(e){}
+    }
+    const wasSubscriptionReadOnly=state.subscriptionReadOnly;
+    await loadSubscriptionCatalog();
+    if(wasSubscriptionReadOnly&&!state.subscriptionReadOnly)setTimeout(()=>loadAllKeepView(),0);
+    return{ok:true};
+  }catch(err){
+    return{ok:false,error:(globalThis.BandShared&&BandShared.connectionErrorText(err))||(en?"Could not send the subscription request. You may already have a pending request for this plan.":"تعذر إرسال طلب الاشتراك؛ ربما لديك طلب قيد المراجعة لنفس الباقة.")};
+  }
+}
 function subscriptionCheckoutModal(planCode,prefill){
-  const catalog=state.subscriptionCatalog||demoSubscriptionCatalog(),plan=(catalog.plans||[]).find(p=>p.code===planCode),st=catalog.state||{},en=currentBandLang()==="en";
+  const catalog=state.subscriptionCatalog||demoSubscriptionCatalog(),plan=visibleSubscriptionPlans(catalog).find(p=>p.code===planCode)||null,st=catalog.state||{},en=currentBandLang()==="en";
   const destinations={"InstaPay":String(st.payment_instapay_destination||"").trim(),"محفظة كاش":String(st.payment_vodafone_cash_destination||"").trim()};
   const amount=prefill&&prefill.amountText?prefill.amountText:plan&&plan.price_minor?mvMoney(plan.price_minor)+(en?" EGP":" جنيه"):(en?"the plan price":"قيمة الباقة");
   const renewal=plan&&typeof subscriptionRenewal==="function"?subscriptionRenewal(st,plan):null;
   const isRenewal=!!(renewal&&renewal.kind==="renewal");
-  modal(`<h3>${isRenewal?(en?"Renew":"تجديد"):(en?"Subscribe to":"الاشتراك في")} <span data-no-translate>${esc(en&&plan&&plan.name_en?plan.name_en:plan?plan.name:planCode)}</span></h3>
+  modal(`<div class="row spread"><h3>${isRenewal?(en?"Renew":"تجديد"):(en?"Subscribe to":"الاشتراك في")} <span data-no-translate>${esc(en&&plan&&plan.name_en?plan.name_en:plan?plan.name:(en?"Unavailable plan":"باقة غير متاحة"))}</span></h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
   ${renewal?`<p class="muted">${isRenewal?(en?"Your current subscription ends on":"اشتراكك الحالي ينتهي في"):(en?"Your trial ends on":"فترتك التجريبية تنتهي في")} ${fmtDate(renewal.baseEnd)}. ${en?"After payment approval it extends to":"بعد الموافقة على الدفع يمتد إلى"} ${fmtDate(renewal.newEnd)}${isRenewal?(en?", so you keep your remaining days.":"، فلا تخسر الأيام المتبقية."):""}</p>`:""}
   <p data-no-translate>${esc(en&&st.payment_instructions_en?st.payment_instructions_en:st.payment_instructions||"")}</p>
   <form id="subscriptionCheckoutForm">
@@ -498,7 +566,7 @@ function subscriptionCheckoutModal(planCode,prefill){
     <small class="muted">${en?"This is the reference shown on your transfer receipt after you send the money. Writing any number does not activate the subscription; the owner matches it with the money actually received, then approves.":"هذا الرقم الذي يظهر في إيصال التحويل بعد إرسال الأموال. كتابة أي رقم بمفردها لا تفعّل الاشتراك؛ المسؤول يطابق الرقم مع الأموال التي وصلت عنده فعلًا، وبعدها يوافق ويفعّل."}</small></label>
     <label>${en?"Receipt image (optional)":"صورة الإيصال اختيارية"}<span class="file-picker"><label class="file-btn" for="subscriptionReceipt">${en?"Choose image":"اختيار صورة"}</label><span class="file-picker-name" id="subscriptionReceiptName">${en?"No image chosen yet":"لم تُختر صورة بعد"}</span><input id="subscriptionReceipt" class="hidden-file" type="file" accept="image/jpeg,image/png,image/webp"></span></label>
     <label>${en?"Note (optional)":"ملاحظة اختيارية"}<textarea id="subscriptionNote" data-no-translate rows="3"></textarea></label>
-    <button class="primary big" type="submit">${isRenewal?(en?"Send renewal request":"إرسال طلب التجديد"):(en?"Send subscription request":"إرسال طلب الاشتراك")}</button>
+    <button class="primary big" type="submit" id="subscriptionCheckoutSubmit">${isRenewal?(en?"Send renewal request":"إرسال طلب التجديد"):(en?"Send subscription request":"إرسال طلب الاشتراك")}</button>
     <p id="subscriptionCheckoutMsg" class="msg" role="status"></p>
   </form><button type="button" id="backToPlansBtn">${en?"Back to plans":"رجوع للباقات"}</button>`);
   const destinationBox=$("subscriptionDestination"),methodSelect=$("subscriptionPaymentMethod");
@@ -507,15 +575,15 @@ function subscriptionCheckoutModal(planCode,prefill){
     if(dest){
       destinationBox.innerHTML=(en
         ?`First transfer <b>${esc(amount)}</b> via <b data-no-translate>${esc(method)}</b> to: <b dir="ltr" data-no-translate>${esc(dest)}</b>. The money goes to the owner's account or wallet; then enter the receipt reference below.`
-        :`حوّل أولًا <b>${esc(amount)}</b> عبر <b data-no-translate>${esc(method)}</b> إلى: <b dir="ltr" data-no-translate>${esc(dest)}</b>. الأموال ستصل لحساب أو محفظة صاحب البرنامج، وبعد التحويل اكتب رقم العملية من الإيصال أدناه.`);
+        :`حوّل أولًا <b>${esc(amount)}</b> عبر <b data-no-translate>${esc(method)}</b> إلى: <b dir="ltr" data-no-translate>${esc(dest)}</b>. ستصل الأموال إلى حساب صاحب البرنامج أو محفظته، وبعد التحويل اكتب رقم العملية من الإيصال أدناه.`);
     }else if(method==="InstaPay"||method==="محفظة كاش"){
       destinationBox.textContent=en
         ?`The ${method} receiving number has not been set by the owner yet. Do not transfer to any other number and do not send this request until the number appears here.`
-        :`رقم استلام ${method} لم يُضبط من صاحب البرنامج. لا تحوّل لأي رقم آخر ولا ترسل الطلب بالطريقة هذه حتى الرقم يظهر هنا.`;
+        :`رقم استلام ${method} لم يُضبط من صاحب البرنامج. لا تحوّل إلى أي رقم آخر ولا ترسل الطلب بهذه الطريقة حتى يظهر الرقم هنا.`;
     }else{
       destinationBox.textContent=en
         ?"Only send this request after the owner has actually received the money, and write the receipt reference below."
-        :"لا ترسل الطلب إلا بعد ما الأموال تصل إلى صاحب البرنامج فعلًا، واكتب رقم العملية من الإيصال أدناه.";
+        :"لا ترسل الطلب إلا بعد أن تصل الأموال إلى صاحب البرنامج فعلًا، واكتب رقم العملية من الإيصال أدناه.";
     }
   }
   if(prefill){
@@ -527,43 +595,20 @@ function subscriptionCheckoutModal(planCode,prefill){
   const receiptInput=$("subscriptionReceipt");if(receiptInput)receiptInput.onchange=()=>{const n=$("subscriptionReceiptName");if(n)n.textContent=receiptInput.files&&receiptInput.files[0]?receiptInput.files[0].name:(en?"No image chosen yet":"لم تُختر صورة بعد");};
   $("backToPlansBtn").onclick=()=>subscriptionModal();
   $("subscriptionCheckoutForm").onsubmit=async e=>{e.preventDefault();
-    const method=methodSelect.value,reference=$("subscriptionPaymentReference").value.trim();
-    if((method==="InstaPay"||method==="محفظة كاش")&&!destinations[method]){
-      $("subscriptionCheckoutMsg").textContent=en?"The receiving number is not set yet, so this request cannot be sent by this method.":"رقم الاستلام لم يُضبط، فمش هينفع تبعت الطلب بالطريقة هذه الآن.";
-      return;
+    const submit=$("subscriptionCheckoutSubmit"),msg=$("subscriptionCheckoutMsg");
+    submit.disabled=true;submit.textContent=en?"Sending…":"جارٍ إرسال الطلب…";
+    msg.className="msg info";msg.textContent=en?"Sending your request…":"جارٍ إرسال طلبك…";
+    const result=await submitSubscriptionRequest(planCode,{
+      method:methodSelect.value,
+      reference:$("subscriptionPaymentReference").value,
+      note:$("subscriptionNote").value,
+      receiptFile:$("subscriptionReceipt")&&$("subscriptionReceipt").files[0]
+    });
+    if(!result.ok){
+      submit.disabled=false;submit.textContent=isRenewal?(en?"Send renewal request":"إرسال طلب التجديد"):(en?"Send subscription request":"إرسال طلب الاشتراك");
+      msg.className="msg";msg.textContent=result.error;return;
     }
-    if(reference.length<4){
-      $("subscriptionCheckoutMsg").textContent=en?"Enter the full transaction reference from your transfer receipt.":"اكتب رقم العملية كاملًا من إيصال التحويل.";
-      return;
-    }
-    try{
-      if(catalog.demo){
-        localStorage.setItem("band-experiment-subscription-request",JSON.stringify({id:"demo",plan_code:planCode,status:"pending",payment_method:method,payment_reference:reference,created_at:new Date().toISOString()}));
-      }else{
-        let promoCode="";
-        try{promoCode=(sessionStorage.getItem("band-promo-code")||"").trim();}catch(e){}
-        const requestArgs={p_plan_code:planCode,p_payment_method:method,p_payment_reference:reference,p_note:$("subscriptionNote").value,p_promo_code:promoCode||null,p_receipt_path:null};
-        const receiptFile=$("subscriptionReceipt")&&$("subscriptionReceipt").files[0];
-        if(receiptFile){if(receiptFile.size>5242880)throw new Error("receipt-large");const ext=(receiptFile.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");const path=state.user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;const up=await sb.storage.from("band-payment-receipts").upload(path,receiptFile,{contentType:receiptFile.type,upsert:false});if(up.error)throw up.error;requestArgs.p_receipt_path=path;}
-        const result=await sb.rpc("request_my_band_subscription",requestArgs);
-        if(result.error)throw result.error;
-        if(promoCode&&!(result.data&&result.data.promo)){
-          $("subscriptionCheckoutMsg").textContent="أُرسل الطلب لكن لم يظهر تطبيق كود الخصم؛ لا تدفع مبلغًا آخر وتواصل مع المسؤول قبل الموافقة.";
-          return;
-        }
-        if(result.data&&result.data.error){
-          $("subscriptionCheckoutMsg").textContent=result.data.promo_error==="locked"
-            ?"محاولات كثيرة غير صحيحة على كود الخصم، حاول مرة أخرى بعد 15 دقيقة."
-            :"كود الخصم غير صالح لهذا الاشتراك، راجعه أو احذفه ثم أعد الإرسال.";
-          return;
-        }
-        if(promoCode)try{sessionStorage.removeItem("band-promo-code");}catch(e){}
-      }
-      const wasSubscriptionReadOnly=state.subscriptionReadOnly;
-    await loadSubscriptionCatalog();
-    if(wasSubscriptionReadOnly&&!state.subscriptionReadOnly)setTimeout(()=>loadAllKeepView(),0);
-      modal(`<h3>تم إرسال طلب الاشتراك</h3><p>طلبك بانتظار مراجعة الدفع، وسيتم تفعيل الباقة بعد تأكد المسؤول من أن الأموال وصلت ويوافق.</p><button class="primary" type="button" data-close-modal>حسنًا</button>`);
-    }catch(err){$("subscriptionCheckoutMsg").textContent=(globalThis.BandShared&&BandShared.connectionErrorText(err))||"تعذر إرسال طلب الاشتراك؛ ربما لديك طلب قيد المراجعة لنفس الباقة.";}
+    modal(`<div class="row spread"><h3>تم إرسال طلب الاشتراك</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div><p>${esc(result.warning||"طلبك بانتظار مراجعة الدفع، وسيتم تفعيل الباقة بعد تأكد المسؤول من أن الأموال وصلت ويوافق.")}</p><button class="primary" type="button" data-close-modal>حسنًا</button>`);
   };
 }
 
@@ -616,13 +661,13 @@ function timelineHtml(sourceTxs,limit){
       return `<article class="timeline-item ${t.tx_type==="expense"?"expense-item":"income-item"}">
         <div class="timeline-text"><strong data-no-translate>${esc(t.description)}</strong>
         <p class="muted small"><span data-no-translate>${esc(p?p.name:"")}</span>${c?` · <span data-no-translate>${esc(c.name)}</span>`:""} · ${fmtDate(t.occurred_at)}</p></div>
-        <b class="num ${t.tx_type==="cash_in"?"income":"expense"}">${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</b></article>`;}).join("")}
+        <b class="num ${t.tx_type==="cash_in"?"income":"expense"}">${Number(t.amount_minor)===0?"":t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</b></article>`;}).join("")}
   </div></section>`;
 }
 
 function subscriptionReadOnlyBannerHtml(){
   if(!state.subscriptionReadOnly)return "";
-  return `<section class="card paywall" role="status"><h2>انتهت فترتك التجريبية أو اشتراكك</h2><p>بياناتك والحسابات التي تتابعها ظاهرة للقراءة فقط، ولن تُحذف. اختار باقة لكي ترجع تضيف وتعدّل.</p><div class="row"><button type="button" class="primary" data-subscription-banner-plans>الباقات والاشتراك</button></div></section>`;
+  return `<section class="card paywall" role="status"><h2>انتهت فترتك التجريبية أو اشتراكك</h2><p>بياناتك والحسابات التي تتابعها ظاهرة للقراءة فقط، ولن تُحذف. اختر باقة لكي تعود إلى الإضافة والتعديل.</p><div class="row"><button type="button" class="primary" data-subscription-banner-plans>الباقات والاشتراك</button></div></section>`;
 }
 function bindSubscriptionReadOnlyBanner(root){
   const btn=(root||document).querySelector("[data-subscription-banner-plans]");
@@ -675,7 +720,7 @@ function bandHeaderTrialText(){
   const period=subscriptionPeriod(st);
   if(period.kind==="trial"&&period.entitled&&period.daysLeft!=null){
     const days=period.daysLeft;
-    return en?(compact?`Trial · ${days} days`:`Trial · ${days} days left`):(compact?`تجريبي · ${days} يوم`:`نسخة تجريبية · فاضل ${days} يوم`);
+    return en?(compact?`Trial · ${days} ${days===1?"day":"days"}`:`Trial · ${days} ${days===1?"day":"days"} left`):(compact?"تجريبي · "+arabicDays(days):"نسخة تجريبية · باقي "+arabicDays(days));
   }
   if(period.expired)return en?"Subscription ended":"انتهى الاشتراك";
   if(period.kind==="active"&&period.entitled)return en?"Subscribed":"اشتراك مفعّل";
@@ -821,10 +866,10 @@ function companyManageModal(mode){
       }
       BandOfflineOutbox.enqueue({client_mutation_id:mutationId,kind:"company_insert",temp_id:tempId,user_id:state.user.id,row:{name,logo_url:logoUrl},photo_key:photoKey,photo_type:photoType,photo_ext:photoExt});
       state.companies=[...(state.companies||[]),{id:tempId,owner_user_id:state.user.id,name,is_personal:false,logo_url:logoUrl,pending_offline:true}];
-      updateOfflineBadge();closeModal();switchCompany(tempId);toast("اتسجلت الشركة دون اتصال بالإنترنت، وهتتزامن مرة واحدة بمجرد أن النت يرجع");
+      updateOfflineBadge();closeModal();switchCompany(tempId);toast("سُجلت الشركة دون اتصال بالإنترنت، وستتزامن مرة واحدة بمجرد عودة الاتصال");
     };
     if(globalThis.BandShared&&BandShared.isOffline()){await queueCompany();return;}
-    const{data,error}=await sb.rpc("create_band_workspace",{p_name:name});
+    const{data,error}=await sb.rpc("create_band_workspace",{p_name:name,p_base_currency:"EGP",p_client_mutation_id:bandOfflineUuid()});
     if(error){if(BandShared.isNetworkError(error)){await queueCompany();return;}$("companyNewMsg").textContent=bandWriteErrorText(error);return;}
     const id=Array.isArray(data)?(data[0]&&data[0].id||data[0]):data;
     await loadCompanies(state.user);closeModal();

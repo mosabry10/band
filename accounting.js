@@ -23,7 +23,7 @@ function options(rows,value,label,selected){return rows.map(r=>`<option value="$
 function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.join(""):`<tr><td colspan="${headers.length}">—</td></tr>`}</tbody></table></div>`;}
 function csvCell(v){return globalThis.BandShared.csvCell(v);}
 function downloadCsv(name,rows){const csv=rows.map(r=>r.map(csvCell).join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
-function printHtml(title,body){$("printArea").innerHTML=`<div class="print-brand"><img src="assets/logo.png?v=20270101-program38" alt=""><div><div class="print-brand-name">بند <span>Band</span></div><h1>${esc(title)}</h1><p>نسخة تجربة وتعديلات — ${esc((state.orgs.find(o=>o.id===state.orgId)||{}).name||"")} — ${new Date().toLocaleString(state.lang==="en"?"en-GB":"ar-EG")}</p></div></div>${body}<div class="print-footer">بند Band</div>`;window.print();}
+function printHtml(title,body){$("printArea").innerHTML=`<div class="print-brand"><img src="assets/logo.png?v=20270101-program39" alt=""><div><div class="print-brand-name">بند <span>Band</span></div><h1>${esc(title)}</h1><p>نسخة تجربة وتعديلات — ${esc((state.orgs.find(o=>o.id===state.orgId)||{}).name||"")} — ${new Date().toLocaleString(state.lang==="en"?"en-GB":"ar-EG")}</p></div></div>${body}<div class="print-footer">بند Band</div>`;window.print();}
 async function must(promise){const{data,error}=await promise;if(error)throw error;return data;}
 function writeErrorText(err){
   const m=String(err&&err.message||err||"");
@@ -157,7 +157,7 @@ function renderDashboard(){
 function renderMembers(){
   const writable=can("members.manage");
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("members")}</h2>
-   ${writable?`<form id="inviteForm" class="form-grid"><label>البريد الإليكتروني<input name="email" type="email" required dir="ltr"></label>
+   ${writable?`<form id="inviteForm" class="form-grid"><label>البريد الإلكتروني<input name="email" type="email" required dir="ltr"></label>
    <label>الدور<select name="role">${["admin","accountant","manager","employee","viewer"].map(r=>`<option>${r}</option>`).join("")}</select></label>
    <button class="primary">${t("add")}</button></form>`:`<p class="muted">${t("readOnly")}</p>`}
    ${table(["العضو","الدور","الحالة","إجراء"],state.members.map(m=>`<tr><td dir="ltr" data-no-translate>${esc(m.invited_email||m.user_id||"")}</td><td>${esc(m.role_code)}</td><td>${esc(m.status)}</td>
@@ -346,7 +346,7 @@ function renderDocuments(){
     if(!file||file.size>10485760)return toast("الملف أكبر من 10 MB");
     const id=crypto.randomUUID(),safe=file.name.replace(/[^\w.\-]+/g,"_"),path=`${state.orgId}/${id}/${safe}`;
     const entityId=String(f.get("entity_id")||"").trim();
-    if(entityId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entityId))return toast("معرف السجل المرتبط يجب أن يكون UUID صحيح أو فاضي");
+    if(entityId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entityId))return toast("يجب أن يكون معرف السجل المرتبط UUID صحيحًا أو فارغًا");
     let uploaded=false;
     try{await must(sb.storage.from("band-documents").upload(path,file,{contentType:file.type,upsert:false}));uploaded=true;
       const att=await must(sb.from("attachments").insert({id,organization_id:state.orgId,storage_path:path,original_filename:file.name,mime_type:file.type,size_bytes:file.size,uploaded_by:state.user.id}).select().single());

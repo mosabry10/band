@@ -64,14 +64,14 @@ function renderInventoryHub(){
           <span class="inv-hub-ico">${mvIco("lock")}</span>
           <strong data-no-translate>${esc(p.name)}</strong>
           <small>مقفول · اضغط واكتب الرقم السري</small>
-          <b aria-hidden="true">${mvIco("lock")}</b><small>الأصناف والقيمة مخفيين لحد الفتح</small>
+          <b aria-hidden="true">${mvIco("lock")}</b><small>الأصناف والقيمة مخفية حتى الفتح</small>
         </button>`;
       const gv=items.reduce((s,i)=>s+inventoryItemValueMinor(i),0);
       const gl=items.filter(i=>Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity)).length;
       return `<button type="button" class="inv-group inv-hub-card" data-inv-group="${p.id}" data-inv-open="${p.id}" aria-label="فتح مخزون">
           <span class="inv-hub-ico">${mvIco("box")}</span>
           <strong data-no-translate>${esc(p.name)}</strong>
-          <small>${items.length} صنف${gl?` · ${gl} أوشك على النفاد`:""}${isSharedPerson(p)?" · متابعة فقط":""}</small>
+          <small>${arabicCount(items.length,{zero:"لا أصناف",one:"صنف واحد",two:"صنفان",few:"أصناف",many:"صنفًا"})}${gl?` · ${gl} أوشك على النفاد`:""}${isSharedPerson(p)?" · متابعة فقط":""}</small>
           <b class="num" dir="ltr">${mvMoney(gv)}</b><small>ج.م بسعر شراء الدفعات</small>
         </button>`;}).join("")}
       <button type="button" class="inv-hub-new" id="invHubNew">+ نشاط جديد</button>
@@ -343,9 +343,9 @@ function renderInventory(pid,itemId){
     if(error){toast(bandWriteErrorText(error,"تعذر إرجاع الصنف"));return;}
     toast("رجع الصنف من الأرشيف");await loadAllKeepView({scopes:["inventory"]});});
   document.querySelectorAll("[data-inv-reverse]").forEach(b=>b.onclick=async()=>{
-    if(!confirm("عكس الحركة دي؟ الكمية والأموال هيرجعوا زي ما كانوا قبلها."))return;
+    if(!confirm("هل تريد عكس هذه الحركة؟ ستعود الكمية والأموال إلى ما كانت عليه قبلها."))return;
     const{error}=await sb.rpc("band_inventory_reverse",{p_movement_id:b.dataset.invReverse});
-    if(error){toast(/PERSON_LOCKED/.test(error.message||"")?"الحساب مقفول، افتحه بالرقم السري الأول"
+    if(error){toast(/PERSON_LOCKED/.test(error.message||"")?"الحساب مقفل، افتحه بالرقم السري أولًا"
       :/REVERSAL_NOT_POSSIBLE/.test(error.message||"")?"لا يمكن عكسها الآن لأن جزء منها بيع أو صُرف"
       :/function|schema cache|PGRST202/.test(error.message||"")?"تعذر عكس الحركة الآن؛ حاول مرة أخرى."
       :bandWriteErrorText(error,"تعذر عكس الحركة"));return;}
@@ -396,8 +396,8 @@ function inventoryReturnModal(m){
     const{error}=await sb.rpc("band_inventory_return",{
       p_movement_id:m.id,p_qty_entered:qty,p_unit_entered:item.unit});
     $("invReturnSave").disabled=false;
-    if(error){$("invReturnMsg").textContent=/RETURN_TOO_MUCH/.test(error.message||"")?"الكمية أكبر من الذي لم اترجعش من الحركة"
-      :/PERSON_LOCKED/.test(error.message||"")?"الحساب مقفول، افتحه بالرقم السري الأول"
+    if(error){$("invReturnMsg").textContent=/RETURN_TOO_MUCH/.test(error.message||"")?"الكمية أكبر من القدر الذي لم يُسترجع من الحركة"
+      :/PERSON_LOCKED/.test(error.message||"")?"الحساب مقفل، افتحه بالرقم السري أولًا"
       :/function|schema cache|PGRST202/.test(error.message||"")?"تعذر تسجيل المرتجع الآن؛ حاول مرة أخرى."
       :bandWriteErrorText(error,"تعذر تسجيل المرتجع");return;}
     closeModal();toast("اتسجل المرتجع");await loadAllKeepView({scopes:["inventory","transactions"]});
@@ -423,7 +423,7 @@ function inventoryInvoiceModal(pid,kind){
       <label>${kind==="purchase"?"المورد":"العميل"} (اختياري)<input id="invInvoiceParty" data-no-translate maxlength="120"></label>
       <label>رقم الفاتورة (اختياري)<input id="invInvoiceRef" data-no-translate maxlength="60"></label>
       <label>التاريخ<input id="invInvoiceDate" type="date" value="${todayInput()}"></label>
-      <label>المدفوع الآن (جنيه، فاضي = الكل)<input id="invInvoicePaid" inputmode="decimal" placeholder="الكل"></label>
+      <label>المدفوع الآن (جنيه، فارغ = الكل)<input id="invInvoicePaid" inputmode="decimal" placeholder="الكل"></label>
       <label>تاريخ استحقاق الآجل<input id="invInvoiceDue" type="date"></label>
       <label>حساب الأموال<select id="invInvoiceCashPerson">${mine.map(x=>`<option value="${x.id}" ${x.id===pid?"selected":""} data-no-translate>${esc(x.name)}</option>`).join("")}</select></label>
     </div>
@@ -462,10 +462,10 @@ function inventoryInvoiceModal(pid,kind){
       cash_person_id:$("invInvoiceCashPerson").value,record_cash:true}});
     $("invInvoiceSave").disabled=false;
     if(error){$("invInvoiceMsg").textContent=/NOT_ENOUGH_STOCK/.test(error.message||"")?"كمية صنف أكبر من الموجود، ما اتسجلش شيء من الفاتورة"
-      :/PERSON_LOCKED/.test(error.message||"")?"الحساب مقفول، افتحه بالرقم السري الأول"
+      :/PERSON_LOCKED/.test(error.message||"")?"الحساب مقفل، افتحه بالرقم السري أولًا"
       :/function|schema cache|PGRST202/.test(error.message||"")?"تعذر إنشاء الفاتورة الآن؛ حاول مرة أخرى."
       :bandWriteErrorText(error,"تعذر تسجيل الفاتورة");return;}
-    closeModal();toast("اتسجلت الفاتورة");await loadAllKeepView({scopes:["inventory","transactions","invoices"]});
+    closeModal();toast("سُجلت الفاتورة");await loadAllKeepView({scopes:["inventory","transactions","invoices"]});
   };
 }
 function inventoryBatchMarginModal(item,batch){
@@ -508,13 +508,18 @@ function inventoryBatchMarginModal(item,batch){
     }).eq("id",batch.id);
     $("invBatchMarginSave").disabled=false;
     if(error){$("invBatchMarginMsg").textContent="تعذر حفظ هامش الدفعة الآن، حاول مرة أخرى";return;}
-    closeModal();toast("اتعدل هامش الدفعة");await loadAllKeepView({scopes:["inventory"]});
+    closeModal();toast("عُدّل هامش الدفعة");await loadAllKeepView({scopes:["inventory"]});
   };
 }
 function inventoryItemModal(pid,item){
   const p=personById(pid);
   if(!p||!canManagePerson(p)){denyReadOnly();return;}
-  const unitOptions=Object.keys(INVENTORY_UNITS).map(u=>
+  const unitKeys=Object.keys(INVENTORY_UNITS).filter(u=>{
+    if(u==="كيس")return item&&item.unit==="كيس";
+    if(u==="bag"&&item&&item.unit==="كيس")return false;
+    return true;
+  });
+  const unitOptions=unitKeys.map(u=>
     `<option value="${u}" ${item&&item.unit===u?"selected":""}>${INVENTORY_UNITS[u].label}</option>`).join("");
   modal(`<div class="row spread"><h3>${item?"تعديل صنف":"صنف جديد"} — مخزون <span data-no-translate>${esc(p.name)}</span></h3>
     <button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
@@ -531,7 +536,7 @@ function inventoryItemModal(pid,item){
       <label>قيمة الهامش<input id="invMargin" inputmode="decimal" value="${item?esc(item.margin_type==="amount"?minorToMajor(item.margin_amount_minor):item.margin_percent):""}"></label>
       ${item?"":`<label>تاريخ الدفعة الافتتاحية<input id="invOpeningDate" type="date" value="${todayInput()}"></label>`}
     </div>
-    ${item?`<p class="muted small">الكمية تتعدل بزر «جرد» فقط لكي تتسجل حركة، ومتوسط التكلفة بيتحسب من الدفعات. هامش كل دفعة موجودة يتعدل من جدول الدفعات نفسه.</p>`:`<label class="inv-check"><input type="checkbox" id="invOpeningCash"> سجّل الكمية الافتتاحية مصروف شراء على الحساب</label><p class="muted small">دون العلامة هذه الكمية الافتتاحية لا هتتسجل مصروف، وبيعها هيدخّل أموال دون تكلفة مدفوعة من العهدة.</p>`}
+    ${item?`<p class="muted small">تُعدَّل الكمية بزر «جرد» فقط لكي تُسجَّل حركة، ويُحسب متوسط التكلفة من الدفعات. يُعدَّل هامش كل دفعة موجودة من جدول الدفعات نفسه.</p>`:`<label class="inv-check"><input type="checkbox" id="invOpeningCash"> سجّل الكمية الافتتاحية مصروف شراء على الحساب</label><p class="muted small">من دون هذه العلامة لن تُسجَّل الكمية الافتتاحية مصروفًا، وسيُدخل بيعها أموالًا دون تكلفة مدفوعة من العهدة.</p>`}
     <p class="inv-preview" id="invUnitWarn" role="status"></p>
     <p class="inv-preview" id="invSalePreview" aria-live="polite"></p>
     <div class="row"><button class="primary" type="submit" id="invItemSave">حفظ الصنف</button>
@@ -551,15 +556,15 @@ function inventoryItemModal(pid,item){
   let currentUnit=item?item.unit:$("invUnit").value;
   $("invUnit").addEventListener("change",()=>{
     const next=$("invUnit").value,from=INVENTORY_UNITS[currentUnit],to=INVENTORY_UNITS[next];
-    if(item&&next!==item.unit){
+    if(next!==currentUnit){
       if(from.family===to.family){
         const ratio=from.factor/to.factor;
         ["invQty","invMin"].forEach(id=>{const v=Number(arabicToLatinDigits($(id).value).replace(/,/g,""));if(Number.isFinite(v))$(id).value=Math.round(v*ratio*1e6)/1e6;});
         const buy=parseAmountToMinor($("invBuy").value);if(buy!==null)$("invBuy").value=minorToMajor(Math.round(buy/ratio));
         if($("invMarginType").value==="amount"){const m=parseAmountToMinor($("invMargin").value);if(m!==null)$("invMargin").value=minorToMajor(Math.round(m/ratio));}
-        $("invUnitWarn").textContent="⚠ غيّرت الوحدة من "+from.label+" لـ"+to.label+": الكميات والأسعار اتحوّلت تلقائيًا بنفس القيمة، راجعها قبل الحفظ.";
+        $("invUnitWarn").textContent="⚠ غيّرت الوحدة من "+from.label+" إلى "+to.label+": حُوّلت الكميات والأسعار تلقائيًا بالقيمة نفسها، راجعها قبل الحفظ.";
       }else{
-        $("invUnitWarn").textContent="⚠ غيّرت الوحدة من "+from.label+" لـ"+to.label+": هذه وحدة مختلفة فالأرقام هتفضل زي ما هي فقط معناها سيكون بال"+to.label+"، راجع الكمية والسعر وعدّلهم قبل الحفظ.";
+        $("invUnitWarn").textContent="⚠ غيّرت الوحدة من "+from.label+" إلى "+to.label+": هذه وحدة مختلفة، فستبقى الأرقام كما هي وسيكون معناها بال"+to.label+"، راجع الكمية والسعر وعدّلهما قبل الحفظ.";
       }
     }else $("invUnitWarn").textContent="";
     currentUnit=next;
@@ -569,10 +574,10 @@ function inventoryItemModal(pid,item){
   preview();
   const archive=$("invItemArchive");
   if(archive)archive.onclick=async()=>{
-    if(Number(item.quantity)>0&&!confirm("الصنف ما زال يوجد "+inventoryQtyText(item.quantity,item.unit)+". أرشفته هتخفيه من الإجماليات، ويمكنك ترجّعه من قسم الأصناف المؤرشفة. متأكد؟"))return;
+    if(Number(item.quantity)>0&&!confirm("ما يزال في الصنف "+inventoryQtyText(item.quantity,item.unit)+". ستخفي أرشفته من الإجماليات، ويمكنك إعادته من قسم الأصناف المؤرشفة. هل أنت متأكد؟"))return;
     const{error}=await sb.from("inventory_items").update({is_archived:true}).eq("id",item.id);
     if(error){$("invItemMsg").textContent=bandWriteErrorText(error,"تعذر أرشفة الصنف الآن");return;}
-    closeModal();toast("اتأرشف الصنف");await loadAllKeepView({scopes:["inventory"]});};
+    closeModal();toast("أُرشف الصنف");await loadAllKeepView({scopes:["inventory"]});};
   $("invItemForm").onsubmit=async e=>{
     e.preventDefault();
     const name=$("invName").value.trim();
@@ -583,7 +588,7 @@ function inventoryItemModal(pid,item){
     const marginVal=parsePercentValue($("invMargin").value);
     if(!name||!Number.isFinite(qty)||qty<0||qty>INVENTORY_MAX_QTY||!Number.isFinite(min)||min<0||buy===null||!Number.isFinite(marginVal)||marginVal<0||(type==="percent"&&marginVal>INVENTORY_MAX_MARGIN_PERCENT)){
       $("invItemMsg").textContent="راجع الاسم والكميات ومتوسط التكلفة والهامش";return;}
-    if(item&&$("invUnit").value!==item.unit&&!confirm("هتغيّر وحدة الصنف من "+INVENTORY_UNITS[item.unit].label+" لـ"+INVENTORY_UNITS[$("invUnit").value].label+". اتأكدت إن الكمية والسعر مظبوطين بالوحدة الجديدة؟"))return;
+    if(item&&$("invUnit").value!==item.unit&&!confirm("ستغيّر وحدة الصنف من "+INVENTORY_UNITS[item.unit].label+" لـ"+INVENTORY_UNITS[$("invUnit").value].label+". هل تأكدت أن الكمية والسعر صحيحان بالوحدة الجديدة؟"))return;
     const unitRatio=item?INVENTORY_UNITS[item.unit].factor/INVENTORY_UNITS[$("invUnit").value].factor:1;
     const row={person_id:pid,name,unit:$("invUnit").value,quantity:qty,min_quantity:min,
       purchase_price_minor:buy,avg_cost_minor:buy,last_purchase_price_minor:item?(INVENTORY_UNITS[item.unit].family===INVENTORY_UNITS[$("invUnit").value].family?Math.round(inventoryLastPriceMinor(item)/unitRatio):buy):buy,margin_type:type,
@@ -611,14 +616,14 @@ function inventoryItemModal(pid,item){
           notes:"كمية افتتاحية",occurred_at:occurredAtForDate(todayInput()),source:"manual"});
       }
     }
-    closeModal();toast(item?"اتعدل الصنف":"اتضاف الصنف للمخزون");await loadAllKeepView({scopes:["inventory","transactions","categories"]});
+    closeModal();toast(item?"عُدّل الصنف":"أُضيف الصنف إلى المخزون");await loadAllKeepView({scopes:["inventory","transactions","categories"]});
   };
 }
 function inventoryMoveModal(item,kind){
   const p=personById(item.person_id);
   if(!p||!canManagePerson(p)){denyReadOnly();return;}
   const family=INVENTORY_UNITS[item.unit].family;
-  const units=Object.keys(INVENTORY_UNITS).filter(u=>INVENTORY_UNITS[u].family===family);
+  const units=Object.keys(INVENTORY_UNITS).filter(u=>INVENTORY_UNITS[u].family===family&&(u!=="كيس"||item.unit==="كيس")&&(u!=="bag"||item.unit!=="كيس"));
   const titles={purchase:"شراء دفعة جديدة",sale:"بيع من المخزون",issue:"صرف من المخزون",stocktake:"جرد فعلي"};
   const mine=ownPersons().filter(x=>!x.is_archived);
   const batches=inventoryItemBatches(item);
@@ -645,7 +650,7 @@ function inventoryMoveModal(item,kind){
       <label>تاريخ الانتهاء (اختياري)<input id="invExpiry" type="date"></label>`:""}
       ${kind==="sale"?`<label>الدفعة<select id="invSaleBatch">
         <option value="">الأقدم أولًا (تلقائي)</option>
-        ${batches.filter(b=>b.id).map((b,idx)=>`<option value="${b.id}">دفعة ${inventoryBatchDateText(b)} — باقي ${esc(inventoryQtyText(b.qty_remaining,item.unit))} · بيع ${mvMoney(inventoryBatchSalePriceMinor(b))}${idx===0?" (الأقدم)":""}</option>`).join("")}
+        ${batches.filter(b=>b.id).map((b,idx)=>`<option value="${b.id}">دفعة ${inventoryBatchDateText(b)} — باقي ${esc(inventoryQtyText(b.qty_remaining,item.unit))} · سعر البيع ${mvMoney(inventoryBatchSalePriceMinor(b))} جنيه/${INVENTORY_UNITS[item.unit].label}${idx===0?" (الأقدم)":""}</option>`).join("")}
       </select></label>
       <label class="inv-check"><input type="checkbox" id="invUnifiedPrice"> بيع بسعر موحّد لكل الدفعات</label>
       <label id="invUnifiedWrap" class="hidden">السعر الموحّد لل${INVENTORY_UNITS[item.unit].label} (جنيه)<input id="invUnifiedPriceValue" inputmode="decimal" placeholder="0"></label>
@@ -659,7 +664,7 @@ function inventoryMoveModal(item,kind){
       ${kind==="purchase"?"سجّلها مصروف مرة واحدة على حساب":"سجّلها استلام بسعر البيع على حساب"}</label>
       <label>الحساب<select id="invCashPerson">${mine.map(x=>`<option value="${x.id}" ${x.id===item.person_id?"selected":""} data-no-translate>${esc(x.name)}</option>`).join("")}</select></label>
       <div class="inv-form-grid">
-      <label>المدفوع الآن (جنيه، فاضي = الكل)<input id="invPaid" inputmode="decimal" placeholder="الكل"></label>
+      <label>المدفوع الآن (جنيه، فارغ = الكل)<input id="invPaid" inputmode="decimal" placeholder="الكل"></label>
       <label>تاريخ استحقاق الآجل<input id="invDue" type="date"></label>
       <label>تاريخ الحركة<input id="invMoveDate" type="date" value="${todayInput()}"></label>
       </div>`:""}
@@ -694,7 +699,7 @@ function inventoryMoveModal(item,kind){
     if(kind==="purchase")text+=" · الإجمالي "+fmt(r.totalMinor)+" · متوسط التكلفة الجديد "+fmt(Math.round(r.newAvgCostMinor))+" لل"+INVENTORY_UNITS[item.unit].label+" · قيمة المخزون "+fmt(r.afterValueMinor);
     if(kind==="sale"){
       const alloc=readAllocations();
-      if(alloc&&alloc.shortBy>0){box.textContent="الكمية أكبر من باقي الدفعة المختارة والدفعات الذي بعدها";return;}
+      if(alloc&&alloc.shortBy>0){box.textContent="الكمية أكبر من باقي الدفعة المختارة والدفعات التي بعدها";return;}
       if(alloc&&alloc.allocations.length){
         text+=" · "+alloc.allocations.map(a=>{
           const b=batches.find(x=>x.id===a.batchId);
@@ -718,7 +723,7 @@ function inventoryMoveModal(item,kind){
     if(!r||r.after<0){$("invMoveMsg").textContent="راجع الكمية قبل الحفظ";return;}
     const alloc=readAllocations();
     if(kind==="sale"&&realBatches&&(!alloc||alloc.shortBy>0)){
-      $("invMoveMsg").textContent="الكمية أكبر من باقي الدفعة المختارة والدفعات الذي بعدها";return;}
+      $("invMoveMsg").textContent="الكمية أكبر من باقي الدفعة المختارة والدفعات التي بعدها";return;}
     if(kind==="purchase"&&realBatches){
       const mv=parsePercentValue($("invBatchMargin").value);
       if(!Number.isFinite(mv)||mv<0||($("invBatchMarginType").value==="percent"&&mv>INVENTORY_MAX_MARGIN_PERCENT)||!$("invBatchDate").value){
@@ -733,7 +738,7 @@ function inventoryMoveModal(item,kind){
     if(paidText&&paid===null){$("invMoveMsg").textContent="راجع المدفوع";return;}
     if(paid!==null&&paid>totalMinor){$("invMoveMsg").textContent="المدفوع أكبر من إجمالي الحركة";return;}
     if((kind==="purchase"||kind==="sale")&&$("invRecordCash")&&!$("invRecordCash").checked
-       &&!confirm("هتسجل الحركة دون أموال: المخزون والمكسب هيتحركوا دون أثر نقدي. متأكد؟"))return;
+       &&!confirm("ستُسجَّل الحركة دون أموال: سيتحرك المخزون والمكسب دون أثر نقدي. هل أنت متأكد؟"))return;
     if($("invCashPerson")&&$("invCashPerson").value!==item.person_id
        &&!confirm("حساب الأموال مختلف عن حساب النشاط، فالأموال ستظهر عند شخص والمخزون عند شخص آخر. متأكد؟"))return;
     const priceEl=$("invMovePrice");
@@ -769,23 +774,23 @@ function inventoryMoveModal(item,kind){
     $("invMoveSave").disabled=false;
     if(error){
       $("invMoveMsg").textContent=/NOT_ENOUGH_STOCK/.test(error.message||"")
-        ?"الكمية أكبر من الموجود في المخزون، ما اتخصمش شيء"
+        ?"الكمية أكبر من الموجود في المخزون، ولم يُخصم شيء"
         :/DUPLICATE_MOVEMENT/.test(error.message||"")
-        ?"الحركة هذه اتسجلت من قبل، ما تكررتش"
+        ?"سُجلت هذه الحركة من قبل، ولن تُكرَّر"
         :/BAD_BATCH/.test(error.message||"")
-        ?"الدفعة المختارة غير موجودة أو خلصت، حدّث الصفحة واختار دفعة تانية"
+        ?"الدفعة المختارة غير موجودة أو نفدت، حدّث الصفحة واختر دفعة أخرى"
         :/PERSON_LOCKED/.test(error.message||"")
-        ?"الحساب مقفول، افتحه بالرقم السري الأول"
+        ?"الحساب مقفل، افتحه بالرقم السري أولًا"
         :/ITEM_ARCHIVED|PERSON_ARCHIVED/.test(error.message||"")
         ?"الصنف أو الحساب مؤرشف"
         :/BAD_PAID/.test(error.message||"")
         ?"المدفوع أكبر من إجمالي الحركة"
         :/BAD_DATE/.test(error.message||"")
-        ?"راجع التواريخ: تاريخ الدفعة أو الحركة لا ممكن يكون في المستقبل، والانتهاء بعد الشراء"
+        ?"راجع التواريخ: لا يمكن أن يكون تاريخ الدفعة أو الحركة في المستقبل، ويجب أن يكون الانتهاء بعد الشراء"
         :/ITEM_NOT_FOUND|CASH_PERSON_NOT_FOUND/.test(error.message||"")
-        ?"ما لديكش صلاحية على الحساب هذا"
+        ?"ليست لديك صلاحية على هذا الحساب"
         :bandWriteErrorText(error,"تعذر تسجيل حركة المخزون الآن، حاول مرة أخرى");
       return;}
-    closeModal();toast("اتسجلت حركة المخزون");await loadAllKeepView({scopes:["inventory","transactions"]});
+    closeModal();toast("سُجلت حركة المخزون");await loadAllKeepView({scopes:["inventory","transactions"]});
   };
 }

@@ -125,7 +125,9 @@ html[data-theme=dark] .inv-card:not(.has-photo){background:linear-gradient(180de
 .ivr-late{color:#C0392B;font-weight:800}
 .ivr-review-state{background:#F7FAF8;border:1px solid #D8E6DE;border-radius:12px;padding:12px 14px;font-weight:700}
 .ivr-label{font-size:13px;font-weight:800;color:#3F4A45;margin:16px 0 8px}
-.ivr-box{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:1px solid #D8E6DE;border-radius:14px;background:#FFFFFF;padding:14px 16px;font:inherit;font-weight:800;cursor:pointer;color:#17211D}
+.ivr-box{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;border:1px solid #D8E6DE;border-radius:14px;background:#FFFFFF;padding:14px 16px;font:inherit;font-weight:800;cursor:pointer;color:#17211D}
+.ivr-cat-input{display:block;cursor:text;text-align:start}
+.ivr-decision-reason{background:#FCF0D9;color:#6B4A12;border-radius:12px;padding:11px 13px;font-weight:700;line-height:1.8}
 .ivr-box:disabled{opacity:.65;cursor:default}
 .ivr-panel{border:1px solid #D8E6DE;border-radius:14px;margin-top:8px;padding:10px;background:#FFFFFF}
 .ivr-search input{width:100%;box-sizing:border-box;border:1px solid #E3EAE6;border-radius:10px;padding:10px 12px;font:inherit}

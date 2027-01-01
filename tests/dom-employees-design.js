@@ -10,7 +10,7 @@ for(const t of ["الموظفون","بانتظار التفعيل","الحساب
   assert.ok(emp.includes(t),"employees "+t);
 for(const bad of ["يقدر يصرف","ما يشوفش الرصيد","فتح الموظف"])assert.ok(!emp.includes(bad),"no colloquial "+bad);
 assert.ok(more.includes("صلاحيات تحددها بنفسك لكل موظف")&&more.includes("مراجعة الطلبات"),"more card");
-assert.ok(more.includes("صنف`")&&more.includes("للمراجعة")&&more.includes("متابع`"),"work counts");
+assert.ok(more.includes("أصناف")&&more.includes("للمراجعة")&&more.includes("متابع"),"work counts");
 assert.ok(css.includes(".mr-hero{background:#FFFFFF"),"light small card");
 assert.ok(!more.includes("الموظفون الذين عيّنتهم بنفسك"),"no duplicate subtitle on more card");
 assert.ok(more.includes('class="mr-hero-count"')&&more.indexOf("${sum.active}")<more.indexOf("نشطون"),"count and number above label");

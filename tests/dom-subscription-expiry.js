@@ -51,7 +51,7 @@ async function scenario(state,width=390,lang="ar"){
 }
 (async()=>{
  let r=await scenario({status:"trial",plan_code:"free",trial_plan_code:"pro",trial_days:14,trial_started_at:iso(-7),trial_ends_at:iso(7),ends_at:iso(60),trial_available:false,access_allowed:true});
- assert.match(r.header,/تجريبي · 7 يوم/);assert.match(r.bar,/فترة تجريبية حتى/);assert.match(r.bar,/باقي من التجربة/);assert.match(r.text,/الحسابات\s*1 \/ بلا حد/);assert.match(r.sidebar,/باقي 7 يومًا على انتهاء التجربة/);
+ assert.match(r.header,/تجريبي · 7 أيام/);assert.match(r.bar,/فترة تجريبية حتى/);assert.match(r.bar,/باقي من التجربة/);assert.match(r.text,/الحسابات\s*1 \/ بلا حد/);assert.match(r.sidebar,/باقي 7 أيام على انتهاء التجربة/);
  assert.ok(r.document.querySelector("[data-mr-renew='pro']"),"trial plan can be bought before trial ends");
  assert.match(r.text,/يُمدَّد من/);r.window.close();
 

@@ -44,7 +44,7 @@
     "لوحة إدارة": "Band admin",
     "سجّل دخولك بحساب صاحب البرنامج فقط.": "Sign in with the program owner's account only.",
     "للمالك أو مساعد له صلاحية.": "For the owner or an authorized assistant.",
-    "البريد الإليكتروني": "Email",
+    "البريد الإلكتروني": "Email",
     "كلمة المرور": "Password",
     "تسجيل الدخول": "Log in",
     "غير مسموح": "Access denied",
@@ -77,7 +77,7 @@
     "التسجيلات والدخول آخر ٣٠ يومًا": "Registrations and sign-ins in the last 30 days",
     "رسم التسجيلات والدخول اليومي": "Daily registrations and sign-ins chart",
     "المستخدمون المسجلون": "Registered users",
-    "ابحث بالبريد الإليكتروني": "Search by email",
+    "ابحث بالبريد الإلكتروني": "Search by email",
     "ترتيب المستخدمين": "Sort users",
     "الأحدث تسجيلًا": "Newest registration",
     "الأقدم تسجيلًا": "Oldest registration",
@@ -324,7 +324,7 @@
     "تعذر تحميل إحصاءات الإدارة الآن. تحقق من الاتصال وحاول مرة أخرى.": "Could not load admin statistics right now. Check your connection and try again.",
     "تعذر التحقق من الجلسة الآن. تحقق من الاتصال وحاول مرة أخرى.": "Could not verify the session right now. Check your connection and try again.",
     "جارٍ تسجيل الدخول…": "Signing in…",
-    "البريد الإليكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد.": "The email or password is incorrect, or your email has not been confirmed yet.",
+    "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم تؤكد بريدك بعد.": "The email or password is incorrect, or your email has not been confirmed yet.",
     "كود الباقة:": "Plan code:",
     "الحالة: free / trial / active / past_due / cancelled / expired": "Status: free / trial / active / past_due / cancelled / expired",
     "مدة الاشتراك بالأيام من اليوم (فارغ = بلا تاريخ انتهاء):": "Subscription length in days from today (blank = no end date):",
@@ -492,7 +492,7 @@
     "الإشعار هذا انتهى وغير ظاهر للمستخدمين؛ عدّل وقت الانتهاء أو أنشئ إشعار جديد.": "This announcement has expired and is not visible; change the end time or create a new announcement.",
     "يبدأ": "Starts", "بدون وقت انتهاء": "No end time",
     "وقت الانتهاء يجب أن يكون بعد وقت البدء، وإلا الإشعار لن يظهر.": "The end time must be after the start time, otherwise the announcement will not appear.",
-    "وقت الانتهاء عدى خلاص، فالإشعار لن يظهر. اختر وقتًا لاحقًا أو اتركه فاضي.": "The end time has already passed, so the announcement will not appear. Choose a later time or leave it empty.",
+    "مرّ وقت الانتهاء، فلن يظهر الإشعار. اختر وقتًا لاحقًا أو اتركه فارغًا.": "The end time has already passed, so the announcement will not appear. Choose a later time or leave it empty.",
     "حُفظ الإشعار، وسيظهر أعلى بند للمستخدمين خلال ثوانٍ.": "Announcement saved; it will appear at the top of Band for users within seconds.",
     "حُفظ الإشعار، لكنه غير ظاهر الآن؛ راجع حالته أدناه: مجدول أو موقوف.": "Announcement saved, but it is not visible now; check its status below: scheduled or disabled.",
     "الإشعار هذا موقوف وغير ظاهر للمستخدمين.": "This announcement is disabled and not visible to users.",
@@ -523,7 +523,7 @@
     "تفعيل المصدر": "Enable source",
     "سجلوا خلال آخر ٧ أيام.": "Registered during the last 7 days.",
     "دخلوا بند خلال آخر ٧ أيام.": "Entered Band during the last 7 days.",
-    "طلبات لم اتقفلتش وتحتاج رد أو متابعة.": "Requests not closed yet that need a reply or follow-up.",
+    "طلبات لم تُغلق بعد وتحتاج إلى رد أو متابعة.": "Requests not closed yet that need a reply or follow-up.",
     "أخطاء لم وُسمتش كمحلولة.": "Errors not marked resolved yet.",
     "نجوم واقتراحات وصلت خلال الأسبوع.": "Stars and suggestions received during the week.",
     "متوسط النجوم من واحد لخمسة.": "Average stars from one to five.",
@@ -591,7 +591,7 @@
     "وصل الرد للمستخدم داخل بند.": "The reply reached the user inside Band.",
     "اتغيرت حالة طلب الدعم.": "Support request status changed.",
     "وقت انتهاء الصيانة يجب أن يكون بعد وقت البدء.": "Maintenance end time must be after the start time.",
-    "وقت انتهاء الصيانة عدى خلاص؛ اختر وقتًا لاحقًا أو اتركه فاضي.": "Maintenance end time has already passed; choose a later time or leave it blank.",
+    "مرّ وقت انتهاء الصيانة؛ اختر وقتًا لاحقًا أو اتركه فارغًا.": "Maintenance end time has already passed; choose a later time or leave it blank.",
     "حُفظت حالة الاشتراكات، وحدود الباقات بقت مطبقة.": "Subscription status saved; plan limits are now applied.",
     "حُفظت حالة الاشتراكات، وحدود الباقات موقوفة.": "Subscription status saved; plan limits are off.",
     "اكتب بريد المساعد الأول.": "Enter the assistant email first.",
@@ -765,15 +765,15 @@
     "ابحث في الإعلانات": "Search announcements",
     "حُدّثت حالة تفعيل حدود الاشتراكات؛ راجع الاختيار واضغط حفظ مرة أخرى.": "Subscription-limits status was refreshed; check the selection and press Save again.",
     "اتركه فارغًا للإبقاء على الكود الحالي": "Leave blank to keep the current code",
-    "اتوقفت الصيانة، والمستخدمون يمكنهوا يدخلوا كالمعتاد.": "Maintenance is off, and users can sign in as usual.",
+    "توقفت الصيانة، ويمكن للمستخدمين الدخول كالمعتاد.": "Maintenance is off, and users can sign in as usual.",
     "اختر كلمة مرور مختلفة عن كلمة المرور القديمة.": "Choose a password different from the old password.",
     "اختر نسبة خصم أو مبلغ خصم، لا الاثنين معًا.": "Choose either a discount percentage or a discount amount, not both.",
     "اشتراكات تنتهي خلال ٧ أيام": "Subscriptions ending within 7 days",
     "اضغط تعديل الباقة لفتحها وتغيير سعرها ومدتها وحدودها، أو أضف خصمًا عليها من زر الخصم داخل الباقة.": "Press Edit plan to open it and change its price, duration, and limits, or add a discount from the discount button inside the plan.",
     "اعتماد وتفعيل الاشتراك": "Approve and activate subscription",
     "اكتب إعلانًا يظهر أعلى برنامج بند لكل المستخدمين خلال ثوانٍ دون أن يعيدوا تسجيل الدخول. العنوان والنص بالعربي مطلوبان، والإنجليزي اختياري. اترك وقت البدء فارغًا ليظهر فورًا، أو اختر الحالة «مسودة» لحفظه دون ظهور. هذا ليس بريدًا ولا رسالة واتساب.": "Write an announcement shown at the top of Band to all users within seconds, without requiring them to sign in again. Arabic title and body are required; English is optional. Leave the start time blank to show it immediately, or choose Draft to save it without showing it. This is not an email or WhatsApp message.",
-    "اكتب البريد الإليكتروني أولًا.": "Enter the email first.",
-    "اكتب البريد الإليكتروني وكلمة المرور بصورة صحيحة.": "Enter a valid email and password.",
+    "اكتب البريد الإلكتروني أولًا.": "Enter the email first.",
+    "اكتب البريد الإلكتروني وكلمة المرور بصورة صحيحة.": "Enter a valid email and password.",
     "اكتب البريد المحدد أو غيّر الجمهور.": "Enter the specific email or change the audience.",
     "اكتب الرمز الحالي من تطبيق المصادقة لإكمال دخول لوحة الإدارة.": "Enter the current code from your authenticator app to complete admin sign-in.",
     "اكتب الرمز المكوّن من ستة أرقام من تطبيق المصادقة.": "Enter the six-digit code from your authenticator app.",
@@ -816,7 +816,7 @@
     "السعر:": "Price:",
     "الصحة والسجلات والدعم والأمان": "Health, logs, support, and security",
     "الصفحة الرئيسية": "Home page",
-    "الصيانة تعمل الآن: المستخدم العادي يرى رسالة الصيانة ومش يدخل حساباته، والمالك والمساعدون والدعم شغالين.": "Maintenance is active now: regular users see the maintenance message and cannot enter their accounts, while the owner, assistants, and support can work.",
+    "الصيانة تعمل الآن: يرى المستخدم العادي رسالة الصيانة ولا يدخل حساباته، أما المالك والمساعدون والدعم فيعملون.": "Maintenance is active now: regular users see the maintenance message and cannot enter their accounts, while the owner, assistants, and support can work.",
     "الصيانة توقف دخول المستخدمين مؤقتًا برسالة ووقت بداية ونهاية، ويكون المالك والمساعدون والدعم قادرين على العمل. الرسالة العربية مطلوبة والإنجليزية اختيارية.": "Maintenance temporarily stops users from signing in, with a message and start/end times, while the owner, assistants, and support can still work. The Arabic message is required and English is optional.",
     "الصيانة مجدولة ولم بدأتش؛ المستخدمون يدخلون لحد وقت البدء.": "Maintenance is scheduled and has not started yet; users can sign in until the start time.",
     "الصيانة موقوفة الآن، والمستخدمون يدخلون كالمعتاد.": "Maintenance is off now, and users can sign in as usual.",
@@ -879,7 +879,7 @@
     "تعذر بدء إعداد تطبيق المصادقة الآن. تحقق من الاتصال وحاول مرة أخرى.": "Could not start authenticator setup now. Check your connection and try again.",
     "تعذر تأكيد حفظ حالة الاشتراكات؛ راجع الحالة قبل إعادة المحاولة.": "Could not confirm saving subscription status; check the status before retrying.",
     "تعذر تحديث عرض اللوحة بعد الحفظ.": "Could not refresh the dashboard after saving.",
-    "تعذر تحديث عرض اللوحة بعد الحفظ، لكن حالة الاشتراكات اتحفظت.": "Could not refresh the dashboard after saving, but subscription status was saved.",
+    "تعذر تحديث عرض اللوحة بعد الحفظ، لكن حُفظت حالة الاشتراكات.": "Could not refresh the dashboard after saving, but subscription status was saved.",
     "تعذر تحميل أدوات الإدارة الآن": "Could not load admin tools now",
     "تعذر تحميل القسم الآن. تحقق من الاتصال وحاول مرة أخرى.": "Could not load this section now. Check your connection and try again.",
     "تعذر تسجيل الدخول الآن لخلل مؤقت في خدمة حماية لوحة الإدارة. حاول مرة أخرى بعد قليل.": "Could not sign in now due to a temporary admin protection service issue. Try again shortly.",
@@ -927,7 +927,7 @@
     "جهزت نسخة في النموذج. راجعها ثم اضغط حفظ.": "A copy is ready in the form. Review it, then press Save.",
     "حالة": "Status",
     "حالة الصيانة:": "Maintenance status:",
-    "حالة تفعيل حدود الاشتراكات لم اتحمّلتش؛ حدّث الصفحة قبل الحفظ.": "Subscription-limits status has not loaded; refresh the page before saving.",
+    "لم تُحمَّل حالة تفعيل حدود الاشتراكات؛ حدّث الصفحة قبل الحفظ.": "Subscription-limits status has not loaded; refresh the page before saving.",
     "حد المتابعين (فارغ = بلا حد)": "Followers limit (blank = unlimited)",
     "حذف إعلان": "Delete announcement",
     "حذف تقييم": "Delete rating",
@@ -957,7 +957,7 @@
     "حُفظ النص العربي، ولم يُحفظ النص الإنجليزي لأن هذا الجزء غير مفعّل بعد.": "Arabic text saved. English text was not saved because this part is not enabled yet.",
     "حُفظ بنجاح وهو موقوف.": "Saved successfully while disabled.",
     "حُفظ بنجاح.": "Saved successfully.",
-    "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، ستظهر فورًا للمستخدم العادي خلال ثوانٍ.": "Maintenance saved. If the start time is blank or has arrived, it will appear to regular users within seconds.",
+    "حُفظ وضع الصيانة. إذا كان وقت البدء فارغًا أو قد حان، فستظهر فورًا للمستخدم العادي خلال ثوانٍ.": "Maintenance saved. If the start time is blank or has arrived, it will appear to regular users within seconds.",
     "حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحالة تفعيل حدود الباقات لم تتغير.": "Subscription, trial, and payment-receiving details saved; plan-limits status did not change.",
     "حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحدود الباقات بقت مطبقة.": "Subscription, trial, and payment-receiving details saved; plan limits are now applied.",
     "حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحدود الباقات موقوفة.": "Subscription, trial, and payment-receiving details saved; plan limits are off.",
@@ -1192,10 +1192,13 @@
       }
     }
     if (translated == null) {
-      if (trimmed.length > 160 || !/[\u0600-\u06ff]/.test(trimmed)) return value;
+      if (!/[\u0600-\u06ff]/.test(trimmed)) return value;
       translated = trimmed;
       const phrases = Object.keys(dict).filter(k => k.length >= 2 && translated.includes(k)).sort((a, b) => b.length - a.length);
-      for (const phrase of phrases) translated = translated.split(phrase).join(dict[phrase]);
+      for (const phrase of phrases) {
+        const pattern = new RegExp("(?<![\u0600-\u06ff])" + phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\u0600-\u06ff])", "g");
+        translated = translated.replace(pattern, dict[phrase]);
+      }
       translated = translated.replace(/،/g, ",").replace(/؛/g, ";").replace(/؟/g, "?");
       if (translated === trimmed) return value;
     }

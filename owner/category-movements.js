@@ -242,8 +242,8 @@ function bulkAmountsModal(pid,cid){
     const inserted=Array.isArray(result.data)?result.data.length:null;
     closeModal();
     toast(inserted===rows.length
-      ?`حُفظت ${rows.length} حركة بمجموع ${fmt(summary.totalMinor)}`
-      :`أُرسل طلب حفظ ${rows.length} حركة؛ حدّث الصفحة وراجع السجل قبل أي إعادة`);
+      ?`حُفظت ${arabicCount(rows.length,{zero:"لا حركات",one:"حركة واحدة",two:"حركتان",few:"حركات",many:"حركة"})} بمجموع ${fmt(summary.totalMinor)}`
+      :`أُرسل طلب حفظ ${arabicCount(rows.length,{zero:"لا حركات",one:"حركة واحدة",two:"حركتان",few:"حركات",many:"حركة"})}؛ حدّث الصفحة وراجع السجل قبل أي إعادة`);
     await loadAllKeepView({scopes:["transactions"]});
   };
   const first=rowsEl.querySelector(".bulk-amount");if(first)first.focus();
@@ -306,10 +306,9 @@ function txModal(pid,type,tx,pinnedCat,keep){if(tx&&isInventoryTx(tx)){denyInven
       </div>
       <div class="am-quick" role="group" aria-label="مبالغ سريعة">${[100,500,1000,5000,10000].map(v=>`<button type="button" data-quick="${v}"><span class="num" dir="ltr">${mvMoney(v*100)}</span></button>`).join("")}</div>
       ${type==="expense"?`<p class="am-label">البند</p>
-      <button type="button" class="am-cat-box" id="tCatBox" aria-haspopup="listbox" aria-expanded="false"><span data-no-translate id="tCatName">${esc(catName())}</span><span class="am-cat-chev" aria-hidden="true">⌄</span></button>
+      <input class="am-cat-box am-cat-search" id="tCatSearch" type="search" data-no-translate value="${esc(catName())}" placeholder="ابحث عن بند أو اختره" aria-label="البند: ابحث أو اختر" aria-haspopup="listbox" aria-expanded="false" autocomplete="off">
       <input type="hidden" id="tCat" value="${esc(selectedCat||"")}">
       <div class="am-cat-panel" id="tCatPanel" hidden>
-        <label class="am-cat-search"><input id="tCatSearch" type="search" data-no-translate placeholder="ابحث عن بند..." aria-label="بحث عن بند"></label>
         <div class="am-cat-list" id="tCatList" role="listbox" aria-label="البنود"></div>
         <div class="am-cat-new" id="tCatNewRow" hidden><input id="tCatNewName" data-no-translate placeholder="اسم البند الجديد" aria-label="اسم البند الجديد"><button type="button" id="tCatNewSave">حفظ البند</button></div>
         <button type="button" class="am-cat-add" id="tCatAdd">+ بند جديد</button>
@@ -347,26 +346,30 @@ function txModal(pid,type,tx,pinnedCat,keep){if(tx&&isInventoryTx(tx)){denyInven
     txModal(pid,b.dataset.txType,tx,pinnedCat,{amount:$("tAmount").value,desc:$("tDesc").value,notes:$("tNotes")?$("tNotes").value:"",date:$("tDate").value,cat:selectedCat,file:invoiceFile});
   });
   const scan=$("tScan");if(scan)scan.onclick=()=>scanModal(pid,selectedCat||null);
-  const catBox=$("tCatBox"),catPanel=$("tCatPanel"),catList=$("tCatList"),catSearch=$("tCatSearch");
+  const catPanel=$("tCatPanel"),catList=$("tCatList"),catSearch=$("tCatSearch");
   const renderCatList=()=>{
     if(!catList)return;
     const q=(catSearch.value||"").trim();
     const normQ=typeof normalizeSearchText==="function"?normalizeSearchText(q):q.toLowerCase();
-    const rows=[{id:"",name:"بدون بند"},...cats].filter(c=>!q||(typeof normalizeSearchText==="function"?normalizeSearchText(c.name):c.name.toLowerCase()).includes(normQ));
+    const all=[{id:"",name:"بدون بند"},...cats];
+    const exact=all.some(c=>(typeof normalizeSearchText==="function"?normalizeSearchText(c.name):c.name.toLowerCase())===normQ);
+    const rows=all.filter(c=>!q||exact||(typeof normalizeSearchText==="function"?normalizeSearchText(c.name):c.name.toLowerCase()).includes(normQ));
     catList.innerHTML=rows.length?rows.map(c=>`<button type="button" role="option" aria-selected="${c.id===selectedCat}" class="am-cat-row${c.id===selectedCat?" is-selected":""}" data-cat-id="${esc(c.id)}"><span data-no-translate>${esc(c.name)}</span>${c.id===selectedCat?`<span aria-hidden="true">✓</span>`:""}</button>`).join(""):`<p class="am-cat-empty">لا يوجد بند بهذا الاسم.</p>`;
     catList.querySelectorAll("[data-cat-id]").forEach(b=>b.onclick=()=>{
-      selectedCat=b.dataset.catId;$("tCat").value=selectedCat;$("tCatName").textContent=catName();
-      catPanel.hidden=true;catBox.setAttribute("aria-expanded","false");
+      selectedCat=b.dataset.catId;$("tCat").value=selectedCat;catSearch.value=catName();
+      catPanel.hidden=true;catSearch.setAttribute("aria-expanded","false");
     });
   };
-  if(catBox){
+  if(catSearch){
     renderCatList();
-    catBox.onclick=()=>{
-      const open=catPanel.hidden;
-      catPanel.hidden=!open;catBox.setAttribute("aria-expanded",String(open));
-      if(open){renderCatList();catSearch.focus();}
-    };
-    catSearch.oninput=renderCatList;
+    const openCatPanel=()=>{catPanel.hidden=false;catSearch.setAttribute("aria-expanded","true");renderCatList();};
+    catSearch.addEventListener("focus",()=>{openCatPanel();catSearch.select();});
+    catSearch.addEventListener("click",openCatPanel);
+    catSearch.addEventListener("input",openCatPanel);
+    catSearch.addEventListener("keydown",e=>{
+      if(e.key==="Escape"){catSearch.value=catName();catPanel.hidden=true;catSearch.setAttribute("aria-expanded","false");}
+      if(e.key==="Enter"){const first=catList.querySelector("[data-cat-id]");if(first&&!catPanel.hidden){e.preventDefault();first.click();}}
+    });
     $("tCatAdd").onclick=()=>{$("tCatNewRow").hidden=false;$("tCatNewName").focus();};
     $("tCatNewSave").onclick=async()=>{
       const name=$("tCatNewName").value.trim();
@@ -393,9 +396,9 @@ function txModal(pid,type,tx,pinnedCat,keep){if(tx&&isInventoryTx(tx)){denyInven
           if(state.companyData)state.companyData.categories=state.categories;
         }
       }
-      cats=personCats(pid);selectedCat=newId;$("tCat").value=newId;$("tCatName").textContent=catName();
+      cats=personCats(pid);selectedCat=newId;$("tCat").value=newId;catSearch.value=catName();
       $("tCatNewRow").hidden=true;$("tCatNewName").value="";renderCatList();
-      catPanel.hidden=true;catBox.setAttribute("aria-expanded","false");
+      catPanel.hidden=true;catSearch.setAttribute("aria-expanded","false");
       toast("تمت إضافة البند");
     };
   }
@@ -466,7 +469,7 @@ function loadXlsx(){
   if(window.BandXlsx)return Promise.resolve(window.BandXlsx);
   if(!xlsxLoadPromise)xlsxLoadPromise=new Promise((resolve,reject)=>{
     const script=document.createElement("script");
-    script.src="xlsx.js?v=20270101-program38";
+    script.src="xlsx.js?v=20270101-program39";
     script.onload=()=>window.BandXlsx?resolve(window.BandXlsx):reject(new Error("xlsx"));
     script.onerror=()=>{xlsxLoadPromise=null;script.remove();reject(new Error("xlsx"));};
     document.head.appendChild(script);
@@ -483,7 +486,7 @@ async function exportExcel(pid,txs){
   try{xlsx=await loadXlsx();}
   catch(e){toast("تعذر تحميل أداة Excel الآن؛ تحقق من الاتصال وحاول مرة أخرى");return null;}
   let logoBytes=null;
-  for(const src of ["assets/logo.png?v=20270101-program38","assets/favicon-192.png?v=20270101-program38"]){
+  for(const src of ["assets/logo.png?v=20270101-program39","assets/favicon-192.png?v=20270101-program39"]){
     try{
       const response=await fetch(src);
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}
@@ -564,7 +567,7 @@ function statementHtml(p,txs,periodLabel){
     <tbody>${sorted.length?sorted.map((t,i)=>`<tr>
       <td>${i+1}</td>
       <td data-no-translate>${esc(txDescriptionText(t))}<br><small>${fmtDate(t.occurred_at)} · ${esc(txCategoryName(t))} · ${t.tx_type==="cash_in"?"استلام":"صرف"}</small></td>
-      <td>${t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</td>
+      <td>${Number(t.amount_minor)===0?"":t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</td>
       <td>${fmt(bal.get(t.id))}</td></tr>`).join(""):`<tr><td colspan="4">لا توجد حركات.</td></tr>`}</tbody></table>
     <p class="print-footer">عدد الحركات: ${sorted.length} · <span data-no-translate>${esc(company?company.name:"بند")}</span> — بند Band</p>
   </div>`;

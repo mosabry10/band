@@ -55,9 +55,9 @@ function renderInvoices(pid){
       <button id="printInvoices">طباعة القائمة</button><button id="exportInvoices">تصدير Excel</button></div></div>
     ${setupHtml}
     <div class="kpis">
-      <div class="kpi"><div class="muted">إجمالي الفواتير</div><div class="v num">${fmt(sum(all))}</div><small class="muted">${all.length} فاتورة</small></div>
-      <div class="kpi"><div class="muted">مدفوعة</div><div class="v num income">${fmt(sum(paid))}</div><small class="muted">${paid.length} فاتورة</small></div>
-      <div class="kpi gold-top"><div class="muted">غير مدفوعة</div><div class="v num expense">${fmt(sum(unpaid))}</div><small class="muted">${unpaid.length} فاتورة</small></div>
+      <div class="kpi"><div class="muted">إجمالي الفواتير</div><div class="v num">${fmt(sum(all))}</div><small class="muted">${arabicCount(all.length,{zero:"لا فواتير",one:"فاتورة واحدة",two:"فاتورتان",few:"فواتير",many:"فاتورة"})}</small></div>
+      <div class="kpi"><div class="muted">مدفوعة</div><div class="v num income">${fmt(sum(paid))}</div><small class="muted">${arabicCount(paid.length,{zero:"لا فواتير",one:"فاتورة واحدة",two:"فاتورتان",few:"فواتير",many:"فاتورة"})}</small></div>
+      <div class="kpi gold-top"><div class="muted">غير مدفوعة</div><div class="v num expense">${fmt(sum(unpaid))}</div><small class="muted">${arabicCount(unpaid.length,{zero:"لا فواتير",one:"فاتورة واحدة",two:"فاتورتان",few:"فواتير",many:"فاتورة"})}</small></div>
     </div>
     <div class="filters no-print">
       <div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="invoiceQ" data-no-translate type="search" value="${esc(f.q)}" placeholder="ابحث برقم الفاتورة أو المورّد أو الوصف" aria-label="بحث في الفواتير"><button type="button" id="invoiceQClear" aria-label="مسح البحث" title="مسح البحث">✕</button></div>
@@ -145,6 +145,18 @@ function renderInvoiceDetail(v){
       <label class="ivr-search"><input id="ivr${kind}Search" type="search" data-no-translate placeholder="ابحث..." aria-label="بحث"></label>
       <div class="ivr-list" id="ivr${kind}List" role="listbox" aria-label="${label}"></div>
     </div>`;
+  const categorySelectorHtml=`
+    <p class="ivr-label">البند</p>
+    <input class="ivr-box ivr-cat-input" id="ivrCatSearch" type="search" data-no-translate value="${esc(catName())}" placeholder="ابحث عن بند أو اختره" aria-label="البند: ابحث أو اختر" aria-haspopup="listbox" aria-expanded="false" autocomplete="off" ${readOnly?"disabled":""}>
+    <div class="ivr-panel" id="ivrCatPanel" hidden>
+      <div class="ivr-list" id="ivrCatList" role="listbox" aria-label="البند"></div>
+    </div>`;
+  const employeeInvoice=!!inv.uploaded_by_employee_id;
+  const decisionReason=inv.review_status==="accepted"
+    ?"زر اعتماد الفاتورة متوقف لأن الفاتورة مقبولة بالفعل؛ يمكنك طلب إعادة الرفع من زر رفض إن لزم."
+    :inv.review_status==="reupload"
+      ?"زر رفض متوقف لأن إعادة الرفع مطلوبة بالفعل؛ يمكنك اعتماد الفاتورة بعد وصول الصورة الصحيحة."
+      :"";
   $("content").innerHTML=`
   <div class="ivr-page">
     <div class="ivr-top">
@@ -167,7 +179,7 @@ function renderInvoiceDetail(v){
         <label class="ivr-field"><span>المبلغ بالجنيه</span><input id="ivrAmount" inputmode="decimal" value="${inv.amount_minor==null?"":minorToMajor(inv.amount_minor)}" ${readOnly?"disabled":""} placeholder="اكتب المبلغ"></label>
         <p class="ivr-compare" id="ivrCompare"></p>
         ${selectorHtml("Person","الشخص",personName())}
-        ${selectorHtml("Cat","البند",catName())}
+        ${categorySelectorHtml}
         <div class="ivr-two">
           <label class="ivr-field"><span>المورد</span><input id="ivrSupplier" data-no-translate value="${esc(inv.supplier||"")}" ${readOnly?"disabled":""}></label>
           <label class="ivr-field"><span>رقم الفاتورة</span><input id="ivrNumber" data-no-translate value="${esc(inv.invoice_number||"")}" ${readOnly?"disabled":""}></label>
@@ -176,9 +188,10 @@ function renderInvoiceDetail(v){
         <label class="ivr-field"><span>الوصف</span><input id="ivrDesc" data-no-translate value="${esc(inv.description||"")}" ${readOnly?"disabled":""}></label>
         ${readOnly?`<p class="ivr-readonly">متابعة فقط — لا يمكنك تعديل هذه الفاتورة.</p>`:`
         <div class="ivr-actions">
-          <button type="button" class="ivr-approve" id="${inv.uploaded_by_employee_id&&inv.review_status?"ivdReviewAccept":"ivrApprove"}" ${inv.review_status==="accepted"?"disabled aria-disabled=\"true\"":""}>اعتماد الفاتورة</button>
-          <button type="button" class="ivr-reject" id="${inv.uploaded_by_employee_id&&inv.review_status?"ivdReviewReupload":"ivrReject"}" ${inv.review_status==="reupload"?"disabled aria-disabled=\"true\"":""}>رفض</button>
+          <button type="button" class="ivr-approve" id="${employeeInvoice?"ivdReviewAccept":"ivrApprove"}" ${inv.review_status==="accepted"?"disabled aria-disabled=\"true\" aria-describedby=\"ivrDecisionReason\" title=\"الفاتورة مقبولة بالفعل\"":""}>اعتماد الفاتورة</button>
+          <button type="button" class="ivr-reject" id="${employeeInvoice?"ivdReviewReupload":"ivrReject"}" ${inv.review_status==="reupload"?"disabled aria-disabled=\"true\" aria-describedby=\"ivrDecisionReason\" title=\"إعادة الرفع مطلوبة بالفعل\"":""}>رفض</button>
         </div>
+        ${decisionReason?`<p class="ivr-decision-reason" id="ivrDecisionReason" role="status">${decisionReason}</p>`:""}
         <button type="button" class="ivr-save" id="ivrSave">حفظ البيانات فقط</button>`}
         <p class="msg" id="ivrMsg"></p>
       </section>
@@ -218,11 +231,33 @@ function renderInvoiceDetail(v){
   bindSelector("Person",()=>persons.map(x=>({id:x.id,name:x.name})),()=>selectedPerson,id=>{
     selectedPerson=id;selectedCat="";
     $("ivrPersonName").textContent=personName();
-    $("ivrCatName").textContent=catName();
+    const catInput=$("ivrCatSearch");if(catInput)catInput.value=catName();
   });
-  bindSelector("Cat",()=>[{id:"",name:"بدون بند"},...personCats(selectedPerson).map(c=>({id:c.id,name:c.name}))],()=>selectedCat,id=>{
-    selectedCat=id;$("ivrCatName").textContent=catName();
-  });
+  const bindCategorySelector=()=>{
+    const input=$("ivrCatSearch"),panel=$("ivrCatPanel"),list=$("ivrCatList");
+    if(!input||!panel||!list||readOnly)return;
+    const rows=()=>[{id:"",name:"بدون بند"},...personCats(selectedPerson).map(c=>({id:c.id,name:c.name}))];
+    const renderList=()=>{
+      const q=normalizeSearchText(input.value||"");
+      const exact=rows().some(r=>normalizeSearchText(r.name)===q);
+      const visible=rows().filter(r=>!q||exact||normalizeSearchText(r.name).includes(q));
+      list.innerHTML=visible.length?visible.map(r=>`<button type="button" role="option" aria-selected="${r.id===selectedCat}" class="ivr-row${r.id===selectedCat?" is-selected":""}" data-ivr-cat-id="${esc(r.id)}"><span data-no-translate>${esc(r.name)}</span>${r.id===selectedCat?`<span aria-hidden="true">✓</span>`:""}</button>`).join(""):`<p class="ivr-empty">لا يوجد بند بهذا الاسم.</p>`;
+      list.querySelectorAll("[data-ivr-cat-id]").forEach(b=>b.onclick=()=>{
+        selectedCat=b.dataset.ivrCatId;input.value=catName();
+        panel.hidden=true;input.setAttribute("aria-expanded","false");
+      });
+    };
+    const open=()=>{panel.hidden=false;input.setAttribute("aria-expanded","true");renderList();};
+    input.addEventListener("focus",()=>{open();input.select();});
+    input.addEventListener("click",open);
+    input.addEventListener("input",open);
+    input.addEventListener("keydown",e=>{
+      if(e.key==="Escape"){input.value=catName();panel.hidden=true;input.setAttribute("aria-expanded","false");}
+      if(e.key==="Enter"){const first=list.querySelector("[data-ivr-cat-id]");if(first&&!panel.hidden){e.preventDefault();first.click();}}
+    });
+    renderList();
+  };
+  bindCategorySelector();
   let saving=false;
   const collect=()=>{
     const amountText=$("ivrAmount").value.trim();
@@ -253,7 +288,7 @@ function renderInvoiceDetail(v){
     if(saving)return;saving=true;approve.disabled=true;
     const row=await saveFields();
     if(!row){saving=false;approve.disabled=false;return;}
-    if(inv.uploaded_by_employee_id&&inv.review_status){
+    if(employeeInvoice){
       saving=false;approve.disabled=false;
       await reviewEmployeeInvoice(inv,"accepted");
       return;
@@ -275,10 +310,14 @@ function renderInvoiceDetail(v){
   };
   const reject=$("ivrReject")||$("ivdReviewReupload");
   if(reject)reject.onclick=async()=>{
-    if(inv.uploaded_by_employee_id&&inv.review_status){reviewEmployeeInvoice(inv,"reupload");return;}
+    if(reject.disabled)return;
+    if(employeeInvoice){reviewEmployeeInvoice(inv,"reupload");return;}
     if(!confirm("رفض هذه الفاتورة سيحذفها وملفها، وحركة المصروف المرتبطة بها ستبقى. هل أنت متأكد؟"))return;
-    await deleteInvoice(inv.person_id,inv.id);
-    replaceView({name:"invoicesHub"});
+    reject.disabled=true;reject.textContent="جارٍ الرفض…";
+    const deleted=await deleteInvoice(inv.person_id,inv.id,{skipConfirm:true});
+    if(deleted){replaceView({name:"invoicesHub"});return;}
+    reject.disabled=false;reject.textContent="رفض";
+    const msg=$("ivrMsg");if(msg)msg.textContent="لم تُرفض الفاتورة؛ راجع الرسالة الظاهرة وحاول مرة أخرى.";
   };
 }
 
@@ -331,7 +370,7 @@ function invoiceModal(pid,invoice){
   const linkedIds=new Set(state.invoices.filter(i=>i.transaction_id&&(!invoice||i.id!==invoice.id)).map(i=>i.transaction_id));
   const expenseOptions=personTxs(pid).filter(t=>t.tx_type==="expense"&&!linkedIds.has(t.id))
     .sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at));
-  modal(`<h3>${invoice?"تعديل فاتورة":"إضافة فاتورة"} — <span data-no-translate>${esc(p.name)}</span></h3>
+  modal(`<div class="row spread"><h3>${invoice?"تعديل فاتورة":"إضافة فاتورة"} — <span data-no-translate>${esc(p.name)}</span></h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
   <form id="invoiceForm">
     <div class="form-grid">
       <label>رقم الفاتورة<input id="invNumber" data-no-translate maxlength="120" value="${esc(invoice?invoice.invoice_number:"")}"></label>
@@ -454,14 +493,15 @@ function invoiceModal(pid,invoice){
     }
   };
 }
-async function deleteInvoice(pid,id){
+async function deleteInvoice(pid,id,options){
   const p=personById(pid),inv=state.invoices.find(i=>i.id===id);
-  if(!p||!inv||!canManagePerson(p)){denyReadOnly();return;}
-  if(!confirm("هل تريد حذف هذه الفاتورة وملفها؟ حركة المصروف المرتبطة بها ستبقى ولن تُحذف."))return;
+  if(!p||!inv||!canManagePerson(p)){denyReadOnly();return false;}
+  if(!(options&&options.skipConfirm)&&!confirm("هل تريد حذف هذه الفاتورة وملفها؟ حركة المصروف المرتبطة بها ستبقى ولن تُحذف."))return false;
   const{error}=await sb.from("invoices").delete().eq("id",id);
-  if(error){toast(bandWriteErrorText(error));return;}
+  if(error){toast(bandWriteErrorText(error));return false;}
   if(inv.file_path)await sb.storage.from(INVOICE_BUCKET).remove([inv.file_path]).catch(()=>{});
   toastUndo("حُذفت الفاتورة");await loadAllKeepView({scopes:["invoices"]});
+  return true;
 }
 function exportInvoicesCsv(pid,list){recordToolUse("excel");
   const p=personById(pid);
