@@ -882,7 +882,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(fs.readFileSync("css/identity.css","utf8").includes(".logo{content:url(\"data:image/webp;base64,")&&html.includes('class="brand-logo" src="data:image/webp;base64,'),"header logo embedded once so preview hosts cannot break it");
   assert.ok(js.includes("BAND_LOGO_SRC")&&!js.includes('class="mv-logo" src="assets/logo.png"'),"sidebar logo embedded too");
   assert.ok((html.match(/class="brand-logo"/g)||[]).length>=2,"login and recovery use embedded real logo, not an empty placeholder");
-  for(const f of ["home.js","people.js","movements.js","reports.js","more.js","account-settings.js","employees-access.js","employee/emp-core.js"])assert.ok(fs.readFileSync(f,"utf8").includes("BAND_LOGO_SRC"),f+" shows embedded actual Band logo inside");
+  for(const f of ["home.js","people.js","reports.js","more.js","account-settings.js","employees-access.js","employee/emp-core.js"])assert.ok(fs.readFileSync(f,"utf8").includes("BAND_LOGO_SRC"),f+" shows embedded actual Band logo inside");
   assert.ok(fs.readFileSync("sw.js","utf8").includes("band-program-shell-")&&fs.readFileSync("sw.js","utf8").includes("assets/logo.png?v="+pv+""),"service worker precaches versioned logo");
   assert.ok(html.includes("rel=\"preconnect\"")&&html.includes("<script defer src=\"app.js"),"perf: preconnect and deferred scripts");
   assert.ok(js.includes('EMPLOYEE_INITIAL_MODULES=["employee/emp-core.js","employee/emp-home.js","employee/emp-waiting.js"]')&&js.includes("Promise.all([loadEmployeeStyles(),...EMPLOYEE_INITIAL_MODULES.map(loadEmployeeModule)])")&&js.includes('rpcWithTimeout("band_emp_home"'),"perf: employee login loads only initial modules in parallel and starts home RPC with scripts");

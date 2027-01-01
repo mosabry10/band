@@ -67,7 +67,7 @@ async function waitFor(fn,label){const start=Date.now();while(Date.now()-start<5
   await waitFor(()=>text().includes("الباقي من عهدتك"),"home");
 
   window.document.querySelector("[data-bottom-nav='movements']").click();
-  await waitFor(()=>text().includes("إضافة حركة")&&text().includes("استلام أو صرف جديد"),"final movements");
+  await waitFor(()=>text().includes("+ حركة")&&text().includes("ابحث عن شخص أو بند أو حركة"),"final movements");
   assert.ok(!text().includes("اليوم")||text().includes("هذا الشهر"),"no day headings requirement");
   window.document.querySelector("[data-bottom-nav='persons']").click();await sleep(150);
   window.document.querySelector("[data-work-row]").click();

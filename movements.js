@@ -2,7 +2,7 @@
 (function(){
 let A=null;
 const MONTHS=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
-const view={month:null,type:"all",personId:"all",limit:60};
+const view={month:null,type:"all",personId:"all",limit:60,q:""};
 function init(deps){A=deps;}
 function personOf(id){
   if(A.personById)return A.personById(id);
@@ -40,69 +40,68 @@ function countLabel(n){
   if(n>=3&&n<=10)return n+" حركات";
   return n+" حركة";
 }
-function arrowsIcon(){
-  if(A.bandIcon)return A.bandIcon("menu");
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v13"/><path d="M3.5 13.5 7 17l3.5-3.5"/><path d="M17 20V7"/><path d="M13.5 10.5 17 7l3.5 3.5"/></svg>';
+function norm(s){
+  return A.normalizeSearchText?A.normalizeSearchText(s||""):String(s||"").trim().toLowerCase();
 }
-function heroHtml(monthTxs,prevTxs,y,m){
-  const tot=A.computeTotals(monthTxs);
-  const prev=A.computeTotals(prevTxs);
-  const now=new Date();
-  const isCurrent=y===now.getFullYear()&&m===now.getMonth();
-  let delta="";
-  if(prev.expenses>0){
-    const pct=Math.round(Math.abs(tot.expenses-prev.expenses)/prev.expenses*100);
-    if(pct>0)delta=`<span class="mvx-delta">${tot.expenses<prev.expenses?"أقل":"أكثر"} من الشهر الماضي بنسبة <b class="num" dir="ltr">${pct}%</b></span>`;
-    else delta=`<span class="mvx-delta">مثل الشهر الماضي تقريبًا</span>`;
-  }
-  const weeks=[0,0,0,0,0];
-  monthTxs.filter(t=>t.tx_type==="expense").forEach(t=>{
-    const idx=Math.min(4,Math.floor((txDate(t).getDate()-1)/7));
-    weeks[idx]+=Number(t.amount_minor||0);
-  });
-  const maxWeek=Math.max.apply(null,weeks.concat([1]));
-  const currentWeek=isCurrent?Math.min(4,Math.floor((now.getDate()-1)/7)):-1;
-  const bars=weeks.map((w,i)=>`<i class="${i===currentWeek?"is-current":""}" style="height:${Math.max(14,Math.round(w/maxWeek*100))}%" title="الأسبوع ${i+1}"></i>`).join("");
-  const net=tot.received-tot.expenses;
-  return `<section class="mvx-hero" aria-label="ملخص الشهر">
-    <div class="mvx-hero-top">
-      <span class="mvx-hero-month">${MONTHS[m]} <b class="num" dir="ltr">${y}</b></span>
-      <span class="mvx-hero-nav">
-        <button type="button" data-mvx-month="-1" aria-label="الشهر السابق">${A.mvIco("next")}</button>
-        <button type="button" data-mvx-month="1" aria-label="الشهر التالي" ${isCurrent?"disabled":""}>${A.mvIco("prev")}</button>
-      </span>
-      <span class="mvx-hero-tag">${isCurrent?"هذا الشهر":""}</span>
-    </div>
-    <div class="mvx-hero-lbl">صرفت ${isCurrent?"هذا الشهر":"في هذا الشهر"}</div>
-    <div class="mvx-hero-big"><span class="num" dir="ltr">${A.mvMoney(tot.expenses)}</span><i>جنيه</i></div>
-    ${delta}
-    <div class="mvx-hero-row">
-      <div><span>استلمت</span><b class="num" dir="ltr">${A.mvMoney(tot.received)}</b></div>
-      <div><span>الصافي</span><b class="num" dir="ltr">${net>0?"+":""}${A.mvMoney(net)}</b></div>
-      <div><span>حركات الشهر</span><b class="num" dir="ltr">${monthTxs.length}</b></div>
-    </div>
-    <div class="mvx-weeks" aria-hidden="true">${bars}</div>
-    <div class="mvx-weeks-lbl"><span>صرف كل أسبوع</span><span>${isCurrent?"الأسبوع الحالي مميز بالذهبي":""}</span></div>
-  </section>`;
+function titleOf(t){
+  const c=categoryOf(t.category_id);
+  return String(t.description||"").trim()||(c?c.name:(t.tx_type==="expense"?"مصروف":"استلام عهدة"));
+}
+function matchesQuery(t){
+  const q=norm(view.q);
+  if(!q)return true;
+  const p=personOf(t.person_id),c=categoryOf(t.category_id);
+  return norm([titleOf(t),p?p.name:"",c?c.name:"",t.notes||""].join(" ")).includes(q);
+}
+function dayKey(d){return d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate();}
+function dayLabel(d){
+  const now=new Date(),yesterday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1);
+  if(dayKey(d)===dayKey(now))return "اليوم";
+  if(dayKey(d)===dayKey(yesterday))return "أمس";
+  return A.fmtDate(d.toISOString());
+}
+function avatarHtml(p,expense){
+  const photo=p&&(p.photo_url||p.avatar_url||p.image_url);
+  const initial=p&&p.name?String(p.name).trim().charAt(0):"؟";
+  const face=photo&&/^(https:\/\/|data:image\/)/.test(photo)
+    ?`<img class="mvx-avatar-img" src="${A.esc(photo)}" alt="" data-no-translate>`
+    :`<span class="mvx-avatar-initial" data-no-translate>${A.esc(initial)}</span>`;
+  return `<span class="mvx-avatar" aria-hidden="true">${face}<span class="mvx-arrow ${expense?"is-out":"is-in"}">${expense?"↑":"↓"}</span></span>`;
 }
 function rowHtml(t){
   const p=personOf(t.person_id);
   const c=categoryOf(t.category_id);
   const expense=t.tx_type==="expense";
-  const title=String(t.description||"").trim()||(c?c.name:(expense?"مصروف":"استلام عهدة"));
-  const meta=c?c.name:(expense?"بدون بند":"نقدي");
+  const hasInvoice=(A.state.invoices||[]).some(inv=>inv.transaction_id&&String(inv.transaction_id)===String(t.id));
+  const categoryValue=c?c.name:(expense?"بدون بند":"نقدي");
+  const third=t.pending_offline
+    ?`<span><span class="mvx-info-label">الحالة</span><b class="mvx-info-value is-pending">بانتظار المزامنة</b></span>`
+    :`<span><span class="mvx-info-label">الفاتورة</span><b class="mvx-info-value ${hasInvoice?"is-invoice":"is-none"}">${hasInvoice?"مرفقة":"لا توجد"}</b></span>`;
   return `<button type="button" class="mvx-row" data-mvx-person="${A.esc(t.person_id)}" aria-label="فتح حساب ${A.esc(p?p.name:"")}">
-    <span class="mvx-row-ico ${expense?"is-out":"is-in"}" aria-hidden="true">${A.mvIco(expense?"down":"up")}</span>
+    ${avatarHtml(p,expense)}
     <span class="mvx-row-main">
-      <strong data-no-translate>${A.esc(title)}</strong>
-      <span class="mvx-row-person" data-no-translate>${A.esc(p?p.name:"")}</span>
-      <small data-no-translate>${A.esc(meta)}</small>
-    </span>
-    <span class="mvx-row-side">
-      <b class="num ${expense?"is-out":"is-in"}" dir="ltr">${expense?"-":"+"}${A.mvMoney(t.amount_minor)}</b>
-      <small>${A.fmtDate(t.occurred_at)}</small>
+      <span class="mvx-row-top">
+        <strong data-no-translate>${A.esc(titleOf(t))}</strong>
+        <b class="num mvx-amount ${expense?"is-out":"is-in"}" dir="ltr">${expense?"-":"+"}${A.mvMoney(t.amount_minor)}</b>
+      </span>
+      <span class="mvx-info">
+        <span><span class="mvx-info-label">الشخص</span><b class="mvx-info-value is-person" data-no-translate>${A.esc(p?p.name:"")}</b></span>
+        <span><span class="mvx-info-label">البند</span><b class="mvx-info-value is-category" data-no-translate>${A.esc(categoryValue)}</b></span>
+        ${third}
+      </span>
     </span>
   </button>`;
+}
+function groupsHtml(txs){
+  const groups=[];
+  txs.forEach(t=>{
+    const d=txDate(t),key=dayKey(d);
+    let g=groups[groups.length-1];
+    if(!g||g.key!==key){g={key,date:d,items:[]};groups.push(g);}
+    g.items.push(t);
+  });
+  return groups.map(g=>`<h2 class="mvx-day">${dayLabel(g.date)}</h2>
+    <section class="mvx-list" aria-label="حركات ${dayLabel(g.date)}">${g.items.map(rowHtml).join("")}</section>`).join("");
 }
 function renderMovements(personId){
   document.body.classList.add("page-warm");
@@ -116,51 +115,41 @@ function renderMovements(personId){
   }
   const y=view.month.y,m=view.month.m;
   if(A.ensureRangeTxs&&!A.state.txComplete){const from=new Date(y,m-1,1),to=new Date(y,m+1,1);const key=from.toISOString()+"|"+to.toISOString();if(!(A.state.txLoadedRanges&&A.state.txLoadedRanges[key]))A.ensureRangeTxs(from,to).then(ok=>{if(ok)renderMovements();});}
-  const prevDate=new Date(y,m-1,1);
-  const persons=visiblePersons();
   const all=scopedTxs();
-  const monthAll=all.filter(t=>inMonth(t,y,m)&&(view.personId==="all"||t.person_id===view.personId));
-  const prevAll=all.filter(t=>inMonth(t,prevDate.getFullYear(),prevDate.getMonth())&&(view.personId==="all"||t.person_id===view.personId));
-  const counts={
-    all:monthAll.length,
-    cash_in:monthAll.filter(t=>t.tx_type==="cash_in").length,
-    expense:monthAll.filter(t=>t.tx_type==="expense").length
-  };
-  const filtered=sortDesc(monthAll.filter(t=>view.type==="all"||t.tx_type===view.type));
-  const lastFive=filtered.slice(0,view.limit);
+  const monthAll=all.filter(t=>inMonth(t,y,m)&&(view.personId==="all"||t.personId===view.personId||t.person_id===view.personId));
+  const filtered=sortDesc(monthAll.filter(t=>(view.type==="all"||t.tx_type===view.type)&&matchesQuery(t)));
+  const shown=filtered.slice(0,view.limit);
   const selectedLocked=view.personId!=="all"&&isHidden(view.personId);
-  const ledgerTarget=view.personId!=="all"?view.personId:((persons.find(p=>!isHidden(p.id))||{}).id||null);
-  const chips=[["all","الكل",counts.all],["cash_in","استلام",counts.cash_in],["expense","صرف",counts.expense]];
+  const now=new Date();
+  const isCurrent=y===now.getFullYear()&&m===now.getMonth();
+  const chips=[["all","الكل"],["cash_in","استلام"],["expense","صرف"]];
   A.$("content").innerHTML=`${A.subscriptionReadOnlyBannerHtml()}
   <div class="mvx-page">
-    <div class="mvx-brand"><img class="band-page-logo" src="${BAND_LOGO_SRC}" alt="بند Band"></div>
-    <h1 class="mvx-title">الحركات</h1>
-    <p class="mvx-sub">كل استلام وصرف في مكان واحد</p>
-    ${heroHtml(monthAll,prevAll,y,m)}
-    <button type="button" class="mvx-add" id="mvxAdd">
-      <span class="mvx-add-ico" aria-hidden="true">${arrowsIcon()}</span>
-      <span class="mvx-add-text"><strong>إضافة حركة</strong><small>استلام أو صرف جديد</small></span>
-      <span class="mvx-add-plus" aria-hidden="true">${A.mvIco("plus")}</span>
-    </button>
-    <div class="mvx-filters">
-      <div class="mvx-chips" role="group" aria-label="تصفية الحركات">
-        ${chips.map(([key,label,n])=>`<button type="button" data-mvx-type="${key}" class="${view.type===key?"active":""}" aria-pressed="${view.type===key}">${label} <b class="num" dir="ltr">${n}</b></button>`).join("")}
-      </div>
-      <label class="mvx-person-filter">
-        <span class="sr-only">تصفية حسب الشخص</span>
-        <select id="mvxPerson" aria-label="تصفية حسب الشخص">
-          <option value="all" ${view.personId==="all"?"selected":""}>كل الأشخاص</option>
-          ${persons.map(p=>`<option value="${A.esc(p.id)}" data-no-translate ${view.personId===p.id?"selected":""}>${A.esc(p.name)}${isHidden(p.id)?" · مغلق":""}</option>`).join("")}
-        </select>
-      </label>
+    <div class="mvx-head">
+      <h1 class="mvx-title">الحركات</h1>
+      <button type="button" class="mvx-add" id="mvxAdd">+ حركة</button>
     </div>
-    <section class="mvx-list" aria-label="أحدث الحركات">
-      ${selectedLocked?`<div class="mvx-empty">هذا الحساب مغلق، افتحه أولًا لعرض حركاته.</div>`
-        :lastFive.length?lastFive.map(rowHtml).join("")
-        :`<div class="mvx-empty">لا حركات في ${MONTHS[m]} ${y}${view.type==="cash_in"?" من نوع الاستلام":view.type==="expense"?" من نوع الصرف":""} بعد.</div>`}
-    </section>
-    ${filtered.length?`<p class="mvx-count">يعرض ${countLabel(lastFive.length)} من ${countLabel(filtered.length)} في هذا الشهر</p>`:""}
-    ${filtered.length>lastFive.length&&!selectedLocked?`<button type="button" class="mvx-view-all" id="mvxViewAll">عرض المزيد (${lastFive.length} من ${filtered.length}) <i aria-hidden="true">‹</i></button>`:""}
+    <label class="mvx-search">
+      <span class="sr-only">ابحث عن شخص أو بند أو حركة...</span>
+      <input id="mvxSearch" type="search" value="${A.esc(view.q)}" placeholder="ابحث عن شخص أو بند أو حركة…" autocomplete="off">
+      <span class="mvx-search-ico" aria-hidden="true">${A.mvIco?A.mvIco("search"):"⌕"}</span>
+    </label>
+    <div class="mvx-month">
+      <button type="button" data-mvx-month="-1" aria-label="الشهر السابق">›</button>
+      <div class="mvx-month-main">
+        <b>${MONTHS[m]} <span class="num" dir="ltr">${y}</span></b>
+        <small>${isCurrent?"هذا الشهر · ":""}${countLabel(monthAll.length)}</small>
+      </div>
+      <button type="button" data-mvx-month="1" aria-label="الشهر التالي" ${isCurrent?"disabled":""}>‹</button>
+    </div>
+    <div class="mvx-chips" role="group" aria-label="تصفية الحركات">
+      ${chips.map(([key,label])=>`<button type="button" data-mvx-type="${key}" class="${view.type===key?"active":""}" aria-pressed="${view.type===key}">${label}</button>`).join("")}
+    </div>
+    ${selectedLocked?`<section class="mvx-list"><div class="mvx-empty">هذا الحساب مغلق، افتحه أولًا لعرض حركاته.</div></section>`
+      :shown.length?groupsHtml(shown)
+      :`<section class="mvx-list"><div class="mvx-empty">${view.q?"لا حركة مطابقة للبحث في هذا الشهر.":`لا حركات في ${MONTHS[m]} ${y}${view.type==="cash_in"?" من نوع الاستلام":view.type==="expense"?" من نوع الصرف":""} بعد.`}</div></section>`}
+    ${filtered.length?`<p class="mvx-count">يعرض ${countLabel(shown.length)} من ${countLabel(filtered.length)} في هذا الشهر</p>`:""}
+    ${filtered.length>shown.length&&!selectedLocked?`<button type="button" class="mvx-view-all" id="mvxViewAll">عرض المزيد (${shown.length} من ${filtered.length}) <i aria-hidden="true">‹</i></button>`:""}
   </div>`;
   A.bindSubscriptionReadOnlyBanner(A.$("content"));
   document.querySelectorAll("[data-mvx-month]").forEach(b=>b.onclick=()=>{
@@ -172,8 +161,14 @@ function renderMovements(personId){
     view.type=b.dataset.mvxType;view.limit=60;
     renderMovements();
   });
-  const sel=A.$("mvxPerson");
-  if(sel)sel.onchange=()=>{view.personId=sel.value;view.limit=60;renderMovements();};
+  const search=A.$("mvxSearch");
+  if(search)search.oninput=()=>{
+    view.q=search.value;view.limit=60;
+    const pos=search.selectionStart;
+    renderMovements();
+    const again=A.$("mvxSearch");
+    if(again){again.focus();try{again.setSelectionRange(pos,pos);}catch(e){}}
+  };
   const add=A.$("mvxAdd");
   if(add)add.onclick=()=>A.addMovementModal();
   document.querySelectorAll("[data-mvx-person]").forEach(b=>b.onclick=()=>A.navigate({name:"person",personId:b.dataset.mvxPerson}));

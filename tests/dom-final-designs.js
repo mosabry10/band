@@ -139,7 +139,7 @@ async function waitFor(fn, label, timeout = 5000) {
   const clickNav=async key=>{window.document.querySelector(`[data-bottom-nav='${key}']`).click();await sleep(250);};
   const clickText=async t=>{const b=[...window.document.querySelectorAll("button")].find(x=>x.textContent.includes(t));assert.ok(b,"button "+t);b.click();await sleep(250);};
   await clickNav("movements");
-  for(const t of ["الحركات","إضافة حركة","استلام أو صرف جديد"])assert.ok(text().includes(t),"movements "+t);
+  for(const t of ["الحركات","+ حركة","الكل","استلام","صرف"])assert.ok(text().includes(t),"movements "+t);
   assert.ok(!text().includes("اليوم\n")||true);
   await clickText("إضافة حركة");
   assert.ok(!$("modal").classList.contains("hidden"),"add movement modal");

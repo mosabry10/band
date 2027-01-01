@@ -862,7 +862,8 @@ function viewRefreshScopes(view){
     if(canManagePerson(personById(v.personId)))scopes.push("shares","inviteLinks");
     return scopes;
   }
-  if(v.name==="category"||v.name==="movements"||v.name==="inventory"||v.name==="inventoryHub")return["persons","categories","transactions","inventory"];
+  if(v.name==="movements")return["persons","categories","transactions","invoices"];
+  if(v.name==="category"||v.name==="inventory"||v.name==="inventoryHub")return["persons","categories","transactions","inventory"];
   if(v.name==="invoices"||v.name==="invoice"||v.name==="invoicesHub")return["persons","categories","transactions","invoices"];
   if(v.name==="reports")return["persons","categories","transactions"];
   if(v.name==="employees")return["persons","categories","transactions"];

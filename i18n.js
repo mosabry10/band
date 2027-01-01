@@ -659,7 +659,7 @@ const EN={
 "لا صرف هذا الأسبوع":"No spending this week",
 "صرف آخر سبعة أيام":"Spending in the last seven days",
 "الباقي النقدي":"Cash remaining",
-"ابحث عن شخص أو بند أو حركة...":"Search for a person, category or transaction...",
+"ابحث عن شخص أو بند أو حركة...":"Search for a person, category or transaction...","ابحث عن شخص أو بند أو حركة…":"Search for a person, category or transaction…","الفاتورة":"Invoice","مرفقة":"Attached","لا توجد":"None","كل استلام وصرف في مكان واحد":"Every receipt and expense in one place","لا حركة مطابقة للبحث في هذا الشهر.":"No transaction matches the search this month.",
 "بحث في الأشخاص":"Search people",
 "تصفية الأشخاص":"Filter people",
 "كيلو":"kg",
