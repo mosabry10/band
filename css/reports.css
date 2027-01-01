@@ -15,7 +15,7 @@ html[data-theme=dark] .rpx-tabs button.active{background:#22302B;color:#ECF1EE}
 .rpx-period-main strong{display:block;font-size:16px;line-height:1.35}
 .rpx-period-main span{display:block;font-size:11px;color:#6B7671;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-theme=dark] .rpx-period-main span{color:#A8B4AF}
-.rpx-period-nav{flex:0 0 36px;width:36px;height:36px;border:1px solid #E7E4DD;border-radius:50%;background:#FFFFFF;font:inherit;font-size:20px;line-height:1;color:#17211D;cursor:pointer}
+.rpx-period-nav{flex:0 0 36px;width:36px;height:36px;min-width:36px;min-height:36px;aspect-ratio:1;padding:0;border:1px solid #E7E4DD;border-radius:50%;background:#FFFFFF;font:inherit;font-size:20px;line-height:1;color:#17211D;cursor:pointer}
 html[data-theme=dark] .rpx-period-nav{background:#151D1A;border-color:#27312D;color:#ECF1EE}
 .rpx-custom{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
 .rpx-custom label{flex:1;min-width:150px;font-size:12px;font-weight:600;color:#6B7671}

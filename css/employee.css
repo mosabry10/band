@@ -151,7 +151,7 @@ body.emp-modal-open{overflow:hidden}
 .emp-sentinel .emp-state{padding:18px}
 .emp-modal-overlay{position:fixed;inset:0;z-index:90;background:rgba(10,25,19,.48);display:flex;align-items:flex-end;justify-content:center;padding:0}
 .emp-modal{background:var(--emp-card);color:var(--emp-text);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:24px 20px calc(24px + env(safe-area-inset-bottom));position:relative}
-.emp-modal-close{position:absolute;inset-inline-end:14px;top:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--emp-border);background:var(--emp-soft);color:var(--emp-text);display:grid;place-items:center;cursor:pointer}
+.emp-modal-close{position:absolute;inset-inline-end:14px;top:14px;width:40px;height:40px;min-width:40px;min-height:40px;aspect-ratio:1;padding:0;border-radius:50%;border:1px solid var(--emp-border);background:var(--emp-soft);color:var(--emp-text);display:grid;place-items:center;cursor:pointer}
 .emp-modal-title{margin:0 0 4px;font-size:26px;font-weight:800;padding-inline-end:44px}
 .emp-modal-sub{margin:0 0 18px;color:var(--emp-muted);font-size:15px;line-height:1.6}
 .emp-field{display:block;margin-bottom:16px}
