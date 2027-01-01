@@ -587,6 +587,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(src.includes("البصمة غير مفعّلة على الخادم بعد"),"honest message until SQL + Edge Function are deployed");
   assert.ok(src.includes("فعّل القفل بالرقم السري أولًا"),"biometric section visible before the lock exists");
   assert.ok(src.includes("passcodeModal(pid,pin)"),"first lock activation lands on biometric enrolment");
+  assert.ok(src.includes("person-lock-grid")&&src.includes("الأجهزة المفعّلة")&&src.includes("person-lock-remove"),"person lock design separates fingerprint devices change and remove");
   console.log("PERSON_LOCK_WEBAUTHN_OK");
   // Every biometric failure is distinguishable in the UI: distinct
   // Arabic message + short stage/code suffix for a screenshot.

@@ -656,16 +656,33 @@ function lockRecoveryModal(pid){
 }
 function passcodeModal(pid,presetPin){
   const locked=personLocked(pid);
-  modal(`<div class="row spread"><h3>${locked?"تغيير أو إلغاء القفل":"قفل الشخص"}</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
-    <p class="muted">الرقم السري يُحفظ مجزأً في قاعدة البيانات. بعد الفتح يبقى الشخص مفتوحًا ما دمت تعمل، ويقفل بعد 15 دقيقة من خروجك من البرنامج أو عدم نشاطك، وإذا عادت بعدها تكتب الرقم السري مرة أخرى.</p>
-    ${locked?`<label>الرقم السري الحالي<input id="pcCurrent" type="password" autocomplete="off" maxlength="32"></label>`:""}
-    <label>${locked?"الرقم السري الجديد":"الرقم السري"}<input id="pcNew" type="password" autocomplete="new-password" maxlength="32"></label>
-    <label>تأكيد الرقم السري<input id="pcConfirm" type="password" autocomplete="new-password" maxlength="32"></label>
+  modal(`<div class="person-lock">
+    <div class="row spread person-lock-head"><div><h3>${locked?"قفل الشخص":"تفعيل قفل الشخص"}</h3><p class="muted">بعد الفتح يبقى الشخص مفتوحًا ما دمت تعمل، ويقفل بعد 15 دقيقة من الخروج أو عدم النشاط.</p></div><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+    <div class="person-lock-grid">
+      <section class="person-lock-card person-lock-primary">
+        <h4>${locked?"الفتح بالبصمة":"الرقم السري"}</h4>
+        <p class="muted">${locked?"البصمة على هذا الجهاز اختيارية، ويظل الرقم السري يعمل دائمًا.":"اختر رقمًا سريًا أولًا، وبعدها يمكنك تفعيل البصمة على هذا الجهاز."}</p>
+        ${locked?`<label>الرقم السري الحالي<input id="pcCurrent" type="password" autocomplete="off" maxlength="32"></label>
+        <div class="bio-box" id="pcBio"><div id="pcBioBody"><p class="muted">جارٍ فحص البصمة على هذا الجهاز…</p></div></div>
+        <ol class="person-lock-steps"><li>اكتب الرقم السري الحالي.</li><li>اضغط تفعيل البصمة.</li><li>أكّد بوجهك أو إصبعك.</li></ol>`:`<label>الرقم السري<input id="pcNew" type="password" autocomplete="new-password" maxlength="32"></label>
+        <label>تأكيد الرقم السري<input id="pcConfirm" type="password" autocomplete="new-password" maxlength="32"></label>
+        <p class="muted">فعّل القفل بالرقم السري أولًا، وبعدها سيظهر هنا زر «تفعيل البصمة على هذا الجهاز» مباشرة.</p>
+        <button class="primary person-lock-wide" id="pcSave" type="button">تفعيل القفل</button>`}
+      </section>
+      ${locked?`<aside class="person-lock-side">
+        <section class="person-lock-card"><h4>الأجهزة المفعّلة</h4><div id="pcBioDevices"><p class="muted">جارٍ تحميل الأجهزة…</p></div></section>
+        <section class="person-lock-card"><h4>تغيير الرقم السري</h4>
+          <label>الرقم السري الجديد<input id="pcNew" type="password" autocomplete="new-password" maxlength="32"></label>
+          <label>تأكيد الرقم السري<input id="pcConfirm" type="password" autocomplete="new-password" maxlength="32"></label>
+          <p class="muted">تغيير الرقم السري يلغي جميع البصمات المفعّلة.</p>
+          <button class="primary person-lock-wide" id="pcSave" type="button">تغيير الرقم السري</button>
+        </section>
+        <section class="person-lock-card person-lock-remove"><h4>إلغاء القفل</h4><p class="muted">يستخدم الرقم السري الحالي المكتوب في بطاقة البصمة.</p><button class="danger person-lock-wide" id="pcRemove" type="button">إلغاء القفل</button></section>
+      </aside>`:""}
+    </div>
     <p class="msg" id="pcMsg"></p>
-    <div class="bio-box" id="pcBio"><p class="muted">الفتح بالبصمة على هذا الجهاز (وجه أو إصبع) اختياري، ويظل الرقم السري يعمل دائمًا. تغيير الرقم السري يلغي جميع البصمات المفعّلة.</p><div id="pcBioBody">${locked?"":`<p class="muted">فعّل القفل بالرقم السري أولًا، وبعدها سيظهر هنا زر «تفعيل البصمة على هذا الجهاز» مباشرة.</p>`}</div></div>
-    <div class="row"><button class="primary" id="pcSave" type="button">${locked?"تغيير الرقم السري":"تفعيل القفل"}</button>
-    ${locked?`<button class="danger" id="pcRemove" type="button">إلغاء القفل</button>`:""}
-    <button type="button" data-close-modal>إلغاء</button></div>`);
+    <div class="row person-lock-foot"><button type="button" data-close-modal>إلغاء</button></div>
+  </div>`);
   $("pcSave").onclick=async()=>{
     const pin=$("pcNew").value,confirmPin=$("pcConfirm").value;
     if(pin.length<4||pin.length>32){$("pcMsg").textContent="الرقم السري من 4 لـ32 خانة.";return;}
@@ -682,11 +699,12 @@ function passcodeModal(pid,presetPin){
       const bodyEl=$("pcBioBody");if(!bodyEl)return;
       const[supported,status]=await Promise.all([bioSupported(),bioStatus(pid)]);
       if(!document.body.contains(bodyEl))return;
-      if(!status){bodyEl.innerHTML=`<p class="muted">البصمة غير مفعّلة على الخادم بعد. الرقم السري يعمل كالمعتاد.</p>`;return;}
+      const devicesEl=$("pcBioDevices");
+      if(!status){bodyEl.innerHTML=`<p class="muted">البصمة غير مفعّلة على الخادم بعد. الرقم السري يعمل كالمعتاد.</p>`;if(devicesEl)devicesEl.innerHTML=`<p class="muted">لا توجد أجهزة مفعّلة.</p>`;return;}
       const devices=(status.devices||[]).map(d=>`<div class="row spread bio-device"><span data-no-translate>${esc(d.label||"جهاز")}${d.rp_id&&d.rp_id!==location.hostname?" · عنوان آخر":""}</span><button type="button" data-bio-revoke="${esc(d.id)}">إلغاء</button></div>`).join("");
-      bodyEl.innerHTML=`${devices}
-        ${supported?`<button type="button" id="pcBioEnroll">تفعيل البصمة على هذا الجهاز</button><p class="muted">سيطلب الرقم السري الحالي الذي كتبته فوق، وبعدها وجهك أو إصبعك.</p>`:`<p class="muted">هذا الجهاز أو المتصفح لا يدعم البصمة هنا. افتح الرابط في Safari أو Chrome، والرقم السري يعمل في جميع الحالات.</p>`}`;
-      bodyEl.querySelectorAll("[data-bio-revoke]").forEach(b=>b.onclick=async()=>{
+      if(devicesEl)devicesEl.innerHTML=devices||`<p class="muted">لا توجد أجهزة مفعّلة بعد.</p>`;
+      bodyEl.innerHTML=`${supported?`<button type="button" id="pcBioEnroll">تفعيل البصمة على هذا الجهاز</button><p class="muted">سيطلب الرقم السري الحالي الذي كتبته فوق، وبعدها وجهك أو إصبعك.</p>`:`<p class="muted">هذا الجهاز أو المتصفح لا يدعم البصمة هنا. افتح الرابط في Safari أو Chrome، والرقم السري يعمل في جميع الحالات.</p>`}`;
+      (devicesEl||bodyEl).querySelectorAll("[data-bio-revoke]").forEach(b=>b.onclick=async()=>{
         b.disabled=true;
         const{data,error}=await sb.rpc("band_webauthn_revoke",{p_credential_row_id:b.dataset.bioRevoke});
         if(error||data!==true){$("pcMsg").textContent="تعذر إلغاء هذا الجهاز. حاول مرة أخرى.";b.disabled=false;return;}
