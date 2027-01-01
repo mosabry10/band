@@ -595,7 +595,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
     const end=src.indexOf("function bioDeviceLabel(){");
     assert.ok(start>0&&end>start,"bio error helpers present");
     const bio=new Function(src.slice(start,end)+";return{bioErrorText,bioExtractCode,bioBrowserErrorText};")();
-    const codes=["wrong_pin","temp_locked","no_credentials","not_activated","rate_limited","too_many_devices","session_required","origin_not_allowed","challenge_expired","verification_failed","store_failed","not_owner","no_lock","unknown_credential","unlock_failed","bad_request","unknown_action","method_not_allowed","gateway_jwt_rejected","function_not_deployed","function_unreachable","server_error","malformed_response","unknown_error"];
+    const codes=["wrong_pin","temp_locked","no_credentials","not_activated","rate_limited","too_many_devices","session_required","origin_not_allowed","challenge_expired","verification_failed","store_failed","not_owner","no_lock","unknown_credential","unlock_failed","bad_request","unknown_action","method_not_allowed","gateway_jwt_rejected","function_not_deployed","function_unreachable","server_error","server_key_error","person_lookup_failed","lock_lookup_failed","pin_check_failed","credentials_lookup_failed","challenge_store_failed","malformed_response","unknown_error"];
     const texts=codes.map(c=>bio.bioErrorText(c,"register-verify"));
     assert.strictEqual(new Set(texts).size,codes.length,"each bio code maps to a distinct message");
     codes.forEach((c,i)=>assert.ok(!texts[i].includes(c)&&!texts[i].includes("كود"),"no internal code leaked for "+c));
@@ -617,6 +617,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
     assert.ok(bioFn.includes('.eq("rp_id", rpId)')&&bioFn.includes('"server_error"'),"edge filters excludeCredentials by RP and splits server errors");
     assert.ok(!bioFn.includes('return fail(origin, "verification_failed", 403);\n  }\n});'),"outer catch is not verification_failed");
     assert.ok(read("supabase/config.toml").includes("[functions.band-webauthn]\nverify_jwt = false"),"gateway JWT off, function does its own auth");
+    assert.ok(bioFn.includes('keysFromJsonEnv("SUPABASE_PUBLISHABLE_KEYS")')&&bioFn.includes("server_key_error"),"session verified with publishable key and stage errors split");
     assert.ok(bioFn.includes('keysFromJsonEnv("SUPABASE_SECRET_KEYS")')&&bioFn.includes("ensureSupabase()"),"edge selects a working new secret key, not only legacy service role");
     assert.ok(bioFn.includes("...DEFAULT_ORIGINS, ...configuredOrigins")&&bioFn.includes('"https://mosabry10.github.io"'),"stale origin secret cannot lock out GitHub Pages host");
   }

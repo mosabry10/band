@@ -37,7 +37,7 @@ const configuredOrigins = (Deno.env.get("BAND_WEBAUTHN_ORIGINS") || "")
 // secret naming only the old raw.githack host must not lock out the
 // current GitHub Pages host (same RP hostname: mosabry10.github.io).
 const ORIGINS = [...new Set([...DEFAULT_ORIGINS, ...configuredOrigins])];
-const FUNCTION_VERSION = "2027-01-01-webauthn-pages1";
+const FUNCTION_VERSION = "2027-01-01-webauthn-pages2";
 
 function keysFromJsonEnv(name: string) {
   try {
@@ -58,13 +58,21 @@ const serviceKeys = [...new Set([
   ...keysFromJsonEnv("SUPABASE_SECRET_KEYS"),
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
 ].filter(Boolean))];
+// Session verification must use a publishable/anon key as apikey, the
+// same pattern as band-employee-auth. A new sb_secret_ key is for
+// server data access and can be rejected by the Auth endpoint, which
+// previously collapsed into a generic failure for the user.
+const anonKeys = [...new Set([
+  ...keysFromJsonEnv("SUPABASE_PUBLISHABLE_KEYS"),
+  Deno.env.get("SUPABASE_ANON_KEY") || "",
+].filter(Boolean))];
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 let supabase = createClient(supabaseUrl, serviceKeys[0] || "", {
   auth: { persistSession: false },
 });
 let supabaseReadyUntil = 0;
-async function ensureSupabase(): Promise<boolean> {
-  if (Date.now() < supabaseReadyUntil) return true;
+async function ensureSupabase(): Promise<string> {
+  if (Date.now() < supabaseReadyUntil) return "";
   for (const key of serviceKeys) {
     const candidate = createClient(supabaseUrl, key, {
       auth: { persistSession: false },
@@ -74,7 +82,7 @@ async function ensureSupabase(): Promise<boolean> {
     if (!error) {
       supabase = candidate;
       supabaseReadyUntil = Date.now() + 5 * 60000;
-      return true;
+      return "";
     }
     console.error(
       "band-webauthn server key rejected",
@@ -82,7 +90,7 @@ async function ensureSupabase(): Promise<boolean> {
     );
   }
   console.error("band-webauthn no working server key");
-  return false;
+  return "server_key_error";
 }
 
 function corsHeaders(origin: string | null, echoOrigin = false) {
@@ -157,8 +165,17 @@ async function requireOwner(
   const auth = req.headers.get("Authorization") || "";
   const token = auth.replace(/^Bearer\s+/i, "");
   if (!token) return { error: "session_required" as const };
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || !data.user) return { error: "session_required" as const };
+  let user = null;
+  for (const key of anonKeys.length ? anonKeys : serviceKeys) {
+    const verifier = createClient(supabaseUrl, key, {
+      auth: { persistSession: false },
+    });
+    const { data, error } = await verifier.auth.getUser(token);
+    if (!error && data.user) { user = data.user; break; }
+    if (error) console.error("band-webauthn session check", error.message);
+  }
+  if (!user) return { error: "session_required" as const };
+  const data = { user };
   let sessionId: string | null = null;
   try {
     const payload = JSON.parse(
@@ -172,7 +189,7 @@ async function requireOwner(
     .select("id, owner_user_id, name").eq("id", personId).maybeSingle();
   if (personError) {
     console.error("band-webauthn person lookup", personError.code || "error");
-    return { error: "server_error" as const };
+    return { error: "person_lookup_failed" as const };
   }
   if (!person || person.owner_user_id !== data.user.id) {
     return { error: "not_owner" as const };
@@ -182,7 +199,7 @@ async function requireOwner(
     .select("person_id").eq("person_id", personId).maybeSingle();
   if (lockError) {
     console.error("band-webauthn lock lookup", lockError.code || "error");
-    return { error: "server_error" as const };
+    return { error: "lock_lookup_failed" as const };
   }
   if (!lock) return { error: "no_lock" as const };
   return { user: data.user, sessionId, person };
@@ -201,7 +218,7 @@ async function storeChallenge(
     .from("band_webauthn_challenges")
     .select("id", { count: "exact", head: true })
     .eq("person_id", personId).gte("created_at", since);
-  if (countError) return { error: "server_error" as const };
+  if (countError) { console.error("band-webauthn challenge count", countError.code || "error"); return { error: "challenge_store_failed" as const }; }
   if ((count || 0) >= 30) return { error: "rate_limited" as const };
   await supabase.from("band_webauthn_challenges").delete()
     .lt("expires_at", new Date().toISOString());
@@ -214,7 +231,7 @@ async function storeChallenge(
       rp_id: rpId,
       origin,
     }).select("id").single();
-  if (error || !data) return { error: "server_error" as const };
+  if (error || !data) { console.error("band-webauthn challenge store", error?.code || "error"); return { error: "challenge_store_failed" as const }; }
   return { id: data.id as string };
 }
 
@@ -230,7 +247,7 @@ async function takeChallenge(
   const { data, error } = await supabase.from("band_webauthn_challenges")
     .select("*").eq("id", challengeId).eq("person_id", personId)
     .eq("owner_user_id", ownerId).eq("kind", kind).maybeSingle();
-  if (error) return { error: "server_error" as const };
+  if (error) { console.error("band-webauthn challenge lookup", error.code || "error"); return { error: "challenge_store_failed" as const }; }
   if (!data) return { error: "challenge_expired" as const };
   // Single-use: burn it whether verification passes or not.
   await supabase.from("band_webauthn_challenges").delete()
@@ -262,10 +279,11 @@ Deno.serve(async (req) => {
   const personId = String(body.personId || "");
   if (!/^[0-9a-f-]{36}$/i.test(personId)) return fail(origin, "bad_request");
 
-  if (!(await ensureSupabase())) return fail(origin, "server_error", 500);
+  const keyError = await ensureSupabase();
+  if (keyError) return fail(origin, keyError, 500);
   const ctx = await requireOwner(req, personId);
   if ("error" in ctx) {
-    return fail(origin, ctx.error, ctx.error === "server_error" ? 500 : 403);
+    return fail(origin, ctx.error, ctx.error.endsWith("_failed") ? 500 : 403);
   }
   const ownerId = ctx.user.id;
 
@@ -276,7 +294,7 @@ Deno.serve(async (req) => {
         "band_webauthn_verify_pin",
         { p_person_id: personId, p_owner_user_id: ownerId, p_pin: pin },
       );
-      if (error) return fail(origin, "not_activated", 503);
+      if (error) { console.error("band-webauthn pin check", error.code || "error"); return fail(origin, "pin_check_failed", 500); }
       if (verdict !== "ok") return fail(origin, String(verdict), 403);
       // Credentials are bound to the RP/origin they were created on:
       // only this origin's credentials belong in excludeCredentials
@@ -286,7 +304,7 @@ Deno.serve(async (req) => {
         .select("credential_id, transports")
         .eq("person_id", personId).eq("owner_user_id", ownerId)
         .eq("rp_id", rpId);
-      if (existingError) return fail(origin, "server_error", 500);
+      if (existingError) { console.error("band-webauthn credentials lookup", existingError.code || "error"); return fail(origin, "credentials_lookup_failed", 500); }
       if ((existing || []).length >= 10) {
         return fail(origin, "too_many_devices", 403);
       }
@@ -322,7 +340,7 @@ Deno.serve(async (req) => {
         String(body.challengeId || ""), personId, ownerId, "register",
       );
       if ("error" in taken) {
-        return fail(origin, taken.error, taken.error === "server_error" ? 500 : 403);
+        return fail(origin, taken.error, taken.error.endsWith("_failed") ? 500 : 403);
       }
       const challenge = taken.challenge;
       if (challenge.rp_id !== rpId || challenge.origin !== origin) {
@@ -372,7 +390,7 @@ Deno.serve(async (req) => {
         .select("credential_id, transports")
         .eq("person_id", personId).eq("owner_user_id", ownerId)
         .eq("rp_id", rpId);
-      if (credsError) return fail(origin, "server_error", 500);
+      if (credsError) { console.error("band-webauthn credentials lookup", credsError.code || "error"); return fail(origin, "credentials_lookup_failed", 500); }
       if (!creds || !creds.length) return fail(origin, "no_credentials", 404);
       const options = await generateAuthenticationOptions({
         rpID: rpId,
@@ -397,7 +415,7 @@ Deno.serve(async (req) => {
         String(body.challengeId || ""), personId, ownerId, "authenticate",
       );
       if ("error" in taken) {
-        return fail(origin, taken.error, taken.error === "server_error" ? 500 : 403);
+        return fail(origin, taken.error, taken.error.endsWith("_failed") ? 500 : 403);
       }
       const challenge = taken.challenge;
       if (challenge.rp_id !== rpId || challenge.origin !== origin) {
@@ -410,7 +428,7 @@ Deno.serve(async (req) => {
         .eq("person_id", personId).eq("owner_user_id", ownerId)
         .eq("rp_id", rpId).eq("credential_id", String(response?.id || ""))
         .maybeSingle();
-      if (credError) return fail(origin, "server_error", 500);
+      if (credError) { console.error("band-webauthn credential lookup", credError.code || "error"); return fail(origin, "credentials_lookup_failed", 500); }
       if (!cred) return fail(origin, "unknown_credential", 403);
       let verification;
       try {
