@@ -72,14 +72,14 @@ function renderFeatures() {
   const owner = can("owner");
   box.innerHTML = groups.length ? groups.map(group => `<div class="ac-group"><h4>${acEsc(GROUP_LABELS[group] || group)}</h4>` +
     visible.filter(f => f.group === group).map(f => `<div class="ac-item ac-feature" data-ac-feature="${acEsc(f.key)}">
-      <div><b>${acEsc(f.name)}</b> <span class="ac-badge ${f.enabled ? "on" : "off"}">${f.enabled ? "مفعّلة" : "موقوفة"}</span>
-      <p class="ac-muted" dir="ltr" data-no-translate>${acEsc(f.key)}</p></div>
+      <div class="ac-feature-main"><b>${acEsc(f.name)}</b> <span class="ac-badge ${f.enabled ? "on" : "off"}">${f.enabled ? "مفعّلة" : "متوقفة"}</span>
+      <p class="ac-muted">الجمهور الحالي: ${acEsc(({owner:"المالك فقط",employees:"الموظفون فقط",both:"المالك والموظفون"})[(f.settings&&f.settings.audience_scope)||"both"])}</p></div>
       <div class="ac-feature-controls">
-        <label class="row"><input type="checkbox" data-ac-feature-enabled ${f.enabled ? "checked" : ""} ${owner ? "" : "disabled"}> تفعيل</label>
-        <select data-ac-feature-audience aria-label="الجمهور" ${owner ? "" : "disabled"}>
-          ${Object.entries(FEATURE_AUDIENCES).map(([value, label]) => `<option value="${value}" ${f.audience === value ? "selected" : ""}>${label}</option>`).join("")}
-        </select>
-        <button type="button" data-ac-feature-save ${owner ? "" : "disabled"}>حفظ</button>
+        <label class="admin-switch"><input type="checkbox" data-ac-feature-enabled ${f.enabled ? "checked" : ""} ${owner ? "" : "disabled"}><span class="admin-switch-circle" aria-hidden="true"></span><span data-ac-feature-state>${f.enabled ? "مفعّلة" : "متوقفة"}</span></label>
+        <label class="ac-feature-audience-label">تعديل الجمهور<select data-ac-feature-audience aria-label="تعديل الجمهور" ${owner ? "" : "disabled"}>
+          ${Object.entries({owner:"المالك فقط",employees:"الموظفون فقط",both:"المالك والموظفون"}).map(([value, label]) => `<option value="${value}" ${((f.settings&&f.settings.audience_scope)||"both") === value ? "selected" : ""}>${label}</option>`).join("")}
+        </select></label>
+        <button type="button" data-ac-feature-save ${owner ? "" : "disabled"}>حفظ التغييرات</button>
       </div></div>`).join("") + "</div>").join("")
     : '<p class="ac-muted">لا توجد مزايا في هذا الاختيار.</p>';
   if (stateMissing && acEl("featuresMsg")) acEl("featuresMsg").textContent = SQL_MSG + " تظهر القائمة الأساسية للعرض فقط حتى تُشغّل الخطوة.";
@@ -88,7 +88,10 @@ async function saveFeature(row) {
   const msg = acEl("featuresMsg");
   const key = row.dataset.acFeature;
   const enabled = row.querySelector("[data-ac-feature-enabled]").checked;
-  const audience = row.querySelector("[data-ac-feature-audience]").value;
+  const scope = row.querySelector("[data-ac-feature-audience]").value;
+  const existingFeature = features().find(f => f.key === key) || {};
+  const audience = existingFeature.audience || "all";
+  if (!enabled && existingFeature.enabled && !confirm("إيقاف هذه الميزة يخفيها من الواجهة فقط ولا يحذف بياناتها. هل تريد المتابعة؟")) return;
   const settingsInput = row.querySelector("[data-ac-feature-settings]");
   const rawSettings = settingsInput ? settingsInput.value.trim() : "";
   let settings = {};
@@ -97,8 +100,8 @@ async function saveFeature(row) {
     catch (e) { msg.textContent = "إعدادات " + key + " ليست JSON صحيحًا. صححها أو اتركها فارغة."; return; }
     if (!settings || typeof settings !== "object" || Array.isArray(settings)) { msg.textContent = "الإعدادات يجب أن تكون كائن JSON مثل {\"limit\":5}."; return; }
   }
-  const feature = features().find(f => f.key === key) || {};
-  if (!settingsInput) settings = feature.settings || {};
+  const feature = existingFeature;
+  if (!settingsInput) settings = Object.assign({}, feature.settings || {}, { audience_scope: scope });
   let result = await A().sb.rpc("band_admin_save_feature_control", {
     p_payload: { key, name: feature.name || key, group_name: feature.group || "core", audience, is_enabled: enabled, enabled, settings }
   });

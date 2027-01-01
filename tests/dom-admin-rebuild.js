@@ -35,3 +35,14 @@ assert.ok(overviewUsers.includes('يحتاجون مراجعة')&&overviewUsers.i
 assert.ok(controlPackages.includes('admin-plan-grid')&&controlPackages.includes('admin-plan-limits')&&!controlPackages.includes('المتابعون:'),"small plan cards with accounts and invoices only");
 assert.ok(css.includes('.admin-page .admin-plan-grid{display:grid;grid-template-columns:repeat(3')&&css.includes('.admin-user-card>summary'),"approved admin layouts styled");
 console.log("ADMIN_APPROVED_PAGES_OK");
+
+const approvedJs=fs.readFileSync(path.join(root,"admin/approved-pages.js"),"utf8");
+const announcements=fs.readFileSync(path.join(root,"admin/templates/announcements.js"),"utf8");
+const controlAnnouncements=fs.readFileSync(path.join(root,"admin/control-announcements.js"),"utf8");
+const controlFeatures=fs.readFileSync(path.join(root,"admin/control-more-features.js"),"utf8");
+const more=fs.readFileSync(path.join(root,"admin/more.js"),"utf8");
+assert.ok(announcements.includes("المستلمون")&&announcements.includes("وقت الإرسال")&&controlAnnouncements.includes("حسنًا")&&controlAnnouncements.includes("لاحقًا"),"announcements Fusha preview");
+assert.ok(controlFeatures.includes("المالك فقط")&&controlFeatures.includes("الموظفون فقط")&&controlFeatures.includes("admin-switch-circle"),"feature audience and circle switch");
+assert.ok(html.includes("سجل تغييرات الأمان")&&html.includes("admin/approved-pages.js"),"security log and approved pages loaded");
+assert.ok(more.includes("health-icon")&&css.includes(".health-icon{")&&approvedJs.includes("الصحة والسجلات والدعم"),"health icons");
+console.log("ADMIN_APPROVED_REMAINING_PAGES_OK");

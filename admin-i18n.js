@@ -2,6 +2,14 @@
 (function () {
   const dict = {
     "بند": "Band",
+    "المستلمون": "Recipients", "جميع المستخدمين": "All users", "المشتركون فقط": "Subscribers only", "أصحاب الشركات": "Company owners",
+    "وقت الإرسال": "Send time", "الإرسال الآن": "Send now", "حفظ مسودة": "Save draft", "معاينة الإعلان": "Announcement preview",
+    "تتحدث المعاينة أثناء الكتابة، وتظهر كما يراها المستخدم في الصفحة الرئيسية.": "The preview updates as you type and appears as users see it on Home.",
+    "وصل تحديث جديد إلى البرنامج": "A new update has arrived", "حسنًا": "OK", "لاحقًا": "Later",
+    "المالك فقط": "Owner only", "الموظفون فقط": "Employees only", "المالك والموظفون": "Owner and employees", "تعديل الجمهور": "Edit audience",
+    "حفظ التغييرات": "Save changes", "متوقفة": "Stopped", "الصحة والسجلات والدعم": "Health, logs and support",
+    "الدخول والحساب والأمان": "Sign-in, account and security", "سجل تغييرات الأمان": "Security change log",
+    "التحقق بخطوتين مفعّل": "Two-step verification is on", "أخطاء اليوم": "Today's errors", "آخر نسخة احتياطية": "Last backup",
     "ابحث بالاسم أو البريد": "Search by name or email",
     "خيارات إضافية": "More options",
     "حساب موظف تجريبي": "Employee test account",

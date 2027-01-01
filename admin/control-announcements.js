@@ -36,20 +36,21 @@ function annPreview() {
   const box = acEl("announcementPreview");
   if (!box) return;
   const p = annPayloadFromForm();
-  box.textContent = "معاينة الإعلان بالعربي: " + (p.title || "بدون عنوان") + "\n" + (p.body || "بدون نص") +
-    "\nمعاينة الإعلان بالإنجليزية: " + (p.title_en || "لا يوجد عنوان إنجليزي؛ سيظهر النص العربي") +
-    "\n" + (p.body_en || "لا يوجد نص إنجليزي؛ سيظهر النص العربي") +
-    "\nالنوع: " + (ANN_KINDS[p.kind] || p.kind) + " · الجمهور: " + (AUDIENCES[p.audience] || p.audience) +
-    (p.specific_email ? " (" + p.specific_email + ")" : "") + " · المكان: " + (PLACEMENTS[p.placement] || p.placement) +
-    " · الحالة: " + annStatusLabel(annStatus(p)) +
-    "\nيبدأ: " + date(p.starts_at) + " · ينتهي: " + date(p.ends_at) +
-    (p.action_label ? "\nزر الإجراء: " + p.action_label + (p.action_url ? " ← " + p.action_url : "") : "");
+  const titleCount = acEl("announcementTitleCount");
+  const bodyCount = acEl("announcementBodyCount");
+  if (titleCount) titleCount.textContent = String(p.title.length) + " / 120";
+  if (bodyCount) bodyCount.textContent = String(p.body.length) + " / 2000";
+  box.innerHTML = `<div class="announcement-preview-head"><b>معاينة الإعلان</b><span>تتحدث المعاينة أثناء الكتابة، وتظهر كما يراها المستخدم في الصفحة الرئيسية.</span></div>
+    <div class="announcement-preview-card"><b data-no-translate>${acEsc(p.title || "وصل تحديث جديد إلى البرنامج")}</b>
+    <p data-no-translate>${acEsc(p.body || "نص الإعلان يظهر هنا قبل الإرسال.")}</p>
+    <div class="announcement-preview-actions"><button type="button" class="primary">حسنًا</button><button type="button">لاحقًا</button></div></div>
+    <p class="ac-muted">المستلمون: ${acEsc(AUDIENCES[p.audience] || p.audience)} · وقت الإرسال: ${p.starts_at ? date(p.starts_at) : "الإرسال الآن"} · الحالة: ${acEsc(annStatusLabel(annStatus(p)))}</p>`;
 }
 async function saveAnnouncementV2() {
   if (!can("owner")) return { handled: false, missing: true };
   const payload = annPayloadFromForm();
   if (!payload.title || !payload.body) {
-    if (acEl("announcementMsg")) acEl("announcementMsg").textContent = "اكتب العنوان والنص بالعربي أولًا؛ النص الإنجليزي اختياري.";
+    if (acEl("announcementMsg")) acEl("announcementMsg").textContent = "اكتب عنوان الإعلان ونصه أولًا.";
     return { handled: true, invalid: true };
   }
   if (payload.starts_at && payload.ends_at && new Date(payload.ends_at) <= new Date(payload.starts_at)) {
