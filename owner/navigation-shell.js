@@ -653,9 +653,19 @@ function updateCompanyHeader(){
   const companies=state.companies||[],c=typeof currentCompany==="function"?currentCompany():null;
   if(!state.user||!c||!onHome){boxes.forEach(box=>{box.classList.add("hidden");box.innerHTML="";});updateOfflineBadge();return;}
   const logo=c.logo_url?`<img class="company-logo" src="${esc(c.logo_url)}" alt="">`:`<span class="company-logo company-logo-fallback" aria-hidden="true">${esc(window.BandCompanyIdentity?BandCompanyIdentity.initials(c):(c.name||"ب")[0])}</span>`;
-  const switcher=`<select class="company-select company-switch-btn" aria-label="تبديل الشركة"><option value="" selected>⇅ تبديل</option>${companies.map(x=>`<option value="${esc(x.id)}" data-no-translate>${esc(x.name)}${String(x.id)===String(c.id)?" ✓":""}</option>`).join("")}<option value="__add">＋ إضافة شركة</option></select>`;
+  const switcher=`<span class="company-switch-wrap"><button type="button" class="company-switch-btn" aria-label="تبديل الشركة" aria-haspopup="listbox" aria-expanded="false">⇅ تبديل</button><span class="company-menu hidden" role="listbox" aria-label="الشركات">${companies.map(x=>`<button type="button" class="company-menu-item" role="option" aria-selected="${String(x.id)===String(c.id)}" data-company-id="${esc(x.id)}"><span data-no-translate>${esc(x.name)}</span>${String(x.id)===String(c.id)?'<span aria-hidden="true">✓</span>':""}</button>`).join("")}<button type="button" class="company-menu-item company-menu-add" data-company-add>＋ إضافة شركة</button></span></span>`;
   boxes.forEach(box=>{box.classList.remove("hidden");box.innerHTML=`${logo}<span class="company-switcher-main"><strong data-no-translate>${esc(c.name)}</strong></span>${switcher}<button type="button" class="company-action-btn company-edit-btn" aria-label="تعديل الشركة" title="تعديل الشركة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>تعديل</span></button><button type="button" class="company-action-btn company-add-btn" aria-label="إضافة شركة" title="إضافة شركة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
-    const sel=box.querySelector("select");if(sel)sel.onchange=()=>{if(sel.value==="__add"){sel.value="";companyManageModal("add");}else if(sel.value)switchCompany(sel.value);};
+    const switchBtn=box.querySelector(".company-switch-btn"),menu=box.querySelector(".company-menu");
+    if(switchBtn&&menu){
+      switchBtn.onclick=()=>{const open=menu.classList.toggle("hidden")===false;switchBtn.setAttribute("aria-expanded",String(open));};
+      menu.querySelectorAll("[data-company-id]").forEach(item=>item.onclick=()=>{menu.classList.add("hidden");switchBtn.setAttribute("aria-expanded","false");if(String(item.dataset.companyId)!==String(c.id))switchCompany(item.dataset.companyId);});
+      const menuAdd=menu.querySelector("[data-company-add]");if(menuAdd)menuAdd.onclick=()=>{menu.classList.add("hidden");switchBtn.setAttribute("aria-expanded","false");companyManageModal("add");};
+    }
+    if(!document.documentElement.dataset.companyMenuBound){
+      document.documentElement.dataset.companyMenuBound="1";
+      document.addEventListener("click",e=>{if(!e.target.closest||!e.target.closest(".company-switch-wrap"))document.querySelectorAll(".company-menu").forEach(m=>{m.classList.add("hidden");const b=m.parentElement&&m.parentElement.querySelector(".company-switch-btn");if(b)b.setAttribute("aria-expanded","false");});});
+      document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".company-menu").forEach(m=>m.classList.add("hidden"));});
+    }
     const edit=box.querySelector(".company-edit-btn");if(edit)edit.onclick=()=>companyManageModal("edit");
     const add=box.querySelector(".company-add-btn");if(add)add.onclick=()=>companyManageModal("add");});
   updateOfflineBadge();

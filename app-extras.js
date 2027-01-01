@@ -2,8 +2,8 @@
 (function(){
 if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
-const PROGRAM_VERSION="20270101-program9";
-const ADMIN_VERSION="20270101-admin8";
+const PROGRAM_VERSION="20270101-program10";
+const ADMIN_VERSION="20270101-admin9";
 const UPDATE_CHANNEL=/admin\.html$/i.test(location.pathname)?"admin":"program";
 const CURRENT_VERSION=UPDATE_CHANNEL==="admin"?ADMIN_VERSION:PROGRAM_VERSION;
 const updateKey=name=>"band-"+UPDATE_CHANNEL+"-update-"+name;
@@ -86,7 +86,7 @@ function notify(title,body){
     if("Notification" in window&&Notification.permission==="granted")new Notification(title,{body});
   }catch(e){}
 }
-window.BandExtras={notify,installEnv,installEnvLabel,currentVersion:CURRENT_VERSION,updateChannel:UPDATE_CHANNEL,programVersion:PROGRAM_VERSION,adminVersion:ADMIN_VERSION,stableBaseUrl,versionUrls,checkForUpdate,shouldShowUpdate,install:doInstall,updateInstallBtn,isStandalone};
+window.BandExtras={notify,installEnv,installEnvLabel,currentVersion:CURRENT_VERSION,updateChannel:UPDATE_CHANNEL,programVersion:PROGRAM_VERSION,adminVersion:ADMIN_VERSION,stableBaseUrl,versionUrls,checkForUpdate,shouldShowUpdate,showUpdateBanner,install:doInstall,updateInstallBtn,isStandalone};
 function showOnboarding(){
   if(typeof document==="undefined"||!document.body)return;
   try{if(localStorage.getItem("band-onboarding-v1")==="done")return;}catch(e){return;}
@@ -219,69 +219,64 @@ function storedUpdateState(){
   try{dismissed=sessionStorage.getItem(updateKey("dismissed"))||"";}catch(e){}
   return{applied,dismissed};
 }
+let bannerRemoteVersion="";
+let updateApplying=false;
 function showUpdateBanner(remoteVersion){
-  if(!document.body||document.getElementById("bandUpdateBanner"))return;
+  if(!document.body)return;
   const state=storedUpdateState();if(!shouldShowUpdate(remoteVersion,CURRENT_VERSION,state.applied,state.dismissed))return;
+  bannerRemoteVersion=remoteVersion;
+  if(document.getElementById("bandUpdateBanner"))return;
   const en=document.documentElement.lang==="en";
   const box=document.createElement("section");
   box.id="bandUpdateBanner";box.className="band-update-banner no-print";
   box.setAttribute("role","status");box.setAttribute("aria-live","polite");
-  box.innerHTML=`<span><strong>${en?"A new version is available":"يتوفر إصدار جديد"}</strong><small>${en?"Refresh to update to the latest version.":"قم بتحديث الصفحة للحصول على أحدث إصدار."}</small></span><button type="button" class="primary" data-update-now>${en?"Update now":"تحديث الآن"}</button><button type="button" data-update-later>${en?"Later":"لاحقًا"}</button>`;
+  box.innerHTML=`<span><strong>${en?"A new version is available":"يتوفر إصدار جديد"}</strong><small data-update-note>${en?"Press Update now to install the latest version, or Later to stay on the current version.":"اضغط تحديث الآن لتثبيت أحدث إصدار، أو لاحقًا للبقاء على الإصدار الحالي."}</small></span><button type="button" class="primary" data-update-now>${en?"Update now":"تحديث الآن"}</button><button type="button" data-update-later>${en?"Later":"لاحقًا"}</button>`;
   document.body.appendChild(box);
-  box.querySelector("[data-update-later]").onclick=()=>{
-    try{sessionStorage.setItem(updateKey("dismissed"),remoteVersion);}catch(e){}
+  const nowBtn=box.querySelector("[data-update-now]"),laterBtn=box.querySelector("[data-update-later]"),note=box.querySelector("[data-update-note]");
+  laterBtn.onclick=()=>{
+    try{sessionStorage.setItem(updateKey("dismissed"),bannerRemoteVersion);}catch(e){}
     box.remove();
   };
-  const nowBtn=box.querySelector("[data-update-now]"),laterBtn=box.querySelector("[data-update-later]");
-  let updating=false;
-  const startUpdate=e=>{
-    if(updating)return;updating=true;
+  const startUpdate=async e=>{
+    if(updateApplying)return;updateApplying=true;
     if(e&&e.preventDefault)e.preventDefault();
     nowBtn.disabled=true;laterBtn.disabled=true;
     nowBtn.setAttribute("aria-busy","true");
     nowBtn.innerHTML=`<span class="band-update-spinner" aria-hidden="true"></span>${en?"Updating…":"جارٍ التحديث…"}`;
-    scheduleAutoUpdate(remoteVersion,0);
+    const ready=await waitStableRelease(bannerRemoteVersion);
+    if(!ready){
+      updateApplying=false;
+      nowBtn.disabled=false;laterBtn.disabled=false;
+      nowBtn.removeAttribute("aria-busy");
+      nowBtn.textContent=en?"Update now":"تحديث الآن";
+      note.textContent=en?"The update could not be completed now. Check your connection and try again.":"تعذر إكمال التحديث الآن، تحقق من الاتصال وحاول مرة أخرى.";
+      return;
+    }
+    await applyUpdate(bannerRemoteVersion);
   };
   nowBtn.addEventListener("pointerdown",startUpdate);
   nowBtn.addEventListener("click",startUpdate);
 }
-
-let pendingRemoteVersion="";
-let autoUpdateTimer=null;
-let autoUpdateBusy=false;
 function updatePageName(){return /admin\.html$/i.test(location.pathname)?"admin.html":"index.html";}
-function isSafeToAutoReload(){
-  if(document.querySelector(".modal,.band-onboarding"))return false;
-  const el=document.activeElement;
-  if(el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)&&String(el.value||"").trim())return false;
-  return true;
-}
 async function stableReleaseReady(remoteVersion){
   const base=stableBaseUrl();
   const marker=(UPDATE_CHANNEL==="admin"?"ADMIN_VERSION":"PROGRAM_VERSION")+'="'+remoteVersion+'"';
   const worker=UPDATE_CHANNEL==="admin"?"admin-sw.js":"sw.js";
+  const stamp="?t="+Date.now();
   try{
-    const extras=await fetch(new URL("app-extras.js",base).href,{cache:"no-store",credentials:"omit"});
+    const extras=await fetch(new URL("app-extras.js"+stamp,base).href,{cache:"no-store",credentials:"omit"});
     if(!extras.ok||!(await extras.text()).includes(marker))return false;
-    const sw=await fetch(new URL(worker,base).href,{cache:"no-store",credentials:"omit"});
+    const sw=await fetch(new URL(worker+stamp,base).href,{cache:"no-store",credentials:"omit"});
     if(!sw.ok||!(await sw.text()).includes('VERSION="'+remoteVersion+'"'))return false;
   }catch(e){return false;}
   return true;
 }
-function scheduleAutoUpdate(remoteVersion,delay){
-  pendingRemoteVersion=remoteVersion;
-  if(autoUpdateTimer)clearTimeout(autoUpdateTimer);
-  autoUpdateTimer=setTimeout(()=>tryAutoUpdate(),delay==null?30000:delay);
-}
-async function tryAutoUpdate(){
-  const remote=pendingRemoteVersion;
-  if(!remote||remote===CURRENT_VERSION||autoUpdateBusy||!navigator.onLine)return;
-  autoUpdateBusy=true;
-  try{
-    if(!(await stableReleaseReady(remote))){scheduleAutoUpdate(remote,30000);return;}
-    if(!isSafeToAutoReload()){scheduleAutoUpdate(remote,15000);return;}
-    await applyUpdate(remote);
-  }finally{autoUpdateBusy=false;}
+async function waitStableRelease(remoteVersion){
+  for(let attempt=0;attempt<10;attempt++){
+    if(await stableReleaseReady(remoteVersion))return true;
+    if(attempt<9)await new Promise(resolve=>setTimeout(resolve,3000));
+  }
+  return false;
 }
 async function applyUpdate(remoteVersion){
   const banner=document.getElementById("bandUpdateBanner");
@@ -324,7 +319,7 @@ async function checkForUpdate(){
   if(!remote)return;
   if(remote===CURRENT_VERSION){
     try{localStorage.removeItem(updateKey("applied"));localStorage.removeItem(updateKey("applied-at"));}catch(e){}
-  }else scheduleAutoUpdate(remote,0);
+  }else showUpdateBanner(remote);
 }
 function watchRegistration(registration){
   swRegistration=registration;
