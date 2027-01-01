@@ -99,7 +99,7 @@ async function waitFor(fn,label){
   for(const t of ["الإعدادات","بيانات الحساب","البريد الإلكتروني","رقم الهاتف","تغيير كلمة المرور","تنبيهات تسجيل الدخول","الأجهزة المسجلة","حذف الحساب نهائيًا"])
     assert.ok(text().includes(t),"settings "+t);
   assert.ok(!window.document.querySelector("[data-acct-row='numerals']"),"no numerals row in settings");
-  await click("#acctEditBtn","edit profile");
+  await click("[data-acct-row=name]","edit profile");
   assert.ok($("acctName"),"profile form");
   $("acctName").value="اسم جديد";
   $("acctProfileForm").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true}));

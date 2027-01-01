@@ -65,26 +65,21 @@ function render(){
     <p class="acct-crumb">المزيد ‹ الإعدادات</p>
     <h1 class="mr-title">الإعدادات</h1>
     <p class="mr-sub">إعدادات حسابك نفسه فقط: الاسم والبريد ورقم الهاتف وكلمة المرور والأمان.</p>
-    <section class="acct-hero">
-      <span class="acct-hero-ico">${avatarUrl()?`<img class="acct-hero-photo" src="${esc(avatarUrl())}" alt="صورة الحساب">`:A.mvIco("people")}</span>
-      <span class="acct-hero-txt"><strong data-no-translate>${esc(name()||"صاحب الحساب")}</strong>
-        <small dir="ltr" data-no-translate>${esc(u.email||"")}</small>
-        <span class="acct-chips"><i>صاحب الحساب</i>${confirmed?`<i>بريد مؤكد ✓</i>`:`<i class="is-warn">بريد غير مؤكد</i>`}</span></span>
-      <span class="acct-hero-actions">
-        <label class="acct-edit acct-photo-btn">${avatarUrl()?"تغيير صورة الحساب":"إضافة صورة الحساب"}<input type="file" id="acctPhotoInput" accept="image/png,image/jpeg,image/webp" hidden></label>
-        ${avatarUrl()?`<button type="button" class="acct-photo-remove" id="acctPhotoRemove">حذف الصورة</button>`:""}
-        <button type="button" class="acct-edit" id="acctEditBtn">تعديل</button>
-      </span>
+    <section class="acct-profile">
+      <label class="acct-avatar" aria-label="${avatarUrl()?"تغيير صورة الحساب":"إضافة صورة الحساب"}">
+        ${avatarUrl()?`<img class="acct-hero-photo" src="${esc(avatarUrl())}" alt="صورة الحساب">`:`<span class="acct-avatar-letter" data-no-translate>${esc((name()||u.email||"ب").trim().charAt(0).toUpperCase())}</span>`}
+        <span class="acct-avatar-badge" aria-hidden="true">${A.mvIco("edit")}</span>
+        <input type="file" id="acctPhotoInput" accept="image/png,image/jpeg,image/webp" hidden>
+      </label>
+      <strong class="acct-profile-name" data-no-translate>${esc(name()||"صاحب الحساب")}</strong>
+      <small class="acct-profile-email" dir="ltr" data-no-translate>${esc(u.email||"")}</small>
+      <span class="acct-chips"><i>صاحب الحساب</i>${confirmed?`<i>بريد مؤكد ✓</i>`:`<i class="is-warn">بريد غير مؤكد</i>`}<i>${createdText()}</i></span>
+      <span class="acct-photo-caption">${avatarUrl()?"اضغط الصورة لتغييرها":"إضافة صورة الحساب"}</span>
+      ${avatarUrl()?`<button type="button" class="acct-photo-remove" id="acctPhotoRemove">حذف الصورة</button>`:""}
     </section>
     <p class="msg" id="acctPhotoMsg" role="status"></p>
-    <div class="acct-stats">
-      <span><b>${createdText()}</b><small>تاريخ إنشاء الحساب</small></span>
-      <span><b>${devices==null?"—":devices===1?"جهاز واحد":devices===2?"جهازان":devices+" أجهزة"}</b><small>أجهزة مسجلة</small></span>
-      <span><b>${lockCount()?"مفعّل":"غير مفعّل"}</b><small>قفل حسابات الأشخاص</small></span>
-    </div>
     ${profile&&profile.sql_missing?`<p class="acct-note is-warn">حفظ الاسم ورقم الهاتف داخل الحساب يحتاج خطوة قاعدة البيانات 34 على نسخة التجربة.</p>`:""}
     <section class="mr-sec"><h2>بيانات الحساب</h2><div class="mr-card">
-      ${row("photo","people","green","صورة الحساب","تظهر فوق بدل الحرف الأول من اسمك",avatarUrl()?"محطوطة ✓":"لم تُضبط بعد")}
       ${row("name","people","green","الاسم","اسم صاحب الحساب الظاهر في حسابك",esc(name()||"لم يُضبط بعد"))}
       ${row("email","invoice","blue","البريد الإلكتروني","بريد تسجيل الدخول واستعادة الحساب",esc(u.email||"")+(confirmed?` <em class="acct-ok">مؤكد ✓</em>`:` <em class="acct-warn">غير مؤكد</em>`))}
       ${row("phone","help","gold","رقم الهاتف","للتواصل واستعادة الحساب عند الحاجة",esc(phone()||"لم يُضبط بعد")+(phone()?` <em class="acct-warn">غير مؤكد</em>`:""))}
@@ -101,7 +96,6 @@ function render(){
       ${row("delete","trash","rose","حذف الحساب نهائيًا","يمسح بياناتك كلها ولا يمكن التراجع عنه","")}
     </section>
   </div>`;
-  A.$("acctEditBtn").onclick=editProfile;
   const photoInput=A.$("acctPhotoInput");
   if(photoInput)photoInput.onchange=async()=>{
     const f=photoInput.files&&photoInput.files[0];if(!f)return;
