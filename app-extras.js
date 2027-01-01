@@ -3,7 +3,7 @@
 if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
 const PROGRAM_VERSION="20270101-program4";
-const ADMIN_VERSION="20270101-admin2";
+const ADMIN_VERSION="20270101-admin3";
 const UPDATE_CHANNEL=/admin\.html$/i.test(location.pathname)?"admin":"program";
 const CURRENT_VERSION=UPDATE_CHANNEL==="admin"?ADMIN_VERSION:PROGRAM_VERSION;
 const updateKey=name=>"band-"+UPDATE_CHANNEL+"-update-"+name;

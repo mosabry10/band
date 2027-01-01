@@ -279,7 +279,7 @@ async function login(dom, email) {
   assert.strictEqual(a.$("usersSearch").placeholder, "Search by email", "English search placeholder");
   assert.ok(a.d.body.textContent.includes("All users") && a.d.body.textContent.includes("Active today"), "English user filters");
   assert.ok(a.d.body.textContent.includes("User alerts") && a.d.body.textContent.includes("Program status") && a.d.body.textContent.includes("Tool usage"), "English admin sections");
-  assert.ok(a.d.body.textContent.includes("Plans and limits") && a.d.body.textContent.includes("User support") && a.d.body.textContent.includes("Maintenance mode") && a.d.body.textContent.includes("Subscriptions and payment requests"), "English admin forms");
+  assert.ok(a.d.body.textContent.includes("Plans") && a.d.body.textContent.includes("User support") && a.d.body.textContent.includes("Maintenance mode") && a.d.body.textContent.includes("Payment and subscription settings"), "English admin forms");
   assert.ok(a.d.body.textContent.includes("Overview") && a.d.body.textContent.includes("Features") && a.d.body.textContent.includes("Signup source codes and links") && a.d.body.textContent.includes("Backups and trash"), "English quick controls and backups");
   assert.ok(a.d.querySelector('[data-admin-tab-btn="promos"]').textContent.includes("Offers and codes") && !a.d.querySelector('[data-admin-tab-btn="codes"]'), "merged offers/codes tab in English mode");
   assert.ok(a.d.body.textContent.includes("All accounts registered in Band"), "English section and card explanations");

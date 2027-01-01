@@ -59,12 +59,31 @@ function subscriptionRequestAmount(r) {
 function subscriptionRequestItem(r) {
   const statusLabels = { pending: "بانتظار المراجعة", approved: "تمت الموافقة والتفعيل", rejected: "تم الرفض" };
   const methodLabels = { instapay: "InstaPay", vodafone_cash: "محفظة كاش", cash_wallet: "محفظة كاش", manual: "دفع يدوي" };
-  return `<div class="admin-item"><div class="row spread"><span dir="ltr" data-no-translate>${esc(r.user_email || "")}</span><b><span data-no-translate>${esc(r.plan_code || "")}</span> · ${esc(statusLabels[r.status] || "حالة غير معروفة")}</b></div>
-  <p class="muted"><span data-no-translate>${esc(methodLabels[r.payment_method] || r.payment_method || "")}</span> · <span data-no-translate>${esc(r.payment_reference || "")}</span> · <span class="num">${statDate(r.created_at)}</span>${r.reviewed_at ? ` · رُوجع <span class="num">${statDate(r.reviewed_at)}</span>` : ""}</p>
-  ${`<p>المبلغ النهائي: <b class="num">${(subscriptionRequestAmount(r)/100).toLocaleString(adminLocale())}</b> جنيه${r.discount_minor?` · الخصم: <b class="num">${(Number(r.discount_minor)/100).toLocaleString(adminLocale())}</b> جنيه`:""}${r.promo_title||r.promo_code_masked?` · العرض: <span data-no-translate>${esc(r.promo_title||r.promo_code_masked)}</span>`:""}</p>`}
-  ${r.note ? `<p data-no-translate>${esc(r.note)}</p>` : ""}${r.receipt_path ? `<div class="admin-item-actions"><button type="button" data-receipt-path="${esc(r.receipt_path)}">عرض صورة الإيصال</button></div>` : ""}
-  ${r.status === "pending" ? `<div class="admin-item-actions"><button class="primary" type="button" data-subscription-approve="${esc(r.id)}">موافقة وتفعيل الاشتراك</button><button class="danger" type="button" data-subscription-reject="${esc(r.id)}">رفض الطلب</button></div>` : ""}
+  const amount = (subscriptionRequestAmount(r)/100).toLocaleString(adminLocale());
+  const details = `<div class="payment-review-grid">
+    <span>المستخدم</span><b dir="ltr" data-no-translate>${esc(r.user_email || "")}</b>
+    <span>الباقة</span><b data-no-translate>${esc(r.plan_code || "")}</b>
+    <span>المبلغ النهائي</span><b><span class="num">${amount}</span> جنيه</b>
+    ${r.discount_minor ? `<span>الخصم</span><b><span class="num">${(Number(r.discount_minor)/100).toLocaleString(adminLocale())}</span> جنيه</b>` : ""}
+    ${r.promo_title||r.promo_code_masked ? `<span>العرض</span><b data-no-translate>${esc(r.promo_title||r.promo_code_masked)}</b>` : ""}
+    <span>وسيلة الدفع</span><b data-no-translate>${esc(methodLabels[r.payment_method] || r.payment_method || "")}</b>
+    <span>رقم العملية</span><b dir="ltr" data-no-translate>${esc(r.payment_reference || "غير مكتوب")}</b>
+    <span>وقت الطلب</span><b class="num">${statDate(r.created_at)}</b>
+    ${r.reviewed_at ? `<span>وقت المراجعة</span><b class="num">${statDate(r.reviewed_at)}</b>` : ""}
+    ${r.note ? `<span>ملاحظة المستخدم</span><b data-no-translate>${esc(r.note)}</b>` : ""}
   </div>`;
+  const receipt = r.receipt_path
+    ? `<div class="payment-receipt"><button type="button" data-receipt-inline="${esc(r.receipt_path)}">عرض الإيصال هنا للمراجعة</button><img class="payment-receipt-img hidden" alt="صورة إيصال الدفع"><p class="admin-help" role="status"></p></div>`
+    : `<p class="admin-help">لا توجد صورة إيصال مرفقة بهذا الطلب. راجع وصول الأموال ورقم العملية قبل الاعتماد.</p>`;
+  if (r.status !== "pending") {
+    return `<div class="admin-item payment-request"><div class="row spread"><span dir="ltr" data-no-translate>${esc(r.user_email || "")}</span><b><span data-no-translate>${esc(r.plan_code || "")}</span> · ${esc(statusLabels[r.status] || "حالة غير معروفة")}</b></div>${details}${receipt}</div>`;
+  }
+  return `<div class="admin-item payment-request"><div class="row spread"><span dir="ltr" data-no-translate>${esc(r.user_email || "")}</span><b><span data-no-translate>${esc(r.plan_code || "")}</span> · ${esc(statusLabels[r.status])}</b></div>
+  <p class="muted"><span data-no-translate>${esc(methodLabels[r.payment_method] || r.payment_method || "")}</span> · <span class="num">${amount}</span> جنيه · <span class="num">${statDate(r.created_at)}</span></p>
+  <div class="admin-item-actions"><button class="primary" type="button" data-payment-review-toggle aria-expanded="false">مراجعة الطلب والإيصال</button></div>
+  <div class="payment-review-panel hidden">${details}${receipt}
+  <p class="admin-help">راجع الإيصال وتأكد أن الأموال وصلت فعلًا. رقم العملية وحده لا يثبت الدفع.</p>
+  <div class="admin-item-actions"><button class="primary" type="button" data-subscription-approve="${esc(r.id)}">اعتماد وتفعيل الاشتراك</button><button class="danger" type="button" data-subscription-reject="${esc(r.id)}">رفض الطلب</button></div></div></div>`;
 }
 function paymentLedger(requests){
  const approved=requests.filter(r=>r.status==="approved");
@@ -81,6 +100,7 @@ function renderSubscriptionRequests(requests) {
   const all = requests || [];
   const pending = all.filter(r => r.status === "pending");
   const reviewed = all.filter(r => r.status !== "pending");
+  if (window.BandAdminRebuild) window.BandAdminRebuild.setPending(pending.length);
   pendingBox.innerHTML = pending.length ? pending.map(subscriptionRequestItem).join("")
     : '<p class="muted">لا توجد طلبات بانتظار المراجعة.</p>';
   if (reviewedBox) reviewedBox.innerHTML = (reviewed.length ? reviewed.map(subscriptionRequestItem).join("")
@@ -98,6 +118,7 @@ async function refreshSubscriptionRequests(announce) {
     const requests = data || [];
     const signature = JSON.stringify(requests.map(r => [r.id, r.status, r.created_at, r.reviewed_at]));
     const pending = requests.filter(r => r.status === "pending").length;
+    if (window.BandAdminRebuild) window.BandAdminRebuild.setPending(pending);
     const previousPending = ((adminSuite && adminSuite.subscription_requests) || []).filter(r => r.status === "pending").length;
     if (signature !== subscriptionRequestsSignature) {
       subscriptionRequestsSignature = signature;
@@ -116,8 +137,7 @@ function startSubscriptionRequestsPolling() {
   if (subscriptionRequestsPolling) return;
   subscriptionRequestsSignature = JSON.stringify(((adminSuite && adminSuite.subscription_requests) || []).map(r => [r.id, r.status, r.created_at, r.reviewed_at]));
   subscriptionRequestsPolling = setInterval(() => {
-    const tab = window.BandAdminControl && window.BandAdminControl.activeTab();
-    if (tab === "packages" || tab === "overview") refreshSubscriptionRequests(true);
+    refreshSubscriptionRequests(true);
   }, 10000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshSubscriptionRequests(true); });
   window.addEventListener("focus", () => refreshSubscriptionRequests(true));

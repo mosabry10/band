@@ -37,6 +37,7 @@ function renderPlans() {
         : `<p class="ac-muted">لم تُكتب مزايا نصية؛ حدود الباقة الظاهرة أعلاه هي مزاياها الحالية.</p>`}
       ${p.operating_notes || p.notes ? `<p class="ac-muted" data-no-translate>ملاحظات التشغيل: ${acEsc(p.operating_notes || p.notes)}</p>` : ""}
       <div class="ac-actions"><button type="button" data-plan-edit="${acEsc(p.code)}">تعديل الباقة</button>
+      <button type="button" data-plan-discount="${acEsc(p.code)}">إضافة خصم على الباقة</button>
       <button type="button" data-plan-toggle="${acEsc(p.code)}" ${can("owner") ? "" : "disabled"}>${p.is_active ? "إيقاف الباقة" : "تفعيل الباقة"}</button>
       <button type="button" data-ac-jump="usersSection">تعيينها لمستخدم</button></div></div>`;
   }).join("");

@@ -88,7 +88,7 @@ async function showTab(tab, scroll) {
     b.setAttribute("aria-selected", b.dataset.adminTabBtn === tab ? "true" : "false");
     if (b.dataset.adminTabBtn === tab) {
       const title = document.querySelector("#dashboardView h2");
-      if (title) title.textContent = b.textContent.trim();
+      if (title) title.textContent = (b.querySelector(".admin-nav-label") || b).textContent.trim();
     }
   });
   if (scroll !== false) window.scrollTo(0, 0);

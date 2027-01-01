@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self' https://xiftdvnqpasdclnvnkmh.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self' https://xiftdvnqpasdclnvnkmh.supabase.co; img-src 'self' data: https://xiftdvnqpasdclnvnkmh.supabase.co; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>نسخة تجربة وتعديلات — لوحة إدارة بند Band</title>
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20270101-admin2">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/admin-apple-touch-icon.png?v=20270101-admin2">
-<link rel="manifest" href="admin.webmanifest?v=20270101-admin2">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20270101-admin3">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/admin-apple-touch-icon.png?v=20270101-admin3">
+<link rel="manifest" href="admin.webmanifest?v=20270101-admin3">
 <meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
-<script src="theme-init.js?v=20270101-admin2"></script>
-<link rel="stylesheet" href="css/base.css?v=20270101-admin2">
-<link rel="stylesheet" href="css/responsive-admin.css?v=20270101-admin2">
-<link rel="stylesheet" href="css/admin/core.css?v=20270101-admin2">
-<link id="adminDesignCss" rel="stylesheet" href="css/admin/design.css?v=20270101-admin2">
-<link id="adminMfaCss" rel="stylesheet" href="css/admin/mfa.css?v=20270101-admin2">
-<link rel="stylesheet" href="css/app-extras.css?v=20270101-admin2">
-<link rel="stylesheet" href="css/admin/rebuild.css?v=20270101-admin2">
+<script src="theme-init.js?v=20270101-admin3"></script>
+<link rel="stylesheet" href="css/base.css?v=20270101-admin3">
+<link rel="stylesheet" href="css/responsive-admin.css?v=20270101-admin3">
+<link rel="stylesheet" href="css/admin/core.css?v=20270101-admin3">
+<link id="adminDesignCss" rel="stylesheet" href="css/admin/design.css?v=20270101-admin3">
+<link id="adminMfaCss" rel="stylesheet" href="css/admin/mfa.css?v=20270101-admin3">
+<link rel="stylesheet" href="css/app-extras.css?v=20270101-admin3">
+<link rel="stylesheet" href="css/admin/rebuild.css?v=20270101-admin3">
 </head>
 <body class="admin-page">
 <header class="topbar">
@@ -103,13 +103,13 @@
     <div class="card shared-note">إحصاءات وأعداد استخدام فقط، دون مبالغ أو أسماء حسابات أو محتوى حركات وفواتير.</div>
     <div id="adminRoleNote" class="card admin-alert" role="status"></div>
     <nav id="adminTabs" class="card admin-tabs" aria-label="أقسام لوحة الإدارة" role="tablist">
-      <button type="button" role="tab" data-admin-tab-btn="overview" data-admin-nav="primary">نظرة عامة</button>
-      <button type="button" role="tab" data-admin-tab-btn="users" data-admin-nav="primary">المستخدمون</button>
-      <button type="button" role="tab" data-admin-tab-btn="packages" data-admin-nav="primary">الباقات</button>
-      <button type="button" role="tab" data-admin-tab-btn="promos" data-admin-nav="secondary">العروض والأكواد</button>
-      <button type="button" role="tab" data-admin-tab-btn="announcements" data-admin-nav="secondary">الإعلانات</button>
-      <button type="button" role="tab" data-admin-tab-btn="features" data-admin-nav="secondary">المزايا</button>
-      <button type="button" role="tab" data-admin-tab-btn="more" data-admin-nav="primary">المزيد</button>
+      <button type="button" role="tab" data-admin-tab-btn="overview" data-admin-nav="primary"><span class="admin-nav-label">نظرة عامة</span></button>
+      <button type="button" role="tab" data-admin-tab-btn="users" data-admin-nav="primary"><span class="admin-nav-label">المستخدمون</span></button>
+      <button type="button" role="tab" data-admin-tab-btn="packages" data-admin-nav="primary"><span class="admin-nav-label">الباقات</span><span id="adminPackagesBadge" class="admin-nav-badge hidden" aria-label="طلبات دفع بانتظار المراجعة"></span></button>
+      <button type="button" role="tab" data-admin-tab-btn="promos" data-admin-nav="secondary"><span class="admin-nav-label">العروض والأكواد</span></button>
+      <button type="button" role="tab" data-admin-tab-btn="announcements" data-admin-nav="secondary"><span class="admin-nav-label">الإعلانات</span></button>
+      <button type="button" role="tab" data-admin-tab-btn="features" data-admin-nav="secondary"><span class="admin-nav-label">المزايا والدخول والحساب</span></button>
+      <button type="button" role="tab" data-admin-tab-btn="more" data-admin-nav="primary"><span class="admin-nav-label">المزيد</span></button>
     </nav>
     <div id="adminControlSqlNote" class="ac-note hidden" role="status"></div>
     <section id="adminSecuritySection" data-admin-tab="more" class="card admin-section">
@@ -118,11 +118,17 @@
       <p class="admin-help">الدخول يتطلب كلمة المرور ورمز تطبيق المصادقة. خمس محاولات فاشلة توقف المحاولات خمس عشرة دقيقة على الخادم.</p>
       <button id="replaceMfaBtn" type="button">استبدال تطبيق المصادقة</button>
     </section>
+    <div id="paymentOverviewAlert" data-admin-tab="overview" class="card admin-section payment-overview-alert hidden" role="status"><span id="paymentOverviewAlertText"></span><button type="button" class="primary" data-open-payment-requests>مراجعة طلبات الدفع</button></div>
     <div data-admin-template="statsSection"></div>
     <div data-admin-template="overviewExtraSection"></div>
     <div data-admin-template="alertsSection"></div>
     <div data-admin-template="weeklySection"></div>
     <div data-admin-template="usersSection"></div>
+    <nav id="packagesSubnav" data-admin-tab="packages" class="packages-subnav" aria-label="أقسام الباقات والدفع">
+      <button type="button" data-package-panel-btn="plans" class="active">الباقات</button>
+      <button type="button" data-package-panel-btn="requests">طلبات الدفع <span id="paymentRequestsBadge" class="admin-nav-badge hidden"></span></button>
+      <button type="button" data-package-panel-btn="settings">إعدادات الدفع</button>
+    </nav>
     <div data-admin-template="plansSection"></div>
     <div data-admin-template="subscriptionSection"></div>
     <div data-admin-template="maintenanceSection"></div>
@@ -155,20 +161,20 @@
   <div id="loading" class="skeleton-wrap hidden" aria-label="جارٍ التحميل"><div class="skeleton"></div><div class="skeleton short"></div></div>
 </main>
 
-<script defer src="experiment-config.js?v=20270101-admin2"></script>
-<script defer src="shared/helpers.js?v=20270101-admin2"></script>
-<script defer src="admin/settings-service.js?v=20270101-admin2"></script>
-<script defer src="admin/core.js?v=20270101-admin2"></script>
-<script defer src="admin/users.js?v=20270101-admin2"></script>
-<script defer src="admin/auth-events.js?v=20270101-admin2"></script>
-<script defer src="admin/mfa.js?v=20270101-admin2"></script>
-<script defer src="admin/control-core.js?v=20270101-admin2"></script>
-<script defer src="admin/lazy.js?v=20270101-admin2"></script>
-<script defer src="admin/control-load-events.js?v=20270101-admin2"></script>
-<script defer src="admin/design.js?v=20270101-admin2"></script>
-<script defer src="admin/rebuild.js?v=20270101-admin2"></script>
-<script defer src="admin.js?v=20270101-admin2"></script>
-<script defer src="app-extras.js?v=20270101-admin2"></script>
-<script defer src="admin/pwa.js?v=20270101-admin2"></script>
+<script defer src="experiment-config.js?v=20270101-admin3"></script>
+<script defer src="shared/helpers.js?v=20270101-admin3"></script>
+<script defer src="admin/settings-service.js?v=20270101-admin3"></script>
+<script defer src="admin/core.js?v=20270101-admin3"></script>
+<script defer src="admin/users.js?v=20270101-admin3"></script>
+<script defer src="admin/auth-events.js?v=20270101-admin3"></script>
+<script defer src="admin/mfa.js?v=20270101-admin3"></script>
+<script defer src="admin/control-core.js?v=20270101-admin3"></script>
+<script defer src="admin/lazy.js?v=20270101-admin3"></script>
+<script defer src="admin/control-load-events.js?v=20270101-admin3"></script>
+<script defer src="admin/design.js?v=20270101-admin3"></script>
+<script defer src="admin/rebuild.js?v=20270101-admin3"></script>
+<script defer src="admin.js?v=20270101-admin3"></script>
+<script defer src="app-extras.js?v=20270101-admin3"></script>
+<script defer src="admin/pwa.js?v=20270101-admin3"></script>
 </body>
 </html>

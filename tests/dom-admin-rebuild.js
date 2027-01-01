@@ -14,3 +14,14 @@ assert.ok(css.includes('@media(max-width:900px)')&&css.includes('button[data-adm
 assert.ok(css.includes(".ac-feature{grid-template-columns:minmax(0,1fr)"),"feature rows not crushed");
 assert.ok(js.includes('matchMedia("(max-width:900px)")')&&js.includes("openSheet"),"mobile more opens sheet");
 console.log("ADMIN_REBUILD_OK");
+const packagesTemplate=fs.readFileSync(path.join(root,"admin/templates/packages.js"),"utf8");
+const packages=fs.readFileSync(path.join(root,"admin/packages.js"),"utf8");
+const controlPackages=fs.readFileSync(path.join(root,"admin/control-packages.js"),"utf8");
+assert.ok(html.includes('id="packagesSubnav"')&&html.includes('data-package-panel-btn="requests"')&&html.includes('data-package-panel-btn="settings"'),"packages fixed sub-tabs");
+assert.ok(html.includes('id="adminPackagesBadge"')&&html.includes('id="paymentOverviewAlert"'),"pending payment badge and overview summary");
+assert.ok(js.includes('paymentRequestsSection')&&js.includes('setPending')&&js.includes('data-plan-discount'),"requests split, badge sync and plan discount route");
+assert.ok(packagesTemplate.includes('رقم أو حساب InstaPay الخاص بك')&&packagesTemplate.includes('بعد ربط بوابة دفع لاحقًا'),"payment settings and future gateway explanation");
+assert.ok(packages.includes('مراجعة الطلب والإيصال')&&packages.indexOf('مراجعة الطلب والإيصال')<packages.indexOf('data-subscription-approve'),"receipt review before approval");
+assert.ok(controlPackages.includes('data-plan-discount'),"discount action inside plan");
+assert.ok(css.includes('.packages-subnav')&&css.includes('[data-admin-tab-btn="packages"] svg{color:#7c3aed}'),"compact colored navigation");
+console.log("ADMIN_PACKAGES_PAYMENT_OK");
