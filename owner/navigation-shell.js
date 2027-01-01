@@ -655,12 +655,13 @@ function updateCompanyHeader(){
   const switcher=(window.BandCompanyIdentity?BandCompanyIdentity.showSwitcher(companies):companies.length>1)
     ?`<select class="company-select" aria-label="تبديل الشركة">${companies.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(c.id)?"selected":""} data-no-translate>${esc(x.name)}</option>`).join("")}</select>`
     :`<strong data-no-translate>${esc(c.name)}</strong>`;
-  boxes.forEach(box=>{box.classList.remove("hidden");box.innerHTML=`${logo}<span class="company-switcher-main"><small>الشركة</small>${switcher}</span><button type="button" class="company-manage-btn" aria-label="إدارة الشركات" title="إدارة الشركات">＋</button>`;
+  boxes.forEach(box=>{box.classList.remove("hidden");box.innerHTML=`${logo}<span class="company-switcher-main"><small>الشركة الحالية</small>${switcher}</span><button type="button" class="company-action-btn company-edit-btn" aria-label="تعديل الشركة" title="تعديل الشركة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><button type="button" class="company-action-btn company-add-btn" aria-label="إضافة شركة" title="إضافة شركة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
     const sel=box.querySelector("select");if(sel)sel.onchange=()=>switchCompany(sel.value);
-    const btn=box.querySelector(".company-manage-btn");if(btn)btn.onclick=()=>companyManageModal();});
+    const edit=box.querySelector(".company-edit-btn");if(edit)edit.onclick=()=>companyManageModal("edit");
+    const add=box.querySelector(".company-add-btn");if(add)add.onclick=()=>companyManageModal("add");});
   updateOfflineBadge();
 }
-function companyManageModal(){
+function companyManageModal(mode){
   const c=currentCompany();
   modal(`<div class="row spread"><h3>الشركات</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
   <p class="muted">كل شركة أشخاصها وحركاتها وفواتيرها وتقاريرها بمفردها. الاسم والشعار يظهران أعلاه وفي الطباعة.</p>
@@ -677,6 +678,7 @@ function companyManageModal(){
     <p class="msg" id="companyNewMsg"></p>
   </form>`);
   let companyLogoCleared=false;
+  const focusInput=$(mode==="add"?"companyNewName":"companyName");if(focusInput){focusInput.focus();focusInput.scrollIntoView({block:"center"});}
   const logoInput=$("companyLogo");
   if(logoInput)logoInput.onchange=async()=>{const f=logoInput.files&&logoInput.files[0];if(!f)return;try{const r=await BandShared.resizeImageFile(f,{max:384});companyLogoCleared=false;const pv=$("companyLogoPreview");if(pv)pv.innerHTML=`<img src="${r.dataUrl}" alt="شعار الشركة">`;}catch(err){$("companyMsg").textContent=err.message;logoInput.value="";}};
   const logoRemove=$("companyLogoRemove");
