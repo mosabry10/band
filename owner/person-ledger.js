@@ -200,8 +200,8 @@ function ledgerHtml(txs,personId,readOnly,emptyText,filter){
     <td class="num ledger-row-num" data-label="م">${i+1}</td>
     <td class="num ledger-date" data-label="التاريخ"><span class="ledger-value">${fmtDate(t.occurred_at)}</span></td>
     <td class="ledger-type ${t.tx_type==="cash_in"?"income":"expense"}" data-label="النوع"><span class="ledger-value">${t.tx_type==="cash_in"?"نقدية مستلمة":"مصروف"}</span></td>
-    <td class="ledger-category" data-label="البند"><span class="ledger-value" data-no-translate>${esc(txCategoryName(t))}</span></td>
-    <td class="ledger-desc" data-label="الوصف"><span class="ledger-value" data-no-translate>${esc(txDescriptionText(t))}</span></td>
+    <td class="ledger-category" data-label="البند">${t.category_id?`<span class="ledger-value" data-no-translate>${esc(txCategoryName(t))}</span>`:`<span class="ledger-value">${esc(txCategoryName(t))}</span>`}</td>
+    <td class="ledger-desc" data-label="الوصف">${t.description?`<span class="ledger-value" data-no-translate>${esc(txDescriptionText(t))}</span>`:`<span class="ledger-value">${esc(txDescriptionText(t))}</span>`}</td>
     <td class="ledger-notes" data-label="ملاحظات"><span class="ledger-value" data-no-translate>${t.notes?esc(t.notes):"—"}</span></td>
     <td class="num ledger-amount ${t.tx_type==="cash_in"?"income":"expense"}" data-label="المبلغ"><span class="ledger-value">${Number(t.amount_minor)===0?"":t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</span></td>
     <td class="num ledger-balance" data-label="الرصيد بعد الحركة"><span class="ledger-value"><b>${fmt(balMap.get(t.id))}</b></span></td>
@@ -728,7 +728,7 @@ function bioBrowserErrorText(e,stage){
 function bioDeviceLabel(){
   const ua=navigator.userAgent||"";
   const kind=/iPhone/.test(ua)?"آيفون":/iPad/.test(ua)?"آيباد":/Android/.test(ua)?"أندرويد":/Windows/.test(ua)?"لاب ويندوز":/Mac/.test(ua)?"ماك":"جهاز";
-  return kind+" · "+new Date().toLocaleDateString("ar-EG");
+  return kind+" · "+new Date().toLocaleDateString(window.BandI18n&&window.BandI18n.lang==="en"?"en-GB":"ar-EG");
 }
 async function bioStatus(pid){
   try{
@@ -1056,7 +1056,7 @@ function passcodeModal(pid,presetPin){
       if(!document.body.contains(bodyEl))return;
       const devicesEl=$("pcBioDevices");
       if(!status){bodyEl.innerHTML=`<p class="muted">البصمة غير مفعّلة على الخادم بعد. الرقم السري يعمل كالمعتاد.</p>`;if(devicesEl)devicesEl.innerHTML=`<p class="muted">لا توجد أجهزة مفعّلة.</p>`;return;}
-      const devices=(status.devices||[]).map(d=>`<div class="row spread bio-device"><span data-no-translate>${esc(d.label||"جهاز")}${d.rp_id&&d.rp_id!==location.hostname?" · عنوان آخر":""}</span><button type="button" data-bio-revoke="${esc(d.id)}">إلغاء</button></div>`).join("");
+      const devices=(status.devices||[]).map(d=>`<div class="row spread bio-device">${d.label?`<span data-no-translate>${esc(d.label)}</span>`:"<span>جهاز</span>"}${d.rp_id&&d.rp_id!==location.hostname?"<span> · عنوان آخر</span>":""}<button type="button" data-bio-revoke="${esc(d.id)}">إلغاء</button></div>`).join("");
       if(devicesEl)devicesEl.innerHTML=devices||`<p class="muted">لا توجد أجهزة مفعّلة بعد.</p>`;
       bodyEl.innerHTML=`${supported?`<button class="primary person-lock-wide" type="button" id="pcBioEnroll">تفعيل البصمة على هذا الجهاز</button><p class="muted">سيطلب الرقم السري الحالي الذي كتبته فوق، وبعدها وجهك أو إصبعك.</p>`:`<p class="muted">هذا الجهاز أو المتصفح لا يدعم البصمة هنا. افتح الرابط في Safari أو Chrome، والرقم السري يعمل في جميع الحالات.</p>`}`;
       (devicesEl||bodyEl).querySelectorAll("[data-bio-revoke]").forEach(b=>b.onclick=async()=>{

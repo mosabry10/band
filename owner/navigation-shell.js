@@ -340,7 +340,7 @@ async function cloudBackupsModal(){
         <button type="button" class="danger" data-cloud-delete="${b.id}">حذف</button></span></div>`).join("")
       :'<p class="muted">لا توجد نسخ محفوظة داخل الحساب بعد.</p>';
     tb.innerHTML=trash.error?'<p class="muted">تعذر تحميل سجل المحذوفات الآن؛ حاول مرة أخرى.</p>'
-      :(trash.data||[]).length?trash.data.map(t=>{const row=t.row_data||{};const name=t.label||t.name||row.name||row.description||row.supplier||row.invoice_number||"";const shortId=String(t.row_id||t.id||"").slice(0,8);return `<div class="row spread"><span>${tableNames[t.table_name]||esc(t.table_name)}: <b data-no-translate>${esc(name||"دون اسم محفوظ")}</b>${name?"":` <small dir="ltr" data-no-translate>#${esc(shortId)}</small>`} · حُذف ${fmtDate(t.deleted_at)} · ينتهي ${fmtDate(t.expires_at)}</span>
+      :(trash.data||[]).length?trash.data.map(t=>{const row=t.row_data||{};const name=t.label||t.name||row.name||row.description||row.supplier||row.invoice_number||"";const shortId=String(t.row_id||t.id||"").slice(0,8);return `<div class="row spread"><span>${tableNames[t.table_name]||esc(t.table_name)}: ${name?`<b data-no-translate>${esc(name)}</b>`:"<b>دون اسم محفوظ</b>"}${name?"":` <small dir="ltr" data-no-translate>#${esc(shortId)}</small>`} · حُذف ${fmtDate(t.deleted_at)} · ينتهي ${fmtDate(t.expires_at)}</span>
         <span><button type="button" data-trash-restore="${t.id}">استرجاع</button>
         <button type="button" class="danger" data-trash-delete="${t.id}">حذف نهائي</button></span></div>`;}).join("")
       :'<p class="muted">لا توجد محذوفات قابلة للاسترجاع.</p>';

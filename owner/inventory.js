@@ -410,7 +410,7 @@ function inventoryInvoiceModal(pid,kind){
   if(!items.length){toast("ضيف صنف الأول");return;}
   const mine=ownPersons().filter(x=>!x.is_archived);
   const rowHtml=()=>`<div class="inv-form-grid inv-invoice-line">
-    <label>الصنف<select class="invLineItem">${items.map(i=>`<option value="${i.id}" data-no-translate>${esc(i.name)} (${INVENTORY_UNITS[i.unit].label})</option>`).join("")}</select></label>
+    <label>الصنف<select class="invLineItem">${items.map(i=>`<option value="${i.id}" data-no-translate>${esc(i.name)} (${window.BandI18n&&window.BandI18n.lang==="en"?(INVENTORY_UNITS[i.unit].label_en||INVENTORY_UNITS[i.unit].label):INVENTORY_UNITS[i.unit].label})</option>`).join("")}</select></label>
     <label>الكمية<input class="invLineQty" inputmode="decimal" placeholder="0"></label>
     ${kind==="purchase"?`<label>سعر الشراء للوحدة (جنيه)<input class="invLinePrice" inputmode="decimal" placeholder="0"></label>`:""}
   </div>`;
@@ -635,7 +635,7 @@ function inventoryMoveModal(item,kind){
     "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&0x3|0x8)).toString(16);});
   modal(`<div class="row spread"><h3>${titles[kind]} — <span data-no-translate>${esc(item.name)}</span></h3>
     <button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
-  <p class="muted">الموجود الآن: <b data-no-translate>${esc(inventoryQtyText(item.quantity,item.unit))}</b></p>
+  <p class="muted">الموجود الآن: <b>${esc(inventoryQtyText(item.quantity,item.unit))}</b></p>
   <form id="invMoveForm">
     <div class="inv-form-grid">
       <label>${kind==="stocktake"?"الكمية الفعلية بعد العد":"الكمية"}<input id="invMoveQty" inputmode="decimal" required placeholder="0"></label>

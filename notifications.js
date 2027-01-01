@@ -66,7 +66,7 @@ function bellIcon(){
 function dateText(value){
   const d=new Date(value);
   if(isNaN(d))return "";
-  return d.toLocaleString("ar-EG",{day:"numeric",month:"long",hour:"numeric",minute:"2-digit"});
+  return d.toLocaleString(window.BandI18n&&window.BandI18n.lang==="en"?"en-GB":"ar-EG",{day:"numeric",month:"long",hour:"numeric",minute:"2-digit"});
 }
 function panelHtml(state,status,employee){
   const prefs=state.preferences||{};

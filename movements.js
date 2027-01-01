@@ -83,7 +83,7 @@ function rowHtml(t){
       </span>
       <span class="mvx-info">
         <span><span class="mvx-info-label">الشخص</span><b class="mvx-info-value is-person" data-no-translate>${A.esc(p?p.name:"")}</b></span>
-        <span><span class="mvx-info-label">البند</span><b class="mvx-info-value is-category" data-no-translate>${A.esc(categoryValue)}</b></span>
+        <span><span class="mvx-info-label">البند</span>${c?`<b class="mvx-info-value is-category" data-no-translate>${A.esc(categoryValue)}</b>`:`<b class="mvx-info-value is-category">${A.esc(categoryValue)}</b>`}</span>
         ${third}
       </span>
     </span>

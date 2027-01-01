@@ -19,5 +19,13 @@ function itemLabel(g,state){
   const kind={person:"سجل",category:"بند",invoice:"فاتورة",inventory_item:"صنف مخزون"}[g.item_type]||g.item_type;
   return kind+": "+(row?(row.name||row.supplier||row.invoice_number||"بدون اسم"):"عنصر محذوف");
 }
-const api={defaults,defaultControls,statusText,itemLabel};root.BandEmployeeDefaults=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
+function itemLabelParts(g,state){
+  if(g.item_type==="section")return {kind:"قسم",name:null,ui:({home:"الرئيسية",ledger:"السجلات",categories:"البنود",reports:"التقارير",invoices:"الفواتير",inventory:"المخزون",spend_requests:"طلبات الصرف",activity:"سجل النشاط"}[g.section_key]||g.section_key)};
+  const st=state||{};const pools={person:st.persons,category:st.categories,invoice:st.invoices,inventory_item:st.inventoryItems};
+  const row=(pools[g.item_type]||[]).find(x=>x.id===g.item_id);
+  const kind={person:"سجل",category:"بند",invoice:"فاتورة",inventory_item:"صنف مخزون"}[g.item_type]||g.item_type;
+  const name=row?(row.name||row.supplier||row.invoice_number||null):null;
+  return {kind,name,ui:name?null:(row?"بدون اسم":"عنصر محذوف")};
+}
+const api={defaults,defaultControls,statusText,itemLabel,itemLabelParts};root.BandEmployeeDefaults=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(typeof globalThis!=="undefined"?globalThis:this);

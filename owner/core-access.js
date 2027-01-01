@@ -380,7 +380,7 @@ function applyInviteLanding(){
   setAuthTab("signup");
   let banner=$("inviteBanner");
   if(!banner){banner=document.createElement("div");banner.id="inviteBanner";banner.className="card shared-note";$("authForm").before(banner);}
-  banner.innerHTML=`👁 دعوة لمتابعة حساب <b data-no-translate>${esc(invite.account||"مشترك")}</b><br>سجّل ببريدك الإلكتروني الشخصي: <b dir="ltr" data-no-translate>${esc(invite.email)}</b><br>هذا بريدك أنت، وليس بريد صاحب الحساب. إذا كان لديك حساب، فاضغط «تسجيل الدخول» وادخل ببريدك نفسه.`;
+  banner.innerHTML=`👁 دعوة لمتابعة حساب ${invite.account?`<b data-no-translate>${esc(invite.account)}</b>`:"<b>مشترك</b>"}<br>سجّل ببريدك الإلكتروني الشخصي: <b dir="ltr" data-no-translate>${esc(invite.email)}</b><br>هذا بريدك أنت، وليس بريد صاحب الحساب. إذا كان لديك حساب، فاضغط «تسجيل الدخول» وادخل ببريدك نفسه.`;
 }
 function resetNavigation(){
   const nav=createNavState({name:"home"});

@@ -96,7 +96,7 @@ function render(){
         <span class="acct-avatar-badge" aria-hidden="true">${A.mvIco("edit")}</span>
         <input type="file" id="acctPhotoInput" accept="image/png,image/jpeg,image/webp" hidden>
       </label>
-      <strong class="acct-profile-name" data-no-translate>${esc(name()||"مالك الحساب")}</strong>
+      ${name()?`<strong class="acct-profile-name" data-no-translate>${esc(name())}</strong>`:'<strong class="acct-profile-name">مالك الحساب</strong>'}
       <small class="acct-profile-email" dir="ltr" data-no-translate>${esc(u.email||"")}</small>
       <span class="acct-chips"><i>${subStatusText()}</i>${subDaysLeft()!=null?`<i class="is-warn">ينتهي بعد ${arabicDays(subDaysLeft())}</i>`:""}${companyName()?`<i data-no-translate>${esc(companyName())}</i>`:""}${confirmed?`<i>بريد مؤكد</i>`:`<i class="is-warn">بريد غير مؤكد</i>`}</span>
       <span class="acct-photo-caption">${avatarUrl()?"اضغط على الصورة لتغييرها":"اضغط على الصورة لإضافتها"}</span>

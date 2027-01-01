@@ -18,10 +18,10 @@ const cases={
 for(const [ar,en] of Object.entries(cases))assert.strictEqual(t(ar),en,ar);
 for(const s of Object.keys(cases))assert.ok(!/[\u0600-\u06ff]/.test(t(s)),"no Arabic left: "+s);
 const data=fs.readFileSync(path.join(root,"owner/data.js"),"utf8");
-assert.ok(data.includes("!r.organization_id&&r.person_id&&pidSet.has(String(r.person_id))"),
-"owner scope includes employee tx with null organization in current company");
-assert.ok(data.includes("!row.organization_id&&row.person_id&&pids.has(String(row.person_id))"),
-"reconcile keeps employee tx in current company");
+assert.ok(data.includes("r.person_id?pidSet.has(String(r.person_id)):ci.belongs(r,state.companyId,state.companyPersonalId,uid)"),
+"owner scope includes employee tx by person in current company (round6 scope)");
+assert.ok(data.includes("ci.scopeByPersons"),
+"reconcile keeps employee tx in current company (round6 scope)");
 const acct=fs.readFileSync(path.join(root,"employee/emp-account.js"),"utf8");
 assert.ok(acct.includes('const tabs=[{key:"movements"'),
 "employee movements tab always shown for own movements");

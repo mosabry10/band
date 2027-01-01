@@ -469,7 +469,7 @@ function loadXlsx(){
   if(window.BandXlsx)return Promise.resolve(window.BandXlsx);
   if(!xlsxLoadPromise)xlsxLoadPromise=new Promise((resolve,reject)=>{
     const script=document.createElement("script");
-    script.src="xlsx.js?v=20270102-program43";
+    script.src="xlsx.js?v=20270102-program44";
     script.onload=()=>window.BandXlsx?resolve(window.BandXlsx):reject(new Error("xlsx"));
     script.onerror=()=>{xlsxLoadPromise=null;script.remove();reject(new Error("xlsx"));};
     document.head.appendChild(script);
@@ -486,7 +486,7 @@ async function exportExcel(pid,txs){
   try{xlsx=await loadXlsx();}
   catch(e){toast("تعذر تحميل أداة Excel الآن؛ تحقق من الاتصال وحاول مرة أخرى");return null;}
   let logoBytes=null;
-  for(const src of ["assets/logo.png?v=20270102-program43","assets/favicon-192.png?v=20270102-program43"]){
+  for(const src of ["assets/logo.png?v=20270102-program44","assets/favicon-192.png?v=20270102-program44"]){
     try{
       const response=await fetch(src);
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}
@@ -537,7 +537,7 @@ function printCategoryStatement(pid,cid,txs,filter){recordToolUse("print");
     <table><thead><tr><th>التاريخ</th><th>الوصف</th><th>المبلغ</th></tr></thead>
     <tbody>${printed.length?printed.map(t=>`<tr>
       <td>${fmtDate(t.occurred_at)}</td>
-      <td data-no-translate>${esc(txDescriptionText(t))}${t.notes?`<br><small>${esc(t.notes)}</small>`:""}</td>
+      <td>${t.description?`<span data-no-translate>${esc(txDescriptionText(t))}</span>`:esc(txDescriptionText(t))}${t.notes?`<br><small data-no-translate>${esc(t.notes)}</small>`:""}</td>
       <td>${fmt(t.amount_minor)}</td></tr>`).join(""):`<tr><td colspan="3">لا توجد حركات في هذه الفترة.</td></tr>`}</tbody></table>
     <p class="print-footer">بند Band — كشف بند <span data-no-translate>${esc(c.name)}</span> · <span data-no-translate>${esc(p.name)}</span></p>`;
   if(window.BandI18n)window.BandI18n.apply($("printArea"));
@@ -566,7 +566,7 @@ function statementHtml(p,txs,periodLabel){
     <table class="stmt-table"><thead><tr><th>م</th><th>الحركة</th><th>المبلغ</th><th>الرصيد بعدها</th></tr></thead>
     <tbody>${sorted.length?sorted.map((t,i)=>`<tr>
       <td>${i+1}</td>
-      <td data-no-translate>${esc(txDescriptionText(t))}<br><small>${fmtDate(t.occurred_at)} · ${esc(txCategoryName(t))} · ${t.tx_type==="cash_in"?"استلام":"صرف"}</small></td>
+      <td>${t.description?`<span data-no-translate>${esc(txDescriptionText(t))}</span>`:esc(txDescriptionText(t))}<br><small>${fmtDate(t.occurred_at)} · ${t.category_id?`<span data-no-translate>${esc(txCategoryName(t))}</span>`:esc(txCategoryName(t))} · ${t.tx_type==="cash_in"?"استلام":"صرف"}</small></td>
       <td>${Number(t.amount_minor)===0?"":t.tx_type==="cash_in"?"+":"−"}${fmt(t.amount_minor)}</td>
       <td>${fmt(bal.get(t.id))}</td></tr>`).join(""):`<tr><td colspan="4">لا توجد حركات.</td></tr>`}</tbody></table>
     <p class="print-footer">عدد الحركات: ${sorted.length} · <span data-no-translate>${esc(company?company.name:"بند")}</span> — بند Band</p>

@@ -598,7 +598,7 @@ function renderPayment(planCode){
       <span class="is-now"><b>١</b> الطريقة</span><i></i><span class="is-now"><b>٢</b> البيانات</span><i></i><span><b>٣</b> التأكيد</span>
     </div>
     <section class="mr-sec"><div class="mr-card mr-summary">
-        <div class="mr-summary-row"><span>الباقة المختارة</span><b data-no-translate>${plan?A.esc(plan.name):"باقة غير متاحة"}</b></div>
+        <div class="mr-summary-row"><span>الباقة المختارة</span>${plan?`<b data-no-translate>${A.esc(plan.name)}</b>`:"<b>باقة غير متاحة</b>"}</div>
         <div class="mr-summary-row"><span>المدة</span><b>${plan&&plan.billing_period_days?arabicDays(plan.billing_period_days):"حسب الباقة"}</b></div>
         ${renewal?`<div class="mr-summary-row"><span>${isRenewal?"اشتراكك الحالي ينتهي في":"فترتك التجريبية تنتهي في"}</span><b>${A.fmtDate(renewal.baseEnd)}</b></div>
         <div class="mr-summary-row"><span>بعد الموافقة على الدفع يمتد إلى</span><b>${A.fmtDate(renewal.newEnd)}</b></div>

@@ -204,6 +204,7 @@ async function uploadEmployeePhoto(e,file){
 }
 function statusText(){return globalThis.BandEmployeeDefaults.statusText.apply(null,arguments);}
 function itemLabel(g){return globalThis.BandEmployeeDefaults.itemLabel(g,A.state);}
+function itemLabelHtml(g){const p=globalThis.BandEmployeeDefaults.itemLabelParts(g,A.state);return esc(p.kind)+": "+(p.name?`<span data-no-translate>${esc(p.name)}</span>`:esc(p.ui));}
 function money(minor){return A.mvMoney(Number(minor||0));}
 function render(){
   document.body.classList.add("page-warm");
@@ -236,7 +237,7 @@ function render(){
     ${sqlMissing?`<p class="acct-note is-warn">تعذر تحميل بيانات الموظفين كاملة، حاول مرة أخرى بعد قليل. <button type="button" id="empRetryLoad">إعادة المحاولة</button></p>`:""}
     ${req.length?`<section class="mr-sec"><h2>طلبات صرف بانتظار إذنك</h2>
       ${req.map(r=>`<article class="emp-request">
-        <div><strong data-no-translate>${esc(r.employee_name||r.employee_email||"موظف")}</strong>
+        <div>${r.employee_name||r.employee_email?`<strong data-no-translate>${esc(r.employee_name||r.employee_email)}</strong>`:"<strong>موظف</strong>"}
         <small>يطلب صرف <b class="num" dir="ltr">${money(r.amount_minor)}</b> جنيه من <span data-no-translate>${esc(r.person_name||"")}</span>${r.category_name?` · بند <span data-no-translate>${esc(r.category_name)}</span>`:""}</small>
         ${r.description?`<small data-no-translate>${esc(r.description)}</small>`:""}
         <small>لا يُخصم أي مبلغ إلا بعد اعتمادك، والرفض لا يغيّر شيئًا.</small></div>
@@ -283,7 +284,7 @@ function empCard(e){
     <div class="own-emp-card-top">
       ${e.photo_path?empPhotoHtml(e):`<span class="own-emp-photo emp-initial" aria-hidden="true">${initial}</span>`}
       <span class="emp-id"><strong data-no-translate>${esc(e.display_name||e.email)}</strong>
-      <small>اسم الدخول: <span dir="ltr" data-no-translate>${esc(e.username?"@"+e.username:(e.email||"لم يُنشأ بعد"))}</span> · ${(e.last_login_at||e.last_activity_at)?"آخر دخول: "+A.fmtDate(e.last_login_at||e.last_activity_at):"لم يسجل الدخول بعد"}</small></span>
+      <small>اسم الدخول: ${e.username||e.email?`<span dir="ltr" data-no-translate>${esc(e.username?"@"+e.username:e.email)}</span>`:"لم يُنشأ بعد"} · ${(e.last_login_at||e.last_activity_at)?"آخر دخول: "+A.fmtDate(e.last_login_at||e.last_activity_at):"لم يسجل الدخول بعد"}</small></span>
       <span class="mr-emp-chip ${e.status==="active"?"is-active":pending?"is-low":"is-locked"}">${statusText(e.status)}</span>
     </div>
     <div class="emp-grid">
@@ -291,7 +292,7 @@ function empCard(e){
       <div><small>البنود المسموحة</small><b class="num" dir="ltr">${allowedCatIds.length}</b></div>
       <div><small>آخر نشاط</small><b>${(e.last_activity_at||e.last_login_at)?A.fmtDate(e.last_activity_at||e.last_login_at):"—"}</b></div>
     </div>
-    <div class="emp-grants">${gs.length||extraCatChips.length?[...gs,...extraCatChips].map(g=>`<span data-no-translate>${esc(itemLabel(g))}</span>`).join(""):`<span>لا صلاحيات مضافة بعد</span>`}</div>
+    <div class="emp-grants">${gs.length||extraCatChips.length?[...gs,...extraCatChips].map(g=>`<span>${itemLabelHtml(g)}</span>`).join(""):`<span>لا صلاحيات مضافة بعد</span>`}</div>
     ${badges.length?`<div class="emp-badges">${badges.map(b=>`<span>${b}</span>`).join("")}</div>`:""}
     <div class="own-emp-actions emp-actions2">
       ${pending?`<button type="button" class="primary" data-emp-open="${esc(e.id)}">بيانات تسجيل الدخول</button>`:`<button type="button" class="primary" data-emp-open="${esc(e.id)}">إدارة الصلاحيات</button>
@@ -582,7 +583,7 @@ function invoicesHtml(e){
       return `<div class="emp-section-row"><span><strong data-no-translate>${esc(x.name)}</strong>
       <small>${invoiceChoiceLabel(q)}</small></span>
       <button type="button" data-emp-edit-person="${esc(x.id)}">تعديل</button></div>`;}).join(""):`<p class="emp-hint">لا أشخاص بعد.</p>`}
-    ${direct.length?`<h4>فواتير مضافة بعينها</h4>${direct.map(g=>`<p class="emp-grant-line"><span data-no-translate>${esc(itemLabel(g))}</span><button type="button" data-detail-grant-remove="${esc(g.id)}">إزالة</button></p>`).join("")}`:""}
+    ${direct.length?`<h4>فواتير مضافة بعينها</h4>${direct.map(g=>`<p class="emp-grant-line"><span>${itemLabelHtml(g)}</span><button type="button" data-detail-grant-remove="${esc(g.id)}">إزالة</button></p>`).join("")}`:""}
   </section>`;
 }
 function renderDetail(){
@@ -668,7 +669,7 @@ function renderDetail(){
     :permissionsHtml(e)+peopleHtml(e)+movementsHtml(e)+inventoryHtml(e)+invoicesHtml(e);
   A.$("content").innerHTML=`<div class="mr-page emp-page emp-control-page">
     <button type="button" class="mr-back-link" id="empDetailBack">رجوع للموظفين <span aria-hidden="true">←</span></button>
-    <div class="own-emp-detail-head"><label class="emp-file-photo" aria-label="صورة الموظف">${e.photo_path?empPhotoHtml(e,"is-large"):`<span class="own-emp-photo is-large emp-initial" aria-hidden="true">${esc((e.display_name||"م").trim().charAt(0)||"م")}</span>`}<span class="emp-file-cam">${A.mvIco("camera")}</span><input id="empPhotoFile" class="hidden-file" type="file" accept="image/jpeg,image/png,image/webp"></label><span><h1 class="mr-title" data-no-translate>${esc(e.display_name||"موظف")}</h1><small class="emp-hint">اضغط على الصورة لإضافتها أو تغييرها</small>${e.photo_path?`<button type="button" id="empPhotoDelete" class="emp-photo-del">حذف الصورة</button>`:""}</span></div>
+    <div class="own-emp-detail-head"><label class="emp-file-photo" aria-label="صورة الموظف">${e.photo_path?empPhotoHtml(e,"is-large"):`<span class="own-emp-photo is-large emp-initial" aria-hidden="true">${esc((e.display_name||"م").trim().charAt(0)||"م")}</span>`}<span class="emp-file-cam">${A.mvIco("camera")}</span><input id="empPhotoFile" class="hidden-file" type="file" accept="image/jpeg,image/png,image/webp"></label><span>${e.display_name?`<h1 class="mr-title" data-no-translate>${esc(e.display_name)}</h1>`:'<h1 class="mr-title">موظف</h1>'}<small class="emp-hint">اضغط على الصورة لإضافتها أو تغييرها</small>${e.photo_path?`<button type="button" id="empPhotoDelete" class="emp-photo-del">حذف الصورة</button>`:""}</span></div>
     <p class="mr-sub">التحكم في الموظف وصلاحياته</p>
     <p class="emp-status-chip">${statusText(e.status)}${e.username?` · <b dir="ltr" data-no-translate>@${esc(e.username)}</b>`:""}</p>
     <nav class="own-emp-tabs" aria-label="أقسام التحكم في الموظف">${tabs.map(([k,l])=>`<button type="button" data-emp-tab="${k}" class="${detailTab===k?"active":""}" aria-pressed="${detailTab===k}">${l}</button>`).join("")}</nav>

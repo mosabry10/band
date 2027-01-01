@@ -29,7 +29,7 @@ function renderInvoices(pid){
   const rows=visible.map(inv=>{
     const cat=inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"بدون بند";
     return `<div class="card invoice-card" data-invoice-card="${inv.id}">
-      <div class="row spread"><strong data-no-translate>${esc(inv.supplier||"فاتورة")}</strong>
+      <div class="row spread">${inv.supplier?`<strong data-no-translate>${esc(inv.supplier)}</strong>`:"<strong>فاتورة</strong>"}
         <span class="badge-view ${inv.status==="paid"?"invoice-paid":"invoice-unpaid"}">${invoiceStatusText(inv.status)}</span></div>
       <p class="muted small">رقم الفاتورة: <span data-no-translate>${esc(inv.invoice_number||"—")}</span> · التاريخ: ${invoiceDateText(invoiceEffectiveDate(inv))}${inv.due_at?` · الاستحقاق: ${invoiceDateText(inv.due_at)}`:""}<br>
       البند: <span data-no-translate>${esc(cat)}</span>${inv.transaction_id?" · مرتبطة بحركة مصروف":" · غير مرتبطة بحركة"}</p>
@@ -533,7 +533,7 @@ function printInvoices(pid,list){recordToolUse("print");
       <td data-no-translate>${esc(inv.invoice_number||"—")}</td>
       <td data-no-translate>${esc(inv.supplier||"—")}</td>
       <td>${invoiceDateText(invoiceEffectiveDate(inv))}</td>
-      <td data-no-translate>${esc(inv.category_id&&catById(inv.category_id)?catById(inv.category_id).name:"بدون بند")}</td>
+      ${inv.category_id&&catById(inv.category_id)?`<td data-no-translate>${esc(catById(inv.category_id).name)}</td>`:"<td>بدون بند</td>"}
       <td>${invoiceStatusText(inv.status)}</td><td>${invoiceAmountText(inv)}</td>
       <td data-no-translate>${esc(inv.description||"—")}</td></tr>`).join(""):`<tr><td colspan="7">لا توجد فواتير.</td></tr>`}</tbody></table>
     <p class="print-footer">بند Band — قائمة فواتير <span data-no-translate>${esc(p.name)}</span></p>`;

@@ -206,7 +206,7 @@ function computeTotals(txs){
   if(!Number.isSafeInteger(out.received)||!Number.isSafeInteger(out.expenses)||!Number.isSafeInteger(out.balance))throw new Error("TOTAL_TOO_LARGE");
   return out;
 }
-const INVENTORY_UNITS={kg:{label:"كيلو",factor:1000,family:"weight"},g:{label:"جرام",factor:1,family:"weight"},ton:{label:"طن",factor:1000000,family:"weight"},l:{label:"لتر",factor:1000,family:"volume"},ml:{label:"مل",factor:1,family:"volume"},piece:{label:"قطعة",factor:1,family:"piece"},box:{label:"علبة",factor:1,family:"box"},carton:{label:"كرتونة",factor:1,family:"carton"},strip:{label:"شريط",factor:1,family:"strip"},bag:{label:"كيس",factor:1,family:"bag"},"كيس":{label:"كيس",factor:1,family:"bag"}};
+const INVENTORY_UNITS={kg:{label:"كيلو",label_en:"kg",factor:1000,family:"weight"},g:{label:"جرام",label_en:"g",factor:1,family:"weight"},ton:{label:"طن",label_en:"ton",factor:1000000,family:"weight"},l:{label:"لتر",label_en:"litre",factor:1000,family:"volume"},ml:{label:"مل",label_en:"ml",factor:1,family:"volume"},piece:{label:"قطعة",label_en:"piece",factor:1,family:"piece"},box:{label:"علبة",label_en:"box",factor:1,family:"box"},carton:{label:"كرتونة",label_en:"carton",factor:1,family:"carton"},strip:{label:"شريط",label_en:"strip",factor:1,family:"strip"},bag:{label:"كيس",label_en:"bag",factor:1,family:"bag"},"كيس":{label:"كيس",label_en:"bag",factor:1,family:"bag"}};
 function inventoryConvertQty(qty,fromUnit,toUnit){
   const from=INVENTORY_UNITS[fromUnit],to=INVENTORY_UNITS[toUnit];
   if(!from||!to||from.family!==to.family)return null;
@@ -268,7 +268,7 @@ function inventorySalePriceMinor(item){
 function inventoryQtyText(qty,unit){
   const n=Math.round(Number(qty||0)*1e6)/1e6||0;
   const s=Number.isInteger(n)?String(n):String(n).replace(/0+$/,"").replace(/\.$/,"");
-  return s+" "+(INVENTORY_UNITS[unit]?INVENTORY_UNITS[unit].label:unit);
+  const u=INVENTORY_UNITS[unit];return s+" "+(u?(typeof window!=="undefined"&&window.BandI18n&&window.BandI18n.lang==="en"?(u.label_en||u.label):u.label):unit);
 }
 function inventoryTxCategoryName(move){
   if(!move)return "";
@@ -293,7 +293,7 @@ function inventoryTxDetailsText(move,itemUnit){
   else return "";
   const price=priceEgp.toFixed(4).replace(/0+$/,"").replace(/\.$/,".00");
   const priceText=!price.includes(".")?price+".00":price.split(".")[1].length===1?price+"0":price;
-  return inventoryQtyText(move.qty_entered,move.unit_entered)+" × "+priceText+" ج.م/"+entered.label;
+  const en=typeof window!=="undefined"&&window.BandI18n&&window.BandI18n.lang==="en";return inventoryQtyText(move.qty_entered,move.unit_entered)+" × "+priceText+" "+(en?"EGP":"ج.م")+"/"+(en?(entered.label_en||entered.label):entered.label);
 }
 function inventoryTxDescription(tx,move,itemUnit){
   const desc=String(tx&&tx.description||"");
@@ -807,8 +807,8 @@ function loadBandNotifications(){
   if(window.BandNotifications)return Promise.resolve(window.BandNotifications);
   if(window.__bandNotificationsLoading)return window.__bandNotificationsLoading;
   window.__bandNotificationsLoading=new Promise((resolve,reject)=>{
-    if(!document.querySelector('link[href^="css/notifications.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/notifications.css?v=20270102-program43";document.head.appendChild(css);}
-    const script=document.createElement("script");script.src="notifications.js?v=20270102-program43";script.onload=()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));return;}if(window.__bandDeps)window.BandNotifications.init(window.__bandDeps);resolve(window.BandNotifications);};script.onerror=()=>{window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));};setTimeout(()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications timeout"));}},15000);document.head.appendChild(script);
+    if(!document.querySelector('link[href^="css/notifications.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/notifications.css?v=20270102-program44";document.head.appendChild(css);}
+    const script=document.createElement("script");script.src="notifications.js?v=20270102-program44";script.onload=()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));return;}if(window.__bandDeps)window.BandNotifications.init(window.__bandDeps);resolve(window.BandNotifications);};script.onerror=()=>{window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));};setTimeout(()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications timeout"));}},15000);document.head.appendChild(script);
   });
   return window.__bandNotificationsLoading;
 }
@@ -817,8 +817,8 @@ function loadBandReports(){
   if(window.BandReports){if(window.__bandDeps)window.BandReports.init(window.__bandDeps);return Promise.resolve(window.BandReports);}
   if(window.__bandReportsLoading)return window.__bandReportsLoading;
   window.__bandReportsLoading=new Promise((resolve,reject)=>{
-    if(!document.querySelector('link[href^="css/reports.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/reports.css?v=20270102-program43";css.onload=()=>start();css.onerror=()=>start();document.head.appendChild(css);let started=false;const start=()=>{if(started)return;started=true;const script=document.createElement("script");script.src="reports.js?v=20270102-program43";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);};setTimeout(start,1500);return;}
-    const script=document.createElement("script");script.src="reports.js?v=20270102-program43";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);
+    if(!document.querySelector('link[href^="css/reports.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/reports.css?v=20270102-program44";css.onload=()=>start();css.onerror=()=>start();document.head.appendChild(css);let started=false;const start=()=>{if(started)return;started=true;const script=document.createElement("script");script.src="reports.js?v=20270102-program44";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);};setTimeout(start,1500);return;}
+    const script=document.createElement("script");script.src="reports.js?v=20270102-program44";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);
   });
   return window.__bandReportsLoading;
 }

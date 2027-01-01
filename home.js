@@ -217,14 +217,14 @@ function bindSearch(){
       .map(p=>`<button type="button" class="hm-result" data-search-person="${p.id}"><span data-no-translate>${A.esc(p.name)}</span><small>شخص</small></button>`);
     const catHits=[];for(const c of (A.state.categories||[])){if(catHits.length>=5)break;if(cachedSearchText(c,c.name||"").includes(q))catHits.push(c);}
     const cats=catHits
-      .map(c=>{const p=A.state.persons.find(x=>x.id===c.person_id);return `<button type="button" class="hm-result" data-search-category="${c.id}" data-search-category-person="${c.person_id}"><span data-no-translate>${A.esc(c.name)}</span><small>بند${p?" · "+A.esc(p.name):""}</small></button>`;});
+      .map(c=>{const p=A.state.persons.find(x=>x.id===c.person_id);return `<button type="button" class="hm-result" data-search-category="${c.id}" data-search-category-person="${c.person_id}"><span data-no-translate>${A.esc(c.name)}</span><small>بند${p?` · <span data-no-translate>${A.esc(p.name)}</span>`:""}</small></button>`;});
     const catById=new Map((A.state.categories||[]).map(c=>[c.id,c]));
     const personByIdMap=new Map(A.state.persons.map(p=>[p.id,p]));
     const txHits=[];for(const t of A.state.transactions){if(txHits.length>=5)break;const c=catById.get(t.category_id);if(cachedSearchText(t,(t.description||"")+" "+(c?c.name:"")).includes(q))txHits.push(t);}
-    const txs=txHits.map(t=>{const p=personByIdMap.get(t.person_id);return `<button type="button" class="hm-result" data-search-tx="${t.person_id}"><span data-no-translate>${A.esc(t.description||"حركة")}</span><small data-no-translate>${A.esc(p?p.name:"")}</small></button>`;});
+    const txs=txHits.map(t=>{const p=personByIdMap.get(t.person_id);return `<button type="button" class="hm-result" data-search-tx="${t.person_id}">${t.description?`<span data-no-translate>${A.esc(t.description)}</span>`:"<span>حركة</span>"}<small data-no-translate>${A.esc(p?p.name:"")}</small></button>`;});
     const invHits=[];for(const i of (A.state.invoices||[])){if(invHits.length>=5)break;if(cachedSearchText(i,[i.supplier||"",i.invoice_number||"",i.description||""].join(" ")).includes(q))invHits.push(i);}
     const invs=invHits
-      .map(i=>`<button type="button" class="hm-result" data-search-invoice="${i.person_id}"><span data-no-translate>${A.esc(i.supplier||i.invoice_number||"فاتورة")}</span><small>فاتورة</small></button>`);
+      .map(i=>`<button type="button" class="hm-result" data-search-invoice="${i.person_id}">${i.supplier||i.invoice_number?`<span data-no-translate>${A.esc(i.supplier||i.invoice_number)}</span>`:"<span>فاتورة</span>"}<small>فاتورة</small></button>`);
     const all=[...persons,...cats,...txs,...invs];
     box.innerHTML=all.length?all.join(""):`<div class="hm-result-none">لا نتائج مطابقة.</div>`;
     box.classList.remove("hidden");

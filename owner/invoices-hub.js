@@ -165,7 +165,7 @@ function renderInvoicesHub(){
     const bg=photo?`style="background-image:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.88)),url('${esc(photo)}')"`:"";
     return `<article class="inv-card${photo?" has-photo":""}" data-inv-row="${inv.id}" ${bg}>
       <div class="inv-card-top">
-        <strong data-no-translate>${esc(inv.supplier||"فاتورة")}</strong>
+        ${inv.supplier?`<strong data-no-translate>${esc(inv.supplier)}</strong>`:"<strong>فاتورة</strong>"}
         <b class="inv-amount num" dir="ltr">${inv.amount_minor==null?"—":(Number(inv.amount_minor)===0?"":"−")+mvMoney(inv.amount_minor)}</b>
       </div>
       <div class="inv-card-badges">${badge}${inv.pending_offline?`<span class="inv-badge is-pending">⏳ بانتظار المزامنة</span>`:""}${photo?"":`<span class="inv-badge is-nophoto">لا توجد صورة</span>`}</div>
