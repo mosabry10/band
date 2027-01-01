@@ -69,3 +69,68 @@ html[data-theme=dark] .mvx-view-all{background:#16241F;border-color:#27312D;colo
 @media(prefers-reduced-motion:reduce){.mvx-list{animation:none}}
 
 .mvx-search input[type=search]{border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:0!important}
+.am-wrap{max-width:560px;margin-inline:auto}
+.am-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.am-head h3{margin:0;font-size:20px}
+.am-close{border:0;background:#EEF1EF;width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:14px;color:#3F4A45}
+.am-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:999px;background:#EEF1EF;margin:16px 0}
+.am-seg button{border:0;border-radius:999px;padding:11px;background:transparent;font:inherit;font-weight:800;font-size:15px;color:#5F6D67;cursor:pointer}
+.am-seg button[aria-pressed=true].am-seg-expense{background:#C0392B;color:#FFFFFF}
+.am-seg button[aria-pressed=true].am-seg-income{background:#0B6B4F;color:#FFFFFF}
+.am-person{display:flex;align-items:center;gap:12px;border:1px solid #E3EAE6;border-radius:16px;padding:12px 14px;background:#F7FAF8}
+.am-avatar-img,.am-avatar-initial{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:0 0 auto}
+.am-avatar-initial{display:grid;place-items:center;background:linear-gradient(150deg,#12805C,#0B4F3A);color:#FFFFFF;font-weight:800;font-size:19px}
+.am-person-txt strong{display:block;font-size:16px}
+.am-person-txt small{color:#5F6D67;font-size:12.5px}
+.am-label{font-size:13px;font-weight:800;color:#3F4A45;margin:16px 0 8px}
+.am-amount{display:flex;align-items:center;gap:10px;border:2px solid #D8E6DE;border-radius:18px;padding:6px 18px;background:#FFFFFF}
+.am-amount.is-expense{border-color:#EBC4BC}
+.am-amount.is-income{border-color:#BFE0D2}
+.am-amount input{flex:1;min-width:0;border:0!important;box-shadow:none!important;background:transparent!important;font-size:34px;font-weight:800;text-align:center;padding:8px 0!important;font-variant-numeric:tabular-nums}
+.am-amount.is-expense input{color:#C0392B}
+.am-amount.is-income input{color:#0B6B4F}
+.am-amount span{font-weight:700;color:#5F6D67}
+.am-quick{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.am-quick button{border:1px solid #D8E6DE;background:#F4FAF7;border-radius:999px;padding:7px 16px;font:inherit;font-weight:700;cursor:pointer;color:#0B4F3A}
+.am-cat-box{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:1px solid #D8E6DE;border-radius:14px;background:#FFFFFF;padding:14px 16px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;color:#17211D}
+.am-cat-chev{color:#5F6D67;font-size:18px}
+.am-cat-panel{border:1px solid #D8E6DE;border-radius:14px;margin-top:8px;padding:10px;background:#FFFFFF}
+.am-cat-search input{width:100%;box-sizing:border-box;border:1px solid #E3EAE6;border-radius:10px;padding:10px 12px;font:inherit}
+.am-cat-list{max-height:240px;overflow-y:auto;margin-top:8px;display:flex;flex-direction:column}
+.am-cat-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;background:transparent;padding:12px 10px;font:inherit;font-weight:700;text-align:start;cursor:pointer;border-radius:10px;color:#17211D}
+.am-cat-row:hover{background:#F4FAF7}
+.am-cat-row.is-selected{background:#E7F2EC;color:#0B4F3A}
+.am-cat-empty{color:#5F6D67;font-size:13px;padding:10px}
+.am-cat-add{width:100%;border:1px dashed #12805C;background:#F4FAF7;color:#0B4F3A;border-radius:12px;padding:12px;font:inherit;font-weight:800;cursor:pointer;margin-top:8px}
+.am-cat-new{display:flex;gap:8px;margin-top:8px}
+.am-cat-new input{flex:1;min-width:0;border:1px solid #D8E6DE;border-radius:10px;padding:10px 12px;font:inherit}
+.am-cat-new button{border:0;background:#0B6B4F;color:#FFFFFF;border-radius:10px;padding:10px 16px;font:inherit;font-weight:800;cursor:pointer}
+.am-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.am-field{display:block;margin-top:12px}
+.am-two .am-field{margin-top:0}
+.am-field span{display:block;font-size:13px;font-weight:800;color:#3F4A45;margin-bottom:7px}
+.am-field input{width:100%;box-sizing:border-box;border:1px solid #D8E6DE;border-radius:12px;padding:12px 14px;font:inherit;background:#FFFFFF;color:#17211D}
+.am-attach{display:flex;align-items:center;gap:10px;border:1px dashed #B9CFC4;border-radius:14px;padding:14px 16px;margin-top:16px;cursor:pointer;font-weight:800;color:#0B4F3A;background:#F7FAF8}
+.am-attach svg{width:24px;height:24px;flex:0 0 auto}
+.am-preview{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#F4FAF7;border:1px solid #D8E6DE;border-radius:14px;padding:14px 16px;margin-top:16px;font-weight:800}
+.am-preview b{font-size:19px;color:#0B4F3A;white-space:nowrap}
+.am-preview b.is-neg{color:#C0392B}
+.am-submit{width:100%;border:0;border-radius:16px;padding:16px;font:inherit;font-size:17px;font-weight:800;color:#FFFFFF;cursor:pointer;margin-top:16px}
+.am-submit.is-expense{background:#C0392B}
+.am-submit.is-income{background:#0B6B4F}
+.am-submit:disabled{opacity:.6}
+.am-extra{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.am-extra button{display:inline-flex;align-items:center;gap:8px;border:1px solid #D8E6DE;background:#FFFFFF;border-radius:12px;padding:11px 16px;font:inherit;font-weight:700;cursor:pointer;color:#17211D}
+.am-extra svg{width:20px;height:20px}
+html[data-theme=dark] .am-close{background:#22302B;color:#C7D2CC}
+html[data-theme=dark] .am-seg{background:#151D1A}
+html[data-theme=dark] .am-person{background:#12211B;border-color:#27312D}
+html[data-theme=dark] .am-amount,html[data-theme=dark] .am-cat-box,html[data-theme=dark] .am-cat-panel,html[data-theme=dark] .am-field input,html[data-theme=dark] .am-extra button{background:#151D1A;border-color:#27312D;color:#ECF1EE}
+html[data-theme=dark] .am-cat-row{color:#ECF1EE}
+html[data-theme=dark] .am-cat-row:hover{background:#1B2822}
+html[data-theme=dark] .am-cat-row.is-selected{background:#173A2E;color:#7FC3AC}
+html[data-theme=dark] .am-preview{background:#12211B;border-color:#27312D}
+html[data-theme=dark] .am-attach{background:#12211B;border-color:#234034;color:#7FC3AC}
+html[data-theme=dark] .am-label,html[data-theme=dark] .am-field span{color:#C7D2CC}
+@media(min-width:1100px){.am-wrap{max-width:640px}.am-cat-list{max-height:300px}}
+#tAmount{border:0!important;box-shadow:none!important;background:transparent!important}

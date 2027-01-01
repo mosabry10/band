@@ -281,88 +281,184 @@ function catModal(pid,cat){if(!canManagePerson(personById(pid))){denyReadOnly();
     if(error){$("cMsg").textContent=bandWriteErrorText(error);return;}
     closeModal();replaceView({name:"person",personId:pid});await loadAllKeepView({scopes:["categories","transactions"]});};
 }
-function txModal(pid,type,tx,pinnedCat){if(tx&&isInventoryTx(tx)){denyInventoryTx();return;}if(!canManagePerson(personById(pid))){denyReadOnly();return;}
-  const p=personById(pid),cats=personCats(pid);
+function txModal(pid,type,tx,pinnedCat,keep){if(tx&&isInventoryTx(tx)){denyInventoryTx();return;}if(!canManagePerson(personById(pid))){denyReadOnly();return;}
+  const p=personById(pid);
+  let cats=personCats(pid);
   const tot=computeTotals(personTxs(pid));
   const base=tx?tot.balance-Number(tx.tx_type==="cash_in"?tx.amount_minor:-tx.amount_minor):tot.balance;
-  modal(`<div class="tx-wrap">
-    <div class="tx-head"><h3>${tx?"تعديل حركة":"إضافة حركة"}</h3><p class="mv-sub">خطوة واحدة، والمتبقي باين قبل الحفظ.</p></div>
-    <div class="tx-seg" role="group" aria-label="نوع الحركة">
-      <button type="button" data-tx-type="cash_in" aria-pressed="${type==="cash_in"}">استلام</button>
-      <button type="button" data-tx-type="expense" aria-pressed="${type==="expense"}">مصروف</button>
+  const photo=p&&(p.photo_url||p.avatar_url||p.image_url)||"";
+  const avatar=photo?`<img class="am-avatar-img" src="${esc(photo)}" alt="">`:`<span class="am-avatar-initial" data-no-translate>${esc(((p&&p.name)||"؟").trim().charAt(0))}</span>`;
+  const camIco=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.2"/></svg>`;
+  let selectedCat=(keep&&keep.cat!=null)?keep.cat:((tx?tx.category_id:pinnedCat)||"");
+  const catName=()=>{const c=cats.find(x=>x.id===selectedCat);return c?c.name:"بدون بند";};
+  modal(`<div class="am-wrap">
+    <div class="am-head"><h3>${tx?"تعديل حركة":"إضافة حركة"}</h3><button type="button" class="am-close" data-close-modal aria-label="إغلاق">✕</button></div>
+    <div class="am-seg" role="group" aria-label="نوع الحركة">
+      <button type="button" class="am-seg-expense" data-tx-type="expense" aria-pressed="${type==="expense"}">صرف</button>
+      <button type="button" class="am-seg-income" data-tx-type="cash_in" aria-pressed="${type==="cash_in"}">استلام</button>
     </div>
     <form id="tf">
-      <p class="tx-label">الشخص</p>
-      <div class="tx-person"><span data-no-translate>${esc(p.name)}</span><small>المتبقي <b class="num" dir="ltr">${mvMoney(tot.balance)}</b> ج.م</small></div>
-      <p class="tx-label tx-center">المبلغ بالجنيه</p>
-      <div class="tx-amount-box">
-        <input id="tAmount" required inputmode="decimal" placeholder="0" value="${tx?minorToMajor(tx.amount_minor):""}" aria-label="المبلغ">
-        <div class="tx-after" id="tAfter"></div>
+      <div class="am-person">${avatar}<span class="am-person-txt"><strong data-no-translate>${esc(p.name)}</strong><small>الباقي عنده <b class="num" dir="ltr">${mvMoney(tot.balance)}</b> جنيه</small></span></div>
+      <p class="am-label">المبلغ بالجنيه</p>
+      <div class="am-amount ${type==="expense"?"is-expense":"is-income"}">
+        <input id="tAmount" required inputmode="decimal" placeholder="0" value="${esc(keep&&keep.amount!=null?keep.amount:(tx?minorToMajor(tx.amount_minor):""))}" aria-label="المبلغ">
+        <span>جنيه</span>
       </div>
-      <div class="tx-two">
-        <label class="tx-field"><span>التاريخ</span><input id="tDate" type="date" required value="${tx?todayInput(new Date(tx.occurred_at)):todayInput()}"></label>
-        ${type==="expense"?`<label class="tx-field"><span>البند</span><select id="tCat">
-          <option value="">بدون بند</option>
-          ${cats.map(c=>`<option data-no-translate value="${c.id}" ${(tx?tx.category_id:pinnedCat)===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}
-        </select></label>`:`<label class="tx-field"><span>ملاحظات</span><input id="tNotes" data-no-translate value="${esc(tx?tx.notes:"")}"></label>`}
+      <div class="am-quick" role="group" aria-label="مبالغ سريعة">${[100,500,1000,5000,10000].map(v=>`<button type="button" data-quick="${v}"><span class="num" dir="ltr">${mvMoney(v*100)}</span></button>`).join("")}</div>
+      ${type==="expense"?`<p class="am-label">البند</p>
+      <button type="button" class="am-cat-box" id="tCatBox" aria-haspopup="listbox" aria-expanded="false"><span data-no-translate id="tCatName">${esc(catName())}</span><span class="am-cat-chev" aria-hidden="true">⌄</span></button>
+      <input type="hidden" id="tCat" value="${esc(selectedCat||"")}">
+      <div class="am-cat-panel" id="tCatPanel" hidden>
+        <label class="am-cat-search"><input id="tCatSearch" type="search" data-no-translate placeholder="ابحث عن بند..." aria-label="بحث عن بند"></label>
+        <div class="am-cat-list" id="tCatList" role="listbox" aria-label="البنود"></div>
+        <div class="am-cat-new" id="tCatNewRow" hidden><input id="tCatNewName" data-no-translate placeholder="اسم البند الجديد" aria-label="اسم البند الجديد"><button type="button" id="tCatNewSave">حفظ البند</button></div>
+        <button type="button" class="am-cat-add" id="tCatAdd">+ بند جديد</button>
+      </div>`:""}
+      <div class="am-two">
+        <label class="am-field"><span>التاريخ</span><input id="tDate" type="date" required value="${esc(keep&&keep.date?keep.date:(tx?todayInput(new Date(tx.occurred_at)):todayInput()))}"></label>
+        <label class="am-field"><span>البيان</span><input id="tDesc" data-no-translate placeholder="اكتب بيان الحركة..." value="${esc(keep&&keep.desc!=null?keep.desc:(tx?tx.description:""))}"></label>
       </div>
-      <p class="tx-label">البيان</p>
-      <label class="tx-field"><input id="tDesc" data-no-translate placeholder="اكتب بيان الحركة..." value="${esc(tx?tx.description:"")}"></label>
-      ${type==="expense"?`<label class="tx-field" style="margin-top:10px"><span>ملاحظات</span><input id="tNotes" data-no-translate value="${esc(tx?tx.notes:"")}"></label>`:""}
-      <div class="tx-foot">
-        <p id="tFootNote"></p>
-        <button class="tx-submit" type="submit">${tx?"احفظ التعديل":"راجع واحفظ الحركة"}</button>
-      </div>
-      <div class="tx-extra">
-        ${type==="expense"&&!tx?`<button type="button" class="accent" id="tScan">📷 مسح كشف ضوئيًا بدل الإدخال</button>`:""}
+      <label class="am-field"><span>ملاحظات</span><input id="tNotes" data-no-translate value="${esc(keep&&keep.notes!=null?keep.notes:(tx?tx.notes:""))}"></label>
+      ${type==="expense"?`<label class="am-attach" id="tAttachBox">${camIco}<span id="tAttachTxt">إرفاق صورة فاتورة</span><input id="tInvoiceFile" class="hidden-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" capture="environment"></label>`:""}
+      <div class="am-preview"><span>الباقي عنده بعد الحركة</span><b class="num" id="tAfter" dir="ltr">—</b></div>
+      <button class="am-submit ${type==="expense"?"is-expense":"is-income"}" type="submit" id="tSubmit">${tx?"حفظ التعديل":(type==="expense"?"حفظ الصرف":"حفظ الاستلام")}</button>
+      <div class="am-extra">
+        ${type==="expense"&&!tx?`<button type="button" id="tScan">${camIco}<span>مسح كشف ضوئيًا بدل الإدخال</span></button>`:""}
         <button type="button" data-close-modal>إلغاء</button>
       </div>
       <p class="msg" id="tMsg"></p>
     </form>
   </div>`);
+  let invoiceFile=(keep&&keep.file)||null;
+  const attachTxt=$("tAttachTxt");
+  if(attachTxt&&invoiceFile)attachTxt.textContent=invoiceFile.name;
+  const fileInput=$("tInvoiceFile");
+  if(fileInput)fileInput.onchange=()=>{invoiceFile=fileInput.files[0]||null;if(attachTxt)attachTxt.textContent=invoiceFile?invoiceFile.name:"إرفاق صورة فاتورة";};
   const refresh=()=>{
     const minor=parseAmountToMinor($("tAmount").value)||0;
     const after=base+(type==="cash_in"?minor:-minor);
     const afterBox=$("tAfter");
-    if(afterBox)afterBox.textContent=minor?`سيكون بعد الحركة ${mvMoney(Math.abs(after))} ج.م`:"اكتب المبلغ";
-    const foot=$("tFootNote");
-    if(foot)foot.textContent=minor?`سيكون في عهدة ${p.name} ${mvMoney(Math.abs(after))} ج.م`:"";
+    if(afterBox){afterBox.textContent=minor?mvMoney(after)+" جنيه":"—";afterBox.classList.toggle("is-neg",minor&&after<0);}
   };
   $("tAmount").oninput=refresh;refresh();
+  document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>{$("tAmount").value=b.dataset.quick;refresh();$("tAmount").focus();});
   document.querySelectorAll("[data-tx-type]").forEach(b=>b.onclick=()=>{
     if(b.dataset.txType===type)return;
-    const keep=$("tAmount").value, keepDesc=$("tDesc").value;
-    txModal(pid,b.dataset.txType,tx,pinnedCat);
-    if(keep)$("tAmount").value=keep;
-    if(keepDesc)$("tDesc").value=keepDesc;
-    refresh();
+    txModal(pid,b.dataset.txType,tx,pinnedCat,{amount:$("tAmount").value,desc:$("tDesc").value,notes:$("tNotes")?$("tNotes").value:"",date:$("tDate").value,cat:selectedCat,file:invoiceFile});
   });
-  const scan=$("tScan");if(scan)scan.onclick=()=>scanModal(pid,pinnedCat||($("tCat").value||null));
+  const scan=$("tScan");if(scan)scan.onclick=()=>scanModal(pid,selectedCat||null);
+  const catBox=$("tCatBox"),catPanel=$("tCatPanel"),catList=$("tCatList"),catSearch=$("tCatSearch");
+  const renderCatList=()=>{
+    if(!catList)return;
+    const q=(catSearch.value||"").trim();
+    const normQ=typeof normalizeSearchText==="function"?normalizeSearchText(q):q.toLowerCase();
+    const rows=[{id:"",name:"بدون بند"},...cats].filter(c=>!q||(typeof normalizeSearchText==="function"?normalizeSearchText(c.name):c.name.toLowerCase()).includes(normQ));
+    catList.innerHTML=rows.length?rows.map(c=>`<button type="button" role="option" aria-selected="${c.id===selectedCat}" class="am-cat-row${c.id===selectedCat?" is-selected":""}" data-cat-id="${esc(c.id)}"><span data-no-translate>${esc(c.name)}</span>${c.id===selectedCat?`<span aria-hidden="true">✓</span>`:""}</button>`).join(""):`<p class="am-cat-empty">لا يوجد بند بهذا الاسم.</p>`;
+    catList.querySelectorAll("[data-cat-id]").forEach(b=>b.onclick=()=>{
+      selectedCat=b.dataset.catId;$("tCat").value=selectedCat;$("tCatName").textContent=catName();
+      catPanel.hidden=true;catBox.setAttribute("aria-expanded","false");
+    });
+  };
+  if(catBox){
+    renderCatList();
+    catBox.onclick=()=>{
+      const open=catPanel.hidden;
+      catPanel.hidden=!open;catBox.setAttribute("aria-expanded",String(open));
+      if(open){renderCatList();catSearch.focus();}
+    };
+    catSearch.oninput=renderCatList;
+    $("tCatAdd").onclick=()=>{$("tCatNewRow").hidden=false;$("tCatNewName").focus();};
+    $("tCatNewSave").onclick=async()=>{
+      const name=$("tCatNewName").value.trim();
+      if(!name){$("tMsg").textContent="اكتب اسم البند الجديد أولًا.";return;}
+      if(cats.some(c=>c.name.trim()===name)){$("tMsg").textContent="يوجد بند بهذا الاسم بالفعل.";return;}
+      const full={person_id:pid,name,organization_id:state.companyId||null,sort_order:cats.length};
+      const queueCat=()=>{
+        const tempId=bandOfflineUuid();
+        BandOfflineOutbox.enqueue({client_mutation_id:bandOfflineUuid(),kind:"category_insert",temp_id:tempId,user_id:state.user.id,row:full});
+        state.categories=[...(state.categories||[]),{id:tempId,owner_user_id:state.user.id,...full,pending_offline:true}];
+        if(state.companyData)state.companyData.categories=state.categories;
+        updateOfflineBadge();return tempId;
+      };
+      let newId=null;
+      if(!navigator.onLine){newId=queueCat();}
+      else{
+        const res=await sb.from("categories").insert(full).select("id").single();
+        if(res.error){
+          if(typeof BandShared!=="undefined"&&BandShared.isNetworkError(res.error)){newId=queueCat();}
+          else{$("tMsg").textContent=bandWriteErrorText(res.error);return;}
+        }else{
+          newId=res.data.id;
+          state.categories=[...(state.categories||[]),{id:newId,owner_user_id:state.user.id,...full}];
+          if(state.companyData)state.companyData.categories=state.categories;
+        }
+      }
+      cats=personCats(pid);selectedCat=newId;$("tCat").value=newId;$("tCatName").textContent=catName();
+      $("tCatNewRow").hidden=true;$("tCatNewName").value="";renderCatList();
+      catPanel.hidden=true;catBox.setAttribute("aria-expanded","false");
+      toast("تمت إضافة البند");
+    };
+  }
+  let submitting=false;
   $("tf").onsubmit=async e=>{e.preventDefault();
+    if(submitting)return;
     const minor=parseAmountToMinor($("tAmount").value);
     if(!minor){$("tMsg").textContent="تحقق من المبلغ أولًا؛ يجب أن يكون رقمًا أكبر من صفر.";return;}
+    if(invoiceFile&&type==="expense"){
+      const fileError=(typeof validateInvoiceFile==="function"?validateInvoiceFile(invoiceFile):null)||(typeof validateInvoiceMagic==="function"?await validateInvoiceMagic(invoiceFile):null);
+      if(fileError){$("tMsg").textContent=fileError;return;}
+    }
     if(!confirmLargeAmount(minor,"المبلغ")){$("tMsg").textContent="أُلغي الحفظ لمراجعة المبلغ الكبير.";return;}
+    submitting=true;
+    const submitBtn=$("tSubmit");if(submitBtn)submitBtn.disabled=true;
     const row={person_id:pid,tx_type:type,amount_minor:minor,
       description:$("tDesc").value.trim()||(type==="cash_in"?"نقدية مستلمة":"مصروف"),
       notes:$("tNotes")?$("tNotes").value.trim():(tx?tx.notes||"":""),
-      category_id:type==="expense"?($("tCat").value||null):(tx?tx.category_id||null:null),
+      category_id:type==="expense"?(selectedCat||null):(tx?tx.category_id||null:null),
       occurred_at:occurredAtForDate($("tDate").value)};
     if(!tx&&state.companyId)row.organization_id=state.companyId;
-    const queueOffline=()=>{
+    const queueOffline=async()=>{
       const mutationId=bandOfflineUuid(),tempId=bandOfflineUuid();
       BandOfflineOutbox.enqueue({client_mutation_id:mutationId,kind:"tx_insert",temp_id:tempId,user_id:state.user.id,row});
       state.transactions=[...(state.transactions||[]),{...row,id:tempId,owner_user_id:state.user.id,seq:Date.now(),pending_offline:true}];
-      if(state.companyData)state.companyData.transactions=state.transactions;
+      if(invoiceFile&&type==="expense"){
+        const invMutation=bandOfflineUuid(),invTemp=bandOfflineUuid(),photoKey="invoice:"+invMutation;
+        try{await BandOfflineOutbox.photoPut(photoKey,invoiceFile);}catch(err){}
+        const invRow={person_id:pid,organization_id:state.companyId||null,category_id:selectedCat||null,transaction_id:tempId,invoice_number:"",supplier:"",description:row.description,amount_minor:minor,issued_at:$("tDate").value||todayInput(),due_at:null,status:null,file_path:null,file_name:invoiceFile.name,file_mime:invoiceFile.type,file_size:invoiceFile.size};
+        BandOfflineOutbox.enqueue({client_mutation_id:invMutation,kind:"invoice_insert",temp_id:invTemp,user_id:state.user.id,row:invRow,photo_key:photoKey,photo_type:invoiceFile.type,photo_name:typeof safeInvoiceFileName==="function"?safeInvoiceFileName(invoiceFile.name):invoiceFile.name});
+        state.invoices=[...(state.invoices||[]),{id:invTemp,owner_user_id:state.user.id,...invRow,pending_offline:true,created_at:new Date().toISOString()}];
+      }
+      if(state.companyData){state.companyData.transactions=state.transactions;state.companyData.invoices=state.invoices;}
       updateOfflineBadge();closeModal();toast("اتسجلت دون اتصال بالإنترنت، وهتتزامن مرة واحدة بمجرد أن النت يرجع");render();
     };
-    if(!tx&&!navigator.onLine){queueOffline();return;}
-    const q=tx?sb.from("transactions").update(row).eq("id",tx.id):sb.from("transactions").insert(row);
-    const{error}=await q;
-    if(error){
-      if(!tx&&/failed to fetch|network|load failed|abort/i.test(String(error.message||error))){queueOffline();return;}
-      $("tMsg").textContent=bandWriteErrorText(error);return;
+    if(!tx&&!navigator.onLine){await queueOffline();return;}
+    let savedTxId=tx?tx.id:null;
+    if(tx){
+      const{error}=await sb.from("transactions").update(row).eq("id",tx.id);
+      if(error){submitting=false;if(submitBtn)submitBtn.disabled=false;$("tMsg").textContent=bandWriteErrorText(error);return;}
+    }else{
+      const res=await sb.from("transactions").insert(row).select("id").single();
+      if(res.error){
+        if(/failed to fetch|network|load failed|abort/i.test(String(res.error.message||res.error))){await queueOffline();return;}
+        submitting=false;if(submitBtn)submitBtn.disabled=false;$("tMsg").textContent=bandWriteErrorText(res.error);return;
+      }
+      savedTxId=res.data.id;
     }
-    closeModal();toast("تم الحفظ وتحديث الرصيد");await loadAllKeepView({scopes:["transactions"]});};
+    if(invoiceFile&&type==="expense"&&savedTxId){
+      try{
+        const invoiceId=crypto.randomUUID?crypto.randomUUID():null;
+        if(!invoiceId)throw new Error("uuid");
+        const uploadedPath=`${state.user.id}/${pid}/${invoiceId}/${Date.now()}-${crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)}-${typeof safeInvoiceFileName==="function"?safeInvoiceFileName(invoiceFile.name):invoiceFile.name}`;
+        const up=await sb.storage.from(typeof INVOICE_BUCKET!=="undefined"?INVOICE_BUCKET:"band-invoices").upload(uploadedPath,invoiceFile,{contentType:invoiceFile.type,upsert:false});
+        if(up.error)throw up.error;
+        const invRow={id:invoiceId,owner_user_id:state.user.id,person_id:pid,organization_id:state.companyId||null,category_id:selectedCat||null,transaction_id:savedTxId,invoice_number:"",supplier:"",description:row.description,amount_minor:minor,issued_at:$("tDate").value||todayInput(),due_at:null,status:null,file_path:uploadedPath,file_name:invoiceFile.name,file_mime:invoiceFile.type,file_size:invoiceFile.size};
+        const invRes=await sb.from("invoices").insert(invRow);
+        if(invRes.error)throw invRes.error;
+      }catch(err){
+        closeModal();toast("تم حفظ الحركة، وتعذر إرفاق صورة الفاتورة؛ أرفقها من صفحة الفواتير");await loadAllKeepView({scopes:["transactions","invoices"]});return;
+      }
+    }
+    closeModal();toast("تم الحفظ وتحديث الرصيد");await loadAllKeepView({scopes:["transactions","invoices"]});};
 }
 
 let xlsxLoadPromise=null;
@@ -370,7 +466,7 @@ function loadXlsx(){
   if(window.BandXlsx)return Promise.resolve(window.BandXlsx);
   if(!xlsxLoadPromise)xlsxLoadPromise=new Promise((resolve,reject)=>{
     const script=document.createElement("script");
-    script.src="xlsx.js?v=20270101-program25";
+    script.src="xlsx.js?v=20270101-program26";
     script.onload=()=>window.BandXlsx?resolve(window.BandXlsx):reject(new Error("xlsx"));
     script.onerror=()=>{xlsxLoadPromise=null;script.remove();reject(new Error("xlsx"));};
     document.head.appendChild(script);
@@ -387,7 +483,7 @@ async function exportExcel(pid,txs){
   try{xlsx=await loadXlsx();}
   catch(e){toast("تعذر تحميل أداة Excel الآن؛ تحقق من الاتصال وحاول مرة أخرى");return null;}
   let logoBytes=null;
-  for(const src of ["assets/logo.png?v=20270101-program25","assets/favicon-192.png?v=20270101-program25"]){
+  for(const src of ["assets/logo.png?v=20270101-program26","assets/favicon-192.png?v=20270101-program26"]){
     try{
       const response=await fetch(src);
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}
