@@ -1,7 +1,7 @@
 "use strict";
 (function(){
 const C=()=>window.BandEmployeeCore;
-function accountCard(ctx,acc){const core=C();const last=core.has(acc.last_amount_minor)?core.relDate(acc.last_at)+" — "+core.money(acc.last_amount_minor):acc.last_at?core.relDate(acc.last_at):"لا توجد حركة بعد";
+function accountCard(ctx,acc){const core=C();const last=core.has(acc.last_amount_minor)?core.relDate(acc.last_at)+" — "+core.money(acc.last_amount_minor):acc.last_at?core.relDate(acc.last_at)+" — غير ظاهر لك":"لا توجد حركة بعد";
 const lastLine=acc.last_status==="pending"?"طلب بانتظار الموافقة · "+core.relDate(acc.last_at):last;
 let limitLine="";if(core.has(acc.daily_limit_minor))limitLine="حدّك على هذا الحساب: "+core.money(acc.daily_limit_minor)+" يوميًا"+(core.has(acc.daily_remaining_minor)?" · المتبقي "+core.money(acc.daily_remaining_minor):"");
 else if(core.has(acc.monthly_limit_minor))limitLine="حدّك على هذا الحساب: "+core.money(acc.monthly_limit_minor)+" شهريًا"+(core.has(acc.monthly_remaining_minor)?" · المتبقي "+core.money(acc.monthly_remaining_minor):"");

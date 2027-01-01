@@ -538,7 +538,8 @@ function reconcileCompanyDataFromState(){
     const inCurrent=row=>{
       if(!row)return false;
       if(key==="persons")return ci.belongs(row,state.companyId,state.companyPersonalId,uid);
-      if(COMPANY_ORG_SLICES.has(key)&&!ci.belongs(row,state.companyId,state.companyPersonalId,uid)&&!(!row.organization_id&&row.person_id&&pids.has(String(row.person_id))))return false;
+      if(COMPANY_ORG_SLICES.has(key)&&row.person_id)return pids.has(String(row.person_id));
+      if(COMPANY_ORG_SLICES.has(key)&&!ci.belongs(row,state.companyId,state.companyPersonalId,uid))return false;
       return !row.person_id||pids.has(String(row.person_id));
     };
     const scopedByKey=new Map();
@@ -570,7 +571,7 @@ function applyCompanyScope(){
   state.persons=ci.scope(d.persons||[],state.companyId,state.companyPersonalId,uid);
   const pids=state.persons.map(p=>p.id);
   const pidSet=new Set(pids.map(String));
-  for(const key of COMPANY_ORG_SLICES)state[key]=ci.scopeByPersons((d[key]||[]).filter(r=>ci.belongs(r,state.companyId,state.companyPersonalId,uid)||(!r.organization_id&&r.person_id&&pidSet.has(String(r.person_id)))),pids);
+  for(const key of COMPANY_ORG_SLICES)state[key]=ci.scopeByPersons((d[key]||[]).filter(r=>r.person_id?pidSet.has(String(r.person_id)):ci.belongs(r,state.companyId,state.companyPersonalId,uid)),pids);
   for(const key of COMPANY_DATA_SLICES){
     if(key==="persons"||COMPANY_ORG_SLICES.has(key))continue;
     state[key]=ci.scopeByPersons(d[key]||[],pids);

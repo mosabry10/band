@@ -10,24 +10,25 @@ if(accounts.length){try{const page=await core.rpc("band_emp_account",{p_person_i
 const first=accounts[0]||null;
 const balanceVisible=!!(custody&&custody.balance_visible&&core.has(custody.balance_minor));
 const balanceMinor=balanceVisible?core.num(custody.balance_minor):0;
-const spentMinor=core.num(data.month_spent_minor);
-const totalMinor=balanceVisible?Math.max(balanceMinor+spentMinor,0):0;
-const pct=balanceVisible&&totalMinor>0?Math.max(0,Math.min(100,Math.round(balanceMinor/totalMinor*100))):0;
+const spentVisible=core.has(data.month_spent_minor);
+const spentMinor=spentVisible?core.num(data.month_spent_minor):0;
+const totalMinor=balanceVisible&&spentVisible?Math.max(balanceMinor+spentMinor,0):0;
+const pct=balanceVisible&&spentVisible&&totalMinor>0?Math.max(0,Math.min(100,Math.round(balanceMinor/totalMinor*100))):0;
 const circumference=2*Math.PI*44;
 const dash=(circumference*pct/100).toFixed(1);
 const header='<section class="emp-home-header">'+core.avatarHtml("emp-home-avatar")
 +'<div class="emp-home-id"><strong>'+core.esc(core.displayName())+'</strong>'
 +'<small>عملي · '+(first?core.esc(first.name):"لا حساب مسند بعد")+'</small></div></section>';
-let hero='<section class="emp-custody"><div class="emp-donut" role="img" aria-label="'+(balanceVisible?"المتبقي "+pct+"٪":"المبلغ غير ظاهر")+'">'
+let hero='<section class="emp-custody"><div class="emp-donut" role="img" aria-label="'+(balanceVisible&&spentVisible?"المتبقي "+pct+"٪":"المبلغ غير ظاهر")+'">'
 +'<svg viewBox="0 0 104 104" width="104" height="104"><circle cx="52" cy="52" r="44" fill="none" stroke="#E3EFE8" stroke-width="11"/>'
 +'<circle cx="52" cy="52" r="44" fill="none" stroke="'+(balanceMinor<0?"#C0392B":"#0B6B4F")+'" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+dash+" "+circumference.toFixed(1)+'" transform="rotate(-90 52 52)"/></svg>'
-+'<span class="emp-donut-pct">'+(balanceVisible?core.esc(core.digits(pct))+"٪":"—")+"</span></div>"
++'<span class="emp-donut-pct">'+(balanceVisible&&spentVisible?core.esc(core.digits(pct))+"٪":"—")+"</span></div>"
 +'<div class="emp-custody-main"><small>المتبقي من عهدتك</small>'
 +(balanceVisible?'<strong class="emp-custody-amount"><span class="emp-num">'+core.esc(core.moneyNum(balanceMinor))+'</span> <small>جنيه</small></strong>'
-+'<small class="emp-muted">المصروف هذا الشهر '+core.esc(core.money(spentMinor))+"</small>"
++'<small class="emp-muted">المصروف هذا الشهر '+(spentVisible?core.esc(core.money(spentMinor)):"غير ظاهر لك")+"</small>"
 :'<strong class="emp-custody-amount">غير ظاهر لك</strong><small class="emp-muted">صاحب الحساب أخفى المبلغ عنك</small>')
 +"</div></section>";
-const accountsHtml=accounts.length?accounts.map(acc=>'<button type="button" class="emp-card emp-account-row" data-emp-open-account="'+core.esc(acc.person_id)+'"><span class="emp-card-main"><strong>'+core.esc(acc.name)+'</strong><small class="emp-muted">آخر حركة: '+core.esc(core.relDate(acc.last_at))+(core.has(acc.last_amount_minor)?" · "+core.esc(core.money(acc.last_amount_minor)):"")+(acc.last_status?" · "+core.esc(core.statusLabel(acc.last_status)):"")+'</small></span>'+core.modeBadge(acc.spend_mode)+core.icon("chevron","emp-chevron")+"</button>").join(""):core.emptyHtml("لا توجد حسابات مسندة إليك بعد.","عندما يُسند إليك صاحب الحساب حسابًا سيظهر هنا مباشرة.");
+const accountsHtml=accounts.length?accounts.map(acc=>'<button type="button" class="emp-card emp-account-row" data-emp-open-account="'+core.esc(acc.person_id)+'"><span class="emp-card-main"><strong>'+core.esc(acc.name)+'</strong><small class="emp-muted">آخر حركة: '+core.esc(core.relDate(acc.last_at))+(core.has(acc.last_amount_minor)?" · "+core.esc(core.money(acc.last_amount_minor)):acc.last_at?" · غير ظاهر لك":"")+(acc.last_status?" · "+core.esc(core.statusLabel(acc.last_status)):"")+'</small></span>'+core.modeBadge(acc.spend_mode)+core.icon("chevron","emp-chevron")+"</button>").join(""):core.emptyHtml("لا توجد حسابات مسندة إليك بعد.","عندما يُسند إليك صاحب الحساب حسابًا سيظهر هنا مباشرة.");
 ctx.content.innerHTML=header+hero
 +'<div class="emp-actions"><button type="button" class="emp-btn emp-btn-primary" data-emp-add-expense>'+core.icon("plus")+(first&&first.spend_mode==="direct"?"صرف مباشرة":"طلب إذن صرف")+'</button><button type="button" class="emp-btn emp-btn-ghost" data-emp-upload>'+core.icon("upload")+"رفع فاتورة</button></div>"
 +'<div class="emp-home-grid"><section><div class="emp-section-head"><h2>الحسابات المسموحة لك</h2><button type="button" class="emp-link" data-emp-all-accounts>كل الحسابات</button></div><div class="emp-list">'+accountsHtml+"</div></section>"
