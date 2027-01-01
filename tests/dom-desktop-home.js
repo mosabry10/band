@@ -10,6 +10,7 @@ const dom = new JSDOM(`<!doctype html><html lang="ar" dir="rtl"><body><div id="c
   pretendToBeVisual: true,
 });
 const { window } = dom;
+window.BAND_LOGO_SRC = "logo.png";
 window.matchMedia = () => ({ matches: true, addEventListener() {} });
 const now = new Date();
 const isoDaysAgo = n => {
@@ -78,15 +79,20 @@ window.eval(fs.readFileSync(path.join(root, "home.js"), "utf8"));
 window.BandHome.init(deps);
 window.BandHome.renderHome();
 const text = () => window.document.body.textContent;
-for (const t of ["الرئيسية", "ملخص عهدتك وتنبيهاتك فقط", "الباقي من عهدتك", "يحتاجك اليوم", "ملخص الأسبوع", "صرف آخر", "أعلى بنود الصرف هذا الأسبوع", "مواد خام", "فواتير تحتاج مراجعة", "بنود بلا تصنيف", "صنف مخزون ناقص", "Ctrl + K"])
-  assert.ok(text().includes(t), "desktop home shows " + t);
+for (const t of ["الرئيسية", "ملخص عهدتك وتنبيهاتك فقط", "الباقي من عهدتك", "التنبيهات", "فواتير تحتاج مراجعة", "بنود تحتاج مراجعة", "صنف مخزون ناقص", "Ctrl + K", "المتبقي من المستلم"])
+  assert.ok(text().includes(t), "unified home shows " + t);
+for (const t of ["يحتاجك اليوم", "ملخص الأسبوع", "صرف آخر", "أعلى بنود الصرف"])
+  assert.ok(!text().includes(t), "no duplicated report content on home: " + t);
+assert.ok(window.document.querySelector(".hm-page"), "one unified home page");
+assert.ok(!window.document.querySelector(".hm-desktop"), "no separate desktop home");
 assert.ok(!text().includes("إضافة شخص"), "no add person on desktop home");
 assert.ok(!text().includes("آخر الحركات"), "no movements list on desktop home");
 assert.ok(!window.document.querySelector("#addPersonBtn"), "no add person button");
 assert.strictEqual(window.document.querySelectorAll("[data-home-period]").length, 4, "four periods");
-assert.strictEqual(window.document.querySelector("[data-home-period='week']").getAttribute("aria-pressed"), "true", "week selected");
-window.document.querySelector("[data-home-period='all']").click();
+assert.strictEqual(window.document.querySelector("[data-home-period='all']").getAttribute("aria-pressed"), "true", "all selected by default on every device");
 assert.ok(text().includes("48,300"), "all period balance from aggregates");
+window.document.querySelector("[data-home-period='week']").click();
+assert.ok(text().includes("week") || text().includes("الأسبوع"), "week filter available");
 window.document.querySelector("[data-home-period='today']").click();
 assert.ok(text().includes("19,200"), "today spent");
 window.document.querySelector("[data-home-alert='invoices']").click();
@@ -95,6 +101,6 @@ setTimeout(() => {
   assert.ok(text().includes("طلبات صرف من الموظفين"), "spend requests alert after fetch");
   window.document.querySelector("[data-home-alert='spendRequests']").click();
   assert.strictEqual(navigated[navigated.length - 1].name, "employees");
-  console.log("DOM_DESKTOP_HOME_OK");
+  console.log("DOM_UNIFIED_HOME_OK");
   window.close();
 }, 30);

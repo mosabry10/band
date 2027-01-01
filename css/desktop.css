@@ -38,13 +38,13 @@
  .auth-shell.entry{background:#fff}
  html[data-theme=dark] .auth-shell.entry{background:#0D1311}
  :focus-visible{outline:3px solid rgba(18,128,92,.45);outline-offset:2px}
- .hm-desktop{max-width:none;padding:2px 0 24px}
- .hm-desktop-head h1{font-size:29px}
- .hm-desktop-head p{font-size:12.5px;margin:2px 0 12px}
- .hm-desktop .hm-search-box{min-height:44px;border-radius:12px}
- .hm-desktop .hm-hero{margin-top:12px;padding:20px 24px 16px;border-radius:18px}
- .hm-desktop .hm-hero-big{font-size:46px;line-height:1.1}
- .hm-desktop .hm-hero-big i{font-size:15px}
+ .hm-page{max-width:none;padding:2px 0 24px}
+ .hm-head h1{font-size:29px}
+ .hm-head p{font-size:12.5px;margin:2px 0 12px}
+ .hm-page .hm-search-box{min-height:44px;border-radius:12px}
+ .hm-page .hm-hero{margin-top:12px;padding:20px 24px 16px;border-radius:18px}
+ .hm-page .hm-hero-big{font-size:46px;line-height:1.1}
+ .hm-page .hm-hero-big i{font-size:15px}
  .hm-hero-bar{display:none}
  .hm-hero-row-desktop{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.22)}
  .hm-hero-row-desktop>div{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}

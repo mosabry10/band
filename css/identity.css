@@ -152,3 +152,4 @@ html[data-theme=dark] .mv-side-plan{background:#101714;border-color:#27312D}
 .bottom-nav-item:focus{outline:none}
 .bottom-nav-item:focus-visible{outline:2px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:-2px}
 .bottom-nav-item.active{box-shadow:inset 0 1px 0 rgba(255,255,255,1)}
+@media(max-width:1099px){body.has-bottom-nav .wrap{padding-bottom:calc(var(--bottom-nav-height) + 56px)}html{scroll-padding-bottom:calc(var(--bottom-nav-height) + 40px)}}

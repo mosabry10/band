@@ -1,12 +1,11 @@
 "use strict";
 (function(){
 let A=null;
-let homePeriod="week";
+let homePeriod="all";
 let spendReqCache={at:0,count:0,loading:false};
 const searchTextCache=new WeakMap();
 function cachedSearchText(obj,text){let v=searchTextCache.get(obj);if(v===undefined||v.src!==text){v={src:text,norm:A.normalizeSearchText(text)};searchTextCache.set(obj,v);}return v.norm;}
 function init(deps){A=deps;}
-function isDesktopHome(){return !!(window.matchMedia&&window.matchMedia("(min-width:1100px)").matches);}
 function startOfDay(d){const x=new Date(d);x.setHours(0,0,0,0);return x;}
 function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
 function periodRanges(period){
@@ -38,14 +37,33 @@ function homeStatusOf(t,pid){
   if(t.received>0&&pct<=10)return{key:"low",label:"أوشك على النفاد",cls:"is-low"};
   return{key:"open",label:"نشط",cls:"is-open"};
 }
-function heroHtml(tot){
+function heroHtml(allTot){
+  const range=periodRanges(homePeriod);
+  const txs=visibleOwnTxs();
+  const tot=range?totalsOf(txsInRange(txs,range.from,range.to)):allTot;
+  const prev=range?totalsOf(txsInRange(txs,range.prevFrom,range.prevTo)):null;
+  const pct=tot.received>0?Math.max(0,Math.min(100,Math.round(tot.balance/tot.received*100))):0;
+  let compare="";
+  if(prev&&prev.expenses>0){
+    const diff=Math.round(Math.abs(tot.expenses-prev.expenses)/prev.expenses*100);
+    compare=tot.expenses===prev.expenses?`صرفت مثل ${range.prevLabel}`:`صرفت ${tot.expenses<prev.expenses?"أقل":"أكثر"} بنسبة <b class="num" dir="ltr">${diff}%</b> من ${range.prevLabel}`;
+  }else if(prev)compare=`لا صرف في ${range.prevLabel} للمقارنة`;
+  else compare="الأموال المتبقية مما استلمته";
+  const periods=[["today","اليوم"],["week","الأسبوع"],["month","الشهر"],["all","الكل"]];
   return `<section class="hm-hero" aria-label="عهدتك">
-    <div class="hm-hero-lbl">الباقي من عهدتك</div>
-    <div class="hm-hero-big"><span class="num" dir="ltr">${A.mvMoney(tot.balance)}</span><i>جنيه</i></div>
-    <div class="hm-hero-sub">الأموال المتبقية مما استلمته</div>
+    <div class="hm-hero-top">
+      <div>
+        <div class="hm-hero-lbl">الباقي من عهدتك</div>
+        <div class="hm-hero-big"><span class="num" dir="ltr">${A.mvMoney(tot.balance)}</span><i>جنيه</i></div>
+        <div class="hm-hero-compare">${compare}</div>
+      </div>
+      <div class="hm-periods" role="group" aria-label="فترة الملخص">${periods.map(([key,label])=>`<button type="button" data-home-period="${key}" class="${homePeriod===key?"active":""}" aria-pressed="${homePeriod===key}">${label}</button>`).join("")}</div>
+    </div>
+    <div class="hm-hero-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
     <div class="hm-hero-row">
       <div><span>استلمت من الأشخاص</span><b class="num" dir="ltr">${A.mvMoney(tot.received)}</b><span>جنيه</span></div>
       <div><span>صرفت</span><b class="num" dir="ltr">${A.mvMoney(tot.expenses)}</b><span>جنيه</span></div>
+      <div><span>المتبقي من المستلم</span><b class="num" dir="ltr">${pct}%</b></div>
     </div>
   </section>`;
 }
@@ -61,135 +79,22 @@ function alertsHtml(a){
   if(a.invCount)rows.push(alertHtml("invoices","is-red","▤","فواتير تحتاج مراجعة","راجعها قبل اعتمادها",a.invCount));
   if(a.catCount)rows.push(alertHtml("categories","is-gold","☰","بنود تحتاج مراجعة","بنود بلا تصنيف واضح",a.catCount));
   if(a.lowCount)rows.push(alertHtml("low","is-blue","⬡",a.lowCount===1?"صنف مخزون ناقص":"أصناف مخزون ناقصة","نزل عن حد الإنذار الذي ضبطته",a.lowCount));
+  if(a.spendCount)rows.push(alertHtml("spendRequests","is-red","◷","طلبات صرف من الموظفين","بانتظار موافقتك قبل الصرف",a.spendCount));
   if(a.reviewCount)rows.push(alertHtml("review","is-gold","!","تنبيهات أخرى تحتاج مراجعة","حسابات ودعوات تحتاج قرارك",a.reviewCount));
   return `<section class="hm-alerts" aria-label="التنبيهات"><h2>التنبيهات</h2>
     ${rows.length?rows.join(""):`<div class="hm-alerts-empty">لا تنبيهات تحتاج مراجعة الآن.</div>`}
   </section>`;
 }
-function searchHtml(desktop){
+function searchHtml(){
   return `<div class="hm-search">
     <label class="hm-search-box"><span class="hm-search-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
-      <input id="homeSearch" type="search" data-no-translate placeholder="${desktop?"ابحث عن شخص أو فاتورة":"ابحث عن شخص أو حركة أو فاتورة"}" aria-label="بحث سريع" autocomplete="off">
-      ${desktop?`<kbd class="hm-search-kbd" dir="ltr">Ctrl + K</kbd>`:""}
+      <input id="homeSearch" type="search" data-no-translate placeholder="ابحث عن شخص أو حركة أو فاتورة" aria-label="بحث سريع" autocomplete="off">
+      <kbd class="hm-search-kbd" dir="ltr">Ctrl + K</kbd>
     </label>
     <div id="homeSearchResults" class="hm-search-results hidden" role="listbox" aria-label="نتائج البحث"></div>
   </div>`;
 }
-function desktopHeroHtml(allTot){
-  const range=periodRanges(homePeriod);
-  const txs=A.ownTxs();
-  const tot=range?totalsOf(txsInRange(txs,range.from,range.to)):allTot;
-  const prev=range?totalsOf(txsInRange(txs,range.prevFrom,range.prevTo)):null;
-  const pct=tot.received>0?Math.max(0,Math.min(100,Math.round(tot.balance/tot.received*100))):0;
-  let compare="";
-  if(prev&&prev.expenses>0){
-    const diff=Math.round(Math.abs(tot.expenses-prev.expenses)/prev.expenses*100);
-    compare=tot.expenses===prev.expenses?`صرفت مثل ${range.prevLabel}`:`صرفت ${tot.expenses<prev.expenses?"أقل":"أكثر"} بنسبة <b class="num" dir="ltr">${diff}%</b> من ${range.prevLabel}`;
-  }else if(prev)compare=`لا صرف في ${range.prevLabel} للمقارنة`;
-  else compare="ملخص عهدتك كاملة";
-  const periods=[["today","اليوم"],["week","الأسبوع"],["month","الشهر"],["all","الكل"]];
-  return `<section class="hm-hero hm-hero-desktop" aria-label="عهدتك">
-    <div class="hm-hero-top">
-      <div>
-        <div class="hm-hero-lbl">الباقي من عهدتك</div>
-        <div class="hm-hero-big"><span class="num" dir="ltr">${A.mvMoney(tot.balance)}</span><i>جنيه</i></div>
-        <div class="hm-hero-compare">${compare}</div>
-      </div>
-      <div class="hm-periods" role="group" aria-label="فترة الملخص">${periods.map(([key,label])=>`<button type="button" data-home-period="${key}" class="${homePeriod===key?"active":""}" aria-pressed="${homePeriod===key}">${label}</button>`).join("")}</div>
-    </div>
-    <div class="hm-hero-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
-    <div class="hm-hero-row hm-hero-row-desktop">
-      <div><span>المتبقي من المستلم</span><b class="num" dir="ltr">${pct}%</b></div>
-      <div><span>استلمت من الأشخاص</span><b class="num" dir="ltr">${A.mvMoney(tot.received)}</b><span>جنيه</span></div>
-      <div><span>صرفت</span><b class="num" dir="ltr">${A.mvMoney(tot.expenses)}</b><span>جنيه</span></div>
-    </div>
-  </section>`;
-}
-function desktopAlertRow(key,icon,title,sub,count,action,cls){
-  return `<div class="hm-dalert">
-    <span class="hm-alert-ico ${cls}" aria-hidden="true">${icon}</span>
-    <span class="hm-alert-text"><b>${title}</b><small>${sub}</small></span>
-    <span class="hm-alert-count ${cls} num" dir="ltr">${count}</span>
-    <button type="button" class="hm-dalert-btn" data-home-alert="${key}">${action}</button>
-  </div>`;
-}
-function desktopAlertsHtml(a){
-  const rows=[];
-  if(a.invCount)rows.push(desktopAlertRow("invoices","▤","فواتير تحتاج مراجعة","راجعها قبل اعتمادها",a.invCount,"مراجعة","is-red"));
-  if(a.catCount)rows.push(desktopAlertRow("categories","☰","بنود بلا تصنيف","صنّفها لتظهر في تقاريرك",a.catCount,"تصنيف","is-gold"));
-  if(a.lowCount)rows.push(desktopAlertRow("low","⚠",a.lowCount===1?"صنف مخزون ناقص":"أصناف مخزون ناقصة","نزل عن حد الإنذار الذي ضبطته",a.lowCount,"عرض","is-gold"));
-  if(a.spendCount)rows.push(desktopAlertRow("spendRequests","◷","طلبات صرف من الموظفين","بانتظار موافقتك قبل الصرف",a.spendCount,"عرض","is-red"));
-  if(a.reviewCount)rows.push(desktopAlertRow("review","!","تنبيهات أخرى تحتاج مراجعة","حسابات ودعوات تحتاج قرارك",a.reviewCount,"عرض","is-gold"));
-  return `<section class="hm-dcard" aria-label="يحتاجك اليوم">
-    <div class="hm-dcard-head"><h2>يحتاجك اليوم</h2><p>أهم ما ينتظر قرارك الآن، مرتبًا بالأهمية</p></div>
-    ${rows.length?rows.join(""):`<div class="hm-alerts-empty">لا شيء يحتاج قرارك الآن.</div>`}
-  </section>`;
-}
-function weekData(){
-  const today=startOfDay(new Date());
-  const from=addDays(today,-6),to=addDays(today,1);
-  const txs=txsInRange(visibleOwnTxs(),from,to).filter(t=>t.tx_type==="expense");
-  const prevTxs=txsInRange(visibleOwnTxs(),addDays(today,-13),from).filter(t=>t.tx_type==="expense");
-  const days=[];
-  for(let i=0;i<7;i++){
-    const day=addDays(from,i);
-    const amount=txs.filter(t=>startOfDay(t.occurred_at).getTime()===day.getTime())
-      .reduce((s,t)=>s+Number(t.amount_minor||0),0);
-    days.push({day,amount,label:day.toLocaleDateString("ar-EG",{weekday:"long"})});
-  }
-  const total=txs.reduce((s,t)=>s+Number(t.amount_minor||0),0);
-  const prevTotal=prevTxs.reduce((s,t)=>s+Number(t.amount_minor||0),0);
-  const byCat=new Map();
-  for(const t of txs){
-    const key=t.category_id||"";
-    byCat.set(key,(byCat.get(key)||0)+Number(t.amount_minor||0));
-  }
-  const cats=[...byCat.entries()].map(([id,amount])=>{
-    const cat=(A.state.categories||[]).find(c=>c.id===id);
-    return{name:cat?cat.name:"غير مصنّف",amount,pct:total?Math.round(amount/total*100):0};
-  }).sort((a,b)=>b.amount-a.amount);
-  const topDay=days.reduce((best,d)=>d.amount>(best?best.amount:-1)?d:best,null);
-  return{days,total,prevTotal,cats,topDay};
-}
-function desktopSummaryHtml(mine,week){
-  const avg=Math.round(week.total/7);
-  const avgNote=week.prevTotal>0?(week.total<week.prevTotal?"أقل من الأسبوع الماضي":week.total>week.prevTotal?"أكثر من الأسبوع الماضي":"مثل الأسبوع الماضي"):"لا صرف في الأسبوع الماضي";
-  const top=week.cats[0];
-  return `<section class="hm-dcard" aria-label="ملخص الأسبوع">
-    <div class="hm-dcard-head"><h2>ملخص الأسبوع</h2><p>أرقام سريعة دون قوائم</p></div>
-    <div class="hm-summary-grid">
-      <div class="hm-summary-box"><span>متوسط الصرف اليومي</span><b><span class="num" dir="ltr">${A.mvMoney(avg)}</span> جنيه</b><small>${avgNote}</small></div>
-      <div class="hm-summary-box"><span>أعلى يوم صرف</span><b>${week.topDay&&week.topDay.amount?week.topDay.label:"—"}</b><small>${week.topDay&&week.topDay.amount?`<span class="num" dir="ltr">${A.mvMoney(week.topDay.amount)}</span> جنيه`:"لا صرف هذا الأسبوع"}</small></div>
-      <div class="hm-summary-box"><span>أعلى بند صرف</span><b data-no-translate>${top?A.esc(top.name):"—"}</b><small>${top?`<span class="num" dir="ltr">${A.mvMoney(top.amount)}</span> جنيه · <span class="num" dir="ltr">${top.pct}%</span>`:"لا صرف هذا الأسبوع"}</small></div>
-      <div class="hm-summary-box"><span>حسابات عهدة مفتوحة</span><b><span class="num" dir="ltr">${mine.length}</span> ${mine.length===1?"حساب":"حسابات"}</b><small>التفاصيل في صفحة الأشخاص</small></div>
-    </div>
-  </section>`;
-}
-function desktopChartsHtml(week){
-  const maxDay=Math.max(1,...week.days.map(d=>d.amount));
-  const topCats=week.cats.slice(0,4);
-  const maxCat=Math.max(1,...topCats.map(c=>c.amount));
-  return `<div class="hm-dgrid">
-    <section class="hm-dcard" aria-label="صرف آخر سبعة أيام">
-      <div class="hm-dcard-head"><h2>صرف آخر <span class="num" dir="ltr">7</span> أيام</h2><p>ملخص يومي، والتفاصيل في صفحة الحركات</p></div>
-      <div class="hm-week-chart">${week.days.map(d=>`<div class="hm-week-day">
-        <span class="num" dir="ltr">${A.mvMoney(d.amount)}</span>
-        <i class="${week.topDay&&d.day.getTime()===week.topDay.day.getTime()&&d.amount?"is-top":""}" style="height:${Math.max(4,Math.round(d.amount/maxDay*120))}px"></i>
-        <small>${d.label}</small>
-      </div>`).join("")}</div>
-    </section>
-    <section class="hm-dcard" aria-label="أعلى بنود الصرف هذا الأسبوع">
-      <div class="hm-dcard-head"><h2>أعلى بنود الصرف هذا الأسبوع</h2><p>نسب فقط، والتقرير الكامل في صفحته</p></div>
-      <div class="hm-topcats-card">${topCats.length?`<div class="hm-stack" aria-hidden="true">${topCats.map((c,i)=>`<i style="width:${c.pct}%;background:${["#12805C","#2F5D8A","#E07B2A","#7B4FA6"][i%4]}"></i>`).join("")}</div>`:""}${topCats.length?topCats.map(c=>`<div class="hm-topcat">
-        <b data-no-translate>${A.esc(c.name)}</b>
-        <span class="hm-topcat-bar" aria-hidden="true"><i style="width:${Math.round(c.amount/maxCat*100)}%"></i></span>
-        <span class="hm-topcat-num"><span class="num" dir="ltr">${A.mvMoney(c.amount)}</span> جنيه · <span class="num" dir="ltr">${c.pct}%</span></span>
-      </div>`).join(""):`<div class="hm-alerts-empty">لا صرف هذا الأسبوع بعد.</div>`}</div>
-    </section>
-  </div>`;
-}
-function ensureDesktopHomeData(){
-  if(!isDesktopHome())return;
+function ensureHomeData(){
   if(A.ensureRangeTxs&&!A.state.txComplete){
     const today=startOfDay(new Date());
     const monthStart=new Date(today.getFullYear(),today.getMonth(),1);
@@ -198,7 +103,7 @@ function ensureDesktopHomeData(){
     const key=from.toISOString()+"|"+to.toISOString();
     if(!(A.state.txLoadedRanges&&A.state.txLoadedRanges[key])){
       A.ensureRangeTxs(from,to).then(ok=>{
-        if(ok&&isDesktopHome()&&document.querySelector(".hm-desktop"))renderHome();
+        if(ok&&document.querySelector(".hm-page"))renderHome();
       });
     }
   }
@@ -210,7 +115,7 @@ function ensureDesktopHomeData(){
       const count=!error&&Array.isArray(data)?data.length:0;
       if(count!==spendReqCache.count){
         spendReqCache.count=count;
-        if(isDesktopHome()&&document.querySelector(".hm-desktop"))renderHome();
+        if(document.querySelector(".hm-page"))renderHome();
       }
     }).catch(()=>{spendReqCache.loading=false;spendReqCache.at=Date.now();});
   }
@@ -240,34 +145,19 @@ function renderHome(){
   const followingHtml=following.length?`<section class="hm-following" data-following-section><div class="hm-following-head"><h2>حسابات أتابعها</h2><span data-last-refresh>${A.lastRefreshText()}</span><button type="button" id="refreshShared">تحديث</button></div>
       <div class="hm-following-list">${following.map(p=>`<button type="button" class="hm-following-item" data-person="${p.id}"><strong data-no-translate>${A.esc(p.name)}</strong><span class="num" dir="ltr">${A.mvMoney((A.personTotals?A.personTotals(p.id):A.computeTotals(A.personTxs(p.id))).balance)}</span></button>`).join("")}</div></section>`:"";
   const emptyHtml=mine.length?"":`<div class="hm-empty"><p>لا يوجد أشخاص بعد. أضف أول شخص لتبدأ تسجيل عهدتك.</p><button type="button" id="addPersonBtn">+ إضافة شخص</button></div>`;
-  if(isDesktopHome()){
-    const week=weekData();
-    A.$("content").innerHTML=`${A.subscriptionReadOnlyBannerHtml()}
-      <div class="hm-desktop">
-        <div class="hm-desktop-head"><h1>الرئيسية</h1><p>ملخص عهدتك وتنبيهاتك فقط</p></div>
-        ${searchHtml(true)}
-        ${inviteNoticeHtml}
-        <div id="companySwitcherHome" class="company-switcher company-home-slot hidden" aria-label="الشركة الحالية"></div>${desktopHeroHtml(tot)}<div data-install-home></div>
-        <div class="hm-dgrid">
-          ${desktopAlertsHtml({invCount,catCount,lowCount,spendCount:spendReqCache.count,reviewCount:items.length})}
-          ${desktopSummaryHtml(mine,week)}
-        </div>
-        ${desktopChartsHtml(week)}
-      </div>`;
-    bindHome(items,lowItem);
-    ensureDesktopHomeData();
-    return;
-  }
   A.$("content").innerHTML=`${A.subscriptionReadOnlyBannerHtml()}
-    <div class="hm-brand"><img class="band-page-logo" src="${BAND_LOGO_SRC}" alt="بند Band"></div>
-    ${searchHtml()}
-    ${inviteNoticeHtml}
-    <div id="companySwitcherHome" class="company-switcher company-home-slot hidden" aria-label="الشركة الحالية"></div>${heroHtml(tot)}<div data-install-home></div>
-    ${emptyHtml}
-    ${alertsHtml({invCount,catCount,lowCount,reviewCount:items.length})}
-    ${followingHtml}
+    <div class="hm-page">
+      <div class="hm-head"><div><h1>الرئيسية</h1><p>ملخص عهدتك وتنبيهاتك فقط</p></div><img class="band-page-logo" src="${BAND_LOGO_SRC}" alt="بند Band"></div>
+      ${searchHtml()}
+      ${inviteNoticeHtml}
+      <div id="companySwitcherHome" class="company-switcher company-home-slot hidden" aria-label="الشركة الحالية"></div>${heroHtml(tot)}<div data-install-home></div>
+      ${emptyHtml}
+      ${alertsHtml({invCount,catCount,lowCount,spendCount:spendReqCache.count,reviewCount:items.length})}
+      ${followingHtml}
+    </div>
   `;
   bindHome(items,lowItem);
+  ensureHomeData();
 }
 function reviewModal(items){
   const rows=items.length?items.map(it=>`<article class="ht-row ${it.urgent?"urgent":""}" data-review-item="${A.esc(it.key)}">
@@ -328,18 +218,10 @@ function bindHome(items,lowItem){
     else if(key==="spendRequests")A.navigate({name:"employees"});
     else reviewModal(items);
   });
-  if(!window.__bandHomeDesktopBound){
-    window.__bandHomeDesktopBound=true;
-    let wasDesktop=isDesktopHome();
-    window.addEventListener("resize",()=>{
-      const now=isDesktopHome();
-      if(now!==wasDesktop){
-        wasDesktop=now;
-        if(document.querySelector(".hm-hero"))renderHome();
-      }
-    });
+  if(!window.__bandHomeKeysBound){
+    window.__bandHomeKeysBound=true;
     document.addEventListener("keydown",e=>{
-      if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==="k"&&document.querySelector(".hm-desktop")){
+      if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==="k"&&document.querySelector(".hm-page")){
         e.preventDefault();
         const input=document.getElementById("homeSearch");
         if(input)input.focus();

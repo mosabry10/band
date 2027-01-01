@@ -213,7 +213,7 @@ function enhancePerson(personId){
 function enhanceHome(){
   if(!A)return false;
   const box=content();
-  if(!box||box.querySelector(".hm-desktop")||box.querySelector(".skeleton-wrap"))return false;
+  if(!box||box.querySelector(".hm-page")||box.querySelector(".skeleton-wrap"))return false;
   box.querySelectorAll("h1,h2,p,small,span,div").forEach(el=>{
     if(el.children.length||el.closest("button"))return;
     const text=el.textContent.trim();
