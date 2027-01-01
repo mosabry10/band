@@ -2,7 +2,7 @@
 (function(){
 if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
-const CURRENT_VERSION="20270101-devices1";
+const CURRENT_VERSION="20270101-pages1";
 let swRegistration=null;
 let updateCheckTimer=null;
 const isStandalone=()=>window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
@@ -294,9 +294,7 @@ async function applyUpdate(remoteVersion){
 function versionUrls(){
   const stamp=String(Date.now());
   const urls=[];
-  if(/(^|\.)githack\.com$/i.test(location.hostname||"")){
-    urls.push("https://raw.githubusercontent.com/mosabry10/band/experiment-edits/version.json?t="+stamp);
-  }
+  urls.push("https://raw.githubusercontent.com/mosabry10/band-experiment/main/version.json?t="+stamp);
   const local=new URL("version.json",stableBaseUrl());
   local.searchParams.set("t",stamp);
   urls.push(local.href);

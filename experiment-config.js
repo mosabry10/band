@@ -7,5 +7,5 @@ window.BAND_EXPERIMENT_CONFIG = {
   url: "https://xiftdvnqpasdclnvnkmh.supabase.co",
   publishableKey: "sb_publishable_tZExjTILY7_IqOBCqcfBvQ_fM_3M4IY",
   vapidPublicKey: "",
-  authRedirectUrl: "https://raw.githack.com/mosabry10/band/experiment-edits/index.html"
+  authRedirectUrl: "https://mosabry10.github.io/band-experiment/index.html"
 };
