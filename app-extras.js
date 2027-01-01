@@ -2,7 +2,7 @@
 (function(){
 if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
-const CURRENT_VERSION="20270101-pages2";
+const CURRENT_VERSION="20270101-biofix2";
 let swRegistration=null;
 let updateCheckTimer=null;
 const isStandalone=()=>window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;

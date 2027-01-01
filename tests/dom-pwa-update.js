@@ -7,8 +7,8 @@ assert.strictEqual(manifest.name,"Band بند","installed app name");
 assert(manifest.icons.some(i=>i.sizes==="192x192"&&i.purpose==="any")&&manifest.icons.some(i=>i.sizes==="512x512"&&i.purpose==="any")&&manifest.icons.some(i=>i.sizes==="512x512"&&i.purpose==="maskable"),"proper logo icons any and maskable");
 for(const icon of manifest.icons){const f=icon.src.split("?")[0];assert(fs.existsSync(f),"manifest icon exists "+f);const b=fs.readFileSync(f);assert.strictEqual(b.readUInt32BE(16),parseInt(icon.sizes),"icon width "+f);assert.strictEqual(b.readUInt32BE(20),parseInt(icon.sizes),"icon height "+f);}
 assert(index.includes('<meta name="theme-color" content="#ffffff">'),"white browser title bar");
-assert.strictEqual(version.version,"20270101-pages2");
-assert(extras.includes('CURRENT_VERSION="20270101-pages2"'),"client version matches version.json");
+assert.strictEqual(version.version,"20270101-biofix2");
+assert(extras.includes('CURRENT_VERSION="20270101-biofix2"'),"client version matches version.json");
 assert.strictEqual(version.stable_url,"https://mosabry10.github.io/band-experiment/index.html","stable experiment URL, not commit-pinned");
 assert(extras.includes('updateViaCache:"none"'),"service worker script bypasses HTTP cache");
 assert(extras.includes("registration.update()")||extras.includes("swRegistration.update()"),"explicit update check");

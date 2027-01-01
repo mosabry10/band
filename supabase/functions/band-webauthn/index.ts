@@ -31,15 +31,59 @@ const DEFAULT_ORIGINS = [
   "https://raw.githack.com",
   "https://mosabry10.github.io",
 ];
-const allowedOrigins = (Deno.env.get("BAND_WEBAUTHN_ORIGINS") || "")
+const configuredOrigins = (Deno.env.get("BAND_WEBAUTHN_ORIGINS") || "")
   .split(",").map((s) => s.trim()).filter(Boolean);
-const ORIGINS = allowedOrigins.length ? allowedOrigins : DEFAULT_ORIGINS;
+// Always keep the two experiment hosts allowlisted. A stale dashboard
+// secret naming only the old raw.githack host must not lock out the
+// current GitHub Pages host (same RP hostname: mosabry10.github.io).
+const ORIGINS = [...new Set([...DEFAULT_ORIGINS, ...configuredOrigins])];
+const FUNCTION_VERSION = "2027-01-01-webauthn-pages1";
 
-const supabase = createClient(
-  Deno.env.get("SUPABASE_URL")!,
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  { auth: { persistSession: false } },
-);
+function keysFromJsonEnv(name: string) {
+  try {
+    const parsed = JSON.parse(Deno.env.get(name) || "{}");
+    return Object.values(parsed).filter((v): v is string =>
+      typeof v === "string" && !!v
+    );
+  } catch {
+    return [];
+  }
+}
+// Newer Supabase projects expose secret keys via SUPABASE_SECRET_KEYS;
+// the legacy service-role env may be absent or revoked. The other
+// Band functions already select a working key this way — this one
+// only read the legacy env, so every DB call could fail server-side
+// (generic server_error in the UI) while auth still looked fine.
+const serviceKeys = [...new Set([
+  ...keysFromJsonEnv("SUPABASE_SECRET_KEYS"),
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
+].filter(Boolean))];
+const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+let supabase = createClient(supabaseUrl, serviceKeys[0] || "", {
+  auth: { persistSession: false },
+});
+let supabaseReadyUntil = 0;
+async function ensureSupabase(): Promise<boolean> {
+  if (Date.now() < supabaseReadyUntil) return true;
+  for (const key of serviceKeys) {
+    const candidate = createClient(supabaseUrl, key, {
+      auth: { persistSession: false },
+    });
+    const { error } = await candidate.from("band_person_locks")
+      .select("person_id").limit(1);
+    if (!error) {
+      supabase = candidate;
+      supabaseReadyUntil = Date.now() + 5 * 60000;
+      return true;
+    }
+    console.error(
+      "band-webauthn server key rejected",
+      String(error.code || "lookup_error").slice(0, 40),
+    );
+  }
+  console.error("band-webauthn no working server key");
+  return false;
+}
 
 function corsHeaders(origin: string | null, echoOrigin = false) {
   return {
@@ -56,6 +100,8 @@ function corsHeaders(origin: string | null, echoOrigin = false) {
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Expose-Headers": "x-band-webauthn-version",
+    "x-band-webauthn-version": FUNCTION_VERSION,
     "Vary": "Origin",
   };
 }
@@ -124,14 +170,20 @@ async function requireOwner(
   } catch { /* session stays null; unlock then fails closed */ }
   const { data: person, error: personError } = await supabase.from("persons")
     .select("id, owner_user_id, name").eq("id", personId).maybeSingle();
-  if (personError) return { error: "server_error" as const };
+  if (personError) {
+    console.error("band-webauthn person lookup", personError.code || "error");
+    return { error: "server_error" as const };
+  }
   if (!person || person.owner_user_id !== data.user.id) {
     return { error: "not_owner" as const };
   }
   const { data: lock, error: lockError } = await supabase
     .from("band_person_locks")
     .select("person_id").eq("person_id", personId).maybeSingle();
-  if (lockError) return { error: "server_error" as const };
+  if (lockError) {
+    console.error("band-webauthn lock lookup", lockError.code || "error");
+    return { error: "server_error" as const };
+  }
   if (!lock) return { error: "no_lock" as const };
   return { user: data.user, sessionId, person };
 }
@@ -210,6 +262,7 @@ Deno.serve(async (req) => {
   const personId = String(body.personId || "");
   if (!/^[0-9a-f-]{36}$/i.test(personId)) return fail(origin, "bad_request");
 
+  if (!(await ensureSupabase())) return fail(origin, "server_error", 500);
   const ctx = await requireOwner(req, personId);
   if ("error" in ctx) {
     return fail(origin, ctx.error, ctx.error === "server_error" ? 500 : 403);
