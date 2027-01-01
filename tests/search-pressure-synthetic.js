@@ -12,7 +12,7 @@ function search(qRaw){const q=norm(qRaw);if(!q)return 0;
  const catById=new Map(cats.map(c=>[c.id,c]));const t=[];for(const x of txs){if(t.length>=5)break;const cat=catById.get(x.category_id);if(x._n.includes(q))t.push(x);}
  const inv=[];for(const x of invs){if(inv.length>=5)break;if(x._n.includes(q))inv.push(x);}
  return p.length+c.length+t.length+inv.length;}
-const queries=["محمد","حديد","INV-19999","كلمه مش موجوده خالص","نقل","الحج"];
+const queries=["محمد","حديد","INV-19999","كلمه غير موجوده خالص","نقل","الحج"];
 const times=[];let hits=0;
 for(let round=0;round<30;round++)for(const q of queries){const s=performance.now();hits+=search(q);times.push(performance.now()-s);}
 times.sort((a,b)=>a-b);

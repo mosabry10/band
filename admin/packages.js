@@ -104,7 +104,7 @@ async function refreshSubscriptionRequests(announce) {
       if (adminSuite) adminSuite.subscription_requests = requests;
       renderSubscriptionRequests(requests);
       if (announce && pending > previousPending && el("subscriptionRequestsLiveMsg")) {
-        el("subscriptionRequestsLiveMsg").textContent = "وصل طلب اشتراك جديد وبانتظار مراجعتك. راجع وصول الفلوس عندك أولًا قبل الموافقة والتفعيل.";
+        el("subscriptionRequestsLiveMsg").textContent = "وصل طلب اشتراك جديد وبانتظار مراجعتك. راجع وصول الأموال لديك أولًا قبل الموافقة والتفعيل.";
       }
     }
   } catch (e) {

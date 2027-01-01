@@ -36,8 +36,8 @@ function renderInvoices(pid){
       <div class="invoice-paper" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="row invoice-badges">
         ${inv.amount_minor==null?`<span class="badge-view invoice-unpaid">ناقص مبلغ</span>`:""}
-        <span class="badge-view">${inv.transaction_id?"مربوطة بحركة":"مش مربوطة"}</span>
-        ${inv.file_path?`<span class="badge-view">فيه ملف</span>`:`<span class="badge-view">من غير ملف</span>`}
+        <span class="badge-view">${inv.transaction_id?"مربوطة بحركة":"غير مرتبطة"}</span>
+        ${inv.file_path?`<span class="badge-view">يوجد ملف</span>`:`<span class="badge-view">دون ملف</span>`}
       </div>
       ${inv.description?`<p data-no-translate>${esc(inv.description)}</p>`:""}
       <div class="row spread"><b class="num">${invoiceAmountText(inv)}</b>
@@ -148,8 +148,8 @@ function renderInvoiceDetail(v){
   const amountHtml=inv.amount_minor==null
     ?`<section class="ivd-card ivd-amount">
         <div class="ivd-amount-head"><span class="ivd-label">المبلغ</span><span class="inv-chip is-missing">ناقصة</span></div>
-        <strong class="ivd-amount-val is-missing">من غير مبلغ</strong>
-        ${readOnly?"":`<div class="ivd-amount-form"><input id="ivdAmount" inputmode="decimal" placeholder="اكتب المبلغ علشان تربطها بحركة" aria-label="مبلغ الفاتورة"><button type="button" id="ivdAmountSave">حفظ</button></div>`}
+        <strong class="ivd-amount-val is-missing">دون مبلغ</strong>
+        ${readOnly?"":`<div class="ivd-amount-form"><input id="ivdAmount" inputmode="decimal" placeholder="اكتب المبلغ لكي تربطها بحركة" aria-label="مبلغ الفاتورة"><button type="button" id="ivdAmountSave">حفظ</button></div>`}
       </section>`
     :`<section class="ivd-card ivd-amount">
         <div class="ivd-amount-head"><span class="ivd-label">المبلغ</span><span class="inv-chip ${st.cls}">${st.label}</span></div>
@@ -172,7 +172,7 @@ function renderInvoiceDetail(v){
     </section>
     ${!readOnly&&inv.uploaded_by_employee_id&&inv.review_status?`<section class="ivd-card"><strong>مراجعة فاتورة الموظف: ${invReviewText(inv)}</strong>${inv.review_reason?`<p data-no-translate>${esc(inv.review_reason)}</p>`:""}<div class="row"><button type="button" class="primary" id="ivdReviewAccept" ${inv.review_status==="accepted"?"disabled aria-disabled=\"true\"":""}>قبول الفاتورة</button><button type="button" id="ivdReviewReupload" ${inv.review_status==="reupload"?"disabled aria-disabled=\"true\"":""}>طلب إعادة الرفع</button></div></section>`:""}
     <div class="ivd-foot">
-      <p>المطلوب: ${need.length?need.join(" و"):"مفيش، الفاتورة كاملة"}</p>
+      <p>المطلوب: ${need.length?need.join(" و"):"لا يوجد، الفاتورة كاملة"}</p>
       <button type="button" class="ivd-cta" id="ivdCta">${readOnly?"عرض الفاتورة":need.length?"اربط الفاتورة بحركة":"تعديل الفاتورة"}</button>
     </div>`;
   const back=$("ivdBack");if(back)back.onclick=()=>goBack();

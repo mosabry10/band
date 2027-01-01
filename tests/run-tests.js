@@ -89,11 +89,11 @@ console.log("ALL_FRONTEND_TESTS_OK");
   {
   const fs=require("fs"),login=fs.readFileSync("login.js","utf8"),emp=fs.readFileSync("employees-access.js","utf8");
   assert.ok(login.includes('functions.invoke("band-employee-auth"')&&login.includes("auth.setSession"),"username login via server intermediary");
-  assert.ok(emp.includes("band_owner_create_employee_profile")&&emp.includes("إدارة الموظف")&&emp.includes("اختر ما تتحكم فيه")&&emp.includes("حساب الدخول")&&emp.includes("الأشخاص")&&emp.includes("الحركات")&&emp.includes("المخزون")&&emp.includes("الفواتير")&&!emp.includes("اختر العنصر بعينه")&&!emp.includes("startWizard"),"employee v5 flow");
+  assert.ok(emp.includes("band_owner_create_employee_profile")&&emp.includes("إدارة الموظف")&&emp.includes("اختر ما تتحكم يوجد")&&emp.includes("حساب الدخول")&&emp.includes("الأشخاص")&&emp.includes("الحركات")&&emp.includes("المخزون")&&emp.includes("الفواتير")&&!emp.includes("اختر العنصر بعينه")&&!emp.includes("startWizard"),"employee v5 flow");
   assert.ok(!emp.includes('id="empInviteEmail"'),"no employee email in add flow");
   assert.ok(emp.includes('detailTab=e&&!e.username?"account":(tab||"permissions")'),"pending employee opens on account creation, username/password first");
   assert.ok(emp.includes("function scrollEmployeeTop()")&&emp.includes("renderDetail();scrollEmployeeTop();"),"opening an employee or permissions starts at the top of the page");
-  assert.ok(emp.includes("إنشاء اسم المستخدم وكلمة المرور")&&emp.includes("حفظ الصلاحيات لوحده لا ينشئ الحساب"),"pending employee banner points to username/password place");
+  assert.ok(emp.includes("إنشاء اسم المستخدم وكلمة المرور")&&emp.includes("حفظ الصلاحيات بمفرده لا ينشئ الحساب"),"pending employee banner points to username/password place");
   assert.ok(emp.includes("if(controls[k]!=null)payload[k]=controls[k]")&&emp.includes("p_controls:payload"),"employee controls save strips empty optional fields instead of failing step 39");
   assert.ok(emp.includes("اختر تاريخ الانتهاء، أو اختر «بدون انتهاء»")&&emp.includes("step39Missing(error)"),"employee controls errors name the real cause, step 39 only when function missing");
   {const person=fs.readFileSync("person.js","utf8");
@@ -376,7 +376,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(!/email|amount|balance|account/.test(link));
   assert.deepStrictEqual(m.parseInviteParams(parsed.search), {type:"link", token});
   const tokenMessage = m.inviteLinkMessage("شخص تجريبي", link);
-  assert.ok(tokenMessage.includes("السلام عليكم") && tokenMessage.includes("المستلم والمصروفات والرصيد") &&
+  assert.ok(tokenMessage.includes("السلام علكم") && tokenMessage.includes("المستلم والمصروفات والرصيد") &&
     tokenMessage.includes("للمتابعة فقط دون تعديل") && tokenMessage.includes("إذا واجهتك أي مشكلة، تواصل معي"));
   const emailMessage = m.inviteMessage("شخص تجريبي", "viewer@example.com", link);
   assert.ok(emailMessage.includes("viewer@example.com") && emailMessage.includes("أكّد بريدك"));
@@ -419,10 +419,10 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(enText.includes('name="Summary"') && enText.includes('name="Advance"') && enText.includes("Band — Account statement"));
   const visibleText = Buffer.from(buildBandXlsx({
     personName:"شخص تجريبي",lang:"ar",logoBytes:fs.readFileSync("assets/logo.png"),printDate:"2026-12-21T12:00:00Z",
-    categories:[{id:"c1",name:"الطنطاوي"},{id:"c2",name:"الطوب"},{id:"c3",name:"المصروفات"}],
+    categories:[{id:"c1",name:"الطنطجدًا"},{id:"c2",name:"الطوب"},{id:"c3",name:"المصروفات"}],
     transactions:[
       {id:"v0",tx_type:"cash_in",category_id:null,amount_minor:10000000,description:"العهده",notes:"",occurred_at:"2026-12-01",seq:1},
-      {id:"v1",tx_type:"expense",category_id:"c1",amount_minor:47500000,description:"دفعة الطنطاوي",notes:"",occurred_at:"2026-12-10",seq:2}
+      {id:"v1",tx_type:"expense",category_id:"c1",amount_minor:47500000,description:"دفعة الطنطجدًا",notes:"",occurred_at:"2026-12-10",seq:2}
     ]
   })).toString("utf8");
   assert.ok(visibleText.includes('activeTab="0" firstSheet="0"'),"summary must be explicit active sheet");
@@ -566,7 +566,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(lockSql.includes("band_reset_person_lock_with_reauth")&&lockSql.includes("reauth_required"),"recovery needs a fresh auth session");
   assert.ok(!lockSql.includes("encrypted_password"),"SQL never compares account passwords");
   assert.ok(src.includes("lockForgotBtn")&&src.includes("band_reset_person_lock_with_reauth"),"forgot-PIN recovery in UI");
-  assert.ok(src.includes("على الجهاز ده بس"),"device-only unlock explained in UI");
+  assert.ok(src.includes("على الجهاز هذا فقط"),"device-only unlock explained in UI");
   assert.ok(src.includes('if(pid&&A.personLocked(pid)&&!A.personUnlocked(pid))return{key:"locked",label:"مغلق",cls:"is-locked"}'),"home status shows locked person as مغلق");
   assert.ok(src.includes("homeStatusOf(t,p.id)"),"home and persons pass person id to status");
   console.log("PERSON_LOCK_IDLE_OK");
@@ -583,8 +583,8 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(bioFn.includes("band_person_unlock_sessions"),"biometric unlock uses the same device session");
   assert.ok(!bioFn.includes("sb_publishable")&&!src.includes("SERVICE_ROLE"),"no service key in frontend");
   assert.ok(src.includes("افتح بالبصمة")&&src.includes("أو استخدم الرقم السري"),"biometric button with PIN fallback on the gate");
-  assert.ok(src.includes("تفعيل البصمة على الجهاز ده")&&src.includes("band_webauthn_revoke"),"enrol and revoke devices in lock settings");
-  assert.ok(src.includes("البصمة لسه مش مفعّلة على السيرفر"),"honest message until SQL + Edge Function are deployed");
+  assert.ok(src.includes("تفعيل البصمة على الجهاز هذا")&&src.includes("band_webauthn_revoke"),"enrol and revoke devices in lock settings");
+  assert.ok(src.includes("البصمة ما زال غير مفعّلة على الخادم"),"honest message until SQL + Edge Function are deployed");
   assert.ok(src.includes("فعّل القفل بالرقم السري الأول"),"biometric section visible before the lock exists");
   assert.ok(src.includes("passcodeModal(pid,pin)"),"first lock activation lands on biometric enrolment");
   console.log("PERSON_LOCK_WEBAUTHN_OK");
@@ -599,7 +599,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
     const texts=codes.map(c=>bio.bioErrorText(c,"register-verify"));
     assert.strictEqual(new Set(texts).size,codes.length,"each bio code maps to a distinct message");
     codes.forEach((c,i)=>assert.ok(texts[i].includes("(كود: register-verify/"+c+")"),"stage+code suffix for "+c));
-    assert.ok(!texts.some(t=>t.startsWith("ما قدرناش نتحقق من البصمة. جرّب تاني أو استخدم الرقم السري.")),"old generic message is gone");
+    assert.ok(!texts.some(t=>t.startsWith("ما قدرناش نتحقق من البصمة. حاول مرة أخرى أو استخدم الرقم السري.")),"old generic message is gone");
     // Gateway / non-{error:string} bodies never collapse to generic.
     assert.strictEqual(bio.bioExtractCode({error:"origin_not_allowed"},403),"origin_not_allowed");
     assert.strictEqual(bio.bioExtractCode({code:401,message:"Invalid JWT"},401),"gateway_jwt_rejected");
@@ -646,8 +646,8 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(src.includes("متوسط التكلفة"),"average cost labelled in UI");
   const count=m.inventoryMovePreview(coffee,"stocktake",98,"kg");
   assert.strictEqual(count.delta,-2);assert.strictEqual(count.after,98);
-  assert.ok(src.includes("المخزون لسه مش مفعّل في قاعدة البيانات"),"honest not-activated state");
-  assert.ok(src.includes("صنف قرب يخلص من المخزون"),"low stock reaches Needs Your Attention");
+  assert.ok(src.includes("المخزون ما زال غير مفعّل في قاعدة البيانات"),"honest not-activated state");
+  assert.ok(src.includes("صنف أوشك على النفاد من المخزون"),"low stock reaches Needs Your Attention");
   const invSql=read("sql/band-inventory.sql");
   assert.strictEqual(invSql,read("sql/band-inventory.txt"),"inventory sql/txt must match");
   assert.ok(invSql.includes("band_inventory_move")&&invSql.includes("NOT_ENOUGH_STOCK"),"atomic server movement");
@@ -662,7 +662,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(Number.isNaN(m.parsePercentValue("abc")),"garbage margin rejected");
   const panadol={unit:"kg",quantity:100,purchase_price_minor:5000,avg_cost_minor:5000,margin_type:"percent",margin_percent:m.parsePercentValue("10%")};
   assert.strictEqual(m.inventorySalePriceMinor(panadol),5500,"50 EGP + 10% margin = 55 EGP sale price");
-  assert.ok(src.includes("نشاط مخزون جديد")&&src.includes("فهيظهر في الرئيسية والأشخاص"),"inventory activity explains home link");
+  assert.ok(src.includes("نشاط مخزون جديد")&&src.includes("فسيظهر في الرئيسية والأشخاص"),"inventory activity explains home link");
   // Mohamed's ledger: sale gets its own category, quantity and unit price.
   const panadolSale={kind:"sale",qty_entered:98.525,unit_entered:"kg",unit_price_minor:5500};
   assert.strictEqual(m.inventoryTxCategoryName(panadolSale),"مبيعات المخزن","sale category is store sales");
@@ -725,7 +725,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   const short=m.inventoryBatchAllocations(coffeeItem,coffeeBatches,150,"kg","b-new",null);
   assert.strictEqual(short.shortBy,30,"chosen batch first, then spills to every remaining batch");
   assert.ok(src.includes("تاريخ الدفعة")&&src.includes("الأقدم · يتباع الأول")&&src.includes("الأحدث"),"v3 batch table labels");
-  assert.ok(src.includes("قيمة الباقي بسعر الشراء")&&src.includes("الربح المتوقع لو اتباع كله"),"v3 value/profit cards");
+  assert.ok(src.includes("قيمة الباقي بسعر الشراء")&&src.includes("الربح المتوقع إذا بيع كله"),"v3 value/profit cards");
   assert.ok(src.includes("الأقدم أولًا (تلقائي)")&&src.includes("بيع بسعر موحّد"),"batch choice + unified price in sale modal");
   assert.ok(invSql.includes("inventory_batches")&&invSql.includes("inventory_batch_allocations")&&invSql.includes("BAD_BATCH"),"batch tables + designed failure in SQL");
   assert.ok(read("docs/SQL-RUN-CHECKLIST-EXPERIMENT.md").includes("خطوة 27"),"step27 batches in checklist");
@@ -763,7 +763,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
     inventoryAllocations:[{id:"a1",person_id:"p1",item_id:"i1",movement_id:"m1",batch_id:"b1",qty:10}]});
   assert.ok(v4.ok,"backup v4 with inventory sale validates: "+(v4.error||""));
   assert.ok(src.includes("عكس الحركة")&&src.includes("مرتجع")&&src.includes("فاتورة شراء")&&src.includes("ملخص المخزون")&&src.includes("المكسب في الفترة"),"fixes UI present");
-  assert.ok(src.includes("تتعدل بالجرد بس")&&src.includes("عرض بس"),"item qty/cost locked in edit");
+  assert.ok(src.includes("تتعدل بالجرد فقط")&&src.includes("عرض فقط"),"item qty/cost locked in edit");
   console.log("INVENTORY_FIXES_OK");
   console.log("INVENTORY_OK");
   // Item 3: off-Supabase scheduled backup + restore check guardrails.
@@ -808,7 +808,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
     const idx=checklist.indexOf("experiment-edits/sql/"+name);
     assert.ok(idx>lastIdx,"checklist order/link: "+name); lastIdx=idx;
   }
-  for(const marker of ["band_five_vulns_hardening_ready","band_owasp2025_hardening_ready","band_person_lock_ready","band_inventory_ready","band_subscription_enforcement_ready","persons_write_guard_ready","ما تشغّلش أي ملف من دول على الأصلية"])
+  for(const marker of ["band_five_vulns_hardening_ready","band_owasp2025_hardening_ready","band_person_lock_ready","band_inventory_ready","band_subscription_enforcement_ready","persons_write_guard_ready","لا تشغّل أي ملف من هذه على الأصلية"])
     assert.ok(checklist.includes(marker),"checklist expected result: "+marker);
   const activation=read("docs/EXPERIMENT-ACTIVATION.md");
   for(const name of pendingOrder)
@@ -840,13 +840,13 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   // Item 10: migration-to-original is a plan only; every stage carries
   // Mohamed approval, a restore-tested backup and a written rollback.
   const migration=read("docs/MIGRATION-TO-ORIGINAL-PLAN.md");
-  assert.ok(migration.includes("خطة بس")&&migration.includes("ما اتنقلش أي حاجة"),"migration is plan only");
+  assert.ok(migration.includes("خطة فقط")&&migration.includes("لم يُنقل أي شيء"),"migration is plan only");
   for(const stage of ["مرحلة ٠","مرحلة ١","مرحلة ٢","مرحلة ٣","مرحلة ٤","مرحلة ٥","مرحلة ٦","مرحلة ٧","مرحلة ٨","مرحلة ٩"])
     assert.ok(migration.includes(stage),"migration stage "+stage);
   assert.ok((migration.match(/موافقة محمد/g)||[]).length>=10,"every stage needs Mohamed approval");
   assert.ok((migration.match(/مجربة الاسترجاع/g)||[]).length>=8,"every stage needs restore-tested backup");
   assert.ok((migration.match(/الرجوع:/g)||[]).length>=10,"every stage has written rollback");
-  assert.ok(migration.includes("الصمت مش موافقة"),"silence is not approval");
+  assert.ok(migration.includes("الصمت ليس موافقة"),"silence is not approval");
   console.log("MIGRATION_PLAN_OK");
   console.log("DEFECT_LIST_REGRESSIONS_OK");
 }
@@ -862,7 +862,7 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(css.includes(".band-header{height:64px")&&css.includes("border-radius:999px"),"fixed-height pill header");
   assert.ok(css.includes(".band-header-search{position:relative;display:flex;align-items:center"),"header search icon sits in the pill row, never over the text");
   assert.ok(!css.includes(".band-header-search-icon{position:absolute"),"header search icon is not overlaid on the placeholder");
-  assert.ok(html.includes("css/base.css?v=20270101-updatefix1")&&html.includes("owner/core-access.js?v=20270101-updatefix1")&&html.includes("app.js?v=20270101-updatefix1")&&!html.includes("styles.css")&&html.includes("home.js?v=20270101-updatefix1")&&html.includes("css/home.css?v=20270101-updatefix1"),"v43 home/login merge busts the cached stylesheet and script");
+  assert.ok(html.includes("css/base.css?v=20270101-fusha1")&&html.includes("owner/core-access.js?v=20270101-fusha1")&&html.includes("app.js?v=20270101-fusha1")&&!html.includes("styles.css")&&html.includes("home.js?v=20270101-fusha1")&&html.includes("css/home.css?v=20270101-fusha1"),"v43 home/login merge busts the cached stylesheet and script");
   const moreJs=fs.readFileSync("more.js","utf8");
   assert.ok(fs.readFileSync("owner/settings-employee.js","utf8").includes("css/employee.css?v=")&&fs.readFileSync("employee/emp-myaccount.js","utf8").includes("band_emp_set_photo")&&fs.readFileSync("employees-access.js","utf8").includes("band-employee-photos"),"employee photo upload and owner display wired");
   assert.ok(!moreJs.includes("الباقي مع الموظفين")&&!moreJs.includes("عُهد الموظفين")&&moreJs.includes("window.BandEmployees.render()"),"employees page never falls back to persons as employees");
@@ -874,16 +874,16 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(js.includes("BAND_LOGO_SRC")&&!js.includes('class="mv-logo" src="assets/logo.png"'),"sidebar logo embedded too");
   assert.ok((html.match(/class="brand-logo"/g)||[]).length>=2,"login and recovery use embedded real logo, not an empty placeholder");
   for(const f of ["home.js","people.js","movements.js","reports.js","more.js","account-settings.js","employees-access.js","employee/emp-core.js"])assert.ok(fs.readFileSync(f,"utf8").includes("BAND_LOGO_SRC"),f+" shows embedded actual Band logo inside");
-  assert.ok(fs.readFileSync("sw.js","utf8").includes("band-shell-v28-updatefix")&&fs.readFileSync("sw.js","utf8").includes("assets/logo.png?v=20270101-updatefix1"),"service worker precaches versioned logo");
+  assert.ok(fs.readFileSync("sw.js","utf8").includes("band-shell-v29-fusha")&&fs.readFileSync("sw.js","utf8").includes("assets/logo.png?v=20270101-fusha1"),"service worker precaches versioned logo");
   assert.ok(html.includes("rel=\"preconnect\"")&&html.includes("<script defer src=\"app.js"),"perf: preconnect and deferred scripts");
   assert.ok(js.includes('EMPLOYEE_INITIAL_MODULES=["employee/emp-core.js","employee/emp-home.js","employee/emp-waiting.js"]')&&js.includes("Promise.all([loadEmployeeStyles(),...EMPLOYEE_INITIAL_MODULES.map(loadEmployeeModule)])")&&js.includes('rpcWithTimeout("band_emp_home"'),"perf: employee login loads only initial modules in parallel and starts home RPC with scripts");
   assert.ok(fs.readFileSync("login.js","utf8").includes("A.preloadEmployee()"),"perf: employee modules preload during username authentication");
   assert.ok(js.includes("starts.map(fetchPage)")&&js.includes("function txIndex()")&&js.includes("function scopeFingerprint"),"perf: parallel paging, tx index, fingerprint refresh");
   assert.ok(!js.includes('from("inventory_items").select("*")'),"perf: inventory explicit columns");
-  assert.ok(!html.includes("account-settings.js")&&!html.includes("employees-access.js")&&html.includes("login.js?v=20270101-updatefix1")&&fs.readFileSync("owner/lazy.js","utf8").includes("employees-access.js"),"account and employees modules lazy-loaded");
+  assert.ok(!html.includes("account-settings.js")&&!html.includes("employees-access.js")&&html.includes("login.js?v=20270101-fusha1")&&fs.readFileSync("owner/lazy.js","utf8").includes("employees-access.js"),"account and employees modules lazy-loaded");
   assert.ok(js.includes('<details class="ledger-row-menu"><summary aria-label="إجراءات الحركة"')&&js.includes('data-del-tx="')&&js.includes('confirm("هل تريد حذف هذه الحركة؟ سيُعدّل الرصيد فورًا.")'),"movement delete inside menu with confirmation");
   const empJs=fs.readFileSync("employees-access.js","utf8");
-  assert.ok(empJs.includes("اكتب كلمة مرور من عندك")&&empJs.includes("اختر كلمة أخرى من عندك")&&empJs.includes('["empUsername","empPassword"]'),"custom employee password allowed and stale error clears on edit");
+  assert.ok(empJs.includes("اكتب كلمة مرور من لديك")&&empJs.includes("اختر كلمة أخرى من لديك")&&empJs.includes('["empUsername","empPassword"]'),"custom employee password allowed and stale error clears on edit");
   console.log("HEADER_SINGLE_BAR_OK");
 }
 
@@ -897,11 +897,11 @@ console.log("LOGIN_LOAD_REGRESSIONS_OK");
   assert.ok(!js.includes('data-bottom-nav="add"')&&!js.includes("bottom-nav-add"),"no center plus in v43 bottom bar");
   for(const cls of ["c1","c2","c3","c4","c5"])
     assert.ok(identity.includes(".bottom-nav-item."+cls+" .band-icon{color:"),"nav icon own color "+cls);
-  assert.ok(identity.includes(".bottom-nav{box-sizing:border-box;position:fixed;left:14px;right:14px;bottom:var(--bottom-nav-lift)")&&identity.includes("border-radius:999px")&&identity.includes("backdrop-filter:blur(26px) saturate(190%)"),"liquid glass floating bottom bar raised above safe area");
+  assert.ok(identity.includes(".bottom-nav{box-sizing:border-box;position:fixed;left:14px;right:14px;bottom:var(--bottom-nav-lift)")&&identity.includes("border-radius:999px")&&identity.includes("backdrop-filter:blur(14px) saturate(160%)"),"liquid glass floating bottom bar raised above safe area");
   assert.ok(js.includes('document.body.dataset.page='),"current page marked for header rules");
   assert.ok(!html.includes("headerAddPersonBtn")&&!identity.includes("band-header-add-person")&&identity.includes('body[data-page="persons"] .band-header-search'),"no duplicate header add person anywhere, search hidden on people");
   assert.ok(identity.includes('body[data-page="home"] .band-header>*:not(#companySwitcher):not(#offlineBadge)')&&js.includes('id="companySwitcherSide"'),"company switcher visible mobile main pages and desktop sidebar");
-  assert.ok(html.includes("css/identity.css?v=20270101-updatefix1"),"mobile header fix busts cached identity stylesheet");
+  assert.ok(html.includes("css/identity.css?v=20270101-fusha1"),"mobile header fix busts cached identity stylesheet");
   assert.ok(identity.includes("scroll-padding-bottom:calc(var(--bottom-nav-height)")&&identity.includes("--bottom-nav-lift:calc(max(env(safe-area-inset-bottom),10px) + 8px)")&&html.includes("viewport-fit=cover"),"content clears fixed bottom bar");
   assert.ok(!home.includes("⌕")&&!people.includes("⌕")&&home.includes("hm-search-ico")&&people.includes("pl-search-ico"),"drawn search icons, no clipped glyph");
   assert.ok(identity.includes("body.has-bottom-nav .wrap{padding-bottom:calc(var(--bottom-nav-height) + 36px)")&&identity.includes("min-height:60px;height:60px"),"content padded above bottom bar");

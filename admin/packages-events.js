@@ -19,7 +19,7 @@ adminBindEl("downloadBackupBtn").onclick = downloadAdminBackup;
 if (el("downloadBackupBtn2")) adminBindEl("downloadBackupBtn2").onclick = downloadAdminBackup;
 adminBindEl("planForm").onsubmit = async event => {
   event.preventDefault();
-  if (!/^[a-z0-9_-]{2,40}$/.test(el("planCode").value.trim().toLowerCase()) || !el("planName").value.trim()) { el("planMsg").textContent = "كود الباقة لازم يكون بالإنجليزية من حرفين لأربعين، واسم الباقة مطلوب."; return; }
+  if (!/^[a-z0-9_-]{2,40}$/.test(el("planCode").value.trim().toLowerCase()) || !el("planName").value.trim()) { el("planMsg").textContent = "كود الباقة يجب أن يكون بالإنجليزية من حرفين لأربعين، واسم الباقة مطلوب."; return; }
   if (["planAccounts","planInvoices","planPrice","planStorage"].some(id => el(id).value !== "" && Number(el(id).value) < 0) || (el("planPeriod").value !== "" && Number(el("planPeriod").value) < 1)) { el("planMsg").textContent = "الحدود والسعر والمساحة لا يمكن تكون سالبة، ومدة الاشتراك لازم تكون يومًا واحدًا على الأقل."; return; }
   const planPrice = Number(el("planPrice").value) || 0;
   if (!el("planPaid").checked && planPrice > 0) { el("planMsg").textContent = "هذه الباقة مكتوب لها سعر لكنها غير مصنفة مدفوعة. فعّل «مدفوعة» أو اجعل السعر صفرًا قبل الحفظ."; el("planPaid").focus(); return; }
@@ -50,7 +50,7 @@ adminBindEl("planForm").onsubmit = async event => {
 };
 adminBindEl("sourceForm").onsubmit = async event => {
   event.preventDefault();
-  if (!/^[A-Za-z0-9_-]{2,40}$/.test(el("sourceCode").value.trim()) || !el("sourceLabel").value.trim()) { el("sourceMsg").textContent = "كود المصدر لازم يكون بالإنجليزية من حرفين لأربعين، والوصف مطلوب."; return; }
+  if (!/^[A-Za-z0-9_-]{2,40}$/.test(el("sourceCode").value.trim()) || !el("sourceLabel").value.trim()) { el("sourceMsg").textContent = "كود المصدر يجب أن يكون بالإنجليزية من حرفين لأربعين، والوصف مطلوب."; return; }
   try {
     const { error } = await sb.rpc("band_admin_save_signup_source", {
       p_code:el("sourceCode").value.trim(), p_label:el("sourceLabel").value.trim(),
@@ -88,7 +88,7 @@ adminBindEl("supportList").onclick = async event => {
     const { error } = await sb.rpc("reply_band_support_ticket",{p_ticket_id:send.dataset.supportSend,p_body:input.value.trim()});
     if (error) throw error;
     await loadSuite();
-    el("supportMsg").textContent = "وصل الرد للمستخدم جوه بند.";
+    el("supportMsg").textContent = "وصل الرد للمستخدم داخل بند.";
   } catch(e){ el("supportMsg").textContent=adminError(e,"تعذر إرسال الرد."); }
   finally { send.disabled = !canAdmin("user_manager"); }
 };
@@ -104,13 +104,13 @@ adminBindEl("maintenanceForm").onsubmit = async event => {
   event.preventDefault();
   if (!el("maintenanceMessage").value.trim()) { el("maintenanceMsg").textContent = "اكتب رسالة الصيانة بالعربي أولًا؛ الإنجليزية اختيارية."; return; }
   const starts = el("maintenanceStarts").value, ends = el("maintenanceEnds").value;
-  if (starts && ends && new Date(ends) <= new Date(starts)) { el("maintenanceMsg").textContent = "وقت انتهاء الصيانة لازم يكون بعد وقت البدء."; return; }
-  if (el("maintenanceEnabled").checked && !starts && ends && new Date(ends) <= new Date()) { el("maintenanceMsg").textContent = "وقت انتهاء الصيانة عدى خلاص؛ اختر وقتًا لاحقًا أو سيبه فاضي."; return; }
+  if (starts && ends && new Date(ends) <= new Date(starts)) { el("maintenanceMsg").textContent = "وقت انتهاء الصيانة يجب أن يكون بعد وقت البدء."; return; }
+  if (el("maintenanceEnabled").checked && !starts && ends && new Date(ends) <= new Date()) { el("maintenanceMsg").textContent = "وقت انتهاء الصيانة عدى خلاص؛ اختر وقتًا لاحقًا أو اتركه فاضي."; return; }
   const dt = id => el(id).value ? new Date(el(id).value).toISOString() : null;
   const { error, bilingualSqlMissing } = await setMaintenanceRpc({
     p_enabled:el("maintenanceEnabled").checked,p_message:el("maintenanceMessage").value.trim(),p_message_en:el("maintenanceMessageEn").value.trim(),
     p_starts_at:dt("maintenanceStarts"),p_ends_at:dt("maintenanceEnds")});
-  el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ الصيانة.") : bilingualSqlMissing ? "حُفظت الرسالة العربية، ويلزم تشغيل ملف sql/band-bilingual-maintenance-announcements.sql في Supabase لحفظ الرسالة الإنجليزية." : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، هتظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يقدروا يدخلوا عادي.";
+  el("maintenanceMsg").textContent = error ? adminError(error, "تعذر حفظ الصيانة.") : bilingualSqlMissing ? "حُفظت الرسالة العربية، ويلزم تشغيل ملف sql/band-bilingual-maintenance-announcements.sql في Supabase لحفظ الرسالة الإنجليزية." : el("maintenanceEnabled").checked ? "حُفظ وضع الصيانة. لو وقت البدء فاضي أو وصل، ستظهر فورًا للمستخدم العادي خلال ثوانٍ." : "اتوقفت الصيانة، والمستخدمون يمكنهوا يدخلوا كالمعتاد.";
   if (!error) await loadSuite();
 };
 async function saveAllSubscriptionSettings(includeEnabled=false) {
@@ -119,7 +119,7 @@ async function saveAllSubscriptionSettings(includeEnabled=false) {
   const enabledBox=el("subscriptionsEnabled");
   if(includeEnabled&&enabledBox.dataset.subscriptionsBound!=="1"){
     const rebound=typeof bindSubscriptionsEnabled==="function"&&bindSubscriptionsEnabled(BandAdminSettings.get(adminSuite));
-    el("subscriptionSettingsMsg").textContent=rebound?"اتحدّثت حالة تفعيل حدود الاشتراكات من قاعدة البيانات؛ راجع علامة الصح واضغط حفظ مرة تانية.":"حالة تفعيل حدود الاشتراكات لسه ما اتحمّلتش؛ حدّث الصفحة قبل الحفظ.";
+    el("subscriptionSettingsMsg").textContent=rebound?"اتحدّثت حالة تفعيل حدود الاشتراكات من قاعدة البيانات؛ راجع علامة الصح واضغط حفظ مرة أخرى.":"حالة تفعيل حدود الاشتراكات لم اتحمّلتش؛ حدّث الصفحة قبل الحفظ.";
     return;
   }
   const enabled=enabledBox.checked;
@@ -145,7 +145,7 @@ async function saveAllSubscriptionSettings(includeEnabled=false) {
     const confirmed=loaded&&adminSuite&&adminSuite.settings&&(!includeEnabled||!!adminSuite.settings.subscriptions_enabled===enabled);
     if(includeEnabled&&adminSuite&&adminSuite.settings)BandAdminSettings.setSubscriptionsEnabled(adminSuite,enabled);
     if(includeEnabled){enabledBox.checked=enabled;enabledBox.dataset.subscriptionsBound="1";}
-    el("subscriptionSettingsMsg").textContent=destinationsMissing?"حُفظت الإعدادات، لكن أرقام استلام الفلوس لسه محتاجة خطوة SQL 38 على التجربة عشان تتحفظ وتظهر للمستخدم.":!includeEnabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحالة تفعيل حدود الباقات لم تتغير.":enabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحدود الباقات بقت مطبقة.":"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الفلوس، وحدود الباقات موقوفة.";
+    el("subscriptionSettingsMsg").textContent=destinationsMissing?"حُفظت الإعدادات، لكن أرقام استلام الأموال ما زال تحتاج خطوة SQL 38 على التجربة لكي تتحفظ وتظهر للمستخدم.":!includeEnabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحالة تفعيل حدود الباقات لم تتغير.":enabled?"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحدود الباقات بقت مطبقة.":"حُفظت إعدادات الاشتراك والتجربة وأرقام استلام الأموال، وحدود الباقات موقوفة.";
     if(!confirmed)el("subscriptionSettingsMsg").textContent+=" تعذر تحديث عرض اللوحة بعد الحفظ، لكن حالة الاشتراكات اتحفظت.";
   } catch(e) {
     el("subscriptionSettingsMsg").textContent=e&&e.message==="subscriptions_enabled_not_saved"?"تعذر تأكيد حفظ حالة الاشتراكات؛ راجع الحالة قبل إعادة المحاولة.":adminError(e,"تعذر حفظ إعدادات الاشتراك والتجربة؛ تأكد أن ملف SQL الخاص بنسخة التجربة اتشغل عند النقل.")+(e&&e.code?" ("+e.code+")":"");
@@ -196,7 +196,7 @@ document.addEventListener("click",async event=>{
   const confirmBox=document.createElement("div");
   confirmBox.className="admin-item-actions";
   confirmBox.dataset.subscriptionReviewConfirmBox="";
-  confirmBox.innerHTML=`<span>${approve?"هل تأكدت أن الفلوس وصلت فعلًا؟ رقم العملية وحده لا يثبت الدفع، والموافقة ستفعّل الاشتراك فورًا.":"تأكيد رفض طلب الاشتراك؟"}</span><button class="${approve?"primary":"danger"}" type="button" data-subscription-review-confirm="${esc(id)}" data-subscription-review-approve="${approve?"true":"false"}">${approve?"تأكيد الموافقة والتفعيل":"تأكيد الرفض"}</button><button type="button" data-subscription-review-cancel>إلغاء</button>`;
+  confirmBox.innerHTML=`<span>${approve?"هل تأكدت أن الأموال وصلت فعلًا؟ رقم العملية وحده لا يثبت الدفع، والموافقة ستفعّل الاشتراك فورًا.":"تأكيد رفض طلب الاشتراك؟"}</span><button class="${approve?"primary":"danger"}" type="button" data-subscription-review-confirm="${esc(id)}" data-subscription-review-approve="${approve?"true":"false"}">${approve?"تأكيد الموافقة والتفعيل":"تأكيد الرفض"}</button><button type="button" data-subscription-review-cancel>إلغاء</button>`;
   button.closest(".admin-item-actions").after(confirmBox);
   confirmBox.querySelector("[data-subscription-review-confirm]").focus();
 });
@@ -211,13 +211,13 @@ adminBindEl("assistantForm").onsubmit = async event => {
 };
 adminBindEl("flagForm").onsubmit = async event => {
   event.preventDefault();
-  if (!/^[a-z0-9_-]{2,60}$/.test(el("flagKey").value.trim().toLowerCase()) || !el("flagName").value.trim()) { el("flagMsg").textContent = "مفتاح الميزة لازم يكون بالإنجليزية من حرفين لستين، واسم الميزة مطلوب."; return; }
-  if (Number(el("flagRollout").value) < 0 || Number(el("flagRollout").value) > 100) { el("flagMsg").textContent = "نسبة الإطلاق لازم تكون من صفر لمية."; return; }
+  if (!/^[a-z0-9_-]{2,60}$/.test(el("flagKey").value.trim().toLowerCase()) || !el("flagName").value.trim()) { el("flagMsg").textContent = "مفتاح الميزة يجب أن يكون بالإنجليزية من حرفين لستين، واسم الميزة مطلوب."; return; }
+  if (Number(el("flagRollout").value) < 0 || Number(el("flagRollout").value) > 100) { el("flagMsg").textContent = "نسبة الإطلاق لازم تكون من صفر إلى مئة."; return; }
   const { error } = await sb.rpc("band_admin_save_feature_flag",{
     p_key:el("flagKey").value.trim().toLowerCase(),p_name:el("flagName").value.trim(),
     p_is_enabled:el("flagEnabled").checked,p_beta_only:el("flagBetaOnly").checked,
     p_rollout_percent:Number(el("flagRollout").value)||0});
-  el("flagMsg").textContent = error ? adminError(error, "تعذر حفظ الميزة.") : el("flagKey").value.trim().toLowerCase() === "beta_preview" ? "حُفظت الميزة، وهتظهر للمجموعة التجريبية حسب الإعداد." : "حُفظت الميزة للتجهيز؛ المفتاح ده لسه مش مربوط بأثر ظاهر في البرنامج.";
+  el("flagMsg").textContent = error ? adminError(error, "تعذر حفظ الميزة.") : el("flagKey").value.trim().toLowerCase() === "beta_preview" ? "حُفظت الميزة، وستظهر للمجموعة التجريبية حسب الإعداد." : "حُفظت الميزة للتجهيز؛ المفتاح هذا لم مربوط بأثر ظاهر في البرنامج.";
   if (!error) await loadSuite();
 };
 let betaEnabled = true;
@@ -237,7 +237,7 @@ adminBindEl("betaCodeForm").onsubmit = async event => {
   event.preventDefault();
   const code = el("betaJoinCode").value.trim();
   if (code && code.length < 12) {
-    el("betaMsg").textContent = "كود رابط التجربة لازم يكون ١٢ رمزًا على الأقل ويصعب تخمينه، أو اتركه فارغًا لإيقاف الرابط.";
+    el("betaMsg").textContent = "كود رابط التجربة يجب أن يكون ١٢ رمزًا على الأقل ويصعب تخمينه، أو اتركه فارغًا لإيقاف الرابط.";
     return;
   }
   const { error } = await sb.rpc("band_admin_set_beta_join_code",{p_code:code});
@@ -245,7 +245,7 @@ adminBindEl("betaCodeForm").onsubmit = async event => {
   const link = location.origin + location.pathname.replace(/admin\.html$/,"") + "?beta=" + encodeURIComponent(code);
   betaLinkValue = code ? link : "";
   el("betaLink").textContent = betaLinkValue;
-  el("betaMsg").textContent = code ? "حُفظ كود الرابط التجريبي، والرابط القديم ما بقاش شغال." : "اتوقف رابط التجربة؛ محدش هيدخل المجموعة بالرابط."; await loadSuite();
+  el("betaMsg").textContent = code ? "حُفظ كود الرابط التجريبي، والرابط القديم ما بقاش يعمل." : "اتوقف رابط التجربة؛ محدش هيدخل المجموعة بالرابط."; await loadSuite();
 };
 
 

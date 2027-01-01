@@ -271,8 +271,8 @@ function renderReports(personId){
       if(result===null||result===false)setActionMsg("لم يكتمل الإجراء؛ راجع الرسالة الظاهرة وحاول مرة أخرى.","");
       else setActionMsg(typeof result==="string"?doneText+": "+result:doneText,"ok");
     }catch(e){
-      setActionMsg("تعذر إتمام الإجراء الآن؛ حاول مرة أخرى.","");
-      A.toast("تعذر إتمام الإجراء الآن؛ حاول مرة أخرى.");
+      setActionMsg("تعذر إحسنًا الإجراء الآن؛ حاول مرة أخرى.","");
+      A.toast("تعذر إحسنًا الإجراء الآن؛ حاول مرة أخرى.");
     }finally{
       buttons.forEach(b=>{b.disabled=false;delete b.dataset.rpxBusy;});
     }

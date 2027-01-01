@@ -23,7 +23,7 @@ function options(rows,value,label,selected){return rows.map(r=>`<option value="$
 function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.join(""):`<tr><td colspan="${headers.length}">—</td></tr>`}</tbody></table></div>`;}
 function csvCell(v){return globalThis.BandShared.csvCell(v);}
 function downloadCsv(name,rows){const csv=rows.map(r=>r.map(csvCell).join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
-function printHtml(title,body){$("printArea").innerHTML=`<div class="print-brand"><img src="assets/logo.png?v=20270101-updatefix1" alt=""><div><div class="print-brand-name">بند <span>Band</span></div><h1>${esc(title)}</h1><p>نسخة تجربة وتعديلات — ${esc((state.orgs.find(o=>o.id===state.orgId)||{}).name||"")} — ${new Date().toLocaleString(state.lang==="en"?"en-GB":"ar-EG")}</p></div></div>${body}<div class="print-footer">بند Band</div>`;window.print();}
+function printHtml(title,body){$("printArea").innerHTML=`<div class="print-brand"><img src="assets/logo.png?v=20270101-fusha1" alt=""><div><div class="print-brand-name">بند <span>Band</span></div><h1>${esc(title)}</h1><p>نسخة تجربة وتعديلات — ${esc((state.orgs.find(o=>o.id===state.orgId)||{}).name||"")} — ${new Date().toLocaleString(state.lang==="en"?"en-GB":"ar-EG")}</p></div></div>${body}<div class="print-footer">بند Band</div>`;window.print();}
 async function must(promise){const{data,error}=await promise;if(error)throw error;return data;}
 function writeErrorText(err){
   const m=String(err&&err.message||err||"");
@@ -109,7 +109,7 @@ async function boot(){
     $("loading").classList.add("hidden");$("setupView").classList.remove("hidden");
     const blocked=/BAND_MAINTENANCE|BAND_ACCOUNT_DISABLED|BAND_SUBSCRIPTION_REQUIRED/.test(String(err&&err.message||err));
     $("setupView").innerHTML=blocked?`<h2>تعذر فتح المحاسبة الآن</h2><p class="msg">${esc(writeErrorText(err))}</p><div class="row"><button id="retryBootBtn" type="button">حاول مرة أخرى</button><a class="button-link" href="index.html">فتح بند</a></div>`:`<h2>المحاسبة غير مفعّلة في قاعدة البيانات بعد</h2>
-      <p>دي نسخة تجربة وتعديلات. شغّل ملف <code dir="ltr">sql/band-phase1-workspace-foundation.sql ثم sql/band-phases2-10.sql</code> في بيئة تجربة فقط، ولا تشغّله على الإنتاج دون موافقة صريحة ونسخة احتياطية.</p>
+      <p>هذه نسخة تجربة وتعديلات. شغّل ملف <code dir="ltr">sql/band-phase1-workspace-foundation.sql ثم sql/band-phases2-10.sql</code> في بيئة تجربة فقط، ولا تشغّله على الإنتاج دون موافقة صريحة ونسخة احتياطية.</p>
       `;
     const retry=$("retryBootBtn");if(retry)retry.onclick=boot;
   }
@@ -157,12 +157,12 @@ function renderDashboard(){
 function renderMembers(){
   const writable=can("members.manage");
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("members")}</h2>
-   ${writable?`<form id="inviteForm" class="form-grid"><label>البريد الإلكتروني<input name="email" type="email" required dir="ltr"></label>
+   ${writable?`<form id="inviteForm" class="form-grid"><label>البريد الإليكتروني<input name="email" type="email" required dir="ltr"></label>
    <label>الدور<select name="role">${["admin","accountant","manager","employee","viewer"].map(r=>`<option>${r}</option>`).join("")}</select></label>
    <button class="primary">${t("add")}</button></form>`:`<p class="muted">${t("readOnly")}</p>`}
    ${table(["العضو","الدور","الحالة","إجراء"],state.members.map(m=>`<tr><td dir="ltr" data-no-translate>${esc(m.invited_email||m.user_id||"")}</td><td>${esc(m.role_code)}</td><td>${esc(m.status)}</td>
    <td>${writable&&m.user_id!==state.user.id?`<button data-member-disable="${m.user_id}" data-status="${m.status==="active"?"suspended":"active"}">${m.status==="active"?"تعليق":"تفعيل"}</button>`:""}</td></tr>`))}
-   <p class="muted">المتابع Viewer للقراءة فقط في قاعدة البيانات، ولا يقدر يدعو أو يعدّل أو يرحّل.</p></section></div>`;
+   <p class="muted">المتابع Viewer للقراءة فقط في قاعدة البيانات، ولا يمكنه يدعو أو يعدّل أو يرحّل.</p></section></div>`;
   const form=$("inviteForm");if(form)form.onsubmit=async e=>{e.preventDefault();const f=new FormData(form);
     try{const inv=await must(sb.rpc("band_invite_organization_member",{p_org:state.orgId,p_email:f.get("email"),p_role:f.get("role")}));const link=location.origin+location.pathname+"?workspace_invite="+encodeURIComponent(inv.token||"");prompt("رابط الدعوة — صالح 7 أيام",link);await loadAll();render();}catch(err){toast(writeErrorText(err));}};
   document.querySelectorAll("[data-member-disable]").forEach(b=>b.onclick=async()=>{try{await must(sb.rpc("band_set_organization_member_status",{p_org:state.orgId,p_target:b.dataset.memberDisable,p_status:b.dataset.status}));await loadAll();render();}catch(err){toast(writeErrorText(err));}});
@@ -346,7 +346,7 @@ function renderDocuments(){
     if(!file||file.size>10485760)return toast("الملف أكبر من 10 MB");
     const id=crypto.randomUUID(),safe=file.name.replace(/[^\w.\-]+/g,"_"),path=`${state.orgId}/${id}/${safe}`;
     const entityId=String(f.get("entity_id")||"").trim();
-    if(entityId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entityId))return toast("معرف السجل المرتبط لازم يكون UUID صحيح أو فاضي");
+    if(entityId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entityId))return toast("معرف السجل المرتبط يجب أن يكون UUID صحيح أو فاضي");
     let uploaded=false;
     try{await must(sb.storage.from("band-documents").upload(path,file,{contentType:file.type,upsert:false}));uploaded=true;
       const att=await must(sb.from("attachments").insert({id,organization_id:state.orgId,storage_path:path,original_filename:file.name,mime_type:file.type,size_bytes:file.size,uploaded_by:state.user.id}).select().single());
@@ -363,7 +363,7 @@ function renderAudit(){
 }
 function renderAdvances(){
   $("content").innerHTML=`<div class="accounting-section"><section class="card"><h2>${t("advances")}</h2>
-  <p class="muted">دي أرصدة العُهد الحالية منفصلة عن القيود المحاسبية حتى لا يحصل عدّ مزدوج. التحويل لقيود يحتاج مراجعة وربطًا صريحًا.</p>
+  <p class="muted">هذه أرصدة العُهد الحالية منفصلة عن القيود المحاسبية حتى لا يحصل عدّ مزدوج. التحويل لقيود يحتاج مراجعة وربطًا صريحًا.</p>
   ${table(["الشخص","المستلم","المصروفات","المتبقي","الحركات"],(state.advances||[]).map(a=>`<tr><td data-no-translate>${esc(a.person_name)}</td><td class="num">${money(a.received_minor)}</td><td class="num">${money(a.expenses_minor)}</td><td class="num">${money(a.balance_minor)}</td><td>${a.tx_count}</td></tr>`))}
   </section></div>`;
 }

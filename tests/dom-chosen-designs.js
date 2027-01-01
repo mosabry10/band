@@ -99,7 +99,7 @@ async function waitFor(fn, label, timeout = 5000) {
   
   click(window.document.querySelector("[data-home-alert='review']"));
   await waitFor(() => window.document.querySelectorAll("[data-review-item]").length > 0, "review inbox has items");
-  assert.ok(text().includes("حساب به عجز") || text().includes("حساب قرب يخلص"), "review items from real data");
+  assert.ok(text().includes("حساب به عجز") || text().includes("حساب أوشك على النفاد"), "review items from real data");
   assert.ok(window.document.querySelector("[data-review-open]"), "review item opens its source");
   click(window.document.querySelector("[data-close-modal]"));
 

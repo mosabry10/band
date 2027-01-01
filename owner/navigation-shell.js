@@ -333,7 +333,7 @@ async function cloudBackupsModal(){
       if(error&&/BAND_INVOICE_FILE_MISSING/.test(error.message||"")){toast("ملف هذه الفاتورة حُذف من التخزين، فلا يمكن استرجاعها كصورة فقط؛ بقيت في المحذوفات");return;}
       if(error&&/BAND_INVOICE_FILE_INVALID|BAND_INVOICE_LIMIT_REACHED|BAND_STORAGE_LIMIT_REACHED/.test(error.message||"")){toast(bandWriteErrorText(error));return;}
       if(error||!data||data==="not_found"){toast("تعذر الاسترجاع؛ استرجع الحساب والبند أولًا إن كانا محذوفين");return;}
-      toast(data==="restored_without_file"?"استرجعت الفاتورة من غير ملفها المحذوف؛ المبلغ والبيانات موجودة":"تم الاسترجاع");await loadAllKeepView();loadLists();
+      toast(data==="restored_without_file"?"استرجعت الفاتورة دون ملفها المحذوف؛ المبلغ والبيانات موجودة":"تم الاسترجاع");await loadAllKeepView();loadLists();
     });
     tb.querySelectorAll("[data-trash-delete]").forEach(b=>b.onclick=async()=>{
       if(!confirm("حذف نهائي من سجل المحذوفات؟"))return;
@@ -393,7 +393,7 @@ function subscriptionStatusText(st){
 function planLimitText(v,en){return v==null?(en?"Unlimited":"بلا حد"):v;}
 function subscriptionPlansHtml(catalog){
   const en=currentBandLang()==="en",st=catalog.state||{},period=subscriptionPeriod(st);
-  return `<div class="subscription-status"><b>${esc(subscriptionStatusText(st))}</b><br>${en?"Choose a plan yourself. After the trial ends, choose a paid plan to continue.":"اختار باقتك بنفسك. بعد انتهاء التجربة اختار باقة مدفوعة علشان تكمل."}</div>
+  return `<div class="subscription-status"><b>${esc(subscriptionStatusText(st))}</b><br>${en?"Choose a plan yourself. After the trial ends, choose a paid plan to continue.":"اختار باقتك بنفسك. بعد انتهاء التجربة اختار باقة مدفوعة لكي تكمل."}</div>
   ${st.trial_available&&st.status!=="active"&&!(st.status==="trial"&&st.trial_ends_at&&new Date(st.trial_ends_at)>new Date())?`<button class="primary big" id="startTrialBtn" type="button">${en?"Start":"ابدأ"} ${st.trial_days||14} ${en?"-day free trial":"يوم فترة تجريبية مجانية"}</button>`:""}
   <div class="subscription-grid">${(catalog.plans||[]).map(plan=>`<article class="plan-card ${plan.is_paid?"featured":""}">
     <h3 data-no-translate>${esc(en&&plan.name_en?plan.name_en:plan.name)}</h3>
@@ -421,7 +421,7 @@ function bindSubscriptionActions(root=document){
     await loadSubscriptionCatalog();
     if(wasSubscriptionReadOnly&&!state.subscriptionReadOnly)setTimeout(()=>loadAllKeepView(),0);toast("بدأت الفترة التجريبية");
       if(!$("modal").classList.contains("hidden"))subscriptionModal();else if(state.view&&state.view.name==="subscription")render();else renderHome();
-    }catch(e){const m=root.querySelector("#subscriptionMsg");if(m)m.textContent="تعذر بدء الفترة التجريبية؛ ربما استخدمتها قبل كده.";trial.disabled=false;}
+    }catch(e){const m=root.querySelector("#subscriptionMsg");if(m)m.textContent="تعذر بدء الفترة التجريبية؛ ربما استخدمتها من قبل.";trial.disabled=false;}
   };
   root.querySelectorAll("[data-subscribe-plan]").forEach(btn=>btn.onclick=()=>subscriptionCheckoutModal(btn.dataset.subscribePlan));
 }
@@ -443,7 +443,7 @@ function subscriptionCheckoutModal(planCode,prefill){
     <label>${en?"Payment method":"طريقة الدفع"}<select id="subscriptionPaymentMethod"><option>InstaPay</option><option>محفظة كاش</option><option>${en?"Cash":"نقدي"}</option><option>${en?"Other":"أخرى"}</option></select></label>
     <p id="subscriptionDestination" class="muted" role="status"></p>
     <label>${en?"Transaction reference":"رقم العملية"}<input id="subscriptionPaymentReference" data-no-translate required autocomplete="off" placeholder="${en?"Example: 123456789":"مثال: 123456789"}">
-    <small class="muted">${en?"This is the reference shown on your transfer receipt after you send the money. Writing any number does not activate the subscription; the owner matches it with the money actually received, then approves.":"ده الرقم اللي بيظهر في إيصال التحويل بعد ما تبعت الفلوس. كتابة أي رقم لوحدها لا تفعّل الاشتراك؛ المسؤول بيطابق الرقم مع الفلوس اللي وصلت عنده فعلًا، وبعدها يوافق ويفعّل."}</small></label>
+    <small class="muted">${en?"This is the reference shown on your transfer receipt after you send the money. Writing any number does not activate the subscription; the owner matches it with the money actually received, then approves.":"هذا الرقم الذي يظهر في إيصال التحويل بعد إرسال الأموال. كتابة أي رقم بمفردها لا تفعّل الاشتراك؛ المسؤول يطابق الرقم مع الأموال التي وصلت عنده فعلًا، وبعدها يوافق ويفعّل."}</small></label>
     <label>${en?"Receipt image (optional)":"صورة الإيصال اختيارية"}<input id="subscriptionReceipt" type="file" accept="image/jpeg,image/png,image/webp"></label>
     <label>${en?"Note (optional)":"ملاحظة اختيارية"}<textarea id="subscriptionNote" data-no-translate rows="3"></textarea></label>
     <button class="primary big" type="submit">${isRenewal?(en?"Send renewal request":"إرسال طلب التجديد"):(en?"Send subscription request":"إرسال طلب الاشتراك")}</button>
@@ -455,15 +455,15 @@ function subscriptionCheckoutModal(planCode,prefill){
     if(dest){
       destinationBox.innerHTML=(en
         ?`First transfer <b>${esc(amount)}</b> via <b data-no-translate>${esc(method)}</b> to: <b dir="ltr" data-no-translate>${esc(dest)}</b>. The money goes to the owner's account or wallet; then enter the receipt reference below.`
-        :`حوّل أولًا <b>${esc(amount)}</b> عبر <b data-no-translate>${esc(method)}</b> إلى: <b dir="ltr" data-no-translate>${esc(dest)}</b>. الفلوس هتوصل لحساب أو محفظة صاحب البرنامج، وبعد التحويل اكتب رقم العملية من الإيصال تحت.`);
+        :`حوّل أولًا <b>${esc(amount)}</b> عبر <b data-no-translate>${esc(method)}</b> إلى: <b dir="ltr" data-no-translate>${esc(dest)}</b>. الأموال ستصل لحساب أو محفظة صاحب البرنامج، وبعد التحويل اكتب رقم العملية من الإيصال أدناه.`);
     }else if(method==="InstaPay"||method==="محفظة كاش"){
       destinationBox.textContent=en
         ?`The ${method} receiving number has not been set by the owner yet. Do not transfer to any other number and do not send this request until the number appears here.`
-        :`رقم استلام ${method} لسه ما اتضبطش من صاحب البرنامج. ما تحوّلش لأي رقم تاني وما تبعتش الطلب بالطريقة دي لحد ما الرقم يظهر هنا.`;
+        :`رقم استلام ${method} لم يُضبط من صاحب البرنامج. لا تحوّل لأي رقم آخر ولا ترسل الطلب بالطريقة هذه حتى الرقم يظهر هنا.`;
     }else{
       destinationBox.textContent=en
         ?"Only send this request after the owner has actually received the money, and write the receipt reference below."
-        :"ما تبعتش الطلب إلا بعد ما الفلوس توصل صاحب البرنامج فعلًا، واكتب رقم العملية من الإيصال تحت.";
+        :"لا ترسل الطلب إلا بعد ما الأموال تصل إلى صاحب البرنامج فعلًا، واكتب رقم العملية من الإيصال أدناه.";
     }
   }
   if(prefill){
@@ -476,7 +476,7 @@ function subscriptionCheckoutModal(planCode,prefill){
   $("subscriptionCheckoutForm").onsubmit=async e=>{e.preventDefault();
     const method=methodSelect.value,reference=$("subscriptionPaymentReference").value.trim();
     if((method==="InstaPay"||method==="محفظة كاش")&&!destinations[method]){
-      $("subscriptionCheckoutMsg").textContent=en?"The receiving number is not set yet, so this request cannot be sent by this method.":"رقم الاستلام لسه ما اتضبطش، فمش هينفع تبعت الطلب بالطريقة دي دلوقتي.";
+      $("subscriptionCheckoutMsg").textContent=en?"The receiving number is not set yet, so this request cannot be sent by this method.":"رقم الاستلام لم يُضبط، فمش هينفع تبعت الطلب بالطريقة هذه الآن.";
       return;
     }
     if(reference.length<4){
@@ -509,8 +509,8 @@ function subscriptionCheckoutModal(planCode,prefill){
       const wasSubscriptionReadOnly=state.subscriptionReadOnly;
     await loadSubscriptionCatalog();
     if(wasSubscriptionReadOnly&&!state.subscriptionReadOnly)setTimeout(()=>loadAllKeepView(),0);
-      modal(`<h3>تم إرسال طلب الاشتراك</h3><p>طلبك بانتظار مراجعة الدفع، وسيتم تفعيل الباقة بعد ما يتأكد المسؤول إن الفلوس وصلت ويوافق.</p><button class="primary" type="button" data-close-modal>تمام</button>`);
-    }catch(err){$("subscriptionCheckoutMsg").textContent="تعذر إرسال طلب الاشتراك؛ ربما عندك طلب قيد المراجعة لنفس الباقة.";}
+      modal(`<h3>تم إرسال طلب الاشتراك</h3><p>طلبك بانتظار مراجعة الدفع، وسيتم تفعيل الباقة بعد تأكد المسؤول من أن الأموال وصلت ويوافق.</p><button class="primary" type="button" data-close-modal>حسنًا</button>`);
+    }catch(err){$("subscriptionCheckoutMsg").textContent="تعذر إرسال طلب الاشتراك؛ ربما لديك طلب قيد المراجعة لنفس الباقة.";}
   };
 }
 
@@ -523,12 +523,12 @@ function reviewItems(){
   ownPersons().filter(p=>!p.is_archived).forEach(p=>{
     const t=personTotals(p.id);
     if(t.balance<0)push({key:"deficit:"+p.id+":"+t.balance,urgent:true,title:"حساب به عجز",note:p.name+" — العجز "+fmt(Math.abs(t.balance)),personId:p.id,view:"person"});
-    else if(t.received>0&&t.balance/t.received<0.1)push({key:"low:"+p.id+":"+t.balance,urgent:true,title:"حساب قرب يخلص",note:p.name+" — المتبقي أقل من 10% ("+fmt(t.balance)+")",personId:p.id,view:"person"});
+    else if(t.received>0&&t.balance/t.received<0.1)push({key:"low:"+p.id+":"+t.balance,urgent:true,title:"حساب أوشك على النفاد",note:p.name+" — المتبقي أقل من 10% ("+fmt(t.balance)+")",personId:p.id,view:"person"});
   });
   state.invoices.filter(i=>state.user&&i.owner_user_id===state.user.id).forEach(inv=>{
     const p=personById(inv.person_id),who=p?p.name:"";
-    if(inv.amount_minor==null)push({key:"inv-missing:"+inv.id,title:"فاتورة من غير مبلغ",note:(inv.supplier||"فاتورة")+" — "+who+"، راجعها وكمّل بياناتها",personId:inv.person_id,view:"invoices"});
-    else if(!inv.transaction_id)push({key:"inv-unlinked:"+inv.id,title:"فاتورة مش مربوطة بحركة",note:(inv.supplier||"فاتورة")+" — "+who+"، اربطها أو راجعها",personId:inv.person_id,view:"invoices"});
+    if(inv.amount_minor==null)push({key:"inv-missing:"+inv.id,title:"فاتورة دون مبلغ",note:(inv.supplier||"فاتورة")+" — "+who+"، راجعها وكمّل بياناتها",personId:inv.person_id,view:"invoices"});
+    else if(!inv.transaction_id)push({key:"inv-unlinked:"+inv.id,title:"فاتورة غير مرتبطة بحركة",note:(inv.supplier||"فاتورة")+" — "+who+"، اربطها أو راجعها",personId:inv.person_id,view:"invoices"});
     if(inv.status==="unpaid"&&inv.due_at){
       const days=Math.ceil((new Date(inv.due_at+"T12:00:00")-now)/86400000);
       if(days<=7)push({key:"inv-due:"+inv.id+":"+inv.due_at,urgent:days<0,title:days<0?"فاتورة عدّى استحقاقها":"فاتورة قرب استحقاقها",note:(inv.supplier||"فاتورة")+" — "+who+"، الاستحقاق "+invoiceDateText(inv.due_at),personId:inv.person_id,view:"invoices"});
@@ -536,7 +536,7 @@ function reviewItems(){
   });
   if(state.inventoryReady)state.inventoryItems.filter(i=>!i.is_archived&&state.user&&i.owner_user_id===state.user.id&&Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity)).forEach(i=>{
     const p=personById(i.person_id);
-    push({key:"inv-low:"+i.id+":"+i.quantity,urgent:Number(i.quantity)===0,title:"صنف قرب يخلص من المخزون",note:i.name+" — باقي "+inventoryQtyText(i.quantity,i.unit)+(p?" ("+p.name+")":""),personId:i.person_id,view:"inventory"});
+    push({key:"inv-low:"+i.id+":"+i.quantity,urgent:Number(i.quantity)===0,title:"صنف أوشك على النفاد من المخزون",note:i.name+" — باقي "+inventoryQtyText(i.quantity,i.unit)+(p?" ("+p.name+")":""),personId:i.person_id,view:"inventory"});
   });
   state.inviteLinks.filter(l=>!l.revoked_at&&Number(l.used_count)<Number(l.max_uses)).forEach(link=>{
     const days=Math.ceil((new Date(link.expires_at)-now)/86400000);
@@ -569,7 +569,7 @@ function timelineHtml(sourceTxs,limit){
 
 function subscriptionReadOnlyBannerHtml(){
   if(!state.subscriptionReadOnly)return "";
-  return `<section class="card paywall" role="status"><h2>انتهت فترتك التجريبية أو اشتراكك</h2><p>بياناتك والحسابات اللي بتتابعها ظاهرة للقراءة بس، ومش هتتمسح. اختار باقة علشان ترجع تضيف وتعدّل.</p><div class="row"><button type="button" class="primary" data-subscription-banner-plans>الباقات والاشتراك</button></div></section>`;
+  return `<section class="card paywall" role="status"><h2>انتهت فترتك التجريبية أو اشتراكك</h2><p>بياناتك والحسابات التي تتابعها ظاهرة للقراءة فقط، ولن تُحذف. اختار باقة لكي ترجع تضيف وتعدّل.</p><div class="row"><button type="button" class="primary" data-subscription-banner-plans>الباقات والاشتراك</button></div></section>`;
 }
 function bindSubscriptionReadOnlyBanner(root){
   const btn=(root||document).querySelector("[data-subscription-banner-plans]");
@@ -639,9 +639,9 @@ function updateOfflineBadge(){
 function offlineQueueModal(){
   const uid=state.user&&state.user.id;
   const rows=window.BandOfflineOutbox?BandOfflineOutbox.all().filter(e=>!e.user_id||e.user_id===uid):[];
-  modal(`<div class="row spread"><h3>حركات مسجلة من غير نت</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
+  modal(`<div class="row spread"><h3>حركات مسجلة دون اتصال بالإنترنت</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
   ${rows.length?rows.map(e=>`<div class="card"><b data-no-translate>${esc(e.row&&e.row.description||"حركة")}</b>
-    <p class="muted">${e.status==="conflict"?"محتاجة مراجعة: تعذر إرسالها لأن الحساب أو البند تغير. لن تُرسل تلقائيًا حتى تراجعها.":"بانتظار المزامنة، وستُرسل مرة واحدة عند رجوع النت."}</p>
+    <p class="muted">${e.status==="conflict"?"تحتاج مراجعة: تعذر إرسالها لأن الحساب أو البند تغير. لن تُرسل تلقائيًا حتى تراجعها.":"بانتظار المزامنة، وستُرسل مرة واحدة عند رجوع النت."}</p>
     <div class="row"><button type="button" data-offline-retry="${esc(e.client_mutation_id)}">إعادة المحاولة</button>
     <button type="button" class="danger" data-offline-delete="${esc(e.client_mutation_id)}">حذف من الانتظار</button></div></div>`).join(""):'<p class="muted">لا توجد حركات بانتظار المزامنة.</p>'}`);
   document.querySelectorAll("[data-offline-retry]").forEach(b=>b.onclick=async()=>{BandOfflineOutbox.mark(b.dataset.offlineRetry,{status:"pending"});closeModal();await syncOfflineQueue();updateOfflineBadge();});
@@ -663,12 +663,12 @@ function updateCompanyHeader(){
 function companyManageModal(){
   const c=currentCompany();
   modal(`<div class="row spread"><h3>الشركات</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
-  <p class="muted">كل شركة أشخاصها وحركاتها وفواتيرها وتقاريرها لوحدها. الاسم واللوجو بيظهروا فوق وفي الطباعة.</p>
+  <p class="muted">كل شركة أشخاصها وحركاتها وفواتيرها وتقاريرها بمفردها. الاسم والشعار يظهران أعلاه وفي الطباعة.</p>
   <form id="companyForm">
     <label>اسم الشركة الحالية<input id="companyName" data-no-translate required maxlength="160" value="${esc(c?c.name:"")}"></label>
-    <label>لوجو الشركة<input id="companyLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
-    <div class="identity-preview-row"><span id="companyLogoPreview" class="identity-preview">${c&&c.logo_url?`<img src="${esc(c.logo_url)}" alt="لوجو الشركة">`:`<span aria-hidden="true">${esc(c?(c.name||"ب")[0]:"ب")}</span>`}</span><span class="muted">اللوجو بيظهر جنب اسم الشركة في الرئيسية وفي الطباعة.</span>${c&&c.logo_url?'<button type="button" id="companyLogoRemove">حذف اللوجو</button>':""}</div>
-    <div class="row"><button class="primary" type="submit">حفظ الاسم واللوجو</button></div>
+    <label>شعار الشركة<input id="companyLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <div class="identity-preview-row"><span id="companyLogoPreview" class="identity-preview">${c&&c.logo_url?`<img src="${esc(c.logo_url)}" alt="شعار الشركة">`:`<span aria-hidden="true">${esc(c?(c.name||"ب")[0]:"ب")}</span>`}</span><span class="muted">الشعار يظهر بجوار اسم الشركة في الرئيسية وفي الطباعة.</span>${c&&c.logo_url?'<button type="button" id="companyLogoRemove">حذف الشعار</button>':""}</div>
+    <div class="row"><button class="primary" type="submit">حفظ الاسم والشعار</button></div>
     <p class="msg" id="companyMsg"></p>
   </form>
   <hr><form id="companyNewForm">
@@ -678,7 +678,7 @@ function companyManageModal(){
   </form>`);
   let companyLogoCleared=false;
   const logoInput=$("companyLogo");
-  if(logoInput)logoInput.onchange=async()=>{const f=logoInput.files&&logoInput.files[0];if(!f)return;try{const r=await BandShared.resizeImageFile(f,{max:384});companyLogoCleared=false;const pv=$("companyLogoPreview");if(pv)pv.innerHTML=`<img src="${r.dataUrl}" alt="لوجو الشركة">`;}catch(err){$("companyMsg").textContent=err.message;logoInput.value="";}};
+  if(logoInput)logoInput.onchange=async()=>{const f=logoInput.files&&logoInput.files[0];if(!f)return;try{const r=await BandShared.resizeImageFile(f,{max:384});companyLogoCleared=false;const pv=$("companyLogoPreview");if(pv)pv.innerHTML=`<img src="${r.dataUrl}" alt="شعار الشركة">`;}catch(err){$("companyMsg").textContent=err.message;logoInput.value="";}};
   const logoRemove=$("companyLogoRemove");
   if(logoRemove)logoRemove.onclick=()=>{companyLogoCleared=true;if(logoInput)logoInput.value="";const pv=$("companyLogoPreview");if(pv)pv.innerHTML=`<span aria-hidden="true">${esc(c?(c.name||"ب")[0]:"ب")}</span>`;};
   $("companyForm").onsubmit=async e=>{e.preventDefault();if(!c)return;
@@ -787,6 +787,7 @@ function renderBottomNav(){
     b.addEventListener("pointerdown",()=>{b.classList.add("pressed");const k=b.dataset.bottomNav;if(window.BandLazy&&k!=="home")window.BandLazy.loadBundle(k==="persons"?"people":k).catch(()=>{});},{passive:true});
     ["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,()=>b.classList.remove("pressed"),{passive:true}));
     b.onclick=()=>{
+    b.classList.remove("pressed");b.blur();
     const key=b.dataset.bottomNav;
     if(key==="home")navigate({name:"home"});
     else if(key==="persons")navigate({name:"persons"});

@@ -58,7 +58,7 @@ await core.rpc("band_emp_submit_expense",{p_client_request_id:state.clientReques
 core.closeModal();core.toast(approval?"أُرسل طلب الصرف إلى صاحب الحساب للموافقة.":"سُجّل المصروف بنجاح.");
 if(typeof o.onDone==="function")o.onDone();else ctx.refresh();
 }catch(err){state.submitting=false;submitBtn.disabled=false;updateLimit();
-msg.textContent=state.createdInvoiceId?"رُفعت الفاتورة وحُفظت، لكن تعذر إتمام المصروف: "+err.message+" حاول مرة أخرى ولن تُرفع الفاتورة من جديد.":err.message;}});}
+msg.textContent=state.createdInvoiceId?"رُفعت الفاتورة وحُفظت، لكن تعذر إحسنًا المصروف: "+err.message+" حاول مرة أخرى ولن تُرفع الفاتورة من جديد.":err.message;}});}
 renderForm();}
 async function openUpload(ctx,opts){const core=C();const o=opts||{};const lifecycle={state:null};const box=core.openModal('<h2 class="emp-modal-title">رفع فاتورة</h2>'+core.loadingHtml("جارٍ تجهيز الحسابات المسموحة…"),{label:"رفع فاتورة",onClose:()=>abandonUpload(ctx,lifecycle.state)});
 let accounts=[];try{accounts=await loadOptions(ctx,o.personId||null);}catch(err){box.innerHTML='<button type="button" class="emp-modal-close" data-emp-modal-close aria-label="إغلاق">'+core.icon("close")+"</button>"+core.errorHtml(err.message);box.querySelector("[data-emp-modal-close]").addEventListener("click",core.closeModal);const retry=box.querySelector("[data-emp-retry]");if(retry)retry.addEventListener("click",()=>openUpload(ctx,o));return;}

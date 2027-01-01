@@ -40,11 +40,11 @@ adminBindEl("announcementForm").onsubmit = async event => {
   const ends = el("announcementEnds").value;
   const starts = el("announcementStarts").value;
   if (starts && ends && new Date(ends) <= new Date(starts)) {
-    el("announcementMsg").textContent = "وقت الانتهاء لازم يكون بعد وقت البدء، وإلا الإشعار مش هيظهر.";
+    el("announcementMsg").textContent = "وقت الانتهاء يجب أن يكون بعد وقت البدء، وإلا الإشعار لن يظهر.";
     return;
   }
   if (!starts && ends && new Date(ends) <= new Date()) {
-    el("announcementMsg").textContent = "وقت الانتهاء عدى خلاص، فالإشعار مش هيظهر. اختر وقتًا لاحقًا أو سيبه فاضي.";
+    el("announcementMsg").textContent = "وقت الانتهاء عدى خلاص، فالإشعار لن يظهر. اختر وقتًا لاحقًا أو اتركه فاضي.";
     return;
   }
   const wasActive = el("announcementActive").checked;
@@ -81,7 +81,7 @@ adminBindEl("announcementForm").onsubmit = async event => {
     });
     if (error) throw error;
     resetAnnouncementForm();
-    el("announcementMsg").textContent = bilingualSqlMissing ? "حُفظ النص العربي، ويلزم تشغيل ملف sql/band-bilingual-maintenance-announcements.sql في Supabase لحفظ النص الإنجليزي." : wasActive && (!starts || new Date(starts) <= new Date()) ? "حُفظ الإشعار، وهيظهر أعلى بند للمستخدمين خلال ثوانٍ." : "حُفظ الإشعار، لكنه مش ظاهر الآن؛ راجع حالته تحت: مجدول أو موقوف.";
+    el("announcementMsg").textContent = bilingualSqlMissing ? "حُفظ النص العربي، ويلزم تشغيل ملف sql/band-bilingual-maintenance-announcements.sql في Supabase لحفظ النص الإنجليزي." : wasActive && (!starts || new Date(starts) <= new Date()) ? "حُفظ الإشعار، وسيظهر أعلى بند للمستخدمين خلال ثوانٍ." : "حُفظ الإشعار، لكنه غير ظاهر الآن؛ راجع حالته أدناه: مجدول أو موقوف.";
     await loadSuite();
   } catch (e) {
     el("announcementMsg").textContent = isMissingAdminFunction(e)

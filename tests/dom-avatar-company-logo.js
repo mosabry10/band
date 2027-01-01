@@ -5,6 +5,6 @@ assert(helpers.includes("resizeImageFile")&&helpers.includes("createImageBitmap"
 assert(acct.includes("إضافة صورة الحساب")&&acct.includes("acctPhotoInput")&&acct.includes("حذف الصورة"),"account photo controls");
 assert(acct.includes("avatar_url")&&acct.includes("band-avatar-"),"avatar saved account+device");
 assert(nav.includes("band-header-avatar-img")&&nav.includes("صورة الحساب والإعدادات"),"header shows photo not letter");
-assert(nav.includes("companyLogoPreview")&&nav.includes("حذف اللوجو")&&nav.includes("band-documents"),"company logo preview/remove/storage");
+assert(nav.includes("companyLogoPreview")&&nav.includes("حذف الشعار")&&nav.includes("band-documents"),"company logo preview/remove/storage");
 assert(data.includes("logo_path")&&data.includes("createSignedUrl"),"company logo loads across devices");
 console.log("dom-avatar-company-logo ok");

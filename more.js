@@ -272,10 +272,10 @@ function renderFollowers(){
     <div class="mr-head">${brandHtml()}</div>
     <button type="button" class="mr-back-link" id="flBack">رجوع للمزيد <span aria-hidden="true">→</span></button>
     <h1 class="mr-title">المتابعون</h1>
-    <p class="mr-sub">كل متابع والحسابات التي يتابعها قراءة فقط، من هنا من غير الدخول إلى حساب الشخص.</p>
+    <p class="mr-sub">كل متابع والحسابات التي يتابعها قراءة فقط، من هنا دون الدخول إلى حساب الشخص.</p>
     <div class="fl-stats">
       <span><b class="num" dir="ltr">${activeGroups.length}</b><small>متابعون نشطون</small></span>
-      <span><b class="num" dir="ltr">${accountCount}</b><small>حسابات تتم متابعتها</small></span>
+      <span><b class="num" dir="ltr">${accountCount}</b><small>حسابات تتم متأرسلها</small></span>
       <span><b class="num" dir="ltr">${pendingOnly.length+validLinks.length}</b><small>دعوات في الانتظار</small></span>
     </div>
     ${searchHtml("flSearch","ابحث ببريد المتابع أو اسم الحساب...","بحث في المتابعين")}
@@ -563,7 +563,7 @@ function renderPayment(planCode){
   const swipeLabels={card:"اسحب لفتح صفحة الدفع الآمنة",fawry:"اسحب لإنشاء كود فوري",instapay:"اسحب لإرسال طلب الدفع",cash:"اسحب لإرسال طلب الدفع"};
   A.$("content").innerHTML=`<div class="mr-page">
     <button type="button" class="mr-back-link" id="mrPayBack">رجوع للباقات <span aria-hidden="true">→</span></button>
-    <h1 class="mr-title">${isRenewal?"تجديد الاشتراك":"إتمام الاشتراك"}</h1>
+    <h1 class="mr-title">${isRenewal?"تجديد الاشتراك":"إحسنًا الاشتراك"}</h1>
     <p class="mr-sub">${isRenewal?"جدّد اشتراكك في الباقة":"أكمل اشتراكك في الباقة"} ${plan?A.esc(plan.name):""}</p>
     <div class="mr-pay-steps" aria-hidden="true">
       <span class="is-now"><b>١</b> الطريقة</span><i></i><span class="is-now"><b>٢</b> البيانات</span><i></i><span><b>٣</b> التأكيد</span>
@@ -645,7 +645,7 @@ function renderPayment(planCode){
       }
     }catch(e){
       try{sessionStorage.removeItem("band-promo-code");localStorage.removeItem("band-promo-code");}catch(err){}
-      msg.textContent="سيُتحقق من الكود عند إتمام الدفع، ويظهر الخصم قبل تأكيد الاشتراك.";
+      msg.textContent="سيُتحقق من الكود عند إحسنًا الدفع، ويظهر الخصم قبل تأكيد الاشتراك.";
     }finally{btn.disabled=false;}
   };
   bindSwipe(plan,price,planCode,{instapayDest,cashDest,orderCode});

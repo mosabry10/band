@@ -379,7 +379,7 @@ async function fetchCoreDataOnce(user,scopes){
         state.inviteLinkReady=false;
         state.inviteClaimError=inviteRpcErrorText(e).replace("لم يُنشأ رابط الدعوة:","تعذر تفعيل رابط الدعوة:");
       }else if(/EMAIL_NOT_CONFIRMED|email.*confirm/i.test(message)){
-        state.inviteClaimError="أكّد بريدك الإلكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.";
+        state.inviteClaimError="أكّد بريدك الإليكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.";
       }else{
         state.inviteClaimError=/INVITE_EXPIRED/.test(message)?"انتهت صلاحية رابط الدعوة؛ اطلب رابطًا جديدًا.":
           /INVITE_REVOKED/.test(message)?"أُلغي رابط الدعوة؛ اطلب رابطًا جديدًا.":
@@ -405,7 +405,7 @@ async function fetchCoreDataOnce(user,scopes){
       if(String(e&&e.code||"")==="PGRST202"||/schema cache|could not find the function/i.test(message)){
         state.inviteClaimError="تفعيل دعوة البريد يحتاج تحديث قاعدة البيانات؛ اطلب من صاحب الحساب رابط دعوة جديدًا أو تحديث البرنامج.";
       }else if(/EMAIL_NOT_CONFIRMED|email.*confirm/i.test(message)){
-        state.inviteClaimError="أكّد بريدك الإلكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.";
+        state.inviteClaimError="أكّد بريدك الإليكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.";
       }else if(/INVITE_AMBIGUOUS/.test(message)){
         state.inviteClaimError="رابط الدعوة القديم لا يحدد الحساب بدقة؛ اطلب رابط دعوة جديدًا لهذا الحساب.";
         clearPendingInviteStorage();clearPendingInviteMetadata(user);
@@ -532,8 +532,8 @@ async function syncOfflineQueue(){
   });
   updateOfflineBadge();
   const left=BandOfflineOutbox.all().filter(e=>!e.user_id||e.user_id===state.user.id);
-  if(!left.length){toast("تمت مزامنة الحركات المسجلة من غير نت");await loadAllKeepView({silent:true,scopes:["transactions"]});}
-  else if(left.some(e=>e.status==="conflict"))toast("فيه حركة مسجلة من غير نت محتاجة مراجعة؛ افتح شارة الانتظار فوق");
+  if(!left.length){toast("تمت مزامنة الحركات المسجلة دون اتصال بالإنترنت");await loadAllKeepView({silent:true,scopes:["transactions"]});}
+  else if(left.some(e=>e.status==="conflict"))toast("يوجد حركة مسجلة دون اتصال بالإنترنت تحتاج مراجعة؛ افتح شارة الانتظار أعلاه");
 }
 window.addEventListener("online",()=>{syncOfflineQueue();});
 async function loadAll(user,generation=state.authGeneration,accessPromise=null){
@@ -806,7 +806,7 @@ const personById=id=>{
 const catById=id=>catIndex().byId.get(id);
 const inventoryMoveForTx=t=>state.inventoryMovements.find(m=>m.transaction_id===t.id)||null;
 const isInventoryTx=t=>!!t&&(t.source==="inventory"||!!inventoryMoveForTx(t));
-function denyInventoryTx(){toast("حركة فلوس مرتبطة بالمخزون: صحّحها بعكس أو مرتجع من صفحة المخزون، مش بتعديل أو حذف من الدفتر");}
+function denyInventoryTx(){toast("حركة أموال مرتبطة بالمخزون: صحّحها بعكس أو مرتجع من صفحة المخزون، لا بتعديل أو حذف من الدفتر");}
 function txCategoryName(t,fallback="—"){
   const c=t.category_id&&catById(t.category_id);
   return c?c.name:(inventoryTxCategoryName(inventoryMoveForTx(t))||fallback);

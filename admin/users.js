@@ -15,7 +15,7 @@ function userExportRows() {
     Number(u.followers_count)||0,u.governorate||"",[u.device_label,u.browser_name,u.os_name].filter(Boolean).join(" · "),u.plan_code||"free",u.signup_source_code||""
   ]);
 }
-const USER_EXPORT_HEADERS = ["البريد الإلكتروني","تاريخ التسجيل","آخر دخول","النشاط","تأكيد البريد","حسابات","بنود","حركات","فواتير","متابعون","المحافظة","آخر جهاز","الباقة","مصدر التسجيل"];
+const USER_EXPORT_HEADERS = ["البريد الإليكتروني","تاريخ التسجيل","آخر دخول","النشاط","تأكيد البريد","حسابات","بنود","حركات","فواتير","متابعون","المحافظة","آخر جهاز","الباقة","مصدر التسجيل"];
 
 async function loadStats() {
   if (!currentUser || checking) return false;

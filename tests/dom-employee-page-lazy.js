@@ -47,5 +47,5 @@ async function wait(fn,label){for(let i=0;i<250;i++){if(fn())return;await sleep(
   $('authEmail').value='emp.one';$('authPassword').value='12345678';
  $('authForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
  await sleep(2000);
-    const assert=require('assert');assert.ok(ownerEmployeesOk,'owner employees page renders through lazy bundle');assert.strictEqual($('employeeView').classList.contains('hidden'),false);assert.ok($('employeeView').textContent.includes('شغلي'));assert.ok(w.__calls.some(c=>c[1]==='band_owner_list_employees'));assert.ok(w.__calls.some(c=>c[1]==='band_emp_home'));console.log('EMPLOYEE_PAGE_LAZY_OK');w.close();process.exit(0);
+    const assert=require('assert');assert.ok(ownerEmployeesOk,'owner employees page renders through lazy bundle');assert.strictEqual($('employeeView').classList.contains('hidden'),false);assert.ok($('employeeView').textContent.includes('عملي'));assert.ok(w.__calls.some(c=>c[1]==='band_owner_list_employees'));assert.ok(w.__calls.some(c=>c[1]==='band_emp_home'));console.log('EMPLOYEE_PAGE_LAZY_OK');w.close();process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

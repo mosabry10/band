@@ -7,18 +7,18 @@
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self' https://xiftdvnqpasdclnvnkmh.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>نسخة تجربة وتعديلات — لوحة إدارة بند Band</title>
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20270101-updatefix1">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/admin-apple-touch-icon.png?v=20270101-updatefix1">
-<link rel="manifest" href="admin.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20270101-fusha1">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/admin-apple-touch-icon.png?v=20270101-fusha1">
+<link rel="manifest" href="admin.webmanifest?v=20270101-fusha1">
 <meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
-<script src="theme-init.js?v=20270101-updatefix1"></script>
-<link rel="stylesheet" href="css/base.css?v=20270101-updatefix1">
-<link rel="stylesheet" href="css/responsive-admin.css?v=20270101-updatefix1">
-<link rel="stylesheet" href="css/admin/core.css?v=20270101-updatefix1">
-<link id="adminDesignCss" rel="stylesheet" href="css/admin/design.css?v=20270101-updatefix1">
-<link id="adminMfaCss" rel="stylesheet" href="css/admin/mfa.css?v=20270101-updatefix1">
-<link rel="stylesheet" href="css/app-extras.css?v=20270101-updatefix1">
+<script src="theme-init.js?v=20270101-fusha1"></script>
+<link rel="stylesheet" href="css/base.css?v=20270101-fusha1">
+<link rel="stylesheet" href="css/responsive-admin.css?v=20270101-fusha1">
+<link rel="stylesheet" href="css/admin/core.css?v=20270101-fusha1">
+<link id="adminDesignCss" rel="stylesheet" href="css/admin/design.css?v=20270101-fusha1">
+<link id="adminMfaCss" rel="stylesheet" href="css/admin/mfa.css?v=20270101-fusha1">
+<link rel="stylesheet" href="css/app-extras.css?v=20270101-fusha1">
 </head>
 <body class="admin-page">
 <header class="topbar">
@@ -37,9 +37,9 @@
   <section id="loginView" class="auth-card">
     <h1>لوحة إدارة <span class="gold">بند</span></h1>
     <p class="muted">سجّل دخولك بحساب صاحب البرنامج فقط.</p>
-    <p class="admin-help">دي بوابة اللوحة: الدخول بحساب المالك أو مساعد له صلاحية، وبعدها تظهر الإحصاءات وأزرار التحكم.</p>
+    <p class="admin-help">هذه بوابة اللوحة: الدخول بحساب المالك أو مساعد له صلاحية، وبعدها تظهر الإحصاءات وأزرار التحكم.</p>
     <form id="loginForm">
-      <label>البريد الإلكتروني<input id="loginEmail" type="email" required autocomplete="email" dir="ltr"></label>
+      <label>البريد الإليكتروني<input id="loginEmail" type="email" required autocomplete="email" dir="ltr"></label>
       <label>كلمة المرور<input id="loginPassword" type="password" required autocomplete="current-password"></label>
       <button id="loginSubmit" class="primary big" type="submit">تسجيل الدخول</button>
       <button id="adminForgotBtn" class="ghost big" type="button">نسيت كلمة المرور؟</button>
@@ -90,7 +90,7 @@
     <h1>غير مسموح</h1>
     <p id="deniedMsg">هذا الحساب ليس حساب صاحب البرنامج، ولا يمكنه عرض إحصاءات الإدارة.</p>
     <p class="admin-help"><span>الحساب المسجل دخوله الآن:</span> <span id="deniedAccount" dir="ltr" data-no-translate></span></p>
-    <p class="admin-help">الرسالة دي معناها إن الحساب الحالي مالوش صلاحية إدارة. اخرج وجرّب حساب المالك.</p>
+    <p class="admin-help">الرسالة هذه معناها إن الحساب الحالي ليس لديه صلاحية إدارة. اخرج وجرّب حساب المالك.</p>
     <button id="switchAccountBtn" class="primary big" type="button">تسجيل الخروج وتجربة حساب آخر</button>
   </section>
 
@@ -144,19 +144,19 @@
   <div id="loading" class="skeleton-wrap hidden" aria-label="جارٍ التحميل"><div class="skeleton"></div><div class="skeleton short"></div></div>
 </main>
 
-<script defer src="experiment-config.js?v=20270101-updatefix1"></script>
-<script defer src="shared/helpers.js?v=20270101-updatefix1"></script>
-<script defer src="admin/settings-service.js?v=20270101-updatefix1"></script>
-<script defer src="admin/core.js?v=20270101-updatefix1"></script>
-<script defer src="admin/users.js?v=20270101-updatefix1"></script>
-<script defer src="admin/auth-events.js?v=20270101-updatefix1"></script>
-<script defer src="admin/mfa.js?v=20270101-updatefix1"></script>
-<script defer src="admin/control-core.js?v=20270101-updatefix1"></script>
-<script defer src="admin/lazy.js?v=20270101-updatefix1"></script>
-<script defer src="admin/control-load-events.js?v=20270101-updatefix1"></script>
-<script defer src="admin/design.js?v=20270101-updatefix1"></script>
-<script defer src="admin.js?v=20270101-updatefix1"></script>
-<script defer src="app-extras.js?v=20270101-updatefix1"></script>
-<script defer src="admin/pwa.js?v=20270101-updatefix1"></script>
+<script defer src="experiment-config.js?v=20270101-fusha1"></script>
+<script defer src="shared/helpers.js?v=20270101-fusha1"></script>
+<script defer src="admin/settings-service.js?v=20270101-fusha1"></script>
+<script defer src="admin/core.js?v=20270101-fusha1"></script>
+<script defer src="admin/users.js?v=20270101-fusha1"></script>
+<script defer src="admin/auth-events.js?v=20270101-fusha1"></script>
+<script defer src="admin/mfa.js?v=20270101-fusha1"></script>
+<script defer src="admin/control-core.js?v=20270101-fusha1"></script>
+<script defer src="admin/lazy.js?v=20270101-fusha1"></script>
+<script defer src="admin/control-load-events.js?v=20270101-fusha1"></script>
+<script defer src="admin/design.js?v=20270101-fusha1"></script>
+<script defer src="admin.js?v=20270101-fusha1"></script>
+<script defer src="app-extras.js?v=20270101-fusha1"></script>
+<script defer src="admin/pwa.js?v=20270101-fusha1"></script>
 </body>
 </html>

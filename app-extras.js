@@ -2,7 +2,7 @@
 (function(){
 if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
-const CURRENT_VERSION="20270101-updatefix1";
+const CURRENT_VERSION="20270101-fusha1";
 let swRegistration=null;
 let updateCheckTimer=null;
 const isStandalone=()=>window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
@@ -35,20 +35,20 @@ function installEnvLabel(env){
 function installSteps(){
   const env=installEnv();
   const steps={
-    "ios-safari":[["اضغط زر المشاركة","المربع اللي طالع منه سهم لفوق، تحت الشاشة."],["اختر «إضافة إلى الشاشة الرئيسية»","انزل في القائمة لحد ما تلاقيها واضغطها."],["اضغط «إضافة»","هتلاقي بند بأيقونته على شاشة جهازك زي أي تطبيق."]],
-    "ios-other":[["افتح نفس الرابط في سفاري","على الآيفون التثبيت على الشاشة الرئيسية بيتم من سفاري."],["اضغط زر المشاركة","المربع اللي طالع منه سهم لفوق."],["اختر «إضافة إلى الشاشة الرئيسية» ثم «إضافة»","هتلاقي بند بأيقونته على شاشة جهازك."]],
-    "android-chrome":[["افتح قائمة كروم","النقط التلاتة فوق على جنب."],["اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»","حسب اللي يظهر عندك."],["أكّد التثبيت","هتلاقي بند بأيقونته على شاشة جهازك زي أي تطبيق."]],
-    "android-edge":[["افتح قائمة إيدج","النقط التلاتة تحت على جنب."],["اختر «إضافة إلى الهاتف» أو «تثبيت التطبيق»","حسب اللي يظهر عندك."],["أكّد التثبيت","هتلاقي بند بأيقونته على شاشة جهازك."]],
-    "android-samsung":[["افتح قائمة متصفح سامسونج","الخطوط التلاتة تحت على جنب."],["اختر «إضافة الصفحة إلى» ثم «الشاشة الرئيسية»","وبعدها أكّد الإضافة."],["افتح بند من الشاشة الرئيسية","هيفتح بأيقونته زي أي تطبيق."]],
-    "android-opera":[["افتح قائمة أوبرا","حرف O أو النقط اللي على جنب."],["اختر «إضافة إلى الشاشة الرئيسية»","لو مش موجودة افتح نفس الرابط في كروم."],["أكّد الإضافة","هتلاقي بند بأيقونته على شاشة جهازك."]],
-    "android-firefox":[["افتح قائمة فايرفوكس","النقط التلاتة فوق على جنب."],["اختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»","حسب اللي يظهر عندك."],["أكّد التثبيت","هتلاقي بند بأيقونته على شاشة جهازك."]],
-    "android-other":[["افتح قائمة المتصفح","النقط أو الخطوط اللي فوق على جنب."],["اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»","لو مش موجودة، افتح نفس الرابط في كروم وكرر الخطوة."],["أكّد التثبيت","هتلاقي بند بأيقونته على شاشة جهازك."]],
-    "desktop-chrome":[["اضغط أيقونة التثبيت في شريط العنوان","على يمين أو شمال رابط الموقع فوق، أو افتح قائمة كروم."],["اختر «تثبيت بند»","من القائمة أو من نافذة التثبيت."],["أكّد التثبيت","هيتثبت بند على اللاب ويفتح في نافذة لوحده زي أي برنامج."]],
-    "desktop-edge":[["افتح قائمة إيدج","النقط التلاتة فوق على جنب."],["اختر «التطبيقات» ثم «تثبيت هذا الموقع كتطبيق»","وبعدها أكّد التثبيت."],["افتح بند من سطح المكتب أو قائمة ابدأ","هيفتح في نافذة لوحده زي أي برنامج."]],
-    "desktop-opera":[["افتح نفس الرابط في كروم أو إيدج","أوبرا ما بيدعمش تثبيت بند كتطبيق على اللاب."],["اضغط أيقونة التثبيت في شريط العنوان","أو اختر «تثبيت بند» من قائمة المتصفح."],["أكّد التثبيت","هيتثبت بند على اللاب ويفتح زي أي برنامج."]],
-    "desktop-safari":[["افتح قائمة «ملف»","من الشريط اللي فوق على الماك."],["اختر «إضافة إلى Dock»","لو مش موجودة حدّث سفاري أو افتح الرابط في كروم."],["أكّد الإضافة","هتلاقي بند في الشريط السفلي ويفتح زي أي تطبيق."]],
-    "firefox":[["افتح نفس الرابط في كروم أو إيدج","فايرفوكس ما بيدعمش تثبيت بند كتطبيق على الجهاز ده."],["اضغط أيقونة التثبيت في شريط العنوان","أو اختر «تثبيت بند» من قائمة المتصفح."],["أكّد التثبيت","هيتثبت بند على جهازك ويفتح زي أي تطبيق."]],
-    "other":[["افتح قائمة المتصفح","النقط أو الخطوط اللي فوق على جنب."],["اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»","لو مش موجودة، افتح نفس الرابط في كروم."],["أكّد التثبيت","هتلاقي بند بأيقونته على جهازك زي أي تطبيق."]]
+    "ios-safari":[["اضغط زر المشاركة","المربع الذي يخرج منه سهم إلى الأعلى، تحت الشاشة."],["اختر «إضافة إلى الشاشة الرئيسية»","انزل في القائمة حتى تجدها واضغطها."],["اضغط «إضافة»","ستجد بند بأيقونته على شاشة جهازك كأي تطبيق."]],
+    "ios-other":[["افتح نفس الرابط في سفاري","على الآيفون التثبيت على الشاشة الرئيسية يتم من سفاري."],["اضغط زر المشاركة","المربع الذي يخرج منه سهم إلى الأعلى."],["اختر «إضافة إلى الشاشة الرئيسية» ثم «إضافة»","ستجد بند بأيقونته على شاشة جهازك."]],
+    "android-chrome":[["افتح قائمة كروم","النقاط الثلاث فوق في الجانب."],["اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»","حسب الذي يظهر لديك."],["أكّد التثبيت","ستجد بند بأيقونته على شاشة جهازك كأي تطبيق."]],
+    "android-edge":[["افتح قائمة إيدج","النقاط الثلاث تحت في الجانب."],["اختر «إضافة إلى الهاتف» أو «تثبيت التطبيق»","حسب الذي يظهر لديك."],["أكّد التثبيت","ستجد بند بأيقونته على شاشة جهازك."]],
+    "android-samsung":[["افتح قائمة متصفح سامسونج","الخطوط الثلاثة تحت في الجانب."],["اختر «إضافة الصفحة إلى» ثم «الشاشة الرئيسية»","وبعدها أكّد الإضافة."],["افتح بند من الشاشة الرئيسية","سيفتح بأيقونته كأي تطبيق."]],
+    "android-opera":[["افتح قائمة أوبرا","حرف O أو النقط الذي في الجانب."],["اختر «إضافة إلى الشاشة الرئيسية»","إذا لم تكن موجودة افتح نفس الرابط في كروم."],["أكّد الإضافة","ستجد بند بأيقونته على شاشة جهازك."]],
+    "android-firefox":[["افتح قائمة فايرفوكس","النقاط الثلاث فوق في الجانب."],["اختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»","حسب الذي يظهر لديك."],["أكّد التثبيت","ستجد بند بأيقونته على شاشة جهازك."]],
+    "android-other":[["افتح قائمة المتصفح","النقط أو الخطوط الذي فوق في الجانب."],["اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»","إذا لم تكن موجودة، افتح نفس الرابط في كروم وكرر الخطوة."],["أكّد التثبيت","ستجد بند بأيقونته على شاشة جهازك."]],
+    "desktop-chrome":[["اضغط أيقونة التثبيت في شريط العنوان","على يمين أو شمال رابط الموقع فوق، أو افتح قائمة كروم."],["اختر «تثبيت بند»","من القائمة أو من نافذة التثبيت."],["أكّد التثبيت","سيُثبَّت بند على اللاب ويفتح في نافذة بمفرده كأي برنامج."]],
+    "desktop-edge":[["افتح قائمة إيدج","النقاط الثلاث فوق في الجانب."],["اختر «التطبيقات» ثم «تثبيت هذا الموقع كتطبيق»","وبعدها أكّد التثبيت."],["افتح بند من سطح المكتب أو قائمة ابدأ","سيفتح في نافذة بمفرده كأي برنامج."]],
+    "desktop-opera":[["افتح نفس الرابط في كروم أو إيدج","أوبرا لا يدعم تثبيت بند كتطبيق على اللاب."],["اضغط أيقونة التثبيت في شريط العنوان","أو اختر «تثبيت بند» من قائمة المتصفح."],["أكّد التثبيت","سيُثبَّت بند على اللاب ويفتح كأي برنامج."]],
+    "desktop-safari":[["افتح قائمة «ملف»","من الشريط الذي فوق على الماك."],["اختر «إضافة إلى Dock»","إذا لم تكن موجودة حدّث سفاري أو افتح الرابط في كروم."],["أكّد الإضافة","ستجد بند في الشريط السفلي ويفتح كأي تطبيق."]],
+    "firefox":[["افتح نفس الرابط في كروم أو إيدج","فايرفوكس لا يدعم تثبيت بند كتطبيق على الجهاز هذا."],["اضغط أيقونة التثبيت في شريط العنوان","أو اختر «تثبيت بند» من قائمة المتصفح."],["أكّد التثبيت","سيُثبَّت بند على جهازك ويفتح كأي تطبيق."]],
+    "other":[["افتح قائمة المتصفح","النقط أو الخطوط الذي فوق في الجانب."],["اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»","إذا لم تكن موجودة، افتح نفس الرابط في كروم."],["أكّد التثبيت","ستجد بند بأيقونته على جهازك كأي تطبيق."]]
   };
   return steps[env]||steps.other;
 }
@@ -56,7 +56,7 @@ function installGuide(){
   if(document.getElementById("bandInstallGuide"))return;
   const box=document.createElement("div");box.id="bandInstallGuide";box.className="band-onboarding";box.setAttribute("role","dialog");box.setAttribute("aria-label","تثبيت بند على هذا الجهاز");
   box.innerHTML=`<div class="band-onboarding-card"><h2>تثبيت بند — ${installEnvLabel(installEnv())}</h2><ol>${installSteps().map(([t,d])=>`<li><strong>${t}</strong><span>${d}</span></li>`).join("")}</ol>
-  <div class="band-onboarding-actions"><button type="button" class="primary" data-install-close>تمام</button></div></div>`;
+  <div class="band-onboarding-actions"><button type="button" class="primary" data-install-close>حسنًا</button></div></div>`;
   document.body.appendChild(box);
   box.querySelector("[data-install-close]").onclick=()=>box.remove();
   box.addEventListener("click",e=>{if(e.target===box)box.remove();});
@@ -71,7 +71,7 @@ function updateInstallBtn(){
   const slot=document.querySelector("[data-install-home]");
   if(!slot||isStandalone()||(document.body&&document.body.dataset.page&&document.body.dataset.page!=="home")){if(slot)slot.innerHTML="";return;}
   if(slot.querySelector("[data-install-btn]"))return;
-  slot.innerHTML=`<section class="install-home-card"><span><strong>ثبّت بند على هذا الجهاز</strong><small>يفتح بأيقونته زي أي تطبيق، ويسجل من غير نت ويزامن بعدها.</small></span><button type="button" class="install-btn" data-install-btn>تثبيت بند</button></section>`;
+  slot.innerHTML=`<section class="install-home-card"><span><strong>ثبّت بند على هذا الجهاز</strong><small>يفتح بأيقونته كأي تطبيق، ويسجل دون اتصال بالإنترنت ويزامن بعدها.</small></span><button type="button" class="install-btn" data-install-btn>تثبيت بند</button></section>`;
   slot.querySelector("[data-install-btn]").onclick=doInstall;
 }
 window.addEventListener("appinstalled",()=>{installPrompt=null;updateInstallBtn();});
@@ -95,7 +95,7 @@ function showOnboarding(){
     <ol>
       <li><strong>أضف شخصًا</strong><span>من صفحة الأشخاص، ولكل شخص حسابه المستقل.</span></li>
       <li><strong>سجّل الاستلام والصرف</strong><span>من صفحة الحركات، والباقي يتحسب تلقائيًا.</span></li>
-      <li><strong>تابع التقارير</strong><span>راجع الصرف حسب البند والشخص وصدّر Excel عند الحاجة.</span></li>
+      <li><strong>تابع التقارير</strong><span>راجع الصرف حسب البند والشخص وصدّر Excel عند الشيء.</span></li>
     </ol>
     <div class="band-onboarding-actions">
       <button type="button" class="primary" data-onboarding-done>فهمت، ابدأ</button>
@@ -221,17 +221,28 @@ function showUpdateBanner(remoteVersion){
   const box=document.createElement("section");
   box.id="bandUpdateBanner";box.className="band-update-banner no-print";
   box.setAttribute("role","status");box.setAttribute("aria-live","polite");
-  box.innerHTML=`<span><strong>${en?"A Band update is available":"يوجد تحديث جديد لبند"}</strong><small>${en?"Update now without reinstalling.":"حدّث الآن من غير إعادة تثبيت."}</small></span><button type="button" class="primary" data-update-now>${en?"Update now":"تحديث الآن"}</button><button type="button" data-update-later>${en?"Later":"لاحقًا"}</button>`;
+  box.innerHTML=`<span><strong>${en?"A new version is available":"يتوفر إصدار جديد"}</strong><small>${en?"Refresh to update to the latest version.":"قم بتحديث الصفحة للحصول على أحدث إصدار."}</small></span><button type="button" class="primary" data-update-now>${en?"Update now":"تحديث الآن"}</button><button type="button" data-update-later>${en?"Later":"لاحقًا"}</button>`;
   document.body.appendChild(box);
   box.querySelector("[data-update-later]").onclick=()=>{
     try{sessionStorage.setItem("band-update-dismissed",remoteVersion);}catch(e){}
     box.remove();
   };
-  box.querySelector("[data-update-now]").onclick=()=>applyUpdate(remoteVersion);
+  const nowBtn=box.querySelector("[data-update-now]"),laterBtn=box.querySelector("[data-update-later]");
+  let updating=false;
+  const startUpdate=e=>{
+    if(updating)return;updating=true;
+    if(e&&e.preventDefault)e.preventDefault();
+    nowBtn.disabled=true;laterBtn.disabled=true;
+    nowBtn.setAttribute("aria-busy","true");
+    nowBtn.innerHTML=`<span class="band-update-spinner" aria-hidden="true"></span>${en?"Updating…":"جارٍ التحديث…"}`;
+    applyUpdate(remoteVersion);
+  };
+  nowBtn.addEventListener("pointerdown",startUpdate);
+  nowBtn.addEventListener("click",startUpdate);
 }
 function applyUpdate(remoteVersion){
   const banner=document.getElementById("bandUpdateBanner");
-  if(banner)banner.remove();
+  if(banner)banner.classList.add("is-updating");
   try{localStorage.setItem("band-update-applied",remoteVersion||"");}catch(e){}
   try{sessionStorage.setItem("band-update-reload","1");}catch(e){}
   const waiting=swRegistration&&swRegistration.waiting;

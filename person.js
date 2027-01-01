@@ -268,7 +268,7 @@ function itemStatus(item){
   const min=Number(item.min_quantity||0);
   if(qty<=0)return{key:"low",label:"ناقص",cls:"is-low"};
   if(min>0&&qty<=min)return{key:"low",label:"ناقص عن حد الإنذار",cls:"is-low"};
-  if(min>0&&qty<=min*1.5)return{key:"near",label:"قرب يخلص",cls:"is-near"};
+  if(min>0&&qty<=min*1.5)return{key:"near",label:"أوشك على النفاد",cls:"is-near"};
   return{key:"ok",label:"متوفر",cls:"is-ok"};
 }
 function itemBatches(item){
@@ -338,7 +338,7 @@ function enhanceInventory(){
       <div class="bp-hero-big"><span class="num" dir="ltr">${A.mvMoney(value)}</span><small>جنيه</small></div>
       <div class="bp-hero-stats">
         <div><b class="num" dir="ltr">${scoped.length}</b><span>الأصناف</span></div>
-        <div><b class="num" dir="ltr">${near}</b><span>قرب يخلص</span></div>
+        <div><b class="num" dir="ltr">${near}</b><span>أوشك على النفاد</span></div>
         <div><b class="num" dir="ltr">${low}</b><span>ناقص</span></div>
       </div>
     </section>`;
@@ -352,8 +352,8 @@ function enhanceInventory(){
       const items=(A.state.inventoryItems||[]).filter(i=>!i.is_archived&&i.person_id===card.dataset.invOpen);
       const locked=card.classList.contains("is-locked")||card.dataset.invLocked==="1";
       const status=locked?{key:"locked",label:"مقفولة",cls:"is-locked"}
-        :items.some(i=>itemStatus(i).key==="low")?{key:"low",label:"فيها ناقص",cls:"is-low"}
-        :items.some(i=>itemStatus(i).key==="near")?{key:"near",label:"قرب يخلص",cls:"is-near"}
+        :items.some(i=>itemStatus(i).key==="low")?{key:"low",label:"بها نقص",cls:"is-low"}
+        :items.some(i=>itemStatus(i).key==="near")?{key:"near",label:"أوشك على النفاد",cls:"is-near"}
         :{key:"ok",label:"متوفر",cls:"is-ok"};
       card.dataset.bpStatus=status.key;
       card.classList.add("bp-hub-card","bp-st-"+status.key);
@@ -361,7 +361,7 @@ function enhanceInventory(){
     });
     if(!box.querySelector(".bp-hub-tabs")&&cards.length){
       const count=key=>cards.filter(c=>c.dataset.bpStatus===key).length;
-      const html=tabsHtml("bp-inv-tabs bp-hub-tabs",[["all","الكل",cards.length],["ok","متوفر",count("ok")],["near","قرب يخلص",count("near")],["low","ناقص",count("low")],["locked","مقفولة",count("locked")]],hubTab);
+      const html=tabsHtml("bp-inv-tabs bp-hub-tabs",[["all","الكل",cards.length],["ok","متوفر",count("ok")],["near","أوشك على النفاد",count("near")],["low","ناقص",count("low")],["locked","مقفولة",count("locked")]],hubTab);
       const grid=box.querySelector(".inv-hub-grid");
       grid.insertAdjacentHTML("beforebegin",html);
       const tabs=box.querySelector(".bp-hub-tabs");
@@ -421,7 +421,7 @@ function enhanceInventory(){
   if(list&&list.querySelector(".inv-item")&&!box.querySelector(".bp-inv-tabs")){
     const cards=[...list.querySelectorAll(".inv-item[data-bp-status]")];
     const count=key=>cards.filter(c=>c.dataset.bpStatus===key).length;
-    const html=tabsHtml("bp-inv-tabs",[["all","الكل",cards.length],["ok","متوفر",count("ok")],["near","قرب يخلص",count("near")],["low","ناقص",count("low")]],invTab)
+    const html=tabsHtml("bp-inv-tabs",[["all","الكل",cards.length],["ok","متوفر",count("ok")],["near","أوشك على النفاد",count("near")],["low","ناقص",count("low")]],invTab)
       +`<p class="bp-inv-empty" style="display:none">لا أصناف في هذه الحالة.</p>`;
     list.insertAdjacentHTML("beforebegin",html);
     const tabs=box.querySelector(".bp-inv-tabs");

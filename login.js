@@ -19,7 +19,7 @@ function setAuthTab(tab){
   if(back)back.classList.toggle("hidden",tab==="login");
   if(forgot){forgot.classList.toggle("hidden",tab!=="login");const wrap=forgot.closest(".lg-forgot");if(wrap)wrap.classList.toggle("hidden",tab!=="login");}
   const idLabel=document.querySelector("#authView .lgf>span");
-  if(idLabel)idLabel.textContent=tab==="login"?"اسم المستخدم أو البريد الإلكتروني أو رقم الموبايل":"البريد الإلكتروني";
+  if(idLabel)idLabel.textContent=tab==="login"?"اسم المستخدم أو البريد الإليكتروني أو رقم الموبايل":"البريد الإليكتروني";
   if(signupLine)signupLine.classList.toggle("hidden",tab!=="login");
   const idHint=A.$("authIdentifierHint");if(idHint)idHint.classList.toggle("hidden",tab!=="login");
 }
@@ -31,10 +31,10 @@ function authGuardClear(email){try{localStorage.removeItem(authGuardKey(email));
 function authMinutesLeft(until){return Math.max(1,Math.ceil((until-Date.now())/60000));}
 function authLockMessage(g){return "محاولات تسجيل دخول فاشلة كثيرة. انتظر "+authMinutesLeft(g.lockedUntil)+" دقيقة ثم حاول مرة أخرى، أو استعد كلمة المرور من «نسيت كلمة المرور».";}
 function validateAuthInput(tab,email,password){
-  if(!email)return{field:"authEmail",message:tab==="login"?"اكتب البريد الإلكتروني أو اسم المستخدم أو رقم الموبايل.":"اكتب البريد الإلكتروني."};
+  if(!email)return{field:"authEmail",message:tab==="login"?"اكتب البريد الإليكتروني أو اسم المستخدم أو رقم الموبايل.":"اكتب البريد الإليكتروني."};
   if(email.length>254||!A.isValidInviteEmail(email)){
     if(tab==="login"&&(/^[a-z0-9][a-z0-9._-]{2,39}$/i.test(email)||/^\+?[0-9 ()-]{7,20}$/.test(email)))return null;
-    return{field:"authEmail",message:tab==="login"?"اكتب البريد الإلكتروني أو رقم الموبايل أو اسم المستخدم بصورة صحيحة.":"اكتب البريد الإلكتروني بصورة صحيحة، مثل name@example.com."};
+    return{field:"authEmail",message:tab==="login"?"اكتب البريد الإليكتروني أو رقم الموبايل أو اسم المستخدم بصورة صحيحة.":"اكتب البريد الإليكتروني بصورة صحيحة، مثل name@example.com."};
   }
   if(tab!=="login"&&/@(example\.(com|org|net)|test|invalid|localhost)$/i.test(email))return{field:"authEmail",message:"اكتب بريدًا حقيقيًا تستطيع فتحه؛ البريد الوهمي لن يصله رابط التأكيد."};
   if(tab==="reset")return null;
@@ -66,7 +66,7 @@ function bindAuthForm(){A.$("authForm").onsubmit=async e=>{e.preventDefault();
       if(error)throw error;
       guard.cooldownUntil=Date.now()+AUTH_EMAIL_COOLDOWN_MS;authGuardWrite(email,guard);
       if(data.session){msg.textContent="تم إنشاء الحساب. جارٍ تحميل بياناتك…";await A.beginFreshLogin(data.session.user);msg.textContent="";}
-      else{msg.className="msg ok";msg.textContent=A.state.pendingInvite?"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك؛ سيطلب منك تأكيد تفعيل الدعوة على بريدك حتى لو فُتح التأكيد في متصفح آخر.":"تم إنشاء الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل دخولك من هنا.";}
+      else{msg.className="msg ok";msg.textContent=A.state.pendingInvite?"تم إنشاء الحساب. افتح بريدك الإليكتروني واضغط رابط التأكيد، ثم سجّل دخولك؛ سيطلب منك تأكيد تفعيل الدعوة على بريدك حتى لو فُتح التأكيد في متصفح آخر.":"تم إنشاء الحساب. افتح بريدك الإليكتروني واضغط رابط التأكيد، ثم سجّل دخولك من هنا.";}
     }else if(A.state.authTab==="reset"){
       const{error}=await A.withTimeout(A.sb.auth.resetPasswordForEmail(email,{redirectTo:A.authRedirectUrl(location.href)}),20000,"انتهت مهلة إرسال رابط الاستعادة؛ تحقق من الاتصال وحاول مرة أخرى.");
       if(error)throw error;
@@ -112,11 +112,11 @@ function bindAuthForm(){A.$("authForm").onsubmit=async e=>{e.preventDefault();
 function authErrorAr(err){
   const m=String(err&&err.message||err);
   if(/login_locked/i.test(m))return "قُفل الدخول مؤقتًا بعد محاولات فاشلة. انتظر أو اطلب من صاحب الحساب فتح القفل.";
-  if(/invalid login credentials/i.test(m))return "اسم المستخدم أو البريد الإلكتروني أو كلمة المرور غير صحيحة.";
-  if(/email not confirmed/i.test(m))return "لم تؤكد بريدك الإلكتروني بعد. افتح رابط التأكيد الذي وصلك في البريد أولًا.";
+  if(/invalid login credentials/i.test(m))return "اسم المستخدم أو البريد الإليكتروني أو كلمة المرور غير صحيحة.";
+  if(/email not confirmed/i.test(m))return "لم تؤكد بريدك الإليكتروني بعد. افتح رابط التأكيد الذي وصلك في البريد أولًا.";
   if(/already registered|user already exists/i.test(m))return "هذا البريد مسجل من قبل. جرّب تسجيل الدخول أو استعادة كلمة المرور.";
   if(/over_email_send_rate_limit|email rate limit|rate limit.*email/i.test(m))return "أُرسلت رسائل تأكيد كثيرة في وقت قصير. انتظر ساعة تقريبًا ثم حاول مرة واحدة، أو سجّل دخولك إن كان الحساب قد أُنشئ.";
-  if(/invalid.*email|email.*invalid|unable to validate email/i.test(m))return "البريد الإلكتروني غير مقبول. اكتب بريدًا حقيقيًا تستطيع فتحه، لأن رابط التأكيد سيصل إليه؛ البريد الوهمي لن يعمل.";
+  if(/invalid.*email|email.*invalid|unable to validate email/i.test(m))return "البريد الإليكتروني غير مقبول. اكتب بريدًا حقيقيًا تستطيع فتحه، لأن رابط التأكيد سيصل إليه؛ البريد الوهمي لن يعمل.";
   if(/signup.*disabled|signups not allowed/i.test(m))return "إنشاء حسابات جديدة موقوف مؤقتًا من إدارة البرنامج. حاول لاحقًا أو تواصل مع الدعم.";
   if(/captcha/i.test(m))return "تعذر التحقق من أنك لست روبوتًا. حدّث الصفحة وحاول مرة أخرى.";
   if(/password/i.test(m)&&/least|short|weak/i.test(m)){const n=(m.match(/\d+/)||[])[0];return "كلمة المرور قصيرة؛ اجعلها "+(n||"٨")+" رموز على الأقل. يمكنك كتابة ما تريد: أرقامًا أو حروفًا عربية أو إنجليزية أو رموزًا أو مزيجًا منها، دون أي شروط أخرى.";}

@@ -26,12 +26,12 @@ eval(fs.readFileSync(path.join(root,"owner/invoices-hub.js"),"utf8")+";global.su
 (async()=>{
  const owner={id:"owner1",review_status:"accepted",uploaded_by_employee_id:null,amount_minor:50000};
  global.currentFresh={...owner};
- await submitInvoiceReview(owner,"reupload","الصورة مش واضحة");
+ await submitInvoiceReview(owner,"reupload","الصورة لا واضحة");
  assert.strictEqual(rpcCalls,0,"owner invoice no RPC");
  assert.ok(toasts.at(-1).includes("ليست فاتورة موظف"));
  const emp={id:"emp1",review_status:"accepted",uploaded_by_employee_id:"e1",amount_minor:50000};
- global.currentFresh={...emp,review_status:"reupload",review_reason:"الصورة مش واضحة"};
- await Promise.all([submitInvoiceReview(emp,"reupload","الصورة مش واضحة"),submitInvoiceReview(emp,"reupload","الصورة مش واضحة")]);
+ global.currentFresh={...emp,review_status:"reupload",review_reason:"الصورة لا واضحة"};
+ await Promise.all([submitInvoiceReview(emp,"reupload","الصورة لا واضحة"),submitInvoiceReview(emp,"reupload","الصورة لا واضحة")]);
  assert.strictEqual(rpcCalls,1,"double click one RPC");
  assert.strictEqual(emp.review_status,"reupload");
  const emp2={id:"emp2",review_status:"pending",uploaded_by_employee_id:"e1"};

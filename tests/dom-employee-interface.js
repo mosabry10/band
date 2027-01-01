@@ -37,7 +37,7 @@ async function waitFor(fn,label){for(let i=0;i<200;i++){if(fn())return;await sle
   const initialHome=sleep(30).then(()=>data.band_emp_home);
   await window.BandEmployeeInterface.mount({sb,user:{id:"u-emp"},initialHome,loadPage,role:{role:"employee",employee:{display_name:"موظف تجريبي",photo_path:"u-emp/e1/avatar.jpg",photo_updated_at:"2026-12-26T00:00:00",username:"emp1",status:"active",has_accounts:true,has_inventory:true,has_invoices:true,can_change_password:true,can_fingerprint:true,preferences:{language:"ar",theme:"light",numerals:"latn",notifications:true}}},logout:()=>{}});
   const text=()=>window.document.body.textContent;
-  await waitFor(()=>text().includes("شغلي")&&text().includes("حساب تجريبي"),"employee home");
+  await waitFor(()=>text().includes("عملي")&&text().includes("حساب تجريبي"),"employee home");
   const homeMs=Date.now()-homeStarted;
   assert.ok(homeMs<250,"employee home renders from initial modules and prefetched RPC, took "+homeMs+"ms");
   assert.deepStrictEqual(loadedPages,[],"no secondary employee page loaded before home");

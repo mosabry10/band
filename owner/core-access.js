@@ -338,10 +338,10 @@ function confirmStoredInviteModal(){
   const email=state.user.email||"";
   const mismatch=invite.type==="email"&&normalizeInviteEmail(email)!==invite.email;
   modal(`<div class="row spread"><h3>تأكيد تفعيل دعوة المتابعة</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
-    <p class="muted">فيه دعوة متابعة محفوظة على الجهاز ده. لن تُفعّل إلا بعد تأكيدك، وتفعيلها مرة واحدة بيستهلك رابط الدعوة.</p>
+    <p class="muted">يوجد دعوة متابعة محفوظة على الجهاز هذا. لن تُفعّل إلا بعد تأكيدك، وتفعيلها مرة واحدة يستهلك رابط الدعوة.</p>
     <p>الحساب المسجل دخوله الآن: <b dir="ltr" data-no-translate>${esc(email)}</b></p>
     ${invite.account?`<p>الحساب المشترك: <b data-no-translate>${esc(invite.account)}</b></p>`:""}
-    ${mismatch?`<p class="msg">الدعوة دي مخصصة لبريد <b dir="ltr" data-no-translate>${esc(invite.email)}</b>، فمش هتتفعّل على الحساب الحالي. سجّل الخروج وادخل ببريد الدعوة نفسه، أو تجاهل الدعوة المحفوظة.</p>`:`<p class="muted">اتأكد إن ده بريدك الشخصي الصحيح قبل التفعيل؛ لو ده حساب شخص تاني على نفس الجهاز، ما تفعّلهاش هنا.</p>`}
+    ${mismatch?`<p class="msg">الدعوة هذه مخصصة لبريد <b dir="ltr" data-no-translate>${esc(invite.email)}</b>، فلن تُفعَّل على الحساب الحالي. سجّل الخروج وادخل ببريد الدعوة نفسه، أو تجاهل الدعوة المحفوظة.</p>`:`<p class="muted">تأكد من أن هذا بريدك الشخصي الصحيح قبل التفعيل؛ إذا كان هذا حساب شخص آخر على نفس الجهاز، لا تفعّلها هنا.</p>`}
     <div class="row">${mismatch?"":`<button class="primary" id="confirmStoredInviteBtn" type="button">تفعيل الدعوة على هذا الحساب</button>`}
     <button type="button" id="ignoreStoredInviteBtn">تجاهل الدعوة المحفوظة</button>
     <button type="button" data-close-modal>لاحقًا</button></div>`);
@@ -367,7 +367,7 @@ function applyInviteLanding(){
     setAuthTab("signup");
     let banner=$("inviteBanner");
     if(!banner){banner=document.createElement("div");banner.id="inviteBanner";banner.className="card shared-note";$("authForm").before(banner);}
-    banner.innerHTML=`👁 دعوة لمتابعة حساب<br>سجّل ببريدك الإلكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب. بعد تأكيد البريد ستتمكن من متابعة الحساب المشترك فقط.`;
+    banner.innerHTML=`👁 دعوة لمتابعة حساب<br>سجّل ببريدك الإليكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب. بعد تأكيد البريد ستتمكن من متابعة الحساب المشترك فقط.`;
     return;
   }
   try{localStorage.setItem("band-pending-invite-email",JSON.stringify({email:invite.email,account:invite.account||"",shareId:isUuid(invite.shareId)?invite.shareId:""}));}catch(e){}
@@ -375,7 +375,7 @@ function applyInviteLanding(){
   setAuthTab("signup");
   let banner=$("inviteBanner");
   if(!banner){banner=document.createElement("div");banner.id="inviteBanner";banner.className="card shared-note";$("authForm").before(banner);}
-  banner.innerHTML=`👁 دعوة لمتابعة حساب <b data-no-translate>${esc(invite.account||"مشترك")}</b><br>سجّل ببريدك الإلكتروني الشخصي: <b dir="ltr" data-no-translate>${esc(invite.email)}</b><br>هذا بريدك أنت، وليس بريد صاحب الحساب. إذا كان لديك حساب، فاضغط «تسجيل الدخول» وادخل ببريدك نفسه.`;
+  banner.innerHTML=`👁 دعوة لمتابعة حساب <b data-no-translate>${esc(invite.account||"مشترك")}</b><br>سجّل ببريدك الإليكتروني الشخصي: <b dir="ltr" data-no-translate>${esc(invite.email)}</b><br>هذا بريدك أنت، وليس بريد صاحب الحساب. إذا كان لديك حساب، فاضغط «تسجيل الدخول» وادخل ببريدك نفسه.`;
 }
 function resetNavigation(){
   const nav=createNavState({name:"home"});

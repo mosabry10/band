@@ -84,7 +84,7 @@ function panelHtml(state,status,employee){
     <section class="nt-card">
       ${switchHtml("in_app_enabled","داخل بند","صندوق الإشعارات داخل البرنامج",prefs.in_app_enabled!==false)}
       ${switchHtml("push_enabled","إشعارات الجهاز","تنبيه على هذا الجهاز حتى وبند مغلق",prefs.push_enabled!==false)}
-      ${switchHtml("email_enabled","البريد الإلكتروني","نسخة من الإشعارات المهمة على بريدك",!!prefs.email_enabled)}
+      ${switchHtml("email_enabled","البريد الإليكتروني","نسخة من الإشعارات المهمة على بريدك",!!prefs.email_enabled)}
       <div class="nt-actions">
         <button type="button" class="primary" data-nt-push>${state.push_devices?"إعادة تفعيل إشعارات هذا الجهاز":"تفعيل إشعارات هذا الجهاز"}</button>
         <button type="button" data-nt-push-off>إيقافها على هذا الجهاز</button>
@@ -266,7 +266,7 @@ function render(){
     <div class="mr-head"><div class="mr-brand"><img class="band-page-logo" src="${window.BAND_LOGO_SRC||"assets/logo.png"}" alt="بند Band"></div></div>
     <p class="acct-crumb">المزيد ‹ الإشعارات</p>
     <h1 class="mr-title">الإشعارات</h1>
-    <p class="mr-sub">ما يصلك داخل بند وعلى جهازك وبريدك، وتحكمك الكامل فيه.</p>
+    <p class="mr-sub">ما يصلك داخل بند وعلى جهازك وبريدك، وتحكمك الكامل يوجد.</p>
     <div id="bandNotificationsPanel"></div>
   </div>`;
   renderInto(A.$("bandNotificationsPanel"),{sb:A.sb,toast:A.toast});

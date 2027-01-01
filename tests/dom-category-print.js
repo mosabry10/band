@@ -18,14 +18,14 @@ window.__rows={
   persons:${mode==="owner"?`[{id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",note:"",is_archived:false,created_at:"2026-12-20"}]`:`[]`},
   shared_persons:${mode==="viewer"?`[{id:"p1",owner_user_id:"owner1",name:"شخص تجريبي",is_archived:false,created_at:"2026-12-20"}]`:`[]`},
   categories:[
-    {id:"c1",owner_user_id:"owner1",person_id:"p1",name:"الطنطاوي",color:null,sort_order:0,created_at:"2026-12-20"},
+    {id:"c1",owner_user_id:"owner1",person_id:"p1",name:"الطنطجدًا",color:null,sort_order:0,created_at:"2026-12-20"},
     {id:"c2",owner_user_id:"owner1",person_id:"p1",name:"الطوب",color:null,sort_order:1,created_at:"2026-12-20"},
     {id:"c3",owner_user_id:"owner1",person_id:"p1",name:"المصروفات",color:null,sort_order:2,created_at:"2026-12-20"}
   ],
   transactions:[
     {id:"t0",owner_user_id:"owner1",person_id:"p1",category_id:null,draft_id:null,tx_type:"cash_in",amount_minor:10000000,description:"العهده",notes:"",occurred_at:"2026-12-01T12:00:00",seq:1,source:"manual"},
-    {id:"t1",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:23500000,description:"دفعة الطنطاوي الأولى",notes:"",occurred_at:"2026-12-10T12:00:00",seq:2,source:"manual"},
-    {id:"t2",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:24000000,description:"دفعة الطنطاوي الثانية",notes:"",occurred_at:"2026-12-11T12:00:00",seq:3,source:"manual"},
+    {id:"t1",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:23500000,description:"دفعة الطنطجدًا الأولى",notes:"",occurred_at:"2026-12-10T12:00:00",seq:2,source:"manual"},
+    {id:"t2",owner_user_id:"owner1",person_id:"p1",category_id:"c1",draft_id:null,tx_type:"expense",amount_minor:24000000,description:"دفعة الطنطجدًا الثانية",notes:"",occurred_at:"2026-12-11T12:00:00",seq:3,source:"manual"},
     {id:"t3",owner_user_id:"owner1",person_id:"p1",category_id:"c2",draft_id:null,tx_type:"expense",amount_minor:500000,description:"شراء طوب",notes:"",occurred_at:"2026-12-12T12:00:00",seq:4,source:"manual"}
   ],
   person_shares:[],person_invite_links:[],
@@ -89,9 +89,9 @@ function assertCategoryOnlyPrint(window,label){
   const printText=window.document.getElementById("printArea").textContent;
   assert.ok(printText.includes("كشف بند"),label+": category statement title");
   assert.ok(printText.includes("شخص تجريبي"),label+": person name");
-  assert.ok(printText.includes("الطنطاوي"),label+": category name");
+  assert.ok(printText.includes("الطنطجدًا"),label+": category name");
   assert.ok(printText.includes("475,000.00"),label+": category total");
-  assert.ok(printText.includes("دفعة الطنطاوي الأولى")&&printText.includes("دفعة الطنطاوي الثانية"),label+": category movements");
+  assert.ok(printText.includes("دفعة الطنطجدًا الأولى")&&printText.includes("دفعة الطنطجدًا الثانية"),label+": category movements");
   for(const forbidden of ["الطوب","المصروفات","شراء طوب","ملخص البنود","مستلم الفترة","مصروفات الفترة","صافي الفترة","الرصيد الحالي الكلي","عدد البنود","العهده"]){
     assert.ok(!printText.includes(forbidden),label+": print excludes "+forbidden);
   }
@@ -116,7 +116,7 @@ function assertCategoryOnlyPrint(window,label){
   o$("printBtn").click();
   assert.strictEqual(ow.__printCalls,2,"full statement print invoked");
   const fullText=o$("printArea").textContent;
-  for(const expected of ["كشف حساب","ملخص البنود","الطنطاوي","الطوب","المصروفات","مستلم الفترة","مصروفات الفترة","صافي الفترة","الرصيد الحالي الكلي"]){
+  for(const expected of ["كشف حساب","ملخص البنود","الطنطجدًا","الطوب","المصروفات","مستلم الفترة","مصروفات الفترة","صافي الفترة","الرصيد الحالي الكلي"]){
     assert.ok(fullText.includes(expected),"full statement still includes "+expected);
   }
   ownerDom.window.close();
@@ -142,7 +142,7 @@ function assertCategoryOnlyPrint(window,label){
   v$("catPrintBtn").click();
   const enPrint=v$("printArea").textContent;
   assert.ok(enPrint.includes("Category statement"),"English category statement title");
-  assert.ok(enPrint.includes("الطنطاوي"),"user category name not translated");
+  assert.ok(enPrint.includes("الطنطجدًا"),"user category name not translated");
   assert.ok(!enPrint.includes("Category summary"),"English category print excludes summary");
   viewerDom.window.close();
 

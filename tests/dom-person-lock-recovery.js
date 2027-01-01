@@ -83,7 +83,7 @@ async function waitFor(fn, label) {
   assert.ok($("lockForgotBtn"), "forgot-PIN entry on the gate");
   $("lockForgotBtn").click();
   await waitFor(() => $("lrPassword"), "recovery modal");
-  assert.ok(text().includes("على الجهاز ده بس"), "device-only unlock explained");
+  assert.ok(text().includes("على الجهاز هذا فقط"), "device-only unlock explained");
 
   // Wrong account password: no reset RPC is even attempted.
   $("lrPassword").value = "wrong-pass";

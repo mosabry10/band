@@ -76,7 +76,7 @@ const titles = [
   const visibleRows = [...document.querySelectorAll("#workRows tr")].filter(row => !row.classList.contains("hidden"));
   assert.strictEqual(visibleRows.length, 1, "work search narrows to one person");
   assert.ok(visibleRows[0].textContent.includes("سارة خالد"), "work search result");
-  workSearch.value = "مش موجود";
+  workSearch.value = "غير موجود";
   workSearch.dispatchEvent(new window.Event("input", { bubbles: true }));
   assert.ok(!document.getElementById("workEmpty").classList.contains("hidden"), "work empty state");
 

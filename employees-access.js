@@ -280,7 +280,7 @@ function inviteModal(){
     });
     if(error){A.$("empAddMsg").textContent=step39Missing(error)
       ?"تعذر إضافة الموظف؛ خطوة قاعدة البيانات 39 لم تُشغَّل بعد على نسخة التجربة."
-      :"تعذر إضافة الموظف الآن؛ جرّب تاني، ولو استمرت ابعت صورة الرسالة.";btn.disabled=false;return;}
+      :"تعذر إضافة الموظف الآن؛ حاول مرة أخرى، وإذا استمرت أرسل صورة الرسالة.";btn.disabled=false;return;}
     const row=Array.isArray(d)?d[0]||{}:d||{};
     A.closeModal();
     await load(true);
@@ -347,7 +347,7 @@ function permissionsHtml(e){
   const persons=A.ownPersons().filter(x=>!x.is_archived);
   const cats=A.state.categories.filter(c=>A.state.user&&c.owner_user_id===A.state.user.id&&(!c.person_id||c.person_id===d.person_id));
   const sel=(id,label,opts,val)=>`<label class="emp-select-row"><span><small>${label}</small><select id="${id}">${opts}</select></span><i aria-hidden="true">‹</i></label>`;
-  return `<h2 class="emp-ctl-h">اختر ما تتحكم فيه</h2>
+  return `<h2 class="emp-ctl-h">اختر ما تتحكم يوجد</h2>
   <p class="mr-sub">اختر الشخص والبند أولًا، ثم حدد صلاحياته فيهما فقط. ما لم تختره لا يظهر له.</p>
   <section class="emp-select-card">
     ${sel("empCtlPerson","الشخص / الحساب",persons.length?persons.map(x=>`<option value="${esc(x.id)}" ${d.person_id===x.id?"selected":""} data-no-translate>${esc(x.name)}</option>`).join(""):`<option value="">لا أشخاص بعد</option>`,d.person_id)}
@@ -410,7 +410,7 @@ function inventoryChoice(itemId,value,label,active){
 function inventoryHtml(e){
   const items=(A.state.inventoryItems||[]).filter(i=>A.state.user&&i.owner_user_id===A.state.user.id&&!i.is_archived);
   return `<section class="emp-group"><h3>أصناف المخزون المسموحة</h3>
-    <p class="emp-hint">اختر لكل صنف ما يقدر الموظف يعمله. السعر مخفي ما لم تسمح به أنت.</p>
+    <p class="emp-hint">اختر لكل صنف ما يمكنه الموظف يعمله. السعر مخفي ما لم تسمح به أنت.</p>
     ${items.length?items.map(i=>{
       const g=grantsOf(e.id).find(x=>x.item_type==="inventory_item"&&x.item_id===i.id);
       const q=(g&&g.permissions)||{};
@@ -447,10 +447,10 @@ function renderDetail(){
   const c=e.controls,gs=grantsOf(e.id),acts=e.activity||[];
   const cred=credentials&&credentials.employeeId===e.id?credentials:null;
   const accountHtml=`<section class="emp-group own-emp-account-card"><h3>${e.username?"حساب الدخول":"إنشاء حساب الدخول للموظف"}</h3>
-      <p class="emp-hint">${e.username?"اسم المستخدم وكلمة المرور اللذان يدخل بهما الموظف.":"هنا مكان اسم المستخدم وكلمة المرور: اكتب كلمة مرور من عندك (٨ رموز على الأقل) أو اضغط توليد لو عايز، ثم اضغط إنشاء الحساب، وبعدهما اختر صلاحياته من تبويب الصلاحيات."} يدخل باسم المستخدم من صفحة الدخول، من غير بريد إلكتروني.</p>
+      <p class="emp-hint">${e.username?"اسم المستخدم وكلمة المرور اللذان يدخل بهما الموظف.":"هنا مكان اسم المستخدم وكلمة المرور: اكتب كلمة مرور من لديك (٨ رموز على الأقل) أو اضغط توليد إن أردت، ثم اضغط إنشاء الحساب، وبعدهما اختر صلاحياته من تبويب الصلاحيات."} يدخل باسم المستخدم من صفحة الدخول، دون بريد إليكتروني.</p>
       <form id="empAccountForm">
         <label>اسم المستخدم<input id="empUsername" dir="ltr" data-no-translate required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" value="${esc(e.username||"")}" placeholder="employee.name"></label>
-        <label>${e.username?"كلمة مرور جديدة عند إعادة التعيين":"كلمة المرور"}<span class="row"><input id="empPassword" dir="ltr" data-no-translate type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="اكتب كلمة مرور من عندك، ٨ رموز على الأقل"><button type="button" id="empPasswordEye" aria-label="إظهار كلمة المرور" aria-pressed="false">إظهار</button></span></label>
+        <label>${e.username?"كلمة مرور جديدة عند إعادة التعيين":"كلمة المرور"}<span class="row"><input id="empPassword" dir="ltr" data-no-translate type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="اكتب كلمة مرور من لديك، ٨ رموز على الأقل"><button type="button" id="empPasswordEye" aria-label="إظهار كلمة المرور" aria-pressed="false">إظهار</button></span></label>
         <div class="own-emp-actions">
           <button type="button" id="empGenPass">توليد كلمة مرور</button>
           <button type="submit" class="primary">${e.username?"حفظ اسم المستخدم / إعادة تعيين كلمة المرور":"إنشاء الحساب"}</button>
@@ -476,9 +476,9 @@ function renderDetail(){
 
     </section>`;
   const controlsHtml=`<section class="emp-group"><h3>تحكمك في حسابه</h3>
-      ${controlCheck("can_change_password","يقدر يغيّر كلمة مروره بنفسه","لو مقفولة، التغيير من عندك فقط")}
+      ${controlCheck("can_change_password","يمكنه تغيير كلمة مروره بنفسه","إن كانت مغلقة، التغيير من لديك فقط")}
       ${controlCheck("one_device","جهاز واحد فقط","أي جهاز آخر يُرفض حتى تعيد ضبط الجهاز من هنا")}
-      ${controlCheck("can_fingerprint","يقدر يستخدم قفل البصمة على جهازه","لو مقفولة، لا يظهر له في حسابي")}
+      ${controlCheck("can_fingerprint","يمكنه استخدام قفل البصمة على جهازه","إن كانت مغلقة، لا يظهر له في حسابي")}
       <div class="emp-limits">
         <label>الخروج بعد خمول (دقيقة)<input id="ctlIdle" type="number" min="0" step="1" value="${c.idle_minutes==null?"":esc(c.idle_minutes)}" placeholder="اتركه فارغًا لتعطيله"></label>
         <label>قفل بعد محاولات غلط<input id="ctlMaxFail" type="number" min="1" step="1" value="${esc(c.max_failed_attempts==null?5:c.max_failed_attempts)}"></label>
@@ -486,7 +486,7 @@ function renderDetail(){
       <h4>أوقات الدخول</h4>
       <div class="emp-choices">${[["السبت",6],["الأحد",0],["الاثنين",1],["الثلاثاء",2],["الأربعاء",3],["الخميس",4],["الجمعة",5]]
         .map(([l,d])=>`<button type="button" class="emp-choice ${(c.login_days||[]).includes(d)?"active":""}" data-control-day="${d}" aria-pressed="${(c.login_days||[]).includes(d)}">${l}</button>`).join("")}</div>
-      <p class="emp-hint">لا تختار أي يوم يعني الدخول مسموح كل الأيام.</p>
+      <p class="emp-hint">لا تختار أي يوم أي الدخول مسموح كل الأيام.</p>
       <div class="emp-limits">
         <label>من ساعة<input id="ctlFromHour" type="number" min="0" max="23" step="1" value="${c.login_from_hour==null?"":esc(c.login_from_hour)}" placeholder="مثال 9"></label>
         <label>إلى ساعة<input id="ctlToHour" type="number" min="0" max="23" step="1" value="${c.login_to_hour==null?"":esc(c.login_to_hour)}" placeholder="مثال 18"></label>
@@ -498,7 +498,7 @@ function renderDetail(){
         <label>عدد الأيام<input id="ctlValidityDays" type="number" min="1" step="1" value="${c.validity_days==null?"":esc(c.validity_days)}" placeholder="اكتب عدد الأيام"></label>
         <label>تاريخ الانتهاء<input id="ctlValidUntil" type="date" value="${c.valid_until?esc(String(c.valid_until).slice(0,10)):""}"></label>
       </div>
-      <p class="emp-hint">تقدر تغيّرها أو تلغيها في أي وقت. لا شيء مفروض عليك.</p>
+      <p class="emp-hint">يمكنك تغيّرها أو تلغيها في أي وقت. لا شيء مفروض علك.</p>
       <div class="own-emp-actions">
         <button type="button" class="primary" id="empSaveControls">حفظ تحكم الحساب</button>
         <button type="button" id="empUnlockLogin">فتح قفل المحاولات</button>
@@ -507,14 +507,14 @@ function renderDetail(){
     </section>
 
     </section>`;
-  const activityHtml=`<section class="emp-group"><h3>سجل نشاطه عندك</h3>
+  const activityHtml=`<section class="emp-group"><h3>سجل نشاطه لديك</h3>
       ${acts.length?acts.slice(0,20).map(a=>`<p class="emp-grant-line"><span>${esc(activityText(a.action))}</span><small>${A.fmtDate(a.created_at)}</small></p>`).join(""):`<p class="emp-hint">لا نشاط مسجل بعد.</p>`}
       <div class="own-emp-actions"><button type="button" id="empExportActivity">تصدير السجل</button></div>
     </section>`;
   const tabs=[["account","حساب الدخول"],["permissions","الصلاحيات"],["people","الأشخاص"],["movements","الحركات"],["inventory","المخزون"],["invoices","الفواتير"]];
   const accountBanner=!e.username&&detailTab!=="account"?`<section class="emp-account-banner">
-      <strong>لسه ما عملتش حساب دخول للموظف</strong>
-      <p>اسم المستخدم وكلمة المرور يتعملوا من تبويب حساب الدخول، وحفظ الصلاحيات لوحده لا ينشئ الحساب.</p>
+      <strong>لم عملتش حساب دخول للموظف</strong>
+      <p>اسم المستخدم وكلمة المرور يُنشآن من تبويب حساب الدخول، وحفظ الصلاحيات بمفرده لا ينشئ الحساب.</p>
       <button type="button" class="primary" id="empGoAccount">إنشاء اسم المستخدم وكلمة المرور</button>
     </section>`:"";
   const tabHtml=detailTab==="account"?accountHtml+controlsHtml
@@ -574,9 +574,9 @@ async function saveControls(extra){
   if(error){
     const m=String(error.message||"");
     A.toast(step39Missing(error)?"تعذر حفظ تحكم الحساب؛ خطوة 39 لم تُشغَّل بعد"
-      :/EMPLOYEE_NOT_FOUND/.test(m)?"الموظف ده مش موجود في حسابك؛ ارجع لقائمة الموظفين وافتحه تاني"
-      :/EMPLOYEE_CONTROLS_INVALID/.test(m)?"راجع الأرقام اللي كتبتها في تحكم الحساب وحاول تاني"
-      :"تعذر حفظ تحكم الحساب الآن؛ جرّب تاني، ولو استمرت ابعت صورة الرسالة");
+      :/EMPLOYEE_NOT_FOUND/.test(m)?"الموظف هذا غير موجود في حسابك؛ ارجع لقائمة الموظفين وافتحه مرة أخرى"
+      :/EMPLOYEE_CONTROLS_INVALID/.test(m)?"راجع الأرقام الذي كتبتها في تحكم الحساب وحاول مرة أخرى"
+      :"تعذر حفظ تحكم الحساب الآن؛ حاول مرة أخرى، وإذا استمرت أرسل صورة الرسالة");
     return false;}
   e.controls=controls;A.toast("حُفظ تحكم الحساب كما اخترته");renderDetail();return true;
 }
@@ -603,7 +603,7 @@ function bindDetail(){
     d.sections=["ledger",...(d.invoice_choice!=="none"?["invoices"]:[])];
     await savePermissionDraft(e,d);
   };
-  const gen=A.$("empGenPass");if(gen)gen.onclick=()=>{const field=A.$("empPassword");field.type="password";field.value=generatePassword();const eye=A.$("empPasswordEye");if(eye){eye.textContent="إظهار";eye.setAttribute("aria-pressed","false");eye.setAttribute("aria-label","إظهار كلمة المرور");}const m=A.$("empAccountMsg");if(m){m.className="msg ok";m.textContent="وُلّدت كلمة مرور وبقيت مخفية؛ انسخها بعد إنشاء الحساب أو أظهرها عند الحاجة فقط.";}};
+  const gen=A.$("empGenPass");if(gen)gen.onclick=()=>{const field=A.$("empPassword");field.type="password";field.value=generatePassword();const eye=A.$("empPasswordEye");if(eye){eye.textContent="إظهار";eye.setAttribute("aria-pressed","false");eye.setAttribute("aria-label","إظهار كلمة المرور");}const m=A.$("empAccountMsg");if(m){m.className="msg ok";m.textContent="وُلّدت كلمة مرور وبقيت مخفية؛ انسخها بعد إنشاء الحساب أو أظهرها عند الشيء فقط.";}};
   const passEye=A.$("empPasswordEye");if(passEye)passEye.onclick=()=>{const field=A.$("empPassword");const show=field.type==="password";field.type=show?"text":"password";passEye.textContent=show?"إخفاء":"إظهار";passEye.setAttribute("aria-pressed",String(show));passEye.setAttribute("aria-label",show?"إخفاء كلمة المرور":"إظهار كلمة المرور");};
   ["empUsername","empPassword"].forEach(id=>{const el=A.$(id);if(el)el.oninput=()=>{const m=A.$("empAccountMsg");if(m)m.textContent="";};});
   const acctForm=A.$("empAccountForm");if(acctForm)acctForm.onsubmit=async ev=>{
@@ -612,8 +612,8 @@ function bindDetail(){
     const password=A.$("empPassword").value;
     const msg=A.$("empAccountMsg");msg.className="msg";
     if(!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)){msg.textContent="اسم المستخدم حروف إنجليزية وأرقام ونقطة أو شرطة، من 3 إلى 40.";return;}
-    if(!e.username&&password.length<8){msg.textContent="اكتب كلمة مرور من عندك ٨ رموز على الأقل، أو اضغط توليد كلمة مرور لو عايز.";return;}
-    if(password&&(/^(0123456789|123456789|12345678|password|qwerty)/i.test(password)||/^(.)\1+$/.test(password))){msg.textContent="كلمة المرور دي معروفة وسهلة التخمين؛ اختر كلمة أخرى من عندك (٨ رموز على الأقل) أو اضغط «توليد كلمة مرور»، وبعدين إنشاء الحساب.";return;}
+    if(!e.username&&password.length<8){msg.textContent="اكتب كلمة مرور من لديك ٨ رموز على الأقل، أو اضغط توليد كلمة مرور إن أردت.";return;}
+    if(password&&(/^(0123456789|123456789|12345678|password|qwerty)/i.test(password)||/^(.)\1+$/.test(password))){msg.textContent="كلمة المرور هذه معروفة وسهلة التخمين؛ اختر كلمة أخرى من لديك (٨ رموز على الأقل) أو اضغط «توليد كلمة مرور»، وبعدين إنشاء الحساب.";return;}
     if(e.username&&password&&password.length<8){msg.textContent="كلمة المرور الجديدة ٨ رموز على الأقل.";return;}
     const btn=acctForm.querySelector("button[type=submit]");if(btn)btn.disabled=true;
     msg.className="msg info";msg.textContent="جارٍ التأكد أن الموظف في حسابك الحالي…";
@@ -621,13 +621,13 @@ function bindDetail(){
     try{fresh=await verifyEmployee(e.id);}catch(err){
       if(btn)btn.disabled=false;
       msg.textContent=String(err&&err.message||err)==="verify_timeout"
-        ?"الاتصال بطيء والتأكد خد وقت أطول من اللازم؛ اضغط إنشاء الحساب تاني، ولو استمرت جرّب شبكة أسرع."
-        :"تعذر التأكد من الموظف في حسابك الآن؛ اضغط إنشاء الحساب تاني، ولو استمرت ابعت صورة الرسالة دي.";
+        ?"الاتصال بطيء والتأكد خد وقت أطول من اللازم؛ اضغط إنشاء الحساب آخر، وإذا استمرت جرّب شبكة أسرع."
+        :"تعذر التأكد من الموظف في حسابك الآن؛ اضغط إنشاء الحساب آخر، وإذا استمرت أرسل صورة الرسالة هذه.";
       return;
     }
     if(!fresh){
       if(btn)btn.disabled=false;
-      msg.textContent="الموظف ده مش موجود في حسابك الحالي؛ ارجع لقائمة الموظفين وافتحه من هناك، ولو مش موجود أضفه من جديد.";
+      msg.textContent="الموظف هذا غير موجود في حسابك الحالي؛ ارجع لقائمة الموظفين وافتحه من هناك، ولو غير موجود أضفه من جديد.";
       return;
     }
     e.username=fresh.username;e.status=fresh.status;
@@ -642,16 +642,16 @@ function bindDetail(){
         /username_invalid/.test(m)?"اسم المستخدم حروف إنجليزية وأرقام ونقطة أو شرطة، من 3 إلى 40.":
         /password_invalid/.test(m)?"كلمة المرور ٨ رموز على الأقل.":
         /session_required/.test(m)?"جلستك انتهت وحاولت أجددها تلقائيًا وما نفعش؛ سجّل الخروج وادخل تاني، ثم ارجع للموظف وأنشئ حسابه.":
-        /not_owner/.test(m)?"الموظف موجود في حسابك، لكن دالة الخادم رفضته؛ دي نسخة دالة قديمة على التجربة ولازم تتحدث من ملف الريبو، وبعدها جرّب تاني.":
-        /password_weak/.test(m)?"كلمة المرور دي مرفوضة من الخادم لأنها ضعيفة أو معروفة؛ اختر كلمة أخرى من عندك أو اضغط «توليد كلمة مرور» وجرّب تاني.":
-        /employee_lookup_failed/.test(m)?"الخادم ما قدرش يقرأ بيانات الموظف ("+m.replace(/.*employee_lookup_failed:?/,"").slice(0,40)+")؛ جرّب تاني، ولو استمرت ابعت صورة الرسالة دي.":
-        /server_not_configured/.test(m)?"دالة الخادم ناقصها مفتاح الخادم على نسخة التجربة؛ دي محتاجة تظبيط من لوحة Supabase.":
-        /account_create_failed/.test(m)?"الخادم رفض إنشاء حساب الدخول نفسه ("+m.replace(/.*account_create_failed:?/,"").slice(0,40)+")؛ جرّب كلمة مرور أخرى من عندك أو مولّدة، ولو استمرت ابعت صورة الرسالة دي.":
-        /account_save_failed/.test(m)?"اتعمل حساب الدخول لكن حفظه على الموظف فشل؛ جرّب تاني وهيكمل من مكانه.":
-        /server_error/.test(m)?"حصل خطأ في الخادم أثناء إنشاء الحساب؛ جرّب تاني بعد شوية، ولو استمرت ابعت صورة الرسالة دي.":
-        /origin_not_allowed/.test(m)?"رابط النسخة دي غير مسموح له بإنشاء حسابات الموظفين.":
-        /invoke_timeout/.test(m)?"إنشاء الحساب خد وقت أطول من اللازم؛ اضغط إنشاء الحساب تاني وهيكمل من مكانه من غير ما يعمل حسابين.":
-        "تعذر إنشاء الحساب الآن؛ جرّب تاني، ولو استمرت المشكلة ابعت صورة الرسالة دي.";
+        /not_owner/.test(m)?"الموظف موجود في حسابك، لكن دالة الخادم رفضته؛ هذه نسخة دالة قديمة على التجربة ولازم تتحدث من ملف الريبو، وبعدها حاول مرة أخرى.":
+        /password_weak/.test(m)?"كلمة المرور هذه مرفوضة من الخادم لأنها ضعيفة أو معروفة؛ اختر كلمة أخرى من لديك أو اضغط «توليد كلمة مرور» وحاول مرة أخرى.":
+        /employee_lookup_failed/.test(m)?"الخادم لم يتمكن من يقرأ بيانات الموظف ("+m.replace(/.*employee_lookup_failed:?/,"").slice(0,40)+")؛ حاول مرة أخرى، وإذا استمرت أرسل صورة الرسالة هذه.":
+        /server_not_configured/.test(m)?"دالة الخادم ناقصها مفتاح الخادم على نسخة التجربة؛ هذه تحتاج تظبيط من لوحة Supabase.":
+        /account_create_failed/.test(m)?"الخادم رفض إنشاء حساب الدخول نفسه ("+m.replace(/.*account_create_failed:?/,"").slice(0,40)+")؛ جرّب كلمة مرور أخرى من لديك أو مولّدة، وإذا استمرت أرسل صورة الرسالة هذه.":
+        /account_save_failed/.test(m)?"اتعمل حساب الدخول لكن حفظه على الموظف فشل؛ حاول مرة أخرى وسيكمل من مكانه.":
+        /server_error/.test(m)?"حدث خطأ في الخادم أثناء إنشاء الحساب؛ حاول مرة أخرى بعد شوية، وإذا استمرت أرسل صورة الرسالة هذه.":
+        /origin_not_allowed/.test(m)?"رابط النسخة هذه غير مسموح له بإنشاء حسابات الموظفين.":
+        /invoke_timeout/.test(m)?"إنشاء الحساب خد وقت أطول من اللازم؛ اضغط إنشاء الحساب آخر وسيكمل من مكانه دون أن يعمل حسابين.":
+        "تعذر إنشاء الحساب الآن؛ حاول مرة أخرى، وإذا استمرت المشكلة أرسل صورة الرسالة هذه.";
       return;
     }
     e.username=username;e.status="active";
@@ -763,7 +763,7 @@ async function savePermissionDraft(e,d){
     p_section_key:null,p_permissions:perms});
   if(error){A.toast(step39Missing(error)
     ?"لم تُحفظ الصلاحيات؛ خطوة قاعدة البيانات 39 لم تُشغَّل بعد على نسخة التجربة"
-    :"لم تُحفظ الصلاحيات الآن؛ جرّب تاني، ولو استمرت ابعت صورة الرسالة");return;}
+    :"لم تُحفظ الصلاحيات الآن؛ حاول مرة أخرى، وإذا استمرت أرسل صورة الرسالة");return;}
   if(d.category_id){
     await A.sb.rpc("band_owner_save_employee_grant",{
       p_employee_id:e.id,p_resource_type:"category",p_resource_id:d.category_id,

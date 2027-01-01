@@ -81,8 +81,8 @@ function render(){
     ${profile&&profile.sql_missing?`<p class="acct-note is-warn">حفظ الاسم ورقم الهاتف داخل الحساب يحتاج خطوة قاعدة البيانات 34 على نسخة التجربة.</p>`:""}
     <section class="mr-sec"><h2>بيانات الحساب</h2><div class="mr-card">
       ${row("name","people","green","الاسم","اسم صاحب الحساب الظاهر في حسابك",esc(name()||"لم يُضبط بعد"))}
-      ${row("email","invoice","blue","البريد الإلكتروني","بريد تسجيل الدخول واستعادة الحساب",esc(u.email||"")+(confirmed?` <em class="acct-ok">مؤكد ✓</em>`:` <em class="acct-warn">غير مؤكد</em>`))}
-      ${row("phone","help","gold","رقم الهاتف","للتواصل واستعادة الحساب عند الحاجة",esc(phone()||"لم يُضبط بعد")+(phone()?` <em class="acct-warn">غير مؤكد</em>`:""))}
+      ${row("email","invoice","blue","البريد الإليكتروني","بريد تسجيل الدخول واستعادة الحساب",esc(u.email||"")+(confirmed?` <em class="acct-ok">مؤكد ✓</em>`:` <em class="acct-warn">غير مؤكد</em>`))}
+      ${row("phone","help","gold","رقم الهاتف","للتواصل واستعادة الحساب عند الشيء",esc(phone()||"لم يُضبط بعد")+(phone()?` <em class="acct-warn">غير مؤكد</em>`:""))}
     </div></section>
     <section class="mr-sec"><h2>الأمان</h2><div class="mr-card">
       ${row("password","lock","blue","تغيير كلمة المرور",profile&&profile.password_changed_at?"آخر تغيير: "+A.fmtDate(profile.password_changed_at):"كلمة مرور قوية تحمي حسابك","")}
@@ -144,7 +144,7 @@ function editProfile(){
   };
 }
 function editEmail(){
-  A.modal(`<h3>تغيير البريد الإلكتروني</h3>
+  A.modal(`<h3>تغيير البريد الإليكتروني</h3>
     <p>سيصلك رابط تأكيد على البريد الجديد، ويظل بريدك الحالي صالحًا حتى تؤكد التغيير.</p>
     <form id="acctEmailForm">
       <label>البريد الجديد<input id="acctEmail" type="email" required dir="ltr" data-no-translate autocomplete="email"></label>
@@ -239,7 +239,7 @@ function deleteModal(){
       btn.disabled=false;return;
     }
     if(/BAND_USER_HAS_STORAGE_FILES/.test(immediateMsg)){
-      msg.textContent="عندك ملفات محفوظة (فواتير أو إيصالات أو صور)؛ احذفها أولًا ثم كرر حذف الحساب.";
+      msg.textContent="لديك ملفات محفوظة (فواتير أو إيصالات أو صور)؛ احذفها أولًا ثم كرر حذف الحساب.";
       btn.disabled=false;return;
     }
     if(/BAND_ADMIN_PROTECTED/.test(immediateMsg)){

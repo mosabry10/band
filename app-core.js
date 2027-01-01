@@ -112,7 +112,7 @@ function validateBackup(data){
   for(const i of invItems){if(!pids.has(i.person_id)||!String(i.name||"").trim()||!INVENTORY_UNITS[i.unit]||!(Number(i.quantity)>=0))return err("يوجد صنف مخزون تالف في النسخة.");}
   for(const b of invBatches){const i=invItemBy.get(b.item_id);if(!i||i.person_id!==b.person_id||!(Number(b.qty_remaining)>=0)||!(Number(b.qty_initial)>=Number(b.qty_remaining)))return err("توجد دفعة مخزون تالفة في النسخة.");}
   for(const m of invMoves){const i=invItemBy.get(m.item_id);if(!i||i.person_id!==m.person_id||!["purchase","sale","issue","stocktake","return_sale","return_purchase","reversal"].includes(m.kind))return err("توجد حركة مخزون تالفة في النسخة.");
-    if(m.transaction_id&&!txBy.has(m.transaction_id))return err("حركة مخزون مرتبطة بحركة فلوس غير موجودة في النسخة.");
+    if(m.transaction_id&&!txBy.has(m.transaction_id))return err("حركة مخزون مرتبطة بحركة أموال غير موجودة في النسخة.");
     if(m.batch_id&&!invBatchBy.has(m.batch_id))return err("حركة مخزون مرتبطة بدفعة غير موجودة في النسخة.");}
   for(const a of invAllocs){if(!invMoveBy.has(a.movement_id)||!invBatchBy.has(a.batch_id)||!invItemBy.has(a.item_id)||!(Number(a.qty)>0))return err("يوجد تخصيص دفعة تالف في النسخة.");}
   const c=data.meta.counts;if(c&&(c.persons!==persons.length||c.categories!==cats.length||c.transactions!==txs.length||(c.scanDrafts??drafts.length)!==drafts.length||(c.personShares??shares.length)!==shares.length||(c.inventoryItems??invItems.length)!==invItems.length||(c.inventoryBatches??invBatches.length)!==invBatches.length||(c.inventoryMovements??invMoves.length)!==invMoves.length||(c.inventoryAllocations??invAllocs.length)!==invAllocs.length))return err("عدد السجلات لا يطابق ملخص النسخة.");
@@ -454,7 +454,7 @@ function parseOcrText(text,lineConfidences,meta){
     else{
       const sorted=[...nums].sort((a,b)=>b.minor-a.minor);
       chosen=sorted[0];confidence=0.45;warning="يوجد أكثر من رقم في السطر؛ اخترنا الأكبر احتمالًا، فراجع المبلغ.";
-      if(sorted[1]&&sorted[0].minor===sorted[1].minor)warning="يوجد رقمان متساويان في السطر؛ فراجع المبلغ والتاريخ.";
+      if(sorted[1]&&sorted[0].minor===sorted[1].minor)warning="يوجد رقمان متسجدًاان في السطر؛ فراجع المبلغ والتاريخ.";
     }
     const suspicious=chosen.minor>MAX_OCR_MINOR;
     if(suspicious){confidence=Math.min(confidence,0.3);warning=(warning?warning+" ":"")+"المبلغ كبير جدًا ومشكوك في صحته؛ فراجعه قبل تحديده.";}
@@ -716,12 +716,12 @@ function inviteTokenLinkFor(baseUrl,token){
 function inviteLinkMessage(accountName,link){
   if(typeof window!=="undefined"&&window.BandI18n&&window.BandI18n.lang==="en")
     return `Hello,\nI invite you to view the “${accountName}” account on Band through this link:\n${link}\nRegister with your personal email, or log in if you already have an account, then confirm your email. You will be able to view cash received, expenses, the balance and new activity, for viewing only.\nIf you face any problem, please contact me.`;
-  return `السلام عليكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإلكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
+  return `السلام علكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإليكتروني الشخصي، أو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
 }
 function inviteMessage(accountName,email,link){
   if(typeof window!=="undefined"&&window.BandI18n&&window.BandI18n.lang==="en")
     return `Hello,\nI invite you to view the “${accountName}” account on Band through this link:\n${link}\nRegister with your personal email: ${email}\nOr log in if you already have an account, then confirm your email. You will be able to view cash received, expenses, the balance and new activity, for viewing only.\nIf you face any problem, please contact me.`;
-  return `السلام عليكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإلكتروني الشخصي: ${email}\nأو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
+  return `السلام علكم،\nأدعوك إلى متابعة حساب «${accountName}» على برنامج بند من خلال هذا الرابط:\n${link}\nسجّل ببريدك الإليكتروني الشخصي: ${email}\nأو سجّل دخولك إن كان لديك حساب، ثم أكّد بريدك. بعد ذلك ستتمكن من مشاهدة المستلم والمصروفات والرصيد وكل جديد، للمتابعة فقط دون تعديل.\nإذا واجهتك أي مشكلة، تواصل معي.`;
 }
 
 
@@ -798,8 +798,8 @@ function loadBandNotifications(){
   if(window.BandNotifications)return Promise.resolve(window.BandNotifications);
   if(window.__bandNotificationsLoading)return window.__bandNotificationsLoading;
   window.__bandNotificationsLoading=new Promise((resolve,reject)=>{
-    if(!document.querySelector('link[href^="css/notifications.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/notifications.css?v=20270101-updatefix1";document.head.appendChild(css);}
-    const script=document.createElement("script");script.src="notifications.js?v=20270101-updatefix1";script.onload=()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));return;}if(window.__bandDeps)window.BandNotifications.init(window.__bandDeps);resolve(window.BandNotifications);};script.onerror=()=>{window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));};setTimeout(()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications timeout"));}},15000);document.head.appendChild(script);
+    if(!document.querySelector('link[href^="css/notifications.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/notifications.css?v=20270101-fusha1";document.head.appendChild(css);}
+    const script=document.createElement("script");script.src="notifications.js?v=20270101-fusha1";script.onload=()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));return;}if(window.__bandDeps)window.BandNotifications.init(window.__bandDeps);resolve(window.BandNotifications);};script.onerror=()=>{window.__bandNotificationsLoading=null;reject(new Error("notifications unavailable"));};setTimeout(()=>{if(!window.BandNotifications){window.__bandNotificationsLoading=null;reject(new Error("notifications timeout"));}},15000);document.head.appendChild(script);
   });
   return window.__bandNotificationsLoading;
 }
@@ -808,8 +808,8 @@ function loadBandReports(){
   if(window.BandReports){if(window.__bandDeps)window.BandReports.init(window.__bandDeps);return Promise.resolve(window.BandReports);}
   if(window.__bandReportsLoading)return window.__bandReportsLoading;
   window.__bandReportsLoading=new Promise((resolve,reject)=>{
-    if(!document.querySelector('link[href^="css/reports.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/reports.css?v=20270101-updatefix1";css.onload=()=>start();css.onerror=()=>start();document.head.appendChild(css);let started=false;const start=()=>{if(started)return;started=true;const script=document.createElement("script");script.src="reports.js?v=20270101-updatefix1";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);};setTimeout(start,1500);return;}
-    const script=document.createElement("script");script.src="reports.js?v=20270101-updatefix1";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);
+    if(!document.querySelector('link[href^="css/reports.css"]')){const css=document.createElement("link");css.rel="stylesheet";css.href="css/reports.css?v=20270101-fusha1";css.onload=()=>start();css.onerror=()=>start();document.head.appendChild(css);let started=false;const start=()=>{if(started)return;started=true;const script=document.createElement("script");script.src="reports.js?v=20270101-fusha1";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);};setTimeout(start,1500);return;}
+    const script=document.createElement("script");script.src="reports.js?v=20270101-fusha1";script.onload=()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports unavailable"));return;}if(window.__bandDeps)window.BandReports.init(window.__bandDeps);resolve(window.BandReports);};script.onerror=()=>{window.__bandReportsLoading=null;reject(new Error("reports unavailable"));};setTimeout(()=>{if(!window.BandReports){window.__bandReportsLoading=null;reject(new Error("reports timeout"));}},15000);document.head.appendChild(script);
   });
   return window.__bandReportsLoading;
 }

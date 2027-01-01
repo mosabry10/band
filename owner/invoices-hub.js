@@ -134,7 +134,7 @@ function renderInvoicesHub(){
       <span class="inv-file" aria-hidden="true">${mvIco("invoice")}</span>
       <div class="inv-mid">
         <strong data-no-translate>${esc(inv.supplier||"فاتورة")}</strong>
-        <small><span data-no-translate>${esc(person||"بدون شخص")}</span>${inv.amount_minor==null?" · من غير مبلغ":` · <span class="num" dir="ltr">${mvMoney(inv.amount_minor)}</span> ج.م`}</small>
+        <small><span data-no-translate>${esc(person||"بدون شخص")}</span>${inv.amount_minor==null?" · دون مبلغ":` · <span class="num" dir="ltr">${mvMoney(inv.amount_minor)}</span> ج.م`}</small>
       </div>
       <div class="inv-end">
         <span class="inv-chip ${st.cls}">${st.label}</span>
@@ -160,7 +160,7 @@ function renderInvoicesHub(){
   $("content").innerHTML=`
     <div class="inv-head">
       <h1>الفواتير</h1>
-      <p class="mv-sub">كل فاتورة مربوطة بحركتها وشخصها.</p>
+      <p class="mv-sub">كل فاتورة مربوطة بحركتها وجهخصها.</p>
     </div>
     <section class="inv-sum" aria-label="فواتير هذا الشهر"><div class="inv-sum-head"><span>إجمالي فواتير هذا الشهر</span><strong><span class="num" dir="ltr">${mvMoney(monthTotal)}</span> ج.م · ${monthInvoices.length} فاتورة</strong></div><small>الفاتورة بلا تاريخ تُحسب بتاريخ إضافتها.</small></section>
     <label class="inv-search">${mvIco("search")}<input id="invQ" type="search" data-no-translate value="${esc(f.q)}" placeholder="ابحث برقم الفاتورة أو مورد أو شخص..." aria-label="بحث في الفواتير"></label>
@@ -172,7 +172,7 @@ function renderInvoicesHub(){
       <button type="button" data-inv-filter="missing" aria-pressed="${f.filter==="missing"}">ناقصة</button>
     </div>
     <div class="inv-list">
-      ${shown.length?rows:`<p class="inv-none">${all.length?"مفيش فواتير مطابقة للبحث أو التصفية.":"مفيش فواتير لسه."}</p>`}
+      ${shown.length?rows:`<p class="inv-none">${all.length?"لا يوجد فواتير مطابقة للبحث أو التصفية.":"لا يوجد فواتير ما زال."}</p>`}
       ${visible.length>shown.length?`<button type="button" class="inv-more" id="invMore">عرض المزيد (${shown.length} من ${visible.length})</button>`:""}
     </div>`;
   const bind=(id,fn)=>{const el=$(id);if(el)el.onclick=fn;};

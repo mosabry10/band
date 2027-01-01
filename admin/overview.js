@@ -3,8 +3,8 @@ function renderStats(stats) {
   lastStats = stats;
   const cards = [
     ["عدد المستخدمين المسجلين", stats.total_users, "كل الحسابات المسجلة في بند من أول يوم."],
-    ["حسابات مؤكدة البريد", stats.confirmed_users, "ناس أكدت بريدها وتقدر تدخل بند."],
-    ["حسابات غير مؤكدة البريد", stats.unconfirmed_users, "سجلوا ولسه ما أكدوش البريد؛ دول في التنبيهات."],
+    ["حسابات مؤكدة البريد", stats.confirmed_users, "مستخدمون أكدوا بريدهم ويمكنهم دخول بند."],
+    ["حسابات غير مؤكدة البريد", stats.unconfirmed_users, "سجلوا ولم أكدوجه البريد؛ هؤلاء في التنبيهات."],
     ["مستخدمون جدد اليوم", stats.new_users_today, "تسجيلات جديدة من بداية اليوم."],
     ["مستخدمون جدد في آخر ٧ أيام", stats.new_users_7d, "نمو التسجيلات خلال أسبوع."],
     ["مستخدمون جدد في آخر ٣٠ يومًا", stats.new_users_30d, "نمو التسجيلات خلال شهر."],
@@ -17,7 +17,7 @@ function renderStats(stats) {
   const dates = [
     ["أحدث تسجيل", stats.latest_registered_at, "وقت آخر حساب جديد اتعمل.", "created_desc", "فتح أحدث المستخدمين"],
     ["أحدث تسجيل دخول", stats.latest_sign_in_at, "وقت آخر دخول معروف لأي مستخدم.", "last_sign_in_desc", "فتح الأحدث دخولًا"],
-    ["وقت تحديث الإحصاءات", stats.generated_at, "الوقت اللي الأرقام دي اتحسبت فيه.", "", "تحديث الآن"]
+    ["وقت تحديث الإحصاءات", stats.generated_at, "الوقت الذي الأرقام هذه حُسبت يوجد.", "", "تحديث الآن"]
   ];
   el("statsDates").innerHTML = dates.map(([label, value, help, sort, action]) =>
     `<div class="card"><h3>${label}</h3><p class="num">${statDate(value)}</p>${cardHelp(help)}<div class="admin-controls">${sort ? `<button type="button" data-stat-users-sort="${sort}">${action}</button>` : `<button type="button" data-refresh-admin>${action}</button>`}</div></div>`
@@ -112,11 +112,11 @@ function renderNewUsers(latest, updateVisit = true) {
   const box = el("newUsersAlert");
   if (fresh.length) {
     box.classList.remove("hidden");
-    box.innerHTML = `<h3>🔔 ${fresh.length.toLocaleString(adminLocale())} مستخدم جديد منذ آخر زيارة</h3><p class="admin-help">دول سجلوا بعد آخر مرة فتحت فيها اللوحة. افتح جدول المستخدمين لو عاوز تتحكم في حساب أي واحد منهم.</p><div class="admin-controls"><button type="button" data-stat-users-sort="created_desc">فتح أحدث المستخدمين</button><button type="button" data-refresh-admin>تحديث التسجيلات</button></div>` +
+    box.innerHTML = `<h3>🔔 ${fresh.length.toLocaleString(adminLocale())} مستخدم جديد منذ آخر زيارة</h3><p class="admin-help">هؤلاء سجلوا بعد آخر مرة فتحت فيها اللوحة. افتح جدول المستخدمين إن أردت التحكم في حساب أي واحد منهم.</p><div class="admin-controls"><button type="button" data-stat-users-sort="created_desc">فتح أحدث المستخدمين</button><button type="button" data-refresh-admin>تحديث التسجيلات</button></div>` +
       fresh.map(u => `<div class="row spread"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>`).join("");
   } else {
     box.classList.remove("hidden");
-    box.innerHTML = `<h3>أحدث التسجيلات</h3><p class="admin-help">آخر ناس عملت حساب في بند ووقت تسجيل كل واحد. التحكم فيهم من جدول المستخدمين.</p><div class="admin-controls"><button type="button" data-stat-users-sort="created_desc">فتح أحدث المستخدمين</button><button type="button" data-refresh-admin>تحديث التسجيلات</button></div>` + (latest.length
+    box.innerHTML = `<h3>أحدث التسجيلات</h3><p class="admin-help">أحدث من أنشأ حسابًا في بند ووقت تسجيل كل واحد. التحكم فيهم من جدول المستخدمين.</p><div class="admin-controls"><button type="button" data-stat-users-sort="created_desc">فتح أحدث المستخدمين</button><button type="button" data-refresh-admin>تحديث التسجيلات</button></div>` + (latest.length
       ? latest.slice(0, 5).map(u => `<div class="row spread"><span dir="ltr" data-no-translate>${esc(u.email)}</span><span class="num">${statDate(u.created_at)}</span></div>`).join("")
       : '<p class="muted">لا توجد تسجيلات بعد.</p>');
   }

@@ -25,3 +25,9 @@ html[data-theme="dark"] .band-update-banner small{color:#b9c6bf}
 html[data-theme="dark"] .band-update-banner button{background:#17231e;color:#f4f7f5;border-color:#31463c}
 html[data-theme="dark"] .band-update-banner button.primary{background:#0E6B4F;color:#fff}
 @media(max-width:560px){.band-update-banner{align-items:stretch;flex-wrap:wrap}.band-update-banner span{flex-basis:100%}}
+
+.band-update-banner button{min-height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.band-update-banner button:active{transform:scale(.97)}
+.band-update-banner button:disabled{opacity:.75;cursor:wait}
+.band-update-spinner{display:inline-block;width:14px;height:14px;margin-inline-end:7px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;vertical-align:-2px;animation:band-update-spin .7s linear infinite}
+@keyframes band-update-spin{to{transform:rotate(360deg)}}

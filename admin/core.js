@@ -102,17 +102,17 @@ function adminError(error, fallback) {
   const message = String(error && error.message || error || "");
   if (/BAND_ADMIN_LOCKED/i.test(message)) return "أُوقفت محاولات دخول لوحة الإدارة مؤقتًا. انتظر ١٥ دقيقة ثم حاول مرة أخرى.";
   if (/BAND_ADMIN_MFA_REQUIRED/i.test(message)) return "يلزم إكمال التحقق بخطوتين قبل تنفيذ الإجراء.";
-  if (/BAND_ADMIN_ONLY|42501|permission denied/i.test(message)) return "صلاحيتك الحالية لا تسمح بتنفيذ الإجراء ده. اطلب من المالك يرفع صلاحيتك.";
-  if (/BAND_USER_HAS_STORAGE_FILES/i.test(message)) return "المستخدم ده عنده ملفات محفوظة (فواتير أو مستندات)؛ احذف ملفاته من التخزين الأول وبعدين احذف الحساب، عشان ما تفضلش ملفات يتيمة."; if (/BAND_USER_NOT_FOUND/i.test(message)) return "المستخدم ده مش موجود؛ حدّث القائمة وحاول تاني.";  if (/BAND_USER_NOT_FOUND/i.test(message)) return "المستخدم ده مش مسجل في بند أو بريده مكتوب غلط.";
-  if (/BAND_PLAN_NOT_FOUND/i.test(message)) return "الباقة دي مش موجودة؛ اختر كود باقة موجودة في قسم الباقات.";
-  if (/BAND_ADMIN_PROTECTED/i.test(message)) return "الحساب ده محمي ولا يمكن إيقافه أو حذفه أو إزالة صلاحيته هنا.";
+  if (/BAND_ADMIN_ONLY|42501|permission denied/i.test(message)) return "صلاحيتك الحالية لا تسمح بتنفيذ الإجراء هذا. اطلب من المالك يرفع صلاحيتك.";
+  if (/BAND_USER_HAS_STORAGE_FILES/i.test(message)) return "المستخدم هذا عنده ملفات محفوظة (فواتير أو مستندات)؛ احذف ملفاته من التخزين الأول وبعدين احذف الحساب، لكي ما تفضلش ملفات يتيمة."; if (/BAND_USER_NOT_FOUND/i.test(message)) return "المستخدم هذا غير موجود؛ حدّث القائمة وحاول مرة أخرى.";  if (/BAND_USER_NOT_FOUND/i.test(message)) return "المستخدم هذا غير مسجل في بند أو بريده مكتوب خطأ.";
+  if (/BAND_PLAN_NOT_FOUND/i.test(message)) return "الباقة هذه غير موجودة؛ اختر كود باقة موجودة في قسم الباقات.";
+  if (/BAND_ADMIN_PROTECTED/i.test(message)) return "الحساب هذا محمي ولا يمكن إيقافه أو حذفه أو إزالة صلاحيته هنا.";
   if (/INVALID|22023|check constraint/i.test(message)) return "في قيمة غير صحيحة؛ راجع الحقول وحاول مرة أخرى.";
   return fallback;
 }
 function applyAdminRole(suite) {
   const mine = (suite.assistants || []).find(a => currentUser && String(a.email||"").toLowerCase() === String(currentUser.email||"").toLowerCase());
   adminRole = suite.my_role || (mine && mine.role) || adminRole || "viewer_stats";
-  const labels = {owner:"صلاحيتك: مالك كامل — تقدر تشوف وتتحكم في كل أقسام اللوحة.",user_manager:"صلاحيتك: مدير مستخدمين — تقدر تدير المستخدمين والاشتراكات والدعم والإشعارات والأخطاء، لكن الصيانة والباقات والمساعدين والبيتا للمالك فقط.",viewer_stats:"صلاحيتك: مشاهد إحصاءات فقط — تقدر تشوف وتنزّل التقارير، وأزرار التغيير مقفولة."};
+  const labels = {owner:"صلاحيتك: مالك كامل — يمكنك أن ترى وتتحكم في كل أقسام اللوحة.",user_manager:"صلاحيتك: مدير مستخدمين — يمكنك تدير المستخدمين والاشتراكات والدعم والإشعارات والأخطاء، لكن الصيانة والباقات والمساعدين والبيتا للمالك فقط.",viewer_stats:"صلاحيتك: مشاهد إحصاءات فقط — يمكنك أن ترى وتنزّل التقارير، وأزرار التغيير مقفولة."};
   if (el("adminRoleNote")) el("adminRoleNote").textContent = labels[adminRole] || labels.viewer_stats;
   const ownerOnly = ["planForm","sourceForm","maintenanceForm","assistantForm","flagForm","betaForm","betaCodeForm"];
   ownerOnly.forEach(id => { const form = el(id); if (form) form.querySelectorAll("input,select,textarea,button").forEach(x => { x.disabled = !canAdmin("owner"); }); });
@@ -196,7 +196,7 @@ function loadAdminScript(src) {
   return adminScriptLoads[src];
 }
 async function loadAdminI18n() {
-  if (!window.BandAdminI18n) await loadAdminScript("admin-i18n.js?v=20270101-updatefix1");
+  if (!window.BandAdminI18n) await loadAdminScript("admin-i18n.js?v=20270101-fusha1");
   return window.BandAdminI18n;
 }
 const adminLangButton = el("adminLangBtn");

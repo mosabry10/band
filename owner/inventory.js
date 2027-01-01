@@ -32,7 +32,7 @@ function renderInventoryHub(){
   if(!state.inventoryReady){
     $("content").innerHTML=`<div class="inv-page">
       <header class="more-head"><h1>المخزون</h1><p>إجمالي مخزون كل الناس في مكان واحد.</p></header>
-      <section class="card center"><h2>المخزون لسه مش مفعّل في قاعدة البيانات</h2>
+      <section class="card center"><h2>المخزون ما زال غير مفعّل في قاعدة البيانات</h2>
       <p class="muted">هيتفعّل بعد تشغيل ملف المخزون مرة واحدة على قاعدة «التجربه» من اللاب.</p></section></div>`;
     return;
   }
@@ -46,13 +46,13 @@ function renderInventoryHub(){
   const totalValue=all.reduce((s,i)=>s+inventoryItemValueMinor(i),0);
   const low=all.filter(i=>Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity));
   $("content").innerHTML=`<div class="inv-page inv-hub">
-    <header class="inv-head"><div><h1>المخزون</h1><p class="mv-sub">إجمالي مخزون كل الناس، وكل نشاط حاجته لوحده تحت.</p></div></header>
+    <header class="inv-head"><div><h1>المخزون</h1><p class="mv-sub">إجمالي مخزون كل الناس، وكل نشاط حاجته بمفرده تحت.</p></div></header>
     <section class="inv-hub-total" aria-label="إجمالي المخزون">
       <span>إجمالي قيمة المخزون</span>
       <strong class="num" dir="ltr">${mvMoney(totalValue)} <small>ج.م</small></strong>
       <div class="inv-hub-stats">
         <div><b class="num" dir="ltr">${all.length}</b><small>الأصناف</small></div>
-        <div><b class="num" dir="ltr">${low.length}</b><small>قرب يخلص</small></div>
+        <div><b class="num" dir="ltr">${low.length}</b><small>أوشك على النفاد</small></div>
         <div><b class="num" dir="ltr">${groups.filter(g=>g.items.length).length}</b><small>أنشطة</small></div>
       </div>
     </section>
@@ -69,12 +69,12 @@ function renderInventoryHub(){
       return `<button type="button" class="inv-group inv-hub-card" data-inv-group="${p.id}" data-inv-open="${p.id}" aria-label="فتح مخزون">
           <span class="inv-hub-ico">${mvIco("box")}</span>
           <strong data-no-translate>${esc(p.name)}${personLocked(p.id)?" 🔒":""}</strong>
-          <small>${items.length} صنف${gl?` · ${gl} قرب يخلص`:""}${isSharedPerson(p)?" · 👁 متابعة فقط":""}</small>
+          <small>${items.length} صنف${gl?` · ${gl} أوشك على النفاد`:""}${isSharedPerson(p)?" · 👁 متابعة فقط":""}</small>
           <b class="num" dir="ltr">${mvMoney(gv)}</b><small>ج.م بسعر شراء الدفعات</small>
         </button>`;}).join("")}
       <button type="button" class="inv-hub-new" id="invHubNew">+ نشاط جديد</button>
     </div>
-    <p class="inv-hub-hint">اضغط على أي نشاط عشان تفتح أصنافه والتحكم فيها، والمقفول اكتب رقمه السري ويشتغل عادي</p>
+    <p class="inv-hub-hint">اضغط على أي نشاط لكي تفتح أصنافه والتحكم فيها، والمقفول اكتب رقمه السري ويشتغل كالمعتاد</p>
   </div>`;
   document.querySelectorAll("[data-inv-open]").forEach(b=>b.onclick=()=>navigate({name:"inventory",personId:b.dataset.invOpen}));
   const nb=$("invHubNew");if(nb)nb.onclick=()=>personModal(null,{fromInventory:true});
@@ -105,7 +105,7 @@ function inventoryItemCardHtml(i,readOnly,targetId){
     </div>`;}).join("");
   return `<article class="inv-item${targetId===i.id?" is-open is-target":""}" data-inv-item="${i.id}"${targetId===i.id?' tabindex="-1" aria-label="الصنف الناقص"':""}>
     <div class="inv-item-top"><strong data-no-translate>${esc(i.name)}</strong>
-      ${isLow?`<span class="inv-low-badge">قرب يخلص</span>`:""}</div>
+      ${isLow?`<span class="inv-low-badge">أوشك على النفاد</span>`:""}</div>
     <p class="inv-item-sub">إجمالي الباقي <b class="num" dir="ltr">${esc(inventoryQtyText(i.quantity,i.unit))}</b>${batches.length?` · ${batchWord}، كل دفعة بسعرها`:""}</p>
     ${batches.length?`<div class="inv-batch-table" role="table" aria-label="دفعات الصنف">
       <div class="inv-batch-head" role="row">
@@ -119,11 +119,11 @@ function inventoryItemCardHtml(i,readOnly,targetId){
     ${readOnly?"":`<div class="inv-batch-cards">
       <div><span>قيمة الباقي بسعر الشراء</span>
         <strong><b class="num" dir="ltr">${mvMoney(inventoryItemValueMinor(i))}</b> جنيه</strong></div>
-      <div><span>الربح المتوقع لو اتباع كله</span>
+      <div><span>الربح المتوقع إذا بيع كله</span>
         <strong><b class="num" dir="ltr">${mvMoney(inventoryItemExpectedProfitMinor(i))}</b> جنيه</strong></div>
     </div>`}
-    <p class="inv-batch-note">البيع يخصم من الأقرب انتهاءً ثم الأقدم — وتقدر تغيّر الدفعة أو تبيع بسعر موحّد قبل الحفظ</p>`
-    :`<p class="inv-none">مفيش دفعات باقية من الصنف ده.</p>`}
+    <p class="inv-batch-note">البيع يخصم من الأقرب انتهاءً ثم الأقدم — ويمكنك تغيّر الدفعة أو تبيع بسعر موحّد قبل الحفظ</p>`
+    :`<p class="inv-none">لا يوجد دفعات باقية من الصنف هذا.</p>`}
     ${readOnly?"":`<div class="inv-actions">
       <button type="button" class="primary" data-inv-move="purchase" data-inv-id="${i.id}">+ شراء دفعة</button>
       <button type="button" data-inv-move="sale" data-inv-id="${i.id}">بيع</button>
@@ -151,7 +151,7 @@ function renderInventory(pid,itemId){
   if(!state.inventoryReady){
     $("content").innerHTML=`<div class="inv-page">
       <header class="more-head"><h1>المخزون</h1><p><span data-no-translate>${esc(p.name)}</span></p></header>
-      <section class="card center"><h2>المخزون لسه مش مفعّل في قاعدة البيانات</h2>
+      <section class="card center"><h2>المخزون ما زال غير مفعّل في قاعدة البيانات</h2>
       <p class="muted">هيتفعّل بعد تشغيل ملف المخزون مرة واحدة على قاعدة «التجربه» من اللاب.</p>
       <button type="button" id="invBackBtn">رجوع للحساب</button></section></div>`;
     $("invBackBtn").onclick=()=>navigate({name:"person",personId:pid});
@@ -182,13 +182,13 @@ function renderInventory(pid,itemId){
   const itemsHtml=`    <section class="inv-summary" aria-label="ملخص المخزون">
       <div><span>قيمة المخزون</span><strong class="num" dir="ltr">${readOnly?"—":mvMoney(totalValue)}</strong><small>ج.م بسعر شراء الدفعات</small></div>
       <div><span>الأصناف</span><strong class="num" dir="ltr">${items.length}</strong><small>صنف</small></div>
-      <div class="${low.length?"is-low":""}"><span>قرب يخلص</span><strong class="num" dir="ltr">${low.length}</strong><small>صنف تحت الحد الأدنى</small></div>
+      <div class="${low.length?"is-low":""}"><span>أوشك على النفاد</span><strong class="num" dir="ltr">${low.length}</strong><small>صنف تحت الحد الأدنى</small></div>
       ${readOnly?"":`<div><span>الرصيد النقدي + قيمة المخزون</span><strong class="num" dir="ltr">${mvMoney(cashBalance+totalValue)}</strong><small>ج.م (نقدي ${mvMoney(cashBalance)})</small></div>`}
     </section>
     <label class="inv-search">${mvIco("search")}<input id="invSearch" type="search" data-no-translate value="${esc(state.invSearch||"")}" placeholder="ابحث عن صنف..." aria-label="بحث في المخزون"></label>
     <div class="inv-items">
     ${shown.length?shown.map(i=>inventoryItemCardHtml(i,readOnly,itemId)).join("")
-    :`<p class="inv-none">${items.length?"مفيش صنف بالاسم ده.":"مفيش أصناف لسه. ضيف أول صنف بتكلفة شراه وهامش ربحه."}</p>`}
+    :`<p class="inv-none">${items.length?"لا يوجد صنف بالاسم هذا.":"لا يوجد أصناف ما زال. ضيف أول صنف بتكلفة شراه وهامش ربحه."}</p>`}
     </div>
     ${shownAll.length>shown.length?`<button type="button" class="inv-more" id="invItemsMore">عرض المزيد (${shown.length} من ${shownAll.length})</button>`:""}
     ${archived.length?`<section class="inv-moves"><h2>أصناف مؤرشفة (${archived.length})</h2>
@@ -200,7 +200,7 @@ function renderInventory(pid,itemId){
   const summaryRows=items.slice(0,60).map(i=>{
     const r=report.rows.find(x=>x.itemId===i.id)||{salesMinor:0,purchasesMinor:0,returnsMinor:0,profitMinor:0,qtySold:0};
     const isLow=Number(i.min_quantity)>0&&Number(i.quantity)<=Number(i.min_quantity);
-    const status=Number(i.quantity)<=0?["ناقص","is-low"]:isLow?["قرب يخلص","is-near"]:["متوفر","is-ok"];
+    const status=Number(i.quantity)<=0?["ناقص","is-low"]:isLow?["أوشك على النفاد","is-near"]:["متوفر","is-ok"];
     return `<article class="inv-sum-item">
       <div class="inv-sum-item-head"><strong data-no-translate>${esc(i.name)}</strong><span class="bp-status-pill ${status[1]}">${status[0]}</span></div>
       <div class="inv-sum-item-stats">
@@ -222,7 +222,7 @@ function renderInventory(pid,itemId){
         <div><span>آجل مستحق</span><strong class="num" dir="ltr">${mvMoney(report.creditDueMinor)}</strong><small>جنيه</small></div>
       </div>
       <h2 class="inv-sum-title">تفاصيل الأصناف</h2>
-      <div class="inv-sum-items">${summaryRows||`<p class="inv-none">مفيش أصناف لسه.</p>`}</div>
+      <div class="inv-sum-items">${summaryRows||`<p class="inv-none">لا يوجد أصناف ما زال.</p>`}</div>
       <div class="inv-sum-actions"><button type="button" id="invReportCsv">تصدير CSV</button>
       <button type="button" class="primary" id="invReportPrint">طباعة التقرير</button></div>
     </section>`;
@@ -240,7 +240,7 @@ function renderInventory(pid,itemId){
           ${m.kind==="sale"||m.kind==="purchase"?`<button type="button" data-inv-return="${m.id}">مرتجع</button>`:""}
           <button type="button" data-inv-reverse="${m.id}">عكس الحركة</button></span>`}
         </div>
-      </article>`;}).join(""):`<p class="muted">لسه مفيش حركات مخزون.</p>`}
+      </article>`;}).join(""):`<p class="muted">ما زال لا يوجد حركات مخزون.</p>`}
       ${filteredMoves.length>moves.length?`<button type="button" class="inv-more" id="invMovesMore">عرض المزيد (${moves.length} من ${filteredMoves.length})</button>`:""}
     </section>`;
   $("content").innerHTML=`<div class="inv-page">
@@ -280,11 +280,11 @@ function renderInventory(pid,itemId){
     if(error){toast(bandWriteErrorText(error,"تعذر إرجاع الصنف"));return;}
     toast("رجع الصنف من الأرشيف");await loadAllKeepView({scopes:["inventory"]});});
   document.querySelectorAll("[data-inv-reverse]").forEach(b=>b.onclick=async()=>{
-    if(!confirm("عكس الحركة دي؟ الكمية والفلوس هيرجعوا زي ما كانوا قبلها."))return;
+    if(!confirm("عكس الحركة دي؟ الكمية والأموال هيرجعوا زي ما كانوا قبلها."))return;
     const{error}=await sb.rpc("band_inventory_reverse",{p_movement_id:b.dataset.invReverse});
     if(error){toast(/PERSON_LOCKED/.test(error.message||"")?"الحساب مقفول، افتحه بالرقم السري الأول"
-      :/REVERSAL_NOT_POSSIBLE/.test(error.message||"")?"مش ممكن عكسها دلوقتي لأن جزء منها اتباع أو اتصرف"
-      :/function|schema cache|PGRST202/.test(error.message||"")?"العكس لسه مش مفعّل في قاعدة البيانات (خطوة 29)"
+      :/REVERSAL_NOT_POSSIBLE/.test(error.message||"")?"لا يمكن عكسها الآن لأن جزء منها بيع أو صُرف"
+      :/function|schema cache|PGRST202/.test(error.message||"")?"العكس ما زال غير مفعّل في قاعدة البيانات (خطوة 29)"
       :bandWriteErrorText(error,"تعذر عكس الحركة"));return;}
     toast("اتعكست الحركة");await loadAllKeepView({scopes:["inventory","transactions"]});});
   document.querySelectorAll("[data-inv-return]").forEach(b=>b.onclick=()=>{
@@ -314,7 +314,7 @@ function inventoryReturnModal(m){
   modal(`<div class="row spread"><h3>مرتجع ${m.kind==="sale"?"بيع":"شراء"} — <span data-no-translate>${esc(item.name)}</span></h3>
     <button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
   <p class="muted">الحركة الأصلية: ${esc(inventoryQtyText(m.qty_entered,m.unit_entered))} بإجمالي ${fmt(m.total_minor)}.
-  المرتجع بيرجع لنفس الدفعات، والفلوس بترجع بنسبة المدفوع.</p>
+  المرتجع بيرجع لنفس الدفعات، والأموال بترجع بنسبة المدفوع.</p>
   <form id="invReturnForm">
     <label>كمية المرتجع (${INVENTORY_UNITS[item.unit].label})<input id="invReturnQty" inputmode="decimal" required placeholder="0"></label>
     <div class="row"><button class="primary" type="submit" id="invReturnSave">تأكيد المرتجع</button>
@@ -329,9 +329,9 @@ function inventoryReturnModal(m){
     const{error}=await sb.rpc("band_inventory_return",{
       p_movement_id:m.id,p_qty_entered:qty,p_unit_entered:item.unit});
     $("invReturnSave").disabled=false;
-    if(error){$("invReturnMsg").textContent=/RETURN_TOO_MUCH/.test(error.message||"")?"الكمية أكبر من اللي لسه ما اترجعش من الحركة"
+    if(error){$("invReturnMsg").textContent=/RETURN_TOO_MUCH/.test(error.message||"")?"الكمية أكبر من الذي لم اترجعش من الحركة"
       :/PERSON_LOCKED/.test(error.message||"")?"الحساب مقفول، افتحه بالرقم السري الأول"
-      :/function|schema cache|PGRST202/.test(error.message||"")?"المرتجع لسه مش مفعّل في قاعدة البيانات (خطوة 29)"
+      :/function|schema cache|PGRST202/.test(error.message||"")?"المرتجع ما زال غير مفعّل في قاعدة البيانات (خطوة 29)"
       :bandWriteErrorText(error,"تعذر تسجيل المرتجع");return;}
     closeModal();toast("اتسجل المرتجع");await loadAllKeepView({scopes:["inventory","transactions"]});
   };
@@ -351,14 +351,14 @@ function inventoryInvoiceModal(pid,kind){
     <button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
   <form id="invInvoiceForm">
     <div id="invInvoiceLines">${rowHtml()}${rowHtml()}</div>
-    <button type="button" id="invInvoiceAddLine">+ صنف تاني</button>
+    <button type="button" id="invInvoiceAddLine">+ صنف آخر</button>
     <div class="inv-form-grid">
       <label>${kind==="purchase"?"المورد":"العميل"} (اختياري)<input id="invInvoiceParty" data-no-translate maxlength="120"></label>
       <label>رقم الفاتورة (اختياري)<input id="invInvoiceRef" data-no-translate maxlength="60"></label>
       <label>التاريخ<input id="invInvoiceDate" type="date" value="${todayInput()}"></label>
-      <label>المدفوع دلوقتي (جنيه، فاضي = الكل)<input id="invInvoicePaid" inputmode="decimal" placeholder="الكل"></label>
+      <label>المدفوع الآن (جنيه، فاضي = الكل)<input id="invInvoicePaid" inputmode="decimal" placeholder="الكل"></label>
       <label>تاريخ استحقاق الآجل<input id="invInvoiceDue" type="date"></label>
-      <label>حساب الفلوس<select id="invInvoiceCashPerson">${mine.map(x=>`<option value="${x.id}" ${x.id===pid?"selected":""} data-no-translate>${esc(x.name)}</option>`).join("")}</select></label>
+      <label>حساب الأموال<select id="invInvoiceCashPerson">${mine.map(x=>`<option value="${x.id}" ${x.id===pid?"selected":""} data-no-translate>${esc(x.name)}</option>`).join("")}</select></label>
     </div>
     <div class="row"><button class="primary" type="submit" id="invInvoiceSave">تأكيد الفاتورة</button>
     <button type="button" data-close-modal>إلغاء</button></div>
@@ -394,9 +394,9 @@ function inventoryInvoiceModal(pid,kind){
       paid_minor:paid,due_date:$("invInvoiceDue").value||null,
       cash_person_id:$("invInvoiceCashPerson").value,record_cash:true}});
     $("invInvoiceSave").disabled=false;
-    if(error){$("invInvoiceMsg").textContent=/NOT_ENOUGH_STOCK/.test(error.message||"")?"كمية صنف أكبر من الموجود، ما اتسجلش حاجة من الفاتورة"
+    if(error){$("invInvoiceMsg").textContent=/NOT_ENOUGH_STOCK/.test(error.message||"")?"كمية صنف أكبر من الموجود، ما اتسجلش شيء من الفاتورة"
       :/PERSON_LOCKED/.test(error.message||"")?"الحساب مقفول، افتحه بالرقم السري الأول"
-      :/function|schema cache|PGRST202/.test(error.message||"")?"الفاتورة المتعددة لسه مش مفعّلة في قاعدة البيانات (خطوة 29)"
+      :/function|schema cache|PGRST202/.test(error.message||"")?"الفاتورة المتعددة ما زال غير مفعّلة في قاعدة البيانات (خطوة 29)"
       :bandWriteErrorText(error,"تعذر تسجيل الفاتورة");return;}
     closeModal();toast("اتسجلت الفاتورة");await loadAllKeepView({scopes:["inventory","transactions","invoices"]});
   };
@@ -455,16 +455,16 @@ function inventoryItemModal(pid,item){
     <label>اسم الصنف<input id="invName" data-no-translate required maxlength="120" value="${esc(item?item.name:"")}" placeholder="مثال: قهوة برازيلي"></label>
     <div class="inv-form-grid">
       <label>الوحدة<select id="invUnit">${unitOptions}</select></label>
-      <label>الكمية ${item?"الحالية (تتعدل بالجرد بس)":"الافتتاحية"}<input id="invQty" inputmode="decimal" ${item?"readonly":""} value="${item?esc(item.quantity):"0"}"></label>
+      <label>الكمية ${item?"الحالية (تتعدل بالجرد فقط)":"الافتتاحية"}<input id="invQty" inputmode="decimal" ${item?"readonly":""} value="${item?esc(item.quantity):"0"}"></label>
       <label>الحد الأدنى للتنبيه<input id="invMin" inputmode="decimal" value="${item?esc(item.min_quantity):"0"}"></label>
-      <label>${item?"متوسط تكلفة الشراء للوحدة (جنيه، عرض بس)":"تكلفة الشراء الافتتاحية للوحدة (جنيه)"}<input id="invBuy" inputmode="decimal" ${item?"readonly":""} value="${item?esc(minorToMajor(Math.round(inventoryAvgCostMinor(item)))):""}"></label>
+      <label>${item?"متوسط تكلفة الشراء للوحدة (جنيه، عرض فقط)":"تكلفة الشراء الافتتاحية للوحدة (جنيه)"}<input id="invBuy" inputmode="decimal" ${item?"readonly":""} value="${item?esc(minorToMajor(Math.round(inventoryAvgCostMinor(item)))):""}"></label>
       <label>${item?"هامش الدفعات الجديدة":"هامش ربح الدفعة الافتتاحية"}<select id="invMarginType">
         <option value="percent" ${!item||item.margin_type==="percent"?"selected":""}>بالنسبة %</option>
         <option value="amount" ${item&&item.margin_type==="amount"?"selected":""}>بمبلغ (جنيه)</option></select></label>
       <label>قيمة الهامش<input id="invMargin" inputmode="decimal" value="${item?esc(item.margin_type==="amount"?minorToMajor(item.margin_amount_minor):item.margin_percent):""}"></label>
       ${item?"":`<label>تاريخ الدفعة الافتتاحية<input id="invOpeningDate" type="date" value="${todayInput()}"></label>`}
     </div>
-    ${item?`<p class="muted small">الكمية تتعدل بزر «جرد» بس عشان تتسجل حركة، ومتوسط التكلفة بيتحسب من الدفعات. هامش كل دفعة موجودة يتعدل من جدول الدفعات نفسه.</p>`:`<label class="inv-check"><input type="checkbox" id="invOpeningCash"> سجّل الكمية الافتتاحية مصروف شراء على الحساب</label><p class="muted small">من غير العلامة دي الكمية الافتتاحية مش هتتسجل مصروف، وبيعها هيدخّل فلوس من غير تكلفة مدفوعة من العهدة.</p>`}
+    ${item?`<p class="muted small">الكمية تتعدل بزر «جرد» فقط لكي تتسجل حركة، ومتوسط التكلفة بيتحسب من الدفعات. هامش كل دفعة موجودة يتعدل من جدول الدفعات نفسه.</p>`:`<label class="inv-check"><input type="checkbox" id="invOpeningCash"> سجّل الكمية الافتتاحية مصروف شراء على الحساب</label><p class="muted small">دون العلامة هذه الكمية الافتتاحية لا هتتسجل مصروف، وبيعها هيدخّل أموال دون تكلفة مدفوعة من العهدة.</p>`}
     <p class="inv-preview" id="invUnitWarn" role="status"></p>
     <p class="inv-preview" id="invSalePreview" aria-live="polite"></p>
     <div class="row"><button class="primary" type="submit" id="invItemSave">حفظ الصنف</button>
@@ -492,7 +492,7 @@ function inventoryItemModal(pid,item){
         if($("invMarginType").value==="amount"){const m=parseAmountToMinor($("invMargin").value);if(m!==null)$("invMargin").value=minorToMajor(Math.round(m/ratio));}
         $("invUnitWarn").textContent="⚠ غيّرت الوحدة من "+from.label+" لـ"+to.label+": الكميات والأسعار اتحوّلت تلقائيًا بنفس القيمة، راجعها قبل الحفظ.";
       }else{
-        $("invUnitWarn").textContent="⚠ غيّرت الوحدة من "+from.label+" لـ"+to.label+": دي وحدة مختلفة فالأرقام هتفضل زي ما هي بس معناها هيبقى بال"+to.label+"، راجع الكمية والسعر وعدّلهم قبل الحفظ.";
+        $("invUnitWarn").textContent="⚠ غيّرت الوحدة من "+from.label+" لـ"+to.label+": هذه وحدة مختلفة فالأرقام هتفضل زي ما هي فقط معناها سيكون بال"+to.label+"، راجع الكمية والسعر وعدّلهم قبل الحفظ.";
       }
     }else $("invUnitWarn").textContent="";
     currentUnit=next;
@@ -502,7 +502,7 @@ function inventoryItemModal(pid,item){
   preview();
   const archive=$("invItemArchive");
   if(archive)archive.onclick=async()=>{
-    if(Number(item.quantity)>0&&!confirm("الصنف لسه فيه "+inventoryQtyText(item.quantity,item.unit)+". أرشفته هتخفيه من الإجماليات، وتقدر ترجّعه من قسم الأصناف المؤرشفة. متأكد؟"))return;
+    if(Number(item.quantity)>0&&!confirm("الصنف ما زال يوجد "+inventoryQtyText(item.quantity,item.unit)+". أرشفته هتخفيه من الإجماليات، ويمكنك ترجّعه من قسم الأصناف المؤرشفة. متأكد؟"))return;
     const{error}=await sb.from("inventory_items").update({is_archived:true}).eq("id",item.id);
     if(error){$("invItemMsg").textContent=bandWriteErrorText(error,"تعذر أرشفة الصنف الآن");return;}
     closeModal();toast("اتأرشف الصنف");await loadAllKeepView({scopes:["inventory"]});};
@@ -525,7 +525,7 @@ function inventoryItemModal(pid,item){
       ...(!item&&state.inventoryBatchesReady?{opening_batch_date:$("invOpeningDate").value||null}:{})};
     $("invItemSave").disabled=true;
     if(!item&&state.inventoryItems.some(i=>i.person_id===pid&&!i.is_archived&&normalizeSearchText(i.name)===normalizeSearchText(name))
-       &&!confirm("فيه صنف بنفس الاسم في النشاط ده. متأكد إنك عاوز صنف تاني بنفس الاسم؟"))return;
+       &&!confirm("يوجد صنف بنفس الاسم في النشاط هذا. هل أنت متأكد أنك تريد صنف آخر بنفس الاسم؟"))return;
     let inserted=null;
     const{data:insData,error}=item
       ?await sb.from("inventory_items").update(row).eq("id",item.id)
@@ -563,7 +563,7 @@ function inventoryMoveModal(item,kind){
     "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&0x3|0x8)).toString(16);});
   modal(`<div class="row spread"><h3>${titles[kind]} — <span data-no-translate>${esc(item.name)}</span></h3>
     <button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
-  <p class="muted">الموجود دلوقتي: <b data-no-translate>${esc(inventoryQtyText(item.quantity,item.unit))}</b></p>
+  <p class="muted">الموجود الآن: <b data-no-translate>${esc(inventoryQtyText(item.quantity,item.unit))}</b></p>
   <form id="invMoveForm">
     <div class="inv-form-grid">
       <label>${kind==="stocktake"?"الكمية الفعلية بعد العد":"الكمية"}<input id="invMoveQty" inputmode="decimal" required placeholder="0"></label>
@@ -584,7 +584,7 @@ function inventoryMoveModal(item,kind){
       <label id="invUnifiedWrap" class="hidden">السعر الموحّد لل${INVENTORY_UNITS[item.unit].label} (جنيه)<input id="invUnifiedPriceValue" inputmode="decimal" placeholder="0"></label>
       <label>العميل (اختياري)<input id="invCustomer" data-no-translate maxlength="120"></label>`:""}
       ${kind==="stocktake"?`<label>سبب الفرق<select id="invReason">
-        <option value="">من غير سبب</option><option>تالف</option><option>استهلاك غير مسجل</option>
+        <option value="">دون سبب</option><option>تالف</option><option>استهلاك غير مسجل</option>
         <option>خطأ عد سابق</option><option>سبب آخر</option></select></label>`:""}
       ${kind==="issue"?`<label>سبب الصرف<input id="invReason" data-no-translate maxlength="120" placeholder="استهلاك / تالف / تحويل"></label>`:""}
     </div>
@@ -592,11 +592,11 @@ function inventoryMoveModal(item,kind){
       ${kind==="purchase"?"سجّلها مصروف مرة واحدة على حساب":"سجّلها استلام بسعر البيع على حساب"}</label>
       <label>الحساب<select id="invCashPerson">${mine.map(x=>`<option value="${x.id}" ${x.id===item.person_id?"selected":""} data-no-translate>${esc(x.name)}</option>`).join("")}</select></label>
       <div class="inv-form-grid">
-      <label>المدفوع دلوقتي (جنيه، فاضي = الكل)<input id="invPaid" inputmode="decimal" placeholder="الكل"></label>
+      <label>المدفوع الآن (جنيه، فاضي = الكل)<input id="invPaid" inputmode="decimal" placeholder="الكل"></label>
       <label>تاريخ استحقاق الآجل<input id="invDue" type="date"></label>
       <label>تاريخ الحركة<input id="invMoveDate" type="date" value="${todayInput()}"></label>
       </div>`:""}
-    ${kind==="stocktake"?`<p class="muted small">فرق الجرد تسوية مخزون بس، ومش بيتحسب مصروف.</p>`:""}
+    ${kind==="stocktake"?`<p class="muted small">فرق الجرد تسوية مخزون فقط، ولا يُحسب مصروف.</p>`:""}
     <p class="inv-preview" id="invMovePreview" aria-live="polite"></p>
     <div class="row"><button class="primary" type="submit" id="invMoveSave">تأكيد ${INV_KIND_LABEL[kind]}</button>
     <button type="button" data-close-modal>إلغاء</button></div>
@@ -621,13 +621,13 @@ function inventoryMoveModal(item,kind){
   };
   const preview=()=>{
     const r=readPreview(),box=$("invMovePreview");
-    if(!r){box.textContent="اكتب الكمية عشان تشوف النتيجة قبل الحفظ";return;}
+    if(!r){box.textContent="اكتب الكمية لكي ترى النتيجة قبل الحفظ";return;}
     if(r.after<0){box.textContent="الكمية أكبر من الموجود في المخزون";return;}
-    let text="هيبقى عندك "+inventoryQtyText(r.after,item.unit);
+    let text="سيكون لديك "+inventoryQtyText(r.after,item.unit);
     if(kind==="purchase")text+=" · الإجمالي "+fmt(r.totalMinor)+" · متوسط التكلفة الجديد "+fmt(Math.round(r.newAvgCostMinor))+" لل"+INVENTORY_UNITS[item.unit].label+" · قيمة المخزون "+fmt(r.afterValueMinor);
     if(kind==="sale"){
       const alloc=readAllocations();
-      if(alloc&&alloc.shortBy>0){box.textContent="الكمية أكبر من باقي الدفعة المختارة والدفعات اللي بعدها";return;}
+      if(alloc&&alloc.shortBy>0){box.textContent="الكمية أكبر من باقي الدفعة المختارة والدفعات الذي بعدها";return;}
       if(alloc&&alloc.allocations.length){
         text+=" · "+alloc.allocations.map(a=>{
           const b=batches.find(x=>x.id===a.batchId);
@@ -651,7 +651,7 @@ function inventoryMoveModal(item,kind){
     if(!r||r.after<0){$("invMoveMsg").textContent="راجع الكمية قبل الحفظ";return;}
     const alloc=readAllocations();
     if(kind==="sale"&&realBatches&&(!alloc||alloc.shortBy>0)){
-      $("invMoveMsg").textContent="الكمية أكبر من باقي الدفعة المختارة والدفعات اللي بعدها";return;}
+      $("invMoveMsg").textContent="الكمية أكبر من باقي الدفعة المختارة والدفعات الذي بعدها";return;}
     if(kind==="purchase"&&realBatches){
       const mv=parsePercentValue($("invBatchMargin").value);
       if(!Number.isFinite(mv)||mv<0||($("invBatchMarginType").value==="percent"&&mv>INVENTORY_MAX_MARGIN_PERCENT)||!$("invBatchDate").value){
@@ -666,9 +666,9 @@ function inventoryMoveModal(item,kind){
     if(paidText&&paid===null){$("invMoveMsg").textContent="راجع المدفوع";return;}
     if(paid!==null&&paid>totalMinor){$("invMoveMsg").textContent="المدفوع أكبر من إجمالي الحركة";return;}
     if((kind==="purchase"||kind==="sale")&&$("invRecordCash")&&!$("invRecordCash").checked
-       &&!confirm("هتسجل الحركة من غير فلوس: المخزون والمكسب هيتحركوا من غير أثر نقدي. متأكد؟"))return;
+       &&!confirm("هتسجل الحركة دون أموال: المخزون والمكسب هيتحركوا دون أثر نقدي. متأكد؟"))return;
     if($("invCashPerson")&&$("invCashPerson").value!==item.person_id
-       &&!confirm("حساب الفلوس مختلف عن حساب النشاط، فالفلوس هتظهر عند شخص والمخزون عند شخص تاني. متأكد؟"))return;
+       &&!confirm("حساب الأموال مختلف عن حساب النشاط، فالأموال ستظهر عند شخص والمخزون عند شخص آخر. متأكد؟"))return;
     const priceEl=$("invMovePrice");
     $("invMoveSave").disabled=true;
     const{error}=await sb.rpc("band_inventory_move",{
@@ -702,11 +702,11 @@ function inventoryMoveModal(item,kind){
     $("invMoveSave").disabled=false;
     if(error){
       $("invMoveMsg").textContent=/NOT_ENOUGH_STOCK/.test(error.message||"")
-        ?"الكمية أكبر من الموجود في المخزون، ما اتخصمش حاجة"
+        ?"الكمية أكبر من الموجود في المخزون، ما اتخصمش شيء"
         :/DUPLICATE_MOVEMENT/.test(error.message||"")
-        ?"الحركة دي اتسجلت قبل كده، ما اتكررتش"
+        ?"الحركة هذه اتسجلت من قبل، ما تكررتش"
         :/BAD_BATCH/.test(error.message||"")
-        ?"الدفعة المختارة مش موجودة أو خلصت، حدّث الصفحة واختار دفعة تانية"
+        ?"الدفعة المختارة غير موجودة أو خلصت، حدّث الصفحة واختار دفعة تانية"
         :/PERSON_LOCKED/.test(error.message||"")
         ?"الحساب مقفول، افتحه بالرقم السري الأول"
         :/ITEM_ARCHIVED|PERSON_ARCHIVED/.test(error.message||"")
@@ -714,9 +714,9 @@ function inventoryMoveModal(item,kind){
         :/BAD_PAID/.test(error.message||"")
         ?"المدفوع أكبر من إجمالي الحركة"
         :/BAD_DATE/.test(error.message||"")
-        ?"راجع التواريخ: تاريخ الدفعة أو الحركة مش ممكن يبقى في المستقبل، والانتهاء بعد الشراء"
+        ?"راجع التواريخ: تاريخ الدفعة أو الحركة لا ممكن يكون في المستقبل، والانتهاء بعد الشراء"
         :/ITEM_NOT_FOUND|CASH_PERSON_NOT_FOUND/.test(error.message||"")
-        ?"ما عندكش صلاحية على الحساب ده"
+        ?"ما لديكش صلاحية على الحساب هذا"
         :bandWriteErrorText(error,"تعذر تسجيل حركة المخزون الآن، حاول مرة أخرى");
       return;}
     closeModal();toast("اتسجلت حركة المخزون");await loadAllKeepView({scopes:["inventory","transactions"]});

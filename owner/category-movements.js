@@ -311,9 +311,9 @@ function txModal(pid,type,tx,pinnedCat){if(tx&&isInventoryTx(tx)){denyInventoryT
     const minor=parseAmountToMinor($("tAmount").value)||0;
     const after=base+(type==="cash_in"?minor:-minor);
     const afterBox=$("tAfter");
-    if(afterBox)afterBox.textContent=minor?`هيبقى بعد الحركة ${mvMoney(Math.abs(after))} ج.م`:"اكتب المبلغ";
+    if(afterBox)afterBox.textContent=minor?`سيكون بعد الحركة ${mvMoney(Math.abs(after))} ج.م`:"اكتب المبلغ";
     const foot=$("tFootNote");
-    if(foot)foot.textContent=minor?`هيبقى في عهدة ${p.name} ${mvMoney(Math.abs(after))} ج.م`:"";
+    if(foot)foot.textContent=minor?`سيكون في عهدة ${p.name} ${mvMoney(Math.abs(after))} ج.م`:"";
   };
   $("tAmount").oninput=refresh;refresh();
   document.querySelectorAll("[data-tx-type]").forEach(b=>b.onclick=()=>{
@@ -340,7 +340,7 @@ function txModal(pid,type,tx,pinnedCat){if(tx&&isInventoryTx(tx)){denyInventoryT
       BandOfflineOutbox.enqueue({client_mutation_id:mutationId,kind:"tx_insert",user_id:state.user.id,row});
       state.transactions=[...(state.transactions||[]),{...row,id:"pending:"+mutationId,owner_user_id:state.user.id,seq:Date.now(),pending_offline:true}];
       if(state.companyData)state.companyData.transactions=state.transactions;
-      updateOfflineBadge();closeModal();toast("اتسجلت من غير نت، وهتتزامن مرة واحدة أول ما النت يرجع");render();
+      updateOfflineBadge();closeModal();toast("اتسجلت دون اتصال بالإنترنت، وهتتزامن مرة واحدة بمجرد أن النت يرجع");render();
     };
     if(!tx&&!navigator.onLine){queueOffline();return;}
     const q=tx?sb.from("transactions").update(row).eq("id",tx.id):sb.from("transactions").insert(row);
@@ -357,7 +357,7 @@ function loadXlsx(){
   if(window.BandXlsx)return Promise.resolve(window.BandXlsx);
   if(!xlsxLoadPromise)xlsxLoadPromise=new Promise((resolve,reject)=>{
     const script=document.createElement("script");
-    script.src="xlsx.js?v=20270101-updatefix1";
+    script.src="xlsx.js?v=20270101-fusha1";
     script.onload=()=>window.BandXlsx?resolve(window.BandXlsx):reject(new Error("xlsx"));
     script.onerror=()=>{xlsxLoadPromise=null;script.remove();reject(new Error("xlsx"));};
     document.head.appendChild(script);
@@ -374,7 +374,7 @@ async function exportExcel(pid,txs){
   try{xlsx=await loadXlsx();}
   catch(e){toast("تعذر تحميل أداة Excel الآن؛ تحقق من الاتصال وحاول مرة أخرى");return null;}
   let logoBytes=null;
-  for(const src of ["assets/logo.png?v=20270101-updatefix1","assets/favicon-192.png?v=20270101-updatefix1"]){
+  for(const src of ["assets/logo.png?v=20270101-fusha1","assets/favicon-192.png?v=20270101-fusha1"]){
     try{
       const response=await fetch(src);
       if(response.ok){logoBytes=new Uint8Array(await response.arrayBuffer());break;}

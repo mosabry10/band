@@ -1,16 +1,33 @@
 {
-  "name": "بند Band",
+  "name": "Band بند",
   "short_name": "بند",
   "description": "إدارة العُهد والمصروفات",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "index.html",
-  "scope": "./",
+  "scope": "index.html",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
   "icons": [
-    {"src": "assets/favicon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "assets/favicon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
-  ]
+    {
+      "src": "assets/icon-192.png?v=20270101-fusha1",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png?v=20270101-fusha1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-maskable-512.png?v=20270101-fusha1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "index.html"
 }

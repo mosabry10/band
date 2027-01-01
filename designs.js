@@ -13,16 +13,16 @@ const people = [
 
 const designs = [
   { id: 1, title: "الدفتر الهادي", desc: "الرصيد هو البطل، سطور حساب نظيفة، أخضر بند وذهبي خفيف." },
-  { id: 2, title: "مهام اليوم", desc: "أول ما تفتح تشوف اللي محتاجك قبل أي إحصائيات." },
+  { id: 2, title: "مهام اليوم", desc: "بمجرد أن تفتح ترى الذي يحتاجك قبل أي إحصائيات." },
   { id: 3, title: "كشف الحساب الورقي", desc: "شكل دفتر وكشف مطبوع بسطور وختم وجدول استلم وصرف." },
   { id: 4, title: "الداكن المهني", desc: "وضع ليلي أساسي وأرقام كبيرة وذهبي لشغل الليل والموبايل." },
   { id: 5, title: "خريطة العُهد", desc: "كل شخص ورصيده وشريط المتبقي في نظرة واحدة، والعجز بالأحمر." },
-  { id: 6, title: "خط الحركات", desc: "آخر ما حصل بالترتيب الزمني من غير زحمة." },
+  { id: 6, title: "خط الحركات", desc: "آخر ما حصل بالترتيب الزمني دون ازدحام." },
   { id: 7, title: "البنود والميزانية", desc: "الصرف حسب البند ونسبة استهلاك الميزانية لكل بند." },
   { id: 8, title: "مركز الشغل", desc: "بحث وجدول كثيف للي بيشتغل بسرعة، مع حركة جديدة وتصدير Excel." },
   { id: 9, title: "محفظة كل شخص", desc: "كل عهدة محفظة مستقلة برصيد كبير وآخر حركة وإضافة سريعة." },
   { id: 10, title: "معرض الفواتير", desc: "الصورة والحالة والحركة المرتبطة في مكان واحد." },
-  { id: 11, title: "تقويم العهدة", desc: "الفلوس اتحركت إمتى؟ الشهر كله من نظرة واحدة." },
+  { id: 11, title: "تقويم العهدة", desc: "الأموال تحركت متى؟ الشهر كله من نظرة واحدة." },
   { id: 12, title: "ختم التسوية", desc: "مراحل واضحة وختم لكل حالة وخطوة ناقصة واحدة." }
 ];
 
@@ -48,12 +48,12 @@ function design1() {
 
 function design2() {
   const tasks = [
-    ["حساب قرب يخلص", "المتبقي أقل من 10% — توضيحي", "urgent"],
-    ["فاتورة من غير مبلغ", "راجعها وكمّل بياناتها", ""],
+    ["حساب أوشك على النفاد", "المتبقي أقل من 10% — توضيحي", "urgent"],
+    ["فاتورة دون مبلغ", "راجعها وكمّل بياناتها", ""],
     ["دعوة متابع قربت تنتهي", "باقي يوم واحد", ""]
   ];
   return `<div class="screen"><aside class="side">بند</aside><div class="screen-inner">
-    <h3 style="margin:0 0 6px;font-size:30px">محتاجك النهاردة</h3>
+    <h3 style="margin:0 0 6px;font-size:30px">يحتاجك النهاردة</h3>
     <p class="muted" style="margin-top:0">الاستثناءات الأول، وبعدها الحسابات.</p>
     ${tasks.map(([title, note, cls]) => `<article class="task ${cls}"><div><h3>${title}</h3><p>${note}</p></div><button type="button" class="secondary-btn task-done">تمت مراجعتها</button></article>`).join("")}
     <button type="button" class="primary-btn demo-action">افتح الحسابات</button>
@@ -150,7 +150,7 @@ function design8() {
       <tbody id="workRows">
         ${people.map(p => `<tr data-search="${esc(p.name)}"><td><strong>${esc(p.name)}</strong></td><td class="num">${money(p.received)}</td><td class="num">${money(p.spent)}</td><td class="num"><strong class="${p.balance < 0 ? "negative" : ""}">${money(p.balance)}</strong></td></tr>`).join("")}
       </tbody>
-    </table><div id="workEmpty" class="empty-state hidden">مفيش نتيجة مطابقة للبحث.</div></div>
+    </table><div id="workEmpty" class="empty-state hidden">لا يوجد نتيجة مطابقة للبحث.</div></div>
     <div class="actions">
       <button type="button" class="primary-btn demo-action">حركة جديدة</button>
       <button type="button" class="secondary-btn demo-action">تصدير Excel</button>
@@ -194,7 +194,7 @@ function design10() {
         <div class="invoice-foot"><span class="badge ${badge}">${label}</span><strong class="num">${value}</strong></div>
       </article>`).join("")}
     </div>
-    <div id="invoiceEmpty" class="empty-state hidden">مفيش فواتير مطابقة.</div>
+    <div id="invoiceEmpty" class="empty-state hidden">لا يوجد فواتير مطابقة.</div>
   </div></div>`;
 }
 
@@ -215,7 +215,7 @@ function design11() {
     <div class="calendar-grid">${cells}</div>
     <div class="day-detail" id="dayDetail" aria-live="polite">
       <h3>يوم 18 — صافي الحركة <span class="num">+12,500</span></h3>
-      <p>فيه فاتورة ناقصة محتاجة مراجعة. النقطة الذهبي معناها فاتورة ناقصة.</p>
+      <p>يوجد فاتورة ناقصة تحتاج مراجعة. النقطة الذهبي معناها فاتورة ناقصة.</p>
     </div>
   </div></div>`;
 }
@@ -265,8 +265,8 @@ function designCard(design) {
     </div>
     ${renderers[design.id]()}
     <div class="choose-row">
-      <button type="button" class="primary-btn choose-btn ${chosen === design.id ? "selected" : ""}" data-choose="${design.id}" aria-pressed="${chosen === design.id}">${chosen === design.id ? "ده اختيارك الحالي ✓" : `اختر الشكل ${design.id}`}</button>
-      <span class="illustrative">أرقام توضيحية — الاختيار للمعاينة بس</span>
+      <button type="button" class="primary-btn choose-btn ${chosen === design.id ? "selected" : ""}" data-choose="${design.id}" aria-pressed="${chosen === design.id}">${chosen === design.id ? "هذا اختيارك الحالي ✓" : `اختر الشكل ${design.id}`}</button>
+      <span class="illustrative">أرقام توضيحية — الاختيار للمعاينة فقط</span>
     </div>
   </article>`;
 }
@@ -277,7 +277,7 @@ function renderPicker() {
 
 function updateChoiceStatus() {
   const design = designs.find(d => d.id === chosen);
-  choiceStatus.textContent = design ? `اختيارك الحالي: الشكل ${design.id} — ${design.title}` : "لسه ما اخترتش شكل.";
+  choiceStatus.textContent = design ? `اختيارك الحالي: الشكل ${design.id} — ${design.title}` : "لم اخترتش شكل.";
 }
 
 function renderStage() {
@@ -312,7 +312,7 @@ function bindStageInteractions() {
   });
 
   stage.querySelectorAll(".demo-action").forEach(button => {
-    button.addEventListener("click", () => showToast("دي معاينة تصميم بأرقام توضيحية، مفيش بيانات اتغيّرت."));
+    button.addEventListener("click", () => showToast("هذه معاينة تصميم بأرقام توضيحية، لا يوجد بيانات تغيّرت."));
   });
 
   stage.querySelectorAll(".task-done").forEach(button => {
@@ -366,7 +366,7 @@ function bindStageInteractions() {
     button.addEventListener("click", () => {
       stage.querySelectorAll(".day").forEach(item => item.classList.toggle("selected", item === button));
       const detail = document.getElementById("dayDetail");
-      detail.innerHTML = `<h3>يوم ${button.dataset.day} — صافي الحركة <span class="num">${esc(button.dataset.net)}</span></h3><p>${button.dataset.missing === "1" ? "فيه فاتورة ناقصة محتاجة مراجعة. النقطة الذهبي معناها فاتورة ناقصة." : "اضغط أي يوم تاني عشان تشوف صافي حركته هنا."}</p>`;
+      detail.innerHTML = `<h3>يوم ${button.dataset.day} — صافي الحركة <span class="num">${esc(button.dataset.net)}</span></h3><p>${button.dataset.missing === "1" ? "يوجد فاتورة ناقصة تحتاج مراجعة. النقطة الذهبي معناها فاتورة ناقصة." : "اضغط أي يوم آخر لكي ترى صافي حركته هنا."}</p>`;
     });
   });
 }

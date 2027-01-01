@@ -1,7 +1,7 @@
 "use strict";
 async function buildBackup(){
   if(ownPersons().some(p=>personLocked(p.id)&&!personUnlocked(p.id)))
-    throw new Error("فيه حساب مقفول؛ افتحه بالرقم السري الأول عشان النسخة الاحتياطية تبقى كاملة.");
+    throw new Error("يوجد حساب مقفول؛ افتحه بالرقم السري الأول لكي تكون النسخة الاحتياطية كاملة.");
   const draftsRes=await fetchAllPaged(()=>sb.from("scan_drafts").select("id,owner_user_id,person_id,category_id,status,batch_count,items,content_fingerprint,confirmed_at,created_at,updated_at").eq("owner_user_id",state.user.id).order("created_at").order("id"));
   if(draftsRes.error)throw draftsRes.error;
   const drafts=draftsRes.data;
@@ -62,7 +62,7 @@ async function restoreBackup(file){
     :(shares.length?`\nدعوات المتابعة التي ستعود معلقة (${shares.length}):\n${decision.emails.join("\n")}\nلن يحصل أي منهم على وصول إلا بعد تسجيل الدخول ببريده المؤكد نفسه.`:"\nلا توجد دعوات متابعة في هذه النسخة.");
   const invCount=(valid.inventoryItems||[]).length;
   const ok=confirm(`ملخص النسخة: ${persons.length} شخص، ${cats.length} بند، ${txs.length} حركة، ${shares.length} دعوة متابعة، ${invCount} صنف مخزون.`+
-    (data.meta.schemaVersion<4?`\nتنبيه: دي نسخة قديمة من غير مخزون؛ الاستعادة هتشيل مخزونك الحالي كله.`:"")+
+    (data.meta.schemaVersion<4?`\nتنبيه: هذه نسخة قديمة دون مخزون؛ الاستعادة ستزيل مخزونك الحالي كله.`:"")+
     shareText+
     `\nبصمة SHA-256 في الملف تكشف تلف الملف أو تغيّره بعد تنزيله فقط؛ فهي بلا مفتاح سري ولا تثبت ملكية الملف ولا تمنع تجهيز ملف آخر ببصمة صحيحة.`+
     `\nقبل الاستعادة ستُنزّل نسخة احتياطية من حالتك الحالية تلقائيًا.`+

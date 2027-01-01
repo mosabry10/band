@@ -4,10 +4,10 @@ function announcementState(a) {
   const starts = a.starts_at ? new Date(a.starts_at).getTime() : 0;
   const ends = a.ends_at ? new Date(a.ends_at).getTime() : Infinity;
   if (String(a.status || "").toLowerCase() === "draft") return ["مسودة", "هذه مسودة محفوظة ولا تظهر للمستخدمين حتى تنشرها."];
-  if (!a.is_active) return ["⏸ موقوف", "الإشعار ده موقوف ومش ظاهر للمستخدمين."];
-  if (starts > now) return ["🕒 مجدول", "الإشعار ده لسه ما ظهرش؛ هيظهر أعلى بند في وقت البدء."];
-  if (ends <= now) return ["⌛ منتهي", "الإشعار ده انتهى ومش ظاهر للمستخدمين؛ عدّل وقت الانتهاء أو اعمل إشعار جديد."];
-  return ["ظاهر الآن", "الإشعار ده ظاهر الآن أعلى برنامج بند لكل المستخدمين، وكل مستخدم يقدر يقفله من عنده."];
+  if (!a.is_active) return ["⏸ موقوف", "الإشعار هذا موقوف وغير ظاهر للمستخدمين."];
+  if (starts > now) return ["🕒 مجدول", "الإشعار هذا لم ظهرش؛ سيظهر أعلى بند في وقت البدء."];
+  if (ends <= now) return ["⌛ منتهي", "الإشعار هذا انتهى وغير ظاهر للمستخدمين؛ عدّل وقت الانتهاء أو أنشئ إشعار جديد."];
+  return ["ظاهر الآن", "الإشعار هذا ظاهر الآن أعلى برنامج بند لكل المستخدمين، وكل مستخدم يمكنه يقفله من عنده."];
 }
 function localDateTimeValue(value) {
   if (!value) return "";
@@ -37,7 +37,7 @@ function renderErrors(items, openCount) {
       <p data-no-translate>${esc(e.message)}</p>
       <p class="muted"><span data-no-translate>${esc(e.source || "app")} · ${esc(e.page_path || "")}</span> · ${e.user_email?`<span dir="ltr" data-no-translate>${esc(e.user_email)}</span>`:"مستخدم محذوف"}</p>
       ${e.stack ? `<details><summary>التفاصيل</summary><pre dir="ltr" data-no-translate style="white-space:pre-wrap;overflow:auto">${esc(e.stack)}</pre></details>` : ""}
-      ${cardHelp(e.status === "open" ? "الخطأ ده لسه محتاج إصلاح أو متابعة." : "الخطأ ده اتعلم كمحلول؛ تقدر تعيد فتحه لو رجع.")}
+      ${cardHelp(e.status === "open" ? "الخطأ هذا ما زال يحتاج إصلاح أو متابعة." : "الخطأ هذا وُسم كمحلول؛ يمكنك تعيد فتحه إذا عاد.")}
       <div class="row">
         <button type="button" data-error-toggle="${esc(e.id)}" data-status="${esc(e.status)}">${e.status === "open" ? "تعليم كمحلول" : "إعادة فتح"}</button>
         <button type="button" class="danger" data-error-delete="${esc(e.id)}">حذف</button>

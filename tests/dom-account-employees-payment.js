@@ -96,7 +96,7 @@ async function waitFor(fn,label){
 
   await click("[data-bottom-nav='more']","more");
   await click("[data-mr-row='settings']","settings row");
-  for(const t of ["الإعدادات","بيانات الحساب","البريد الإلكتروني","رقم الهاتف","تغيير كلمة المرور","تنبيهات تسجيل الدخول","الأجهزة المسجلة","حذف الحساب نهائيًا"])
+  for(const t of ["الإعدادات","بيانات الحساب","البريد الإليكتروني","رقم الهاتف","تغيير كلمة المرور","تنبيهات تسجيل الدخول","الأجهزة المسجلة","حذف الحساب نهائيًا"])
     assert.ok(text().includes(t),"settings "+t);
   assert.ok(!window.document.querySelector("[data-acct-row='numerals']"),"no numerals row in settings");
   await click("[data-acct-row=name]","edit profile");
@@ -140,7 +140,7 @@ async function waitFor(fn,label){
   await click("#empSaveControls","save controls");
   assert.ok(window.__rpc.some(r=>r.name==="band_owner_update_employee_controls"),"controls rpc");
   await click("[data-emp-tab='permissions']","employee permissions tab");
-  for(const t of ["اختر ما تتحكم فيه","الشخص / الحساب","البند","البيانات التي تظهر له","مشاهدة الحركات","إضافة مصروف","تعديل الحركة أو حذفها","الفواتير","حفظ الصلاحيات"])
+  for(const t of ["اختر ما تتحكم يوجد","الشخص / الحساب","البند","البيانات التي تظهر له","مشاهدة الحركات","إضافة مصروف","تعديل الحركة أو حذفها","الفواتير","حفظ الصلاحيات"])
     assert.ok(text().includes(t),"permissions tab "+t);
   assert.ok(!text().includes("اختر العنصر بعينه"),"no old element picker landing");
   $("empCtlVisible").value="specified";
@@ -196,7 +196,7 @@ async function waitFor(fn,label){
   await sleep(800);
   assert.ok(text().includes("رقم العملية"),"checkout after swipe");
   assert.ok(text().includes("01001234567"),"checkout destination shown");
-  assert.ok(text().includes("كتابة أي رقم لوحدها لا تفعّل الاشتراك"),"operation number explanation");
+  assert.ok(text().includes("كتابة أي رقم بمفردها لا تفعّل الاشتراك"),"operation number explanation");
   assert.strictEqual($("subscriptionPaymentReference").value,"987654321","reference prefilled from payment fields");
   assert.ok($("subscriptionNote").value.includes("BND-"),"order code carried into request note");
   console.log("dom-account-employees-payment ok");process.exit(0);

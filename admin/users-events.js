@@ -21,7 +21,7 @@ adminBindEl("exportUsersXlsxBtn").onclick = async event => {
   button.disabled = true;
   if (el("usersMsg")) el("usersMsg").textContent = "جارٍ تجهيز جدول المستخدمين…";
   try {
-  if (!window.BandXlsx) await loadAdminScript("xlsx.js?v=20270101-updatefix1");
+  if (!window.BandXlsx) await loadAdminScript("xlsx.js?v=20270101-fusha1");
   const bytes = window.BandXlsx.buildBandRowsXlsx({
     sheetName:tr("المستخدمون"), headers:USER_EXPORT_HEADERS.map(tr), rows:userExportRows(),
     widths:[34,20,20,18,14,10,10,10,10,10,16,24,14,16]
@@ -66,7 +66,7 @@ adminBindEl("userActionSaveBtn").onclick = async event => {
   const plan = el("userActionPlan").value.trim().toLowerCase();
   const plans = (adminSuite && adminSuite.plans) || [];
   if (plan && plans.length && !plans.some(p => p.code === plan)) {
-    el("usersMsg").textContent = "الباقة دي مش موجودة؛ اختر كود باقة موجودة في قسم الباقات.";
+    el("usersMsg").textContent = "الباقة هذه غير موجودة؛ اختر كود باقة موجودة في قسم الباقات.";
     return;
   }
   button.disabled = true;

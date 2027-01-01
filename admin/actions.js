@@ -243,7 +243,7 @@ adminBindEl("exportAuditCsvBtn").onclick = () => {
     ((adminSuite && adminSuite.audit_log) || []).map(a => [a.action, a.admin_email || "", a.target_email || "", statDate(a.created_at)]));
 };
 adminBindEl("exportFeedbackCsvBtn").onclick = () => {
-  downloadCsv("band-feedback.csv", ["البريد الإلكتروني","التقييم","النوع","النص","الوقت"],
+  downloadCsv("band-feedback.csv", ["البريد الإليكتروني","التقييم","النوع","النص","الوقت"],
     ((adminSuite && adminSuite.feedback) || []).map(f => [f.user_email || "", f.rating || "", f.category || "", f.body || "", statDate(f.created_at)]));
 };
 adminBindEl("exportPagesCsvBtn").onclick = () => {
@@ -300,7 +300,7 @@ adminBindEl("stopMaintenanceBtn").onclick = () => {
   el("maintenanceForm").dispatchEvent(new Event("submit", {bubbles:true, cancelable:true}));
 };
 adminBindEl("deleteBetaCodeBtn").onclick = async event => {
-  if (!confirm(tr("حذف كود رابط التجربة وإيقاف الرابط فورًا؟ اللي دخلوا المجموعة قبل كده هيفضلوا فيها."))) return;
+  if (!confirm(tr("حذف كود رابط التجربة وإيقاف الرابط فورًا؟ الذين دخلوا المجموعة من قبل سيبقون فيها."))) return;
   event.currentTarget.disabled = true;
   const { error } = await sb.rpc("band_admin_set_beta_join_code",{p_code:""});
   if (error) {
@@ -311,7 +311,7 @@ adminBindEl("deleteBetaCodeBtn").onclick = async event => {
   betaLinkValue = "";
   el("betaJoinCode").value = "";
   el("betaLink").textContent = "";
-  el("betaCodeStatus").textContent = "⏸ لا يوجد كود رابط تجربة الآن؛ الرابط القديم محذوف ومش شغال.";
+  el("betaCodeStatus").textContent = "⏸ لا يوجد كود رابط تجربة الآن؛ الرابط القديم محذوف ولا يعمل.";
   el("copyBetaLinkBtn").disabled = true;
   el("betaMsg").textContent = "اتحذف كود رابط التجربة، والرابط القديم وقف فورًا.";
   await loadSuite();

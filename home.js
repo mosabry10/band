@@ -35,14 +35,14 @@ function homeStatusOf(t,pid){
   if(pid&&A.personLocked(pid)&&!A.personUnlocked(pid))return{key:"locked",label:"مغلق",cls:"is-locked"};
   const pct=A.remainingPct(t);
   if(t.balance<0)return{key:"over",label:"عجز",cls:"is-over"};
-  if(t.received>0&&pct<=10)return{key:"low",label:"قرب يخلص",cls:"is-low"};
+  if(t.received>0&&pct<=10)return{key:"low",label:"أوشك على النفاد",cls:"is-low"};
   return{key:"open",label:"نشط",cls:"is-open"};
 }
 function heroHtml(tot){
   return `<section class="hm-hero" aria-label="عهدتك">
     <div class="hm-hero-lbl">الباقي من عهدتك</div>
     <div class="hm-hero-big"><span class="num" dir="ltr">${A.mvMoney(tot.balance)}</span><i>جنيه</i></div>
-    <div class="hm-hero-sub">الفلوس اللي معاك من اللي استلمته</div>
+    <div class="hm-hero-sub">الأموال المتبقية مما استلمته</div>
     <div class="hm-hero-row">
       <div><span>استلمت من الأشخاص</span><b class="num" dir="ltr">${A.mvMoney(tot.received)}</b><span>جنيه</span></div>
       <div><span>صرفت</span><b class="num" dir="ltr">${A.mvMoney(tot.expenses)}</b><span>جنيه</span></div>
@@ -156,7 +156,7 @@ function desktopSummaryHtml(mine,week){
   const avgNote=week.prevTotal>0?(week.total<week.prevTotal?"أقل من الأسبوع الماضي":week.total>week.prevTotal?"أكثر من الأسبوع الماضي":"مثل الأسبوع الماضي"):"لا صرف في الأسبوع الماضي";
   const top=week.cats[0];
   return `<section class="hm-dcard" aria-label="ملخص الأسبوع">
-    <div class="hm-dcard-head"><h2>ملخص الأسبوع</h2><p>أرقام سريعة من غير قوائم</p></div>
+    <div class="hm-dcard-head"><h2>ملخص الأسبوع</h2><p>أرقام سريعة دون قوائم</p></div>
     <div class="hm-summary-grid">
       <div class="hm-summary-box"><span>متوسط الصرف اليومي</span><b><span class="num" dir="ltr">${A.mvMoney(avg)}</span> جنيه</b><small>${avgNote}</small></div>
       <div class="hm-summary-box"><span>أعلى يوم صرف</span><b>${week.topDay&&week.topDay.amount?week.topDay.label:"—"}</b><small>${week.topDay&&week.topDay.amount?`<span class="num" dir="ltr">${A.mvMoney(week.topDay.amount)}</span> جنيه`:"لا صرف هذا الأسبوع"}</small></div>
