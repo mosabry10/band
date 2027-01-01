@@ -250,3 +250,4 @@ html[data-theme=dark] .ps-ledger .ledger-table td{border-top-color:#1F2926}
   .ps-cat{padding:13px}
   .ps-cat-money{font-size:13px}
 }
+.ps-search input[type=search]{border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:0!important}

@@ -49,16 +49,15 @@ function realEmployeeSummary(){
   return sum;
 }
 function employeeHeroHtml(sum){
-  if(!sum||!sum.loaded)return `<div class="mr-hero-big"><b class="num" dir="ltr">…</b></div>
-    <div class="mr-hero-lbl">جارٍ تحميل الموظفين</div>`;
-  return `<div class="mr-hero-big"><b class="num" dir="ltr">${sum.total}</b><i>موظف</i></div>
-    <div class="mr-hero-lbl">الموظفون الذين عيّنتهم بنفسك</div>
-    <div class="mr-hero-stats is-four">
-      <span><small>نشطون</small><b class="num" dir="ltr">${sum.active}</b></span>
-      <span><small>بانتظار الحساب</small><b class="num" dir="ltr">${sum.pending}</b></span>
-      <span><small>موقوفون</small><b class="num" dir="ltr">${sum.suspended}</b></span>
-      <span><small>طلبات صرف</small><b class="num" dir="ltr">${sum.requests}</b></span>
-    </div>`;
+  if(!sum||!sum.loaded)return `<span class="mr-hero-count"><b class="num" dir="ltr">…</b><small>موظف</small></span>
+    <span class="mr-hero-stats is-four"><span><b class="num" dir="ltr">…</b><small>جارٍ تحميل الموظفين</small></span></span>`;
+  return `<span class="mr-hero-count"><b class="num" dir="ltr">${sum.total}</b><small>موظف</small></span>
+    <span class="mr-hero-stats is-four">
+      <span class="is-active"><b class="num" dir="ltr">${sum.active}</b><small>نشطون</small></span>
+      <span class="is-pending"><b class="num" dir="ltr">${sum.pending}</b><small>بانتظار الحساب</small></span>
+      <span class="is-suspended"><b class="num" dir="ltr">${sum.suspended}</b><small>موقوفون</small></span>
+      <span class="is-requests"><b class="num" dir="ltr">${sum.requests}</b><small>طلبات صرف</small></span>
+    </span>`;
 }
 function pctOf(part,whole){
   if(!whole)return 0;

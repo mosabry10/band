@@ -12,4 +12,7 @@ for(const bad of ["يقدر يصرف","ما يشوفش الرصيد","فتح ا�
 assert.ok(more.includes("صلاحيات تحددها بنفسك لكل موظف")&&more.includes("مراجعة الطلبات"),"more card");
 assert.ok(more.includes("صنف`")&&more.includes("للمراجعة")&&more.includes("متابع`"),"work counts");
 assert.ok(css.includes(".mr-hero{background:#FFFFFF"),"light small card");
+assert.ok(!more.includes("الموظفون الذين عيّنتهم بنفسك"),"no duplicate subtitle on more card");
+assert.ok(more.includes('class="mr-hero-count"')&&more.indexOf("${sum.active}")<more.indexOf("نشطون"),"count and number above label");
+assert.ok(css.includes(".mr-hero-stats.is-four{grid-template-columns:repeat(4,minmax(0,1fr))")&&css.includes("color:#3F4A45"),"one row four readable stats");
 console.log("DOM_EMPLOYEES_DESIGN_OK");

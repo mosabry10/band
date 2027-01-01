@@ -75,3 +75,9 @@ details.rpx-card summary{font-weight:800;cursor:pointer}
 details.rpx-card .rpx-actions{grid-template-columns:1fr 1fr;margin-top:12px}
 @media(min-width:701px){.rpx-tabs{max-width:520px}.rpx-period-bar,.rpx-custom{max-width:520px}}
 @media(max-width:700px){.rpx-page{padding-inline:0}.rpx-bars{gap:8px}.rpx-chart{padding:16px}}
+
+.rpx-chart-foot{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rpx-chart-foot>div{display:flex;flex-direction:column;gap:4px}
+.rpx-chart-foot span{font-size:12px;color:#5F6D67;font-weight:700}
+html[data-theme=dark] .rpx-chart-foot span{color:#A9B6AF}
+.rpx-chart-foot b{text-align:start}

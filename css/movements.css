@@ -67,3 +67,5 @@ html[data-theme=dark] .mvx-view-all{background:#16241F;border-color:#27312D;colo
   .mvx-row{padding:16px 14px;gap:12px}
 }
 @media(prefers-reduced-motion:reduce){.mvx-list{animation:none}}
+
+.mvx-search input[type=search]{border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:0!important}

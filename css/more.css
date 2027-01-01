@@ -534,3 +534,28 @@ html[data-theme=dark] .mr-chips{background:#151D1A}
 .mr-chips button{flex:1;border:0;border-radius:999px;background:transparent;padding:9px 4px;font-size:12px;font-weight:700;color:#5F6D67;white-space:nowrap}
 .mr-chips button.active{background:#FFFFFF;color:#17211D;box-shadow:0 1px 5px rgba(0,0,0,.12)}
 html[data-theme=dark] .mr-chips button.active{background:#22302B;color:#ECF1EE}
+
+.mr-hero{position:relative;background:linear-gradient(180deg,#F4FAF7,#FFFFFF)}
+.mr-hero-head{padding-inline-end:64px}
+.mr-hero-count{position:absolute;top:16px;inset-inline-end:46px;text-align:center}
+.mr-hero-count b{display:block;font-size:26px;line-height:1.1;color:#0B4F3A;font-variant-numeric:tabular-nums}
+.mr-hero-count small{display:block;font-size:11px;font-weight:700;color:#3F4A45}
+.mr-hero-stats.is-four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px;padding-top:14px;border-top:1px dashed #D8E6DE;text-align:center}
+.mr-hero-stats.is-four span{border:0;padding:0}
+.mr-hero-stats.is-four b{display:block;font-size:16px;margin:0;font-variant-numeric:tabular-nums}
+.mr-hero-stats.is-four small{display:block;font-size:11px;font-weight:700;color:#3F4A45;margin-top:2px}
+.mr-hero-stats .is-active b{color:#0B4F3A}
+.mr-hero-stats .is-pending b{color:#8A5A12}
+.mr-hero-stats .is-suspended b{color:#17211D}
+.mr-hero-stats .is-requests b{color:#C0392B}
+html[data-theme=dark] .mr-hero{background:linear-gradient(180deg,#12211B,#151D1A)}
+html[data-theme=dark] .mr-hero-count b,html[data-theme=dark] .mr-hero-stats .is-active b{color:#7FC3AC}
+html[data-theme=dark] .mr-hero-count small,html[data-theme=dark] .mr-hero-stats.is-four small{color:#C7D2CC}
+html[data-theme=dark] .mr-hero-stats .is-pending b{color:#E3C076}
+html[data-theme=dark] .mr-hero-stats .is-suspended b{color:#ECF1EE}
+html[data-theme=dark] .mr-hero-stats .is-requests b{color:#E29C89}
+html[data-theme=dark] .mr-hero-stats.is-four{border-top-color:#234034}
+@media(max-width:700px){
+  .mr-hero-stats.is-four{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:0}
+  .mr-hero-stats.is-four small{font-size:10px}
+}
