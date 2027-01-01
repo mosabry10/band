@@ -1,6 +1,6 @@
 "use strict";
 (function(){
-const VERSION="20270101-settings2";
+const VERSION="20270101-updatefix1";
 const url=name=>name+"?v="+VERSION;
 const BUNDLES={
   people:{css:["css/people-person.css","css/people.css","css/person.css"],scripts:["people.js"],ready:()=>!!window.BandPeople&&!!window.BandPerson},
@@ -24,7 +24,8 @@ function initModules(){
 }
 function loadCss(name){
   const href=url(name);
-  if(document.querySelector('link[href^="'+name+'"]'))return Promise.resolve(true);
+  if(document.querySelector('link[href="'+href+'"]'))return Promise.resolve(true);
+  document.querySelectorAll('link[href^="'+name+'?v="]').forEach(old=>old.remove());
   if(!cssPromises[href])cssPromises[href]=new Promise((resolve,reject)=>{
     const link=document.createElement("link");link.rel="stylesheet";link.href=href;
     const timer=setTimeout(()=>{delete cssPromises[href];link.remove();reject(new Error("css timeout"));},15000);
@@ -46,10 +47,15 @@ function loadScript(name){
   });
   return scriptPromises[src];
 }
+function bundleCurrent(bundle){
+  return bundle.scripts.every(name=>document.querySelector('script[src="'+url(name)+'"]'))
+    &&bundle.css.every(name=>document.querySelector('link[href="'+url(name)+'"]'));
+}
 function loadBundle(key){
   const bundle=BUNDLES[key];
   if(!bundle)return Promise.resolve(false);
-  if(bundle.ready()){initModules();return Promise.resolve(true);}
+  if(bundle.ready()&&bundleCurrent(bundle)){initModules();return Promise.resolve(true);}
+  if(bundle.ready()&&!bundleCurrent(bundle))initialized.clear();
   if(!promises[key])promises[key]=(async()=>{
     await Promise.all(bundle.css.map(loadCss));
     await Promise.all(bundle.scripts.map(loadScript));
@@ -93,5 +99,5 @@ function prefetchIdle(){
   };
   setTimeout(next,700);
 }
-window.BandLazy={initModules,loadBundle,loadView,isReady,loadI18n,prefetchIdle,bundles:BUNDLES,viewBundle:VIEW_BUNDLE};
+window.BandLazy={initModules,loadBundle,loadView,isReady,loadI18n,prefetchIdle,bundles:BUNDLES,viewBundle:VIEW_BUNDLE,version:VERSION,bundleCurrent};
 })();

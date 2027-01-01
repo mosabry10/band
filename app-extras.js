@@ -2,7 +2,7 @@
 (function(){
 if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
-const CURRENT_VERSION="20270101-settings2";
+const CURRENT_VERSION="20270101-updatefix1";
 let swRegistration=null;
 let updateCheckTimer=null;
 const isStandalone=()=>window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
@@ -82,7 +82,7 @@ function notify(title,body){
     if("Notification" in window&&Notification.permission==="granted")new Notification(title,{body});
   }catch(e){}
 }
-window.BandExtras={notify,installEnv,installEnvLabel,currentVersion:CURRENT_VERSION,stableBaseUrl,checkForUpdate,install:doInstall,isStandalone};
+window.BandExtras={notify,installEnv,installEnvLabel,currentVersion:CURRENT_VERSION,stableBaseUrl,checkForUpdate,shouldShowUpdate,install:doInstall,isStandalone};
 function showOnboarding(){
   if(typeof document==="undefined"||!document.body)return;
   try{if(localStorage.getItem("band-onboarding-v1")==="done")return;}catch(e){return;}
@@ -202,9 +202,21 @@ function stableBaseUrl(loc){
   }
   return new URL(".",loc.href).href;
 }
+function shouldShowUpdate(remoteVersion,currentVersion,appliedVersion,dismissedVersion){
+  if(!remoteVersion||remoteVersion===currentVersion)return false;
+  if(remoteVersion===appliedVersion)return false;
+  if(remoteVersion===dismissedVersion)return false;
+  return true;
+}
+function storedUpdateState(){
+  let applied="",dismissed="";
+  try{applied=localStorage.getItem("band-update-applied")||"";}catch(e){}
+  try{dismissed=sessionStorage.getItem("band-update-dismissed")||"";}catch(e){}
+  return{applied,dismissed};
+}
 function showUpdateBanner(remoteVersion){
   if(!document.body||document.getElementById("bandUpdateBanner"))return;
-  try{if(sessionStorage.getItem("band-update-dismissed")===remoteVersion)return;}catch(e){}
+  const state=storedUpdateState();if(!shouldShowUpdate(remoteVersion,CURRENT_VERSION,state.applied,state.dismissed))return;
   const en=document.documentElement.lang==="en";
   const box=document.createElement("section");
   box.id="bandUpdateBanner";box.className="band-update-banner no-print";
@@ -218,40 +230,42 @@ function showUpdateBanner(remoteVersion){
   box.querySelector("[data-update-now]").onclick=()=>applyUpdate(remoteVersion);
 }
 function applyUpdate(remoteVersion){
-  const waiting=swRegistration&&swRegistration.waiting;
+  const banner=document.getElementById("bandUpdateBanner");
+  if(banner)banner.remove();
+  try{localStorage.setItem("band-update-applied",remoteVersion||"");}catch(e){}
   try{sessionStorage.setItem("band-update-reload","1");}catch(e){}
-  if(waiting){
-    waiting.postMessage({type:"SKIP_WAITING"});
-    setTimeout(()=>{if(sessionStorage.getItem("band-update-reload")==="1")location.reload();},4000);
-    return;
-  }
-  const target=new URL("index.html",stableBaseUrl());
+  const waiting=swRegistration&&swRegistration.waiting;
+  if(waiting)waiting.postMessage({type:"SKIP_WAITING"});
+  const page=/admin\.html$/i.test(location.pathname)?"admin.html":"index.html";
+  const target=new URL(page,stableBaseUrl());
   target.searchParams.set("v",remoteVersion||CURRENT_VERSION);
-  location.assign(target.href);
+  target.searchParams.set("t",String(Date.now()));
+  setTimeout(()=>location.assign(target.href),waiting?600:0);
 }
 async function checkForUpdate(){
   if(!navigator.onLine)return;
   try{if(swRegistration)await swRegistration.update();}catch(e){}
-  if(swRegistration&&swRegistration.waiting&&navigator.serviceWorker.controller){
-    showUpdateBanner(CURRENT_VERSION+"-waiting");
-  }
   try{
     const url=new URL("version.json",stableBaseUrl());
     url.searchParams.set("t",String(Date.now()));
     const response=await fetch(url.href,{cache:"no-store",headers:{Accept:"application/json"}});
     if(!response.ok)return;
     const data=await response.json();
-    if(data&&data.version&&data.version!==CURRENT_VERSION)showUpdateBanner(String(data.version));
+    if(data&&data.version){
+      const remote=String(data.version);
+      if(remote===CURRENT_VERSION){try{localStorage.removeItem("band-update-applied");}catch(e){}}
+      else showUpdateBanner(remote);
+    }
   }catch(e){}
 }
 function watchRegistration(registration){
   swRegistration=registration;
-  if(registration.waiting&&navigator.serviceWorker.controller)showUpdateBanner(CURRENT_VERSION+"-waiting");
+  if(registration.waiting&&navigator.serviceWorker.controller)checkForUpdate();
   registration.addEventListener("updatefound",()=>{
     const worker=registration.installing;
     if(!worker)return;
     worker.addEventListener("statechange",()=>{
-      if(worker.state==="installed"&&navigator.serviceWorker.controller)showUpdateBanner(CURRENT_VERSION+"-waiting");
+      if(worker.state==="installed"&&navigator.serviceWorker.controller)checkForUpdate();
     });
   });
 }
