@@ -7,8 +7,8 @@ assert.strictEqual(manifest.name,"Band بند","installed app name");
 assert(manifest.icons.some(i=>i.sizes==="192x192"&&i.purpose==="any")&&manifest.icons.some(i=>i.sizes==="512x512"&&i.purpose==="any")&&manifest.icons.some(i=>i.sizes==="512x512"&&i.purpose==="maskable"),"proper logo icons any and maskable");
 for(const icon of manifest.icons){const f=icon.src.split("?")[0];assert(fs.existsSync(f),"manifest icon exists "+f);const b=fs.readFileSync(f);assert.strictEqual(b.readUInt32BE(16),parseInt(icon.sizes),"icon width "+f);assert.strictEqual(b.readUInt32BE(20),parseInt(icon.sizes),"icon height "+f);}
 assert(index.includes('<meta name="theme-color" content="#ffffff">'),"white browser title bar");
-assert.strictEqual(version.version,"20270101-reports1");
-assert(extras.includes('CURRENT_VERSION="20270101-reports1"'),"client version matches version.json");
+assert.strictEqual(version.version,"20270101-biofix1");
+assert(extras.includes('CURRENT_VERSION="20270101-biofix1"'),"client version matches version.json");
 assert.strictEqual(version.stable_url,"https://raw.githack.com/mosabry10/band/experiment-edits/index.html","stable experiment URL, not commit-pinned");
 assert(extras.includes('updateViaCache:"none"'),"service worker script bypasses HTTP cache");
 assert(extras.includes("registration.update()")||extras.includes("swRegistration.update()"),"explicit update check");
@@ -17,10 +17,11 @@ assert(extras.includes("raw.githubusercontent.com/mosabry10/band/experiment-edit
 assert(extras.indexOf("checkForUpdate();")<extras.indexOf("if(!(\"serviceWorker\" in navigator)"),"update check independent of service worker registration");
 assert(extras.includes("band-update-applied-at"),"applied suppression expires if update never lands");
 assert(extras.includes("visibilitychange")&&extras.includes('"online"')&&extras.includes('"focus"'),"update check on open/return/online");
-assert(extras.includes("bandUpdateBanner")&&extras.includes("يتوفر إصدار جديد")&&extras.includes("قم بتحديث الصفحة للحصول على أحدث إصدار.")&&extras.includes("تحديث الآن"),"standard Fusha update banner wording");
+assert(extras.includes("scheduleAutoUpdate(remote,0)")&&extras.includes("stableReleaseReady")&&extras.includes("isSafeToAutoReload"),"update lands automatically once stable files are ready and reload is safe");
+assert(!extras.includes('target.searchParams.set("v"')&&extras.includes("location.replace(target.href)"),"auto update reloads the same stable URL, never a new link");
 assert(extras.includes('addEventListener("pointerdown",startUpdate)'),"update starts on first pointerdown, not delayed click");
 assert(extras.includes("nowBtn.disabled=true")&&extras.includes("جارٍ التحديث…")&&extras.includes("band-update-spinner"),"first tap gives immediate disabled spinner feedback");
-assert(extras.includes('postMessage({type:"SKIP_WAITING"})'),"waiting worker activated by user");
+assert(extras.includes('postMessage({type:"SKIP_WAITING"})'),"waiting worker activated by auto update");
 assert(sw.includes('event.data.type==="SKIP_WAITING"'),"worker accepts skip waiting");
 assert(!sw.includes("cache.addAll(SHELL)).then(()=>self.skipWaiting())"),"new worker waits for safe reload");
 assert(sw.includes('url.pathname.endsWith("/version.json")')&&sw.includes('cache:"no-store"'),"version check never cached");

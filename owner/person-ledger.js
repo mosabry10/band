@@ -422,40 +422,37 @@ function bioCredentialToServer(cred){
 /* كل فشل له رسالة عربية مميزة + كود قصير غير حساس يتصور
    ويتبعت، بدل رسالة عامة واحدة تخفي السبب والمرحلة. */
 const BIO_ERROR_TEXTS={
-  wrong_pin:"الرقم السري الحالي غلط.",
-  temp_locked:"محاولات خاطئة كثيرة. القفل مقفول مؤقتًا 15 دقيقة.",
-  no_credentials:"لا يوجد بصمة مفعّلة للشخص هذا على العنوان هذا. فعّلها من إعدادات القفل بعد الفتح بالرقم السري.",
-  not_activated:"البصمة ما زال غير مفعّلة على الخادم (خطوة 28). الرقم السري يعمل كالمعتاد.",
-  rate_limited:"محاولات بصمة كتير، استنى شوية وحاول مرة أخرى أو استخدم الرقم السري.",
-  too_many_devices:"وصلت لحد الأجهزة المفعّلة على العنوان هذا. ألغي جهاز قديم الأول.",
-  session_required:"جلسة الدخول لا مقبولة عند دالة البصمة. سجّل خروج ودخول مرة أخرى وبعدين حاول.",
-  origin_not_allowed:"عنوان الموقع هذا لا مسموح له يستخدم البصمة على الخادم. افتح رابط التجربة الرسمي وحاول منه.",
-  challenge_expired:"طلب البصمة انتهى أو اتستخدم من قبل. اضغط تفعيل/فتح من الأول وحاول مرة أخرى بسرعة.",
-  verification_failed:"الخادم رفض التحقق من البصمة نفسها. حاول مرة أخرى، ولو تكررت أرسل صورة الرمز أدناه.",
-  store_failed:"البصمة تحققت لكنها لم تُحفظ على الخادم. حاول مرة أخرى، ولو تكررت أرسل صورة الرمز أدناه.",
-  not_owner:"الخادم لا يراك صاحب هذا الشخص. تأكد من أنك داخل بنفس الحساب صاحب الحساب المقفول.",
-  no_lock:"الشخص هذا ليس لديه قفل رقم سري على الخادم. فعّل القفل الأول وبعدها البصمة.",
-  unknown_credential:"البصمة هذه لا متسجلة للشخص هذا على العنوان هذا. فعّلها من إعدادات القفل الأول.",
-  unlock_failed:"البصمة تحققت لكنها الفتح ما اتسجلش على الخادم. افتح بالرقم السري وحاول البصمة بعدها.",
-  bad_request:"طلب البصمة وصل الخادم ناقص أو غلط. حدّث الصفحة وحاول مرة أخرى.",
-  unknown_action:"طلب البصمة وصل الخادم بنوع لا معروف. حدّث الصفحة لكي تجيب أحدث نسخة وحاول مرة أخرى.",
-  method_not_allowed:"طلب البصمة وصل الخادم بطريقة لا مسموحة. حدّث الصفحة وحاول مرة أخرى.",
-  gateway_jwt_rejected:"بوابة Supabase رفضت جلسة الدخول قبل ما توصل لدالة البصمة. هذه تحتاج إطفاء التحقق القديم من إعدادات الدالة على مشروع التجربة، والرقم السري يعمل كالمعتاد.",
-  function_not_deployed:"دالة البصمة لا منشورة على مشروع التجربة أو اسمها غلط. الرقم السري يعمل كالمعتاد.",
-  function_unreachable:"ما وصلناش لدالة البصمة أصلًا: يا النت قطع، يا عنوان الموقع لا مسموح، يا الدالة واقفة. حاول مرة أخرى من رابط التجربة الرسمي.",
-  server_error:"حدث خطأ داخل خادم البصمة. حاول مرة أخرى، ولو تكرر أرسل صورة الرمز أدناه.",
-  malformed_response:"رد خادم البصمة وصل ناقص أو بصيغة لا متوقعة. حدّث الصفحة وحاول مرة أخرى.",
-  unknown_error:"ما قدرناش نتحقق من البصمة لسبب لا معروف. حاول مرة أخرى أو استخدم الرقم السري، وأرسل صورة الرمز أدناه."
+  wrong_pin:"الرقم السري الحالي غير صحيح.",
+  temp_locked:"محاولات خاطئة كثيرة. القفل مقفل مؤقتًا لمدة 15 دقيقة.",
+  no_credentials:"لا توجد بصمة مفعّلة لهذا الشخص على هذا العنوان. فعّلها من إعدادات القفل بعد الفتح بالرقم السري.",
+  not_activated:"البصمة غير مفعّلة على الخادم بعد. الرقم السري يعمل كالمعتاد.",
+  rate_limited:"محاولات بصمة كثيرة. انتظر قليلًا ثم حاول مرة أخرى، أو استخدم الرقم السري.",
+  too_many_devices:"بلغت الحد الأقصى للأجهزة المفعّلة على هذا العنوان. ألغِ جهازًا قديمًا أولًا.",
+  session_required:"انتهت جلسة الدخول. سجّل الخروج ثم الدخول مرة أخرى، وبعدها حاول تفعيل البصمة.",
+  origin_not_allowed:"هذا العنوان غير مسموح له باستخدام البصمة. افتح رابط التجربة الرسمي وحاول منه.",
+  challenge_expired:"انتهى طلب البصمة أو استُخدم من قبل. اضغط زر التفعيل أو الفتح من جديد وحاول مرة أخرى.",
+  verification_failed:"رفض الخادم التحقق من البصمة. حاول مرة أخرى، وإذا تكرر الأمر فاستخدم الرقم السري.",
+  store_failed:"تحققت البصمة لكنها لم تُحفظ على الخادم. حاول مرة أخرى.",
+  not_owner:"هذا الشخص لا يتبع حسابك الحالي. تأكد من الدخول بالحساب المالك لهذا الحساب المقفل.",
+  no_lock:"لا يوجد قفل برقم سري لهذا الشخص على الخادم. فعّل القفل أولًا ثم البصمة.",
+  unknown_credential:"هذه البصمة غير مسجلة لهذا الشخص على هذا العنوان. فعّلها من إعدادات القفل أولًا.",
+  unlock_failed:"تحققت البصمة لكن الفتح لم يُسجَّل على الخادم. افتح بالرقم السري ثم حاول البصمة بعد ذلك.",
+  bad_request:"وصل طلب البصمة إلى الخادم ناقصًا. حدّث الصفحة وحاول مرة أخرى.",
+  unknown_action:"وصل طلب البصمة إلى الخادم بنوع غير معروف. حدّث الصفحة للحصول على أحدث إصدار ثم حاول مرة أخرى.",
+  method_not_allowed:"وصل طلب البصمة إلى الخادم بطريقة غير مسموحة. حدّث الصفحة وحاول مرة أخرى.",
+  gateway_jwt_rejected:"رفض الخادم جلسة الدخول قبل وصولها إلى دالة البصمة. سجّل الخروج ثم الدخول مرة أخرى، والرقم السري يعمل كالمعتاد.",
+  function_not_deployed:"دالة البصمة غير منشورة على مشروع التجربة. الرقم السري يعمل كالمعتاد.",
+  function_unreachable:"تعذر الوصول إلى دالة البصمة. تحقق من الاتصال وحاول مرة أخرى من رابط التجربة الرسمي.",
+  server_error:"حدث خطأ داخل خادم البصمة. حاول مرة أخرى، وإذا تكرر الأمر فاستخدم الرقم السري.",
+  malformed_response:"وصل رد خادم البصمة ناقصًا أو بصيغة غير متوقعة. حدّث الصفحة وحاول مرة أخرى.",
+  unknown_error:"تعذر التحقق من البصمة لسبب غير معروف. حاول مرة أخرى أو استخدم الرقم السري."
 };
 function bioSafeCode(code){
   const c=String(code==null?"":code).trim();
   return /^[a-z][a-z0-9_]{0,39}$/i.test(c)?c:"unknown_error";
 }
-function bioErrorText(code,stage){
-  const safe=bioSafeCode(code);
-  const text=BIO_ERROR_TEXTS[safe]||BIO_ERROR_TEXTS.unknown_error;
-  const where=/^[a-z][a-z-]{0,30}$/.test(String(stage||""))?String(stage)+"/":"";
-  return text+" (كود: "+where+safe+")";
+function bioErrorText(code){
+  return BIO_ERROR_TEXTS[bioSafeCode(code)]||BIO_ERROR_TEXTS.unknown_error;
 }
 /* استخراج كود الخطأ من كل صيغ الرد الممكنة: صيغتنا {error:"code"}،
    وصيغ بوابة Supabase {code:401,message:"..."} أو {error:{...}}،
@@ -475,17 +472,39 @@ function bioExtractCode(payload,status){
   if(status&&status>=500)return "server_error";
   return "unknown_error";
 }
-async function bioInvoke(body){
+async function bioFreshToken(forceRefresh){
+  try{
+    if(!sb.auth||!sb.auth.getSession)return "";
+    const{data}=await sb.auth.getSession();
+    let session=data&&data.session;
+    const expiresAt=session&&session.expires_at?session.expires_at*1000:0;
+    if((forceRefresh||!session||(expiresAt&&expiresAt-Date.now()<120000))&&sb.auth.refreshSession){
+      const refreshed=await sb.auth.refreshSession();
+      if(refreshed&&refreshed.data&&refreshed.data.session)session=refreshed.data.session;
+      else if(forceRefresh)session=null;
+    }
+    return session&&session.access_token||"";
+  }catch(e){return "";}
+}
+async function bioInvoke(body,retried){
   const stage=body&&body.action?String(body.action):"";
   try{
-    const{data,error}=await sb.functions.invoke("band-webauthn",{body});
+    const token=await bioFreshToken(false);
+    const opts={body};
+    if(token)opts.headers={Authorization:"Bearer "+token};
+    const{data,error}=await sb.functions.invoke("band-webauthn",opts);
     if(error){
       const ctx=error.context;
       const status=ctx&&typeof ctx.status==="number"?ctx.status:0;
       if(!ctx||typeof ctx.text!=="function")return{error:"function_unreachable",stage};
       let payload=null;
       try{payload=JSON.parse(await ctx.clone().text());}catch(e){payload=null;}
-      return{error:bioExtractCode(payload,status),stage,status};
+      const code=bioExtractCode(payload,status);
+      if((code==="session_required"||code==="gateway_jwt_rejected")&&!retried){
+        const renewed=await bioFreshToken(true);
+        if(renewed&&renewed!==token)return bioInvoke(body,true);
+      }
+      return{error:code,stage,status};
     }
     if(data&&data.error)return{error:bioExtractCode(data,200),stage};
     if(!data||typeof data!=="object")return{error:"malformed_response",stage};
@@ -494,15 +513,12 @@ async function bioInvoke(body){
 }
 function bioBrowserErrorText(e,stage){
   const name=e&&e.name?String(e.name):"";
-  const text=name==="InvalidStateError"?"الجهاز هذا مفعّل أصلًا للشخص هذا على العنوان هذا."
-    :name==="NotAllowedError"?"نافذة البصمة اتلغت أو الوقت خلص أو الجهاز رفض. حاول مرة أخرى ووافق على نافذة الوجه/الإصبع."
-    :name==="NotSupportedError"?"الجهاز أو المتصفح هذا لا بيدعم نوع البصمة المطلوب هنا. الرقم السري يعمل كالمعتاد."
-    :name==="SecurityError"?"المتصفح منع البصمة على العنوان هذا. افتح رابط التجربة الرسمي مباشرة في المتصفح وحاول منه."
-    :name==="AbortError"?"طلب البصمة اتوقف قبل ما يكمل. حاول مرة أخرى."
-    :"اتلغت البصمة أو الجهاز لا بيدعمها هنا. الرقم السري يعمل كالمعتاد.";
-  const where=/^[a-z][a-z-]{0,30}$/.test(String(stage||""))?String(stage)+"/":"";
-  const safe=/^[A-Za-z]{1,40}$/.test(name)?name:"browser_error";
-  return text+" (كود: "+where+safe+")";
+  return name==="InvalidStateError"?"هذا الجهاز مفعّل أصلًا لهذا الشخص على هذا العنوان."
+    :name==="NotAllowedError"?"أُلغيت نافذة البصمة أو انتهى وقتها أو رفضها الجهاز. حاول مرة أخرى ووافق على نافذة الوجه أو الإصبع."
+    :name==="NotSupportedError"?"هذا الجهاز أو المتصفح لا يدعم نوع البصمة المطلوب هنا. الرقم السري يعمل كالمعتاد."
+    :name==="SecurityError"?"منع المتصفح البصمة على هذا العنوان. افتح رابط التجربة الرسمي مباشرة في المتصفح وحاول منه."
+    :name==="AbortError"?"توقف طلب البصمة قبل اكتماله. حاول مرة أخرى."
+    :"أُلغيت البصمة أو أن الجهاز لا يدعمها هنا. الرقم السري يعمل كالمعتاد.";
 }
 function bioDeviceLabel(){
   const ua=navigator.userAgent||"";
@@ -546,7 +562,7 @@ async function bioEnroll(pid,pin,msgEl,btn,onDone){
     if(!cred)throw new Error("cancelled");
     const ver=await bioInvoke({action:"register-verify",personId:pid,challengeId:opt.data.challengeId,response:bioCredentialToServer(cred),deviceLabel:bioDeviceLabel()});
     if(ver.error){msgEl.textContent=bioErrorText(ver.error,ver.stage);return;}
-    toast("اتفعّلت البصمة على الجهاز هذا");
+    toast("فُعّلت البصمة على هذا الجهاز");
     if(onDone)await onDone();
   }catch(e){
     msgEl.textContent=bioBrowserErrorText(e,"register-browser");
@@ -576,7 +592,7 @@ function renderPersonGate(pid){
     btn.disabled=true;
     const{data,error}=await sb.rpc("band_unlock_person",{p_person_id:pid,p_pin:v});
     btn.disabled=false;code.value="";
-    if(error||data!=="ok"){msg.textContent=data==="temp_locked"?"محاولات خاطئة كثيرة. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري غير صحيح.":data==="session_required"?"سجّل خروج ودخول مرة أخرى لكي الفتح يتربط بالجهاز هذا.":lockErrorText(error);return;}
+    if(error||data!=="ok"){msg.textContent=data==="temp_locked"?"محاولات خاطئة كثيرة. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري غير صحيح.":data==="session_required"?"سجّل الخروج ثم الدخول مرة أخرى حتى يرتبط الفتح بهذا الجهاز.":lockErrorText(error);return;}
     state.unlocked[pid]=true;scheduleRelock(pid);
     await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   };
@@ -600,7 +616,7 @@ function renderPersonGate(pid){
 function lockRecoveryModal(pid){
   const p=personById(pid);
   modal(`<div class="row spread"><h3>استرجاع الرقم السري — <span data-no-translate>${esc(p?p.name:"")}</span></h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
-    <p class="muted">اكتب كلمة سر حسابك في بند لكي تثبت أنك صاحب الحساب، وبعدها اختر رقمًا سريًا جديدًا. الفتح سيكون على الجهاز هذا فقط، وباقي الأجهزة تبقى مغلقة.</p>
+    <p class="muted">اكتب كلمة سر حسابك في بند لكي تثبت أنك صاحب الحساب، وبعدها اختر رقمًا سريًا جديدًا. الفتح سيكون على هذا الجهاز فقط، وباقي الأجهزة تبقى مغلقة.</p>
     <label>كلمة سر الحساب<input id="lrPassword" type="password" autocomplete="current-password"></label>
     <label>الرقم السري الجديد<input id="lrNew" type="password" autocomplete="new-password" maxlength="32"></label>
     <label>تأكيد الرقم السري<input id="lrConfirm" type="password" autocomplete="new-password" maxlength="32"></label>
@@ -628,7 +644,7 @@ function lockRecoveryModal(pid){
       return;
     }
     state.locks[pid]=true;state.unlocked[pid]=true;scheduleRelock(pid);
-    closeModal();toast("تغيّر الرقم السري وفُتح على الجهاز هذا فقط");
+    closeModal();toast("تغيّر الرقم السري وفُتح على هذا الجهاز فقط");
     await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   };
 }
@@ -640,7 +656,7 @@ function passcodeModal(pid,presetPin){
     <label>${locked?"الرقم السري الجديد":"الرقم السري"}<input id="pcNew" type="password" autocomplete="new-password" maxlength="32"></label>
     <label>تأكيد الرقم السري<input id="pcConfirm" type="password" autocomplete="new-password" maxlength="32"></label>
     <p class="msg" id="pcMsg"></p>
-    <div class="bio-box" id="pcBio"><p class="muted">الفتح بالبصمة على الجهاز هذا (وجه أو إصبع) اختياري، والرقم السري يفضل يعمل دايمًا. تغيير الرقم السري بيلغي كل البصمات المفعّلة.</p><div id="pcBioBody">${locked?"":`<p class="muted">فعّل القفل بالرقم السري الأول، وبعدها سيظهر هنا زر «تفعيل البصمة على الجهاز هذا» مباشرة.</p>`}</div></div>
+    <div class="bio-box" id="pcBio"><p class="muted">الفتح بالبصمة على هذا الجهاز (وجه أو إصبع) اختياري، ويظل الرقم السري يعمل دائمًا. تغيير الرقم السري يلغي جميع البصمات المفعّلة.</p><div id="pcBioBody">${locked?"":`<p class="muted">فعّل القفل بالرقم السري أولًا، وبعدها سيظهر هنا زر «تفعيل البصمة على هذا الجهاز» مباشرة.</p>`}</div></div>
     <div class="row"><button class="primary" id="pcSave" type="button">${locked?"تغيير الرقم السري":"تفعيل القفل"}</button>
     ${locked?`<button class="danger" id="pcRemove" type="button">إلغاء القفل</button>`:""}
     <button type="button" data-close-modal>إلغاء</button></div>`);
@@ -649,9 +665,9 @@ function passcodeModal(pid,presetPin){
     if(pin.length<4||pin.length>32){$("pcMsg").textContent="الرقم السري من 4 لـ32 خانة.";return;}
     if(pin!==confirmPin){$("pcMsg").textContent="الرقمان غير متطابقين.";return;}
     const{data,error}=await sb.rpc("band_set_person_lock",{p_person_id:pid,p_pin:pin,p_current_pin:locked?$("pcCurrent").value:null});
-    if(error||data!=="ok"){$("pcMsg").textContent=data==="temp_locked"?"محاولات خاطئة كثيرة. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري الحالي غلط.":lockErrorText(error);return;}
+    if(error||data!=="ok"){$("pcMsg").textContent=data==="temp_locked"?"محاولات خاطئة كثيرة. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري الحالي غير صحيح.":lockErrorText(error);return;}
     state.locks[pid]=true;state.unlocked[pid]=false;
-    if(!locked){toast("اتفعّل قفل الشخص — فعّل البصمة من هنا لو حابب");passcodeModal(pid,pin);return;}
+    if(!locked){toast("فُعّل قفل الشخص — فعّل البصمة من هنا إن أردت");passcodeModal(pid,pin);return;}
     closeModal();toast("تغيّر الرقم السري");await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   };
   if(locked&&presetPin)$("pcCurrent").value=presetPin;
@@ -660,20 +676,20 @@ function passcodeModal(pid,presetPin){
       const bodyEl=$("pcBioBody");if(!bodyEl)return;
       const[supported,status]=await Promise.all([bioSupported(),bioStatus(pid)]);
       if(!document.body.contains(bodyEl))return;
-      if(!status){bodyEl.innerHTML=`<p class="muted">البصمة ما زال غير مفعّلة على الخادم. الرقم السري يعمل كالمعتاد.</p>`;return;}
+      if(!status){bodyEl.innerHTML=`<p class="muted">البصمة غير مفعّلة على الخادم بعد. الرقم السري يعمل كالمعتاد.</p>`;return;}
       const devices=(status.devices||[]).map(d=>`<div class="row spread bio-device"><span data-no-translate>${esc(d.label||"جهاز")}${d.rp_id&&d.rp_id!==location.hostname?" · عنوان آخر":""}</span><button type="button" data-bio-revoke="${esc(d.id)}">إلغاء</button></div>`).join("");
       bodyEl.innerHTML=`${devices}
-        ${supported?`<button type="button" id="pcBioEnroll">تفعيل البصمة على الجهاز هذا</button><p class="muted">سيطلب الرقم السري الحالي الذي كتبته فوق، وبعدها وجهك أو إصبعك.</p>`:`<p class="muted">الجهاز أو المتصفح هذا لا بيدعم بصمة هنا. افتح الرابط في Safari أو Chrome، والرقم السري يعمل في كل الحالات.</p>`}`;
+        ${supported?`<button type="button" id="pcBioEnroll">تفعيل البصمة على هذا الجهاز</button><p class="muted">سيطلب الرقم السري الحالي الذي كتبته فوق، وبعدها وجهك أو إصبعك.</p>`:`<p class="muted">هذا الجهاز أو المتصفح لا يدعم البصمة هنا. افتح الرابط في Safari أو Chrome، والرقم السري يعمل في جميع الحالات.</p>`}`;
       bodyEl.querySelectorAll("[data-bio-revoke]").forEach(b=>b.onclick=async()=>{
         b.disabled=true;
         const{data,error}=await sb.rpc("band_webauthn_revoke",{p_credential_row_id:b.dataset.bioRevoke});
-        if(error||data!==true){$("pcMsg").textContent="لم نتمكن من إلغاء الجهاز هذا، حاول مرة أخرى.";b.disabled=false;return;}
-        toast("اتلغت بصمة الجهاز");await renderBio();
+        if(error||data!==true){$("pcMsg").textContent="تعذر إلغاء هذا الجهاز. حاول مرة أخرى.";b.disabled=false;return;}
+        toast("أُلغيت بصمة الجهاز");await renderBio();
       });
       const enroll=$("pcBioEnroll");
       if(enroll)enroll.onclick=()=>{
         const pin=$("pcCurrent").value;
-        if(!pin){$("pcMsg").textContent="اكتب الرقم السري الحالي الأول لكي تفعّل البصمة.";$("pcCurrent").focus();return;}
+        if(!pin){$("pcMsg").textContent="اكتب الرقم السري الحالي أولًا لتفعيل البصمة.";$("pcCurrent").focus();return;}
         bioEnroll(pid,pin,$("pcMsg"),enroll,renderBio);
       };
     };
@@ -684,7 +700,7 @@ function passcodeModal(pid,presetPin){
     const{data,error}=await sb.rpc("band_remove_person_lock",{p_person_id:pid,p_pin:$("pcCurrent").value});
     if(error||data!=="ok"){$("pcMsg").textContent=data==="temp_locked"?"محاولات خاطئة كثيرة. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري غير صحيح.":lockErrorText(error);return;}
     delete state.locks[pid];delete state.unlocked[pid];
-    closeModal();toast("اتلغى قفل الشخص");await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
+    closeModal();toast("أُلغي قفل الشخص");await loadAllKeepView({scopes:["persons","categories","transactions","inventory","invoices"]});
   };
 }
 function renderPerson(pid){

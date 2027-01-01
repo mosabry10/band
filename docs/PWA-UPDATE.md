@@ -16,11 +16,18 @@ Every release must, in one commit:
 5. Push to `experiment-edits`.
 
 Installed apps check on open, on return to the app, when back online, and every
-15 minutes. They call `registration.update()` with `updateViaCache: "none"` and
-fetch `version.json` with `cache: "no-store"`. When a newer version exists, the
-app shows an update banner. Tapping update activates the waiting service worker
-and reloads once, or navigates to the stable URL if no worker is waiting. No
-reinstall and no new link are needed after the one-time move to the stable URL.
+5 minutes. They call `registration.update()` with `updateViaCache: "none"` and
+fetch `version.json` from raw.githubusercontent.com with `cache: "no-store"`
+(githack branch files are CDN-cached for minutes and ignore query strings;
+jsDelivr branch files are cached up to 12 hours, so neither is the version
+source of truth). When a newer version exists, the app silently waits until
+the stable page, `app-extras.js`, and `sw.js` on the stable URL all contain
+that version, then clears caches, activates the waiting service worker, and
+reloads the same stable URL automatically once it is safe (no open modal, no
+unsaved input). No tap, no reinstall, and no new link are ever needed after
+the one-time move to the stable URL. After each push, purge the githack cache
+for index.html, admin.html, sw.js, app-extras.js, and changed assets:
+`curl -X DELETE 'https://raw.githack.com/purge?url=<stable file URL>'`.
 
 The installed window title bar is white (`theme_color` and `theme-color` are
 `#ffffff`). Browser window controls remain the real controls: back, refresh,

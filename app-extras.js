@@ -2,7 +2,7 @@
 (function(){
 if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
-const CURRENT_VERSION="20270101-reports1";
+const CURRENT_VERSION="20270101-biofix1";
 let swRegistration=null;
 let updateCheckTimer=null;
 const isStandalone=()=>window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
@@ -236,23 +236,60 @@ function showUpdateBanner(remoteVersion){
     nowBtn.disabled=true;laterBtn.disabled=true;
     nowBtn.setAttribute("aria-busy","true");
     nowBtn.innerHTML=`<span class="band-update-spinner" aria-hidden="true"></span>${en?"Updating…":"جارٍ التحديث…"}`;
-    applyUpdate(remoteVersion);
+    scheduleAutoUpdate(remoteVersion,0);
   };
   nowBtn.addEventListener("pointerdown",startUpdate);
   nowBtn.addEventListener("click",startUpdate);
 }
-function applyUpdate(remoteVersion){
+
+let pendingRemoteVersion="";
+let autoUpdateTimer=null;
+let autoUpdateBusy=false;
+function updatePageName(){return /admin\.html$/i.test(location.pathname)?"admin.html":"index.html";}
+function isSafeToAutoReload(){
+  if(document.querySelector(".modal,.band-onboarding"))return false;
+  const el=document.activeElement;
+  if(el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)&&String(el.value||"").trim())return false;
+  return true;
+}
+async function stableReleaseReady(remoteVersion){
+  const base=stableBaseUrl();
+  const files=[updatePageName(),"app-extras.js","sw.js"];
+  for(const file of files){
+    try{
+      const response=await fetch(new URL(file,base).href,{cache:"no-store",credentials:"omit"});
+      if(!response.ok)return false;
+      const text=await response.text();
+      if(!text.includes(remoteVersion))return false;
+    }catch(e){return false;}
+  }
+  return true;
+}
+function scheduleAutoUpdate(remoteVersion,delay){
+  pendingRemoteVersion=remoteVersion;
+  if(autoUpdateTimer)clearTimeout(autoUpdateTimer);
+  autoUpdateTimer=setTimeout(()=>tryAutoUpdate(),delay==null?30000:delay);
+}
+async function tryAutoUpdate(){
+  const remote=pendingRemoteVersion;
+  if(!remote||remote===CURRENT_VERSION||autoUpdateBusy||!navigator.onLine)return;
+  autoUpdateBusy=true;
+  try{
+    if(!(await stableReleaseReady(remote))){scheduleAutoUpdate(remote,30000);return;}
+    if(!isSafeToAutoReload()){scheduleAutoUpdate(remote,15000);return;}
+    await applyUpdate(remote);
+  }finally{autoUpdateBusy=false;}
+}
+async function applyUpdate(remoteVersion){
   const banner=document.getElementById("bandUpdateBanner");
-  if(banner)banner.classList.add("is-updating");
+  if(banner)banner.remove();
   try{localStorage.setItem("band-update-applied",remoteVersion||"");localStorage.setItem("band-update-applied-at",String(Date.now()));}catch(e){}
   try{sessionStorage.setItem("band-update-reload","1");}catch(e){}
   const waiting=swRegistration&&swRegistration.waiting;
   if(waiting)waiting.postMessage({type:"SKIP_WAITING"});
-  const page=/admin\.html$/i.test(location.pathname)?"admin.html":"index.html";
-  const target=new URL(page,stableBaseUrl());
-  target.searchParams.set("v",remoteVersion||CURRENT_VERSION);
-  target.searchParams.set("t",String(Date.now()));
-  setTimeout(()=>location.assign(target.href),waiting?600:0);
+  try{if(window.caches){const keys=await caches.keys();await Promise.all(keys.map(k=>caches.delete(k)));}}catch(e){}
+  const target=new URL(updatePageName(),stableBaseUrl());
+  setTimeout(()=>location.replace(target.href),waiting?600:0);
 }
 function versionUrls(){
   const stamp=String(Date.now());
@@ -286,7 +323,7 @@ async function checkForUpdate(){
   if(!remote)return;
   if(remote===CURRENT_VERSION){
     try{localStorage.removeItem("band-update-applied");localStorage.removeItem("band-update-applied-at");}catch(e){}
-  }else showUpdateBanner(remote);
+  }else scheduleAutoUpdate(remote,0);
 }
 function watchRegistration(registration){
   swRegistration=registration;
