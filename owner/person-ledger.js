@@ -349,6 +349,8 @@ async function loadPersonLocks(){
 const personLocked=pid=>!!(state.locks&&state.locks[pid]);
 const personUnlocked=pid=>!!(state.unlocked&&state.unlocked[pid]);
 function lockErrorText(error){
+  const connectionText=globalThis.BandShared&&BandShared.connectionErrorText?BandShared.connectionErrorText(error):"";
+  if(connectionText)return connectionText;
   const m=String((error&&error.message)||"");
   if(m.includes("BAND_LOCK_TEMPORARILY_LOCKED"))return "محاولات خاطئة كثيرة. القفل مقفول مؤقتًا 15 دقيقة.";
   if(m.includes("BAND_LOCK_WRONG_PIN"))return "الرقم السري غير صحيح.";
@@ -458,6 +460,7 @@ function bioSafeCode(code){
   return /^[a-z][a-z0-9_]{0,39}$/i.test(c)?c:"unknown_error";
 }
 function bioErrorText(code){
+  if(bioSafeCode(code)==="function_unreachable"&&globalThis.BandShared&&BandShared.connectionErrorText){const t=BandShared.connectionErrorText(new Error("Failed to fetch"));if(t)return t;}
   return BIO_ERROR_TEXTS[bioSafeCode(code)]||BIO_ERROR_TEXTS.unknown_error;
 }
 /* استخراج كود الخطأ من كل صيغ الرد الممكنة: صيغتنا {error:"code"}،
@@ -595,6 +598,7 @@ function renderPersonGate(pid){
   const tryOpen=async()=>{
     const v=code.value;
     if(!v){msg.textContent="اكتب الرقم السري";return;}
+    if(globalThis.BandShared&&BandShared.isOffline()){msg.textContent=BandShared.connectionErrorText(null);return;}
     btn.disabled=true;
     const{data,error}=await sb.rpc("band_unlock_person",{p_person_id:pid,p_pin:v});
     btn.disabled=false;code.value="";
@@ -613,7 +617,7 @@ function renderPersonGate(pid){
   const forgot=$("lockForgotBtn");
   if(forgot)forgot.onclick=()=>lockRecoveryModal(pid);
   code.onkeydown=e=>{if(e.key==="Enter")tryOpen();};
-  setTimeout(()=>code.focus(),50);
+  setTimeout(()=>code.focus({preventScroll:true}),50);
 }
 /* Forgotten PIN (item 5): re-enter the ACCOUNT password. Supabase Auth
    verifies it (its rate limits/MFA apply); the database then only
@@ -688,6 +692,7 @@ function passcodeModal(pid,presetPin){
     const pin=$("pcNew").value,confirmPin=$("pcConfirm").value;
     if(pin.length<4||pin.length>32){$("pcMsg").textContent="الرقم السري من 4 لـ32 خانة.";return;}
     if(pin!==confirmPin){$("pcMsg").textContent="الرقمان غير متطابقين.";return;}
+    if(globalThis.BandShared&&BandShared.isOffline()){$("pcMsg").textContent=BandShared.connectionErrorText(null);return;}
     const{data,error}=await sb.rpc("band_set_person_lock",{p_person_id:pid,p_pin:pin,p_current_pin:locked?$("pcCurrent").value:null});
     if(error||data!=="ok"){$("pcMsg").textContent=data==="temp_locked"?"محاولات خاطئة كثيرة. القفل مقفول مؤقتًا 15 دقيقة.":data==="wrong_pin"?"الرقم السري الحالي غير صحيح.":lockErrorText(error);return;}
     state.locks[pid]=true;state.unlocked[pid]=false;
@@ -754,13 +759,8 @@ function renderPerson(pid){
       <button id="inventoryBtn">📦 المخزون</button>
       <button id="mvPersonBtn">صفحة الحركات</button>
       <button id="reportsBtn">${readOnly?"التقارير":"التقارير والنسخة الاحتياطية"}</button></div></div>
-    ${timelineHtml(txs,6)}
-    ${filtersHtml(undefined,ledgerFilter)}
-    <div id="ledger">${ledgerHtml(filterTxs(txs,ledgerFilter),pid,readOnly,undefined,ledgerFilter)}</div>
-    <details class="ps-tools" data-person-tools>
-      <summary>البنود والمشاركة</summary>
-      <div class="ps-tools-body">
-    <div class="row spread"><h2>البنود</h2>${readOnly?"":`<button id="addCat">+ بند جديد</button>${cats.some(c=>c.name==="مشتريات المخزن")?"":`<button id="addStoreCat">+ مشتريات المخزن</button>`}`}</div>
+    <section class="ps-categories" aria-label="البنود">
+    <div class="row spread"><h2>البنود</h2>${readOnly?"":`<div class="row"><button id="addCat">+ بند جديد</button>${cats.some(c=>c.name==="مشتريات المخزن")?"":`<button id="addStoreCat">+ مشتريات المخزن</button>`}</div>`}</div>
     ${cats.length||uncat?`<div class="grid">${cats.map(c=>{const ct=catTotal(c.id);
       const pct=tot.expenses?Math.round(ct/tot.expenses*100):0;
       return `<div class="card clickable" data-cat="${c.id}" role="button" tabindex="0" aria-label="فتح بند">
@@ -770,9 +770,14 @@ function renderPerson(pid){
         ${readOnly?"":`<button data-scan-cat="${c.id}">📷 مسح ضوئي لهذا البند</button>`}</div>`;}).join("")}
       ${uncat?`<div class="card"><strong>بدون بند</strong><p class="num"><b>${fmt(uncat)}</b></p></div>`:""}</div>`
     :`<div class="card center muted">لا توجد بنود بعد.${readOnly?"":` أضف بندًا مثل «مواد بناء» أو «نقل» أو «أجور».`}</div>`}
-        ${readOnly?"":shareSectionHtml(p)}
-      </div>
-    </details>`;
+    </section>
+    ${timelineHtml(txs,6)}
+    ${filtersHtml(undefined,ledgerFilter)}
+    <div id="ledger">${ledgerHtml(filterTxs(txs,ledgerFilter),pid,readOnly,undefined,ledgerFilter)}</div>
+    ${readOnly?"":`<details class="ps-tools" data-person-tools>
+      <summary>المشاركة</summary>
+      <div class="ps-tools-body">${shareSectionHtml(p)}</div>
+    </details>`}`;
   $("reportsBtn").onclick=()=>navigate({name:"reports",personId:pid});
   $("invoicesBtn").onclick=()=>{recordToolUse("invoices");navigate({name:"invoices",personId:pid});};
   const invBtn=$("inventoryBtn");if(invBtn)invBtn.onclick=()=>navigate({name:"inventory",personId:pid});
@@ -787,7 +792,7 @@ function renderPerson(pid){
     const storeCatBtn=$("addStoreCat");
     if(storeCatBtn)storeCatBtn.onclick=async()=>{
       const{error}=await sb.from("categories").insert({person_id:pid,name:"مشتريات المخزن",sort_order:cats.length});
-      if(error){toast("تعذر إضافة البند الآن");return;}
+      if(error){toast(bandWriteErrorText(error,"تعذر إضافة البند الآن"));return;}
       toast("اتضاف بند مشتريات المخزن");await loadAllKeepView({scopes:["categories"]});
     };
     $("scanBtn").onclick=()=>scanModal(pid,null);

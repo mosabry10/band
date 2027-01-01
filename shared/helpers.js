@@ -20,7 +20,14 @@ async function resizeImageFile(file,opts){
   const blob=await new Promise(res=>canvas.toBlob(res,type,0.85));
   return {dataUrl,blob,type,ext:type==="image/png"?"png":"jpg"};
 }
-const api={esc,csvCell,withTimeout,resizeImageFile};
+function isOffline(){return typeof navigator!=="undefined"&&navigator.onLine===false;}
+function isNetworkError(error){return /failed to fetch|load failed|network|networkerror|fetch is aborted|operation was aborted|aborterror|timed out|timeout|مهلة/i.test(String(error&&error.message||error||""));}
+function connectionErrorText(error){
+  if(isOffline())return "هذا الإجراء يحتاج اتصالًا بالإنترنت. وصّل الإنترنت ثم حاول مرة أخرى.";
+  if(isNetworkError(error))return "تعذر الاتصال بالخادم الآن؛ تحقق من الإنترنت ثم حاول مرة أخرى.";
+  return "";
+}
+const api={esc,csvCell,withTimeout,resizeImageFile,isOffline,isNetworkError,connectionErrorText};
 root.BandShared=api;
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(typeof globalThis!=="undefined"?globalThis:this);

@@ -259,7 +259,7 @@ async function supportModal(){
     box.querySelectorAll("[data-my-send]").forEach(b=>b.onclick=async()=>{
       const input=box.querySelector(`[data-my-reply="${b.dataset.mySend}"]`);
       const{error}=await sb.rpc("reply_band_support_ticket",{p_ticket_id:b.dataset.mySend,p_body:input.value.trim()});
-      if(error){toast("تعذر إرسال الرد");return;}
+      if(error){toast((globalThis.BandShared&&BandShared.connectionErrorText(error))||"تعذر إرسال الرد");return;}
       loadMine();
     });
   };
@@ -272,7 +272,7 @@ async function supportModal(){
       p_subject:$("supportSubject").value.trim(),p_body:$("supportBody").value.trim()});
     if(btn)btn.disabled=false;
     msg.className=error?"msg":"msg ok";
-    msg.textContent=error?"تعذر إرسال طلب الدعم الآن.":"وصل طلبك لصاحب البرنامج.";
+    msg.textContent=error?((globalThis.BandShared&&BandShared.connectionErrorText(error))||"تعذر إرسال طلب الدعم الآن."):"وصل طلبك لصاحب البرنامج.";
     if(!error){$("supportSubject").value="";$("supportBody").value="";loadMine();}
   };
   $("feedbackForm").onsubmit=async e=>{
@@ -286,7 +286,7 @@ async function supportModal(){
       p_body:$("feedbackBody").value.trim()});
     if(btn)btn.disabled=false;
     msg.className=error?"msg":"msg ok";
-    msg.textContent=error?"تعذر إرسال التقييم الآن.":"شكرًا، وصل تقييمك واقتراحك.";
+    msg.textContent=error?((globalThis.BandShared&&BandShared.connectionErrorText(error))||"تعذر إرسال التقييم الآن."):"شكرًا، وصل تقييمك واقتراحك.";
     if(!error)$("feedbackBody").value="";
   };
   loadMine();
@@ -319,7 +319,7 @@ async function cloudBackupsModal(){
     bb.querySelectorAll("[data-cloud-restore]").forEach(b=>b.onclick=async()=>{
       if(!confirm("استعادة هذه النسخة واستبدال مساحتك الخاصة الحالية؟"))return;
       const{data,error}=await sb.rpc("get_my_band_backup",{p_id:b.dataset.cloudRestore});
-      if(error||!data){toast("تعذر تحميل النسخة");return;}
+      if(error||!data){toast((globalThis.BandShared&&BandShared.connectionErrorText(error))||"تعذر تحميل النسخة");return;}
       closeModal();
       const file=new File([JSON.stringify(data)],"band-cloud-backup.json",{type:"application/json"});
       navigate({name:"reports",personId:ownPersons()[0]?ownPersons()[0].id:null});
@@ -333,7 +333,7 @@ async function cloudBackupsModal(){
       const{data,error}=await sb.rpc("restore_my_band_trash",{p_id:b.dataset.trashRestore});
       if(error&&/BAND_INVOICE_FILE_MISSING/.test(error.message||"")){toast("ملف هذه الفاتورة حُذف من التخزين، فلا يمكن استرجاعها كصورة فقط؛ بقيت في المحذوفات");return;}
       if(error&&/BAND_INVOICE_FILE_INVALID|BAND_INVOICE_LIMIT_REACHED|BAND_STORAGE_LIMIT_REACHED/.test(error.message||"")){toast(bandWriteErrorText(error));return;}
-      if(error||!data||data==="not_found"){toast("تعذر الاسترجاع؛ استرجع الحساب والبند أولًا إن كانا محذوفين");return;}
+      if(error||!data||data==="not_found"){toast((globalThis.BandShared&&BandShared.connectionErrorText(error))||"تعذر الاسترجاع؛ استرجع الحساب والبند أولًا إن كانا محذوفين");return;}
       toast(data==="restored_without_file"?"استرجعت الفاتورة دون ملفها المحذوف؛ المبلغ والبيانات موجودة":"تم الاسترجاع");await loadAllKeepView();loadLists();
     });
     tb.querySelectorAll("[data-trash-delete]").forEach(b=>b.onclick=async()=>{
@@ -348,7 +348,7 @@ async function cloudBackupsModal(){
       if(error)throw error;
       $("cloudBackupMsg").className="msg ok";$("cloudBackupMsg").textContent="حُفظت النسخة داخل حسابك.";
       loadLists();
-    }catch(e){$("cloudBackupMsg").className="msg";$("cloudBackupMsg").textContent=e&&/مقفول/.test(e.message||"")?e.message:"تعذر حفظ النسخة داخل الحساب الآن.";}
+    }catch(e){$("cloudBackupMsg").className="msg";$("cloudBackupMsg").textContent=(globalThis.BandShared&&BandShared.connectionErrorText(e))||(e&&/مقفول/.test(e.message||"")?e.message:"تعذر حفظ النسخة داخل الحساب الآن.");}
   };
   loadLists();
 }
@@ -422,7 +422,7 @@ function bindSubscriptionActions(root=document){
     await loadSubscriptionCatalog();
     if(wasSubscriptionReadOnly&&!state.subscriptionReadOnly)setTimeout(()=>loadAllKeepView(),0);toast("بدأت الفترة التجريبية");
       if(!$("modal").classList.contains("hidden"))subscriptionModal();else if(state.view&&state.view.name==="subscription")render();else renderHome();
-    }catch(e){const m=root.querySelector("#subscriptionMsg");if(m)m.textContent="تعذر بدء الفترة التجريبية؛ ربما استخدمتها من قبل.";trial.disabled=false;}
+    }catch(e){const m=root.querySelector("#subscriptionMsg");if(m)m.textContent=(globalThis.BandShared&&BandShared.connectionErrorText(e))||"تعذر بدء الفترة التجريبية؛ ربما استخدمتها من قبل.";trial.disabled=false;}
   };
   root.querySelectorAll("[data-subscribe-plan]").forEach(btn=>btn.onclick=()=>subscriptionCheckoutModal(btn.dataset.subscribePlan));
 }
@@ -445,7 +445,7 @@ function subscriptionCheckoutModal(planCode,prefill){
     <p id="subscriptionDestination" class="muted" role="status"></p>
     <label>${en?"Transaction reference":"رقم العملية"}<input id="subscriptionPaymentReference" data-no-translate required autocomplete="off" placeholder="${en?"Example: 123456789":"مثال: 123456789"}">
     <small class="muted">${en?"This is the reference shown on your transfer receipt after you send the money. Writing any number does not activate the subscription; the owner matches it with the money actually received, then approves.":"هذا الرقم الذي يظهر في إيصال التحويل بعد إرسال الأموال. كتابة أي رقم بمفردها لا تفعّل الاشتراك؛ المسؤول يطابق الرقم مع الأموال التي وصلت عنده فعلًا، وبعدها يوافق ويفعّل."}</small></label>
-    <label>${en?"Receipt image (optional)":"صورة الإيصال اختيارية"}<input id="subscriptionReceipt" type="file" accept="image/jpeg,image/png,image/webp"></label>
+    <label>${en?"Receipt image (optional)":"صورة الإيصال اختيارية"}<span class="file-picker"><label class="file-btn" for="subscriptionReceipt">${en?"Choose image":"اختيار صورة"}</label><span class="file-picker-name" id="subscriptionReceiptName">${en?"No image chosen yet":"لم تُختر صورة بعد"}</span><input id="subscriptionReceipt" class="hidden-file" type="file" accept="image/jpeg,image/png,image/webp"></span></label>
     <label>${en?"Note (optional)":"ملاحظة اختيارية"}<textarea id="subscriptionNote" data-no-translate rows="3"></textarea></label>
     <button class="primary big" type="submit">${isRenewal?(en?"Send renewal request":"إرسال طلب التجديد"):(en?"Send subscription request":"إرسال طلب الاشتراك")}</button>
     <p id="subscriptionCheckoutMsg" class="msg" role="status"></p>
@@ -473,6 +473,7 @@ function subscriptionCheckoutModal(planCode,prefill){
     if(prefill.note)$("subscriptionNote").value=prefill.note;
   }
   methodSelect.onchange=showDestination;showDestination();
+  const receiptInput=$("subscriptionReceipt");if(receiptInput)receiptInput.onchange=()=>{const n=$("subscriptionReceiptName");if(n)n.textContent=receiptInput.files&&receiptInput.files[0]?receiptInput.files[0].name:(en?"No image chosen yet":"لم تُختر صورة بعد");};
   $("backToPlansBtn").onclick=()=>subscriptionModal();
   $("subscriptionCheckoutForm").onsubmit=async e=>{e.preventDefault();
     const method=methodSelect.value,reference=$("subscriptionPaymentReference").value.trim();
@@ -511,7 +512,7 @@ function subscriptionCheckoutModal(planCode,prefill){
     await loadSubscriptionCatalog();
     if(wasSubscriptionReadOnly&&!state.subscriptionReadOnly)setTimeout(()=>loadAllKeepView(),0);
       modal(`<h3>تم إرسال طلب الاشتراك</h3><p>طلبك بانتظار مراجعة الدفع، وسيتم تفعيل الباقة بعد تأكد المسؤول من أن الأموال وصلت ويوافق.</p><button class="primary" type="button" data-close-modal>حسنًا</button>`);
-    }catch(err){$("subscriptionCheckoutMsg").textContent="تعذر إرسال طلب الاشتراك؛ ربما لديك طلب قيد المراجعة لنفس الباقة.";}
+    }catch(err){$("subscriptionCheckoutMsg").textContent=(globalThis.BandShared&&BandShared.connectionErrorText(err))||"تعذر إرسال طلب الاشتراك؛ ربما لديك طلب قيد المراجعة لنفس الباقة.";}
   };
 }
 
@@ -579,6 +580,8 @@ function bindSubscriptionReadOnlyBanner(root){
 // One generic message for a database write rejection (expired
 // subscription / RLS). Never surface the raw database error.
 function bandWriteErrorText(error,fallback){
+  const connectionText=globalThis.BandShared&&BandShared.connectionErrorText?BandShared.connectionErrorText(error):"";
+  if(connectionText)return connectionText;
   const code=String(error&&error.code||"");
   const message=String(error&&error.message||error||"")+" "+code;
   if(message.includes("BAND_MAINTENANCE"))
@@ -676,7 +679,7 @@ function companyManageModal(mode){
   <p class="muted">كل شركة أشخاصها وحركاتها وفواتيرها وتقاريرها بمفردها. الاسم والشعار يظهران أعلاه وفي الطباعة.</p>
   <form id="companyForm">
     <label>اسم الشركة الحالية<input id="companyName" data-no-translate required maxlength="160" value="${esc(c?c.name:"")}"></label>
-    <label>شعار الشركة<input id="companyLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <label>شعار الشركة<span class="file-picker"><label class="file-btn" for="companyLogo">اختيار صورة</label><span class="file-picker-name" id="companyLogoName">لم تُختر صورة بعد</span><input id="companyLogo" class="hidden-file" type="file" accept="image/png,image/jpeg,image/webp"></span></label>
     <div class="identity-preview-row"><span id="companyLogoPreview" class="identity-preview">${c&&c.logo_url?`<img src="${esc(c.logo_url)}" alt="شعار الشركة">`:`<span aria-hidden="true">${esc(c?(c.name||"ب")[0]:"ب")}</span>`}</span><span class="muted">الشعار يظهر بجوار اسم الشركة في الرئيسية وفي الطباعة.</span>${c&&c.logo_url?'<button type="button" id="companyLogoRemove">حذف الشعار</button>':""}</div>
     <div class="row"><button class="primary" type="submit">حفظ الاسم والشعار</button></div>
     <p class="msg" id="companyMsg"></p>
@@ -689,11 +692,12 @@ function companyManageModal(mode){
   let companyLogoCleared=false;
   const focusInput=$(mode==="add"?"companyNewName":"companyName");if(focusInput){focusInput.focus();focusInput.scrollIntoView({block:"center"});}
   const logoInput=$("companyLogo");
-  if(logoInput)logoInput.onchange=async()=>{const f=logoInput.files&&logoInput.files[0];if(!f)return;try{const r=await BandShared.resizeImageFile(f,{max:384});companyLogoCleared=false;const pv=$("companyLogoPreview");if(pv)pv.innerHTML=`<img src="${r.dataUrl}" alt="شعار الشركة">`;}catch(err){$("companyMsg").textContent=err.message;logoInput.value="";}};
+  if(logoInput)logoInput.onchange=async()=>{const f=logoInput.files&&logoInput.files[0];const nameEl=$("companyLogoName");if(nameEl)nameEl.textContent=f?f.name:"لم تُختر صورة بعد";if(!f)return;try{const r=await BandShared.resizeImageFile(f,{max:384});companyLogoCleared=false;const pv=$("companyLogoPreview");if(pv)pv.innerHTML=`<img src="${r.dataUrl}" alt="شعار الشركة">`;}catch(err){$("companyMsg").textContent=err.message;logoInput.value="";}};
   const logoRemove=$("companyLogoRemove");
-  if(logoRemove)logoRemove.onclick=()=>{companyLogoCleared=true;if(logoInput)logoInput.value="";const pv=$("companyLogoPreview");if(pv)pv.innerHTML=`<span aria-hidden="true">${esc(c?(c.name||"ب")[0]:"ب")}</span>`;};
+  if(logoRemove)logoRemove.onclick=()=>{companyLogoCleared=true;if(logoInput)logoInput.value="";const nameEl=$("companyLogoName");if(nameEl)nameEl.textContent="لم تُختر صورة بعد";const pv=$("companyLogoPreview");if(pv)pv.innerHTML=`<span aria-hidden="true">${esc(c?(c.name||"ب")[0]:"ب")}</span>`;};
   $("companyForm").onsubmit=async e=>{e.preventDefault();if(!c)return;
     const name=$("companyName").value.trim();if(!name)return;
+    if(globalThis.BandShared&&BandShared.isOffline()){$("companyMsg").textContent=BandShared.connectionErrorText(null);return;}
     const{error}=await sb.from("organizations").update({name}).eq("id",c.id);
     if(error){$("companyMsg").textContent=bandWriteErrorText(error);return;}
     c.name=name;
@@ -720,6 +724,7 @@ function companyManageModal(mode){
     updateCompanyHeader();closeModal();toast("تم حفظ هوية الشركة");render();};
   $("companyNewForm").onsubmit=async e=>{e.preventDefault();
     const name=$("companyNewName").value.trim();if(!name)return;
+    if(globalThis.BandShared&&BandShared.isOffline()){$("companyNewMsg").textContent=BandShared.connectionErrorText(null);return;}
     const{data,error}=await sb.rpc("create_band_workspace",{p_name:name});
     if(error){$("companyNewMsg").textContent=bandWriteErrorText(error);return;}
     const id=Array.isArray(data)?(data[0]&&data[0].id||data[0]):data;

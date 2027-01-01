@@ -544,7 +544,7 @@ function renderPayment(planCode){
     ${payField("mrPayReference","رقم العملية كما ظهر في الإيصال","رقم العملية",payFields.reference,"numeric")}
     ${payField("mrPaySender",senderLabel,"01xx xxx xxxx",payFields.sender,"tel")}
     <label class="mr-pay-field">صورة إيصال التحويل
-      <span class="mr-receipt"><input id="mrPayReceipt" type="file" accept="image/*">
+      <span class="mr-receipt"><label class="file-btn" for="mrPayReceipt">اختيار صورة</label><input id="mrPayReceipt" class="hidden-file" type="file" accept="image/*">
       <small id="mrPayReceiptName">${payFields.receiptName?A.esc(payFields.receiptName):"ارفعها أو غيّرها قبل الإرسال"}</small></span>
     </label>
     <p class="mr-pay-note">لا يُفعَّل الاشتراك إلا بعد ما يتأكد المسؤول من وصول المبلغ ويوافق. رقم العملية وحده لا يثبت الدفع.</p>`;

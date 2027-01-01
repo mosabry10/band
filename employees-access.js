@@ -284,9 +284,9 @@ function inviteModal(){
       p_display_name:A.$("empAddName").value.trim(),
       p_note:A.$("empAddNote").value.trim()
     });
-    if(error){A.$("empAddMsg").textContent=step39Missing(error)
+    if(error){A.$("empAddMsg").textContent=(globalThis.BandShared&&BandShared.connectionErrorText(error))||(step39Missing(error)
       ?"تعذر إضافة الموظف الآن، تحقق من الاتصال وحاول مرة أخرى."
-      :"تعذر إضافة الموظف الآن؛ حاول مرة أخرى، وإذا استمرت أرسل صورة الرسالة.";btn.disabled=false;return;}
+      :"تعذر إضافة الموظف الآن؛ حاول مرة أخرى، وإذا استمرت أرسل صورة الرسالة.");btn.disabled=false;return;}
     const row=Array.isArray(d)?d[0]||{}:d||{};
     A.closeModal();
     await load(true);

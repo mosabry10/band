@@ -176,3 +176,5 @@ html[data-theme=dark] .auth-shell .auth-box{background:var(--surface)}
 .mv-col-notes{min-width:110px;color:var(--mv-muted)}
 @media(min-width:900px){.mv-chart{display:none}.mv-summary{grid-template-columns:repeat(4,minmax(0,1fr))}.mv-totals{display:none}}
 
+
+.ps-categories{margin:6px 0 18px}.ps-categories h2{margin:10px 0}.ps-tools{margin:18px 0 calc(var(--bottom-nav-height,96px) + 18px)}

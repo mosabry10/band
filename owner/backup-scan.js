@@ -85,7 +85,7 @@ async function restoreBackup(file){
     return;
   }
   if(data.settings){state.settings={numerals:data.settings.numerals||"latn",theme:data.settings.theme||"light",lowStockAlert:state.settings.lowStockAlert!==false,lowStockThreshold:state.settings.lowStockThreshold??10};
-    applyTheme();await saveSettings();}
+    applyTheme();await saveSettings({quiet:true});}
   msg.className="msg ok";msg.textContent="تمت الاستعادة بنجاح في حسابك الحالي.";
   toast("تمت الاستعادة");await loadAllKeepView();
 }

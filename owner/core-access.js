@@ -450,5 +450,5 @@ function requestLogout(){
 }
 $("logoutBtn").onclick=()=>requestLogout();
 $("langBtn").onclick=async()=>{try{const i18n=await window.BandLazy.loadI18n();const next=i18n.lang==="en"?"ar":"en";i18n.setLang(next);updateBandHeader();renderAnnouncements(state.announcements);renderMaintenanceMessage();setAuthTab(state.authTab);applyInviteLanding();if(state.user)render();}catch(e){toast("تعذر تحميل اللغة الإنجليزية الآن، حاول مرة أخرى");}};
-$("themeBtn").onclick=async()=>{state.settings.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme();await saveSettings();};
-$("numeralsBtn").onclick=async()=>{state.settings.numerals=state.settings.numerals==="arab"?"latn":"arab";applyTheme();await saveSettings();if(state.user)render();};
+$("themeBtn").onclick=async()=>{state.settings.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme();await saveSettings({quiet:true});};
+$("numeralsBtn").onclick=async()=>{state.settings.numerals=state.settings.numerals==="arab"?"latn":"arab";applyTheme();await saveSettings({quiet:true});if(state.user)render();};
