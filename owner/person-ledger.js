@@ -211,13 +211,13 @@ function accountViewersHtml(p,list,links){
     <h5>الدعوات المعلقة (${pending.length})</h5>
     ${pending.length?pending.map(sh=>shareRow(sh,false)).join(""):`<p class="muted small">لا توجد دعوات معلقة.</p>`}
     <h5>روابط الدعوة (${links.length})</h5>
-    ${state.inviteLinkReady?(links.length?links.map(linkRow).join(""):`<p class="muted small">لا توجد روابط دعوة بعد.</p>`):`<p class="muted small">روابط الدعوة غير مفعّلة بعد في قاعدة البيانات.</p>`}
+    ${state.inviteLinkReady?(links.length?links.map(linkRow).join(""):`<p class="muted small">لا توجد روابط دعوة بعد.</p>`):`<p class="muted small">تعذر تحميل روابط الدعوة الآن؛ حاول مرة أخرى.</p>`}
   </section>`;
 }
 function shareSectionHtml(p){
   if(!canManagePerson(p))return "";
   if(!state.shareReady)return `<div class="card" style="margin:14px 0"><h3>👁 مشاركة للمتابعة</h3>
-    <p class="muted small">ميزة المشاركة غير مفعّلة بعد في قاعدة البيانات. شغّل ملف <b>band-share-viewer.sql</b> في Supabase SQL Editor مرة واحدة، ثم حدّث الصفحة.</p></div>`;
+    <p class="muted small">تعذر تحميل المشاركة الآن؛ حدّث الصفحة وحاول مرة أخرى.</p></div>`;
   const list=state.shares.filter(sh=>sh.person_id===p.id&&sh.owner_user_id===state.user.id);
   const links=state.inviteLinks.filter(link=>link.person_id===p.id&&link.owner_user_id===state.user.id);
   const ready=state.lastInvite&&state.lastInvite.personId===p.id?state.lastInvite:null;
@@ -227,7 +227,7 @@ function shareSectionHtml(p){
     ${state.inviteLinkReady?`<div class="row"><button class="primary" type="button" id="createInviteLink">إنشاء رابط دعوة</button></div>
     <p class="msg" id="inviteLinkMsg"></p>
     <div id="tokenInviteReady">${inviteTokenReadyHtml(p)}</div>`
-    :`<p class="muted small">رابط الدعوة غير مفعّل بعد في قاعدة البيانات. شغّل ملف <b>band-invite-links.sql</b> في Supabase SQL Editor مرة واحدة، ثم حدّث الصفحة.</p>`}
+    :`<p class="muted small">تعذر تحميل رابط الدعوة الآن؛ حدّث الصفحة وحاول مرة أخرى.</p>`}
     <h4>دعوة ببريد المتابع</h4>
     <p class="muted small">بعد إنشاء الدعوة يمكنك إرسالها بالبريد إن كان مضبوطًا على الخادم، أو نسخ الرابط وإرساله بنفسك.</p>
     <form id="shareForm" class="row">
@@ -354,7 +354,7 @@ function lockErrorText(error){
   if(m.includes("BAND_LOCK_WRONG_PIN"))return "الرقم السري غير صحيح.";
   if(m.includes("BAND_LOCK_PIN_LENGTH"))return "الرقم السري من 4 لـ32 خانة.";
   if(m.includes("BAND_LOCK_NOT_OWNER"))return "القفل هذا لصاحب الحساب فقط.";
-  return "القفل ما زال غير مفعّل في قاعدة البيانات.";
+  return "تعذر تفعيل القفل الآن؛ حاول مرة أخرى.";
 }
 const LOCK_IDLE_MS=15*60*1000,LOCK_HEARTBEAT_MS=60*1000;
 let lockLastActivity=Date.now(),lockHeartbeatTimer=null,lockActivityBound=false;

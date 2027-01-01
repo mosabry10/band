@@ -76,7 +76,12 @@ async function load(force){
   loadingPromise=(async()=>{
   try{
     const reqPromise=rpcTimed("band_owner_list_spend_requests",{p_status:"pending"},10000).catch(()=>null);
-    const empRes=await rpcTimed("band_owner_list_employees",undefined,10000);
+    let empRes=null;
+    for(let attempt=0;attempt<3;attempt++){
+      empRes=await rpcTimed("band_owner_list_employees",undefined,10000).catch(e=>({data:null,error:e}));
+      if(!empRes.error)break;
+      if(attempt<2)await new Promise(r=>setTimeout(r,800*(attempt+1)));
+    }
     if(empRes.error)throw empRes.error;
     const emps=Array.isArray(empRes.data)?empRes.data:[];
     data={
@@ -158,7 +163,7 @@ function render(){
         <span class="${req.length?"is-warn":""}"><b>${req.length}</b><small>طلبات صرف بانتظار إذنك</small></span>
       </div>
     </section>
-    ${sqlMissing?`<p class="acct-note is-warn">تعذر تحميل بيانات الموظفين كاملة، حاول مرة أخرى بعد قليل.</p>`:""}
+    ${sqlMissing?`<p class="acct-note is-warn">تعذر تحميل بيانات الموظفين كاملة، حاول مرة أخرى بعد قليل. <button type="button" id="empRetryLoad">إعادة المحاولة</button></p>`:""}
     ${req.length?`<section class="mr-sec"><h2>طلبات صرف بانتظار إذنك</h2>
       ${req.map(r=>`<article class="emp-request">
         <div><strong data-no-translate>${esc(r.employee_name||r.employee_email||"موظف")}</strong>
@@ -180,6 +185,7 @@ function render(){
     <p class="acct-note">اسم الموظف يظهر بجانب كل حركة يسجلها. الحذف النهائي متاح بعد الإيقاف أو الإلغاء، ويزيل حساب الدخول والصلاحيات فقط؛ الحركات والفواتير وسجل النشاط تبقى باسمه.</p>
   </div>`;
   A.$("empAddBtn").onclick=inviteModal;
+  const empRetry=A.$("empRetryLoad");if(empRetry)empRetry.onclick=()=>{empRetry.disabled=true;load(true);};
   const backPerson=A.$("empBackPerson");if(backPerson)backPerson.onclick=()=>A.navigate({name:"person",personId:personFilterId});
   const showAll=A.$("empShowAll");if(showAll)showAll.onclick=()=>A.navigate({name:"employees"});
   A.$("empSearch").oninput=e=>{query=e.target.value;render();const s=A.$("empSearch");s.focus();s.setSelectionRange(s.value.length,s.value.length);};

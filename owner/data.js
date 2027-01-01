@@ -282,12 +282,27 @@ function mergeTxs(rows){
   state.transactions=[...byId.values()].sort((a,b)=>new Date(a.occurred_at)-new Date(b.occurred_at)||Number(a.seq||0)-Number(b.seq||0));
 }
 const txLoadInFlight={};
+let txLoadToastAt=0;
+function txLoadToast(msg){
+  if(Date.now()-txLoadToastAt<30000)return;
+  txLoadToastAt=Date.now();toast(msg);
+}
+async function fetchTxsRetry(makeQuery){
+  let r=await fetchAllPaged(makeQuery);
+  for(let attempt=0;r.error&&attempt<2;attempt++){
+    await new Promise(res=>setTimeout(res,800*(attempt+1)));
+    r=await fetchAllPaged(makeQuery);
+  }
+  return r;
+}
 async function ensurePersonTxs(pid){
-  if(!pid||state.txComplete||state.txLoadedPersons[pid])return true;
+  if(!pid||state.txComplete)return true;
+  state.txLoadedPersons=state.txLoadedPersons||{};
+  if(state.txLoadedPersons[pid])return true;
   if(txLoadInFlight[pid])return txLoadInFlight[pid];
   txLoadInFlight[pid]=(async()=>{
-    const r=await fetchAllPaged(()=>ownerData.from("transactions").select(TX_COLS).eq("person_id",pid).order("occurred_at").order("seq").order("id"));
-    if(r.error){toast("تعذر تحميل حركات الحساب الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return false;}
+    const r=await fetchTxsRetry(()=>ownerData.from("transactions").select(TX_COLS).eq("person_id",pid).order("occurred_at").order("seq").order("id"));
+    if(r.error){txLoadToast("تعذر تحميل حركات الحساب الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return false;}
     state.transactions=state.transactions.filter(t=>t.person_id!==pid);mergeTxs(r.data);
     state.txLoadedPersons[pid]=true;return true;
   })().finally(()=>delete txLoadInFlight[pid]);
@@ -295,11 +310,12 @@ async function ensurePersonTxs(pid){
 }
 async function ensureRangeTxs(from,to){
   const key=from.toISOString()+"|"+to.toISOString();
+  state.txLoadedRanges=state.txLoadedRanges||{};
   if(state.txComplete||state.txLoadedRanges[key])return true;
   if(txLoadInFlight[key])return txLoadInFlight[key];
   txLoadInFlight[key]=(async()=>{
-    const r=await fetchAllPaged(()=>ownerData.from("transactions").select(TX_COLS).gte("occurred_at",from.toISOString()).lt("occurred_at",to.toISOString()).order("occurred_at").order("seq").order("id"));
-    if(r.error){toast("تعذر تحميل حركات الفترة الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return false;}
+    const r=await fetchTxsRetry(()=>ownerData.from("transactions").select(TX_COLS).gte("occurred_at",from.toISOString()).lt("occurred_at",to.toISOString()).order("occurred_at").order("seq").order("id"));
+    if(r.error){txLoadToast("تعذر تحميل حركات الفترة الآن؛ تحقق من الاتصال وحاول مرة أخرى.");return false;}
     mergeTxs(r.data);state.txLoadedRanges[key]=true;return true;
   })().finally(()=>delete txLoadInFlight[key]);
   return txLoadInFlight[key];
@@ -403,7 +419,7 @@ async function fetchCoreDataOnce(user,scopes){
     }catch(e){
       const message=String(e&&e.message||e);
       if(String(e&&e.code||"")==="PGRST202"||/schema cache|could not find the function/i.test(message)){
-        state.inviteClaimError="تفعيل دعوة البريد يحتاج تحديث قاعدة البيانات؛ اطلب من صاحب الحساب رابط دعوة جديدًا أو تحديث البرنامج.";
+        state.inviteClaimError="تعذر تفعيل دعوة البريد الآن؛ اطلب من صاحب الحساب رابط دعوة جديدًا.";
       }else if(/EMAIL_NOT_CONFIRMED|email.*confirm/i.test(message)){
         state.inviteClaimError="أكّد بريدك الإليكتروني أولًا، ثم افتح رابط الدعوة مرة أخرى.";
       }else if(/INVITE_AMBIGUOUS/.test(message)){

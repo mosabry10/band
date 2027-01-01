@@ -96,6 +96,10 @@ async function waitFor(fn, label, timeout = 15000) {
   await sleep(100);
 
   window.__selects = {};
+  window.document.querySelector("[data-bottom-nav='persons']").click();
+  await waitFor(() => window.document.querySelector("[data-bp-add-person]"), "add person on persons page");
+  await sleep(800);
+  window.__selects = {};
   window.document.querySelector("[data-bp-add-person]").click();
   await waitFor(() => $("pf"), "add person form");
   $("pName").value = "شخص جديد";

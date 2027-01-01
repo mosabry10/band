@@ -226,7 +226,7 @@ function validateInvoiceFile(file){
 function invoiceModal(pid,invoice){
   const p=personById(pid);
   if(!p||!canManagePerson(p)){denyReadOnly();return;}
-  if(!state.invoicesReady){toast("فعّل قسم الفواتير في قاعدة البيانات أولًا");return;}
+  if(!state.invoicesReady){toast("تعذر فتح الفواتير الآن؛ حاول مرة أخرى.");return;}
   const cats=personCats(pid);
   const linkedIds=new Set(state.invoices.filter(i=>i.transaction_id&&(!invoice||i.id!==invoice.id)).map(i=>i.transaction_id));
   const expenseOptions=personTxs(pid).filter(t=>t.tx_type==="expense"&&!linkedIds.has(t.id))

@@ -74,7 +74,7 @@ function renderPersons(){
   A.$("content").innerHTML=`
     <div class="pl-head">
       <div class="pl-brand"><img class="band-page-logo" src="${BAND_LOGO_SRC}" alt="بند Band"></div>
-      <button type="button" class="pl-add" id="addPersonBtn">+ إضافة شخص</button>
+      <button type="button" class="pl-add" id="addPersonBtn" data-bp-add-person>+ إضافة شخص</button>
     </div>
     <h1 class="pl-title">الأشخاص</h1>
     <p class="pl-sub">${mine.length} ${mine.length===1?"شخص":"أشخاص"} — إجمالي الباقي <b class="num" dir="ltr">${A.mvMoney(totalBalance)}</b> ج.م</p>

@@ -2,7 +2,7 @@
 (function(){
 if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
-const PROGRAM_VERSION="20270101-program6";
+const PROGRAM_VERSION="20270101-program7";
 const ADMIN_VERSION="20270101-admin8";
 const UPDATE_CHANNEL=/admin\.html$/i.test(location.pathname)?"admin":"program";
 const CURRENT_VERSION=UPDATE_CHANNEL==="admin"?ADMIN_VERSION:PROGRAM_VERSION;
@@ -86,7 +86,7 @@ function notify(title,body){
     if("Notification" in window&&Notification.permission==="granted")new Notification(title,{body});
   }catch(e){}
 }
-window.BandExtras={notify,installEnv,installEnvLabel,currentVersion:CURRENT_VERSION,updateChannel:UPDATE_CHANNEL,programVersion:PROGRAM_VERSION,adminVersion:ADMIN_VERSION,stableBaseUrl,versionUrls,checkForUpdate,shouldShowUpdate,install:doInstall,isStandalone};
+window.BandExtras={notify,installEnv,installEnvLabel,currentVersion:CURRENT_VERSION,updateChannel:UPDATE_CHANNEL,programVersion:PROGRAM_VERSION,adminVersion:ADMIN_VERSION,stableBaseUrl,versionUrls,checkForUpdate,shouldShowUpdate,install:doInstall,updateInstallBtn,isStandalone};
 function showOnboarding(){
   if(typeof document==="undefined"||!document.body)return;
   try{if(localStorage.getItem("band-onboarding-v1")==="done")return;}catch(e){return;}

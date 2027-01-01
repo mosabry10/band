@@ -1,6 +1,6 @@
 /* الفواتير */
 .inv-head h1{font-size:22px;margin:2px 0 3px;letter-spacing:-.3px}
-.inv-head .mv-sub{margin:0 0 12px}
+.inv-head{text-align:start}.inv-head .mv-sub{margin:0 0 12px;text-align:start}
 .inv-search{display:flex;align-items:center;gap:9px;background:var(--mv-card);border:1px solid var(--mv-line);border-radius:14px;padding:0 13px;min-height:46px;margin:0 0 12px;color:var(--mv-muted)}
 .inv-search:focus-within{border-color:var(--mv-green)}
 .inv-search>svg{flex:0 0 auto}

@@ -32,8 +32,10 @@ function renderInventoryHub(){
   if(!state.inventoryReady){
     $("content").innerHTML=`<div class="inv-page">
       <header class="more-head"><h1>المخزون</h1><p>إجمالي مخزون كل الناس في مكان واحد.</p></header>
-      <section class="card center"><h2>المخزون ما زال غير مفعّل في قاعدة البيانات</h2>
-      <p class="muted">هيتفعّل بعد تشغيل ملف المخزون مرة واحدة على قاعدة «التجربه» من اللاب.</p></section></div>`;
+      <section class="card center"><h2>تعذر تحميل المخزون الآن</h2>
+      <p class="muted">تحقق من الاتصال وحاول مرة أخرى.</p>
+      <button type="button" class="primary" id="invRetryBtn">إعادة المحاولة</button></section></div>`;
+    const rb=$("invRetryBtn");if(rb)rb.onclick=()=>{rb.disabled=true;staleRefreshScopes.add("inventory");refreshStaleForView();setTimeout(()=>{if(state.view.name==="inventoryHub")render();},2500);};
     return;
   }
   /* Locked activities stay visible with a lock (Mohamed's choice);
@@ -151,9 +153,11 @@ function renderInventory(pid,itemId){
   if(!state.inventoryReady){
     $("content").innerHTML=`<div class="inv-page">
       <header class="more-head"><h1>المخزون</h1><p><span data-no-translate>${esc(p.name)}</span></p></header>
-      <section class="card center"><h2>المخزون ما زال غير مفعّل في قاعدة البيانات</h2>
-      <p class="muted">هيتفعّل بعد تشغيل ملف المخزون مرة واحدة على قاعدة «التجربه» من اللاب.</p>
+      <section class="card center"><h2>تعذر تحميل المخزون الآن</h2>
+      <p class="muted">تحقق من الاتصال وحاول مرة أخرى.</p>
+      <button type="button" class="primary" id="invRetryBtn">إعادة المحاولة</button>
       <button type="button" id="invBackBtn">رجوع للحساب</button></section></div>`;
+    const rb=$("invRetryBtn");if(rb)rb.onclick=()=>{rb.disabled=true;staleRefreshScopes.add("inventory");refreshStaleForView();setTimeout(()=>{if(state.view.name==="inventory")render();},2500);};
     $("invBackBtn").onclick=()=>navigate({name:"person",personId:pid});
     return;
   }
@@ -284,7 +288,7 @@ function renderInventory(pid,itemId){
     const{error}=await sb.rpc("band_inventory_reverse",{p_movement_id:b.dataset.invReverse});
     if(error){toast(/PERSON_LOCKED/.test(error.message||"")?"الحساب مقفول، افتحه بالرقم السري الأول"
       :/REVERSAL_NOT_POSSIBLE/.test(error.message||"")?"لا يمكن عكسها الآن لأن جزء منها بيع أو صُرف"
-      :/function|schema cache|PGRST202/.test(error.message||"")?"العكس ما زال غير مفعّل في قاعدة البيانات (خطوة 29)"
+      :/function|schema cache|PGRST202/.test(error.message||"")?"تعذر عكس الحركة الآن؛ حاول مرة أخرى."
       :bandWriteErrorText(error,"تعذر عكس الحركة"));return;}
     toast("اتعكست الحركة");await loadAllKeepView({scopes:["inventory","transactions"]});});
   document.querySelectorAll("[data-inv-return]").forEach(b=>b.onclick=()=>{
@@ -331,7 +335,7 @@ function inventoryReturnModal(m){
     $("invReturnSave").disabled=false;
     if(error){$("invReturnMsg").textContent=/RETURN_TOO_MUCH/.test(error.message||"")?"الكمية أكبر من الذي لم اترجعش من الحركة"
       :/PERSON_LOCKED/.test(error.message||"")?"الحساب مقفول، افتحه بالرقم السري الأول"
-      :/function|schema cache|PGRST202/.test(error.message||"")?"المرتجع ما زال غير مفعّل في قاعدة البيانات (خطوة 29)"
+      :/function|schema cache|PGRST202/.test(error.message||"")?"تعذر تسجيل المرتجع الآن؛ حاول مرة أخرى."
       :bandWriteErrorText(error,"تعذر تسجيل المرتجع");return;}
     closeModal();toast("اتسجل المرتجع");await loadAllKeepView({scopes:["inventory","transactions"]});
   };
@@ -396,7 +400,7 @@ function inventoryInvoiceModal(pid,kind){
     $("invInvoiceSave").disabled=false;
     if(error){$("invInvoiceMsg").textContent=/NOT_ENOUGH_STOCK/.test(error.message||"")?"كمية صنف أكبر من الموجود، ما اتسجلش شيء من الفاتورة"
       :/PERSON_LOCKED/.test(error.message||"")?"الحساب مقفول، افتحه بالرقم السري الأول"
-      :/function|schema cache|PGRST202/.test(error.message||"")?"الفاتورة المتعددة ما زال غير مفعّلة في قاعدة البيانات (خطوة 29)"
+      :/function|schema cache|PGRST202/.test(error.message||"")?"تعذر إنشاء الفاتورة الآن؛ حاول مرة أخرى."
       :bandWriteErrorText(error,"تعذر تسجيل الفاتورة");return;}
     closeModal();toast("اتسجلت الفاتورة");await loadAllKeepView({scopes:["inventory","transactions","invoices"]});
   };

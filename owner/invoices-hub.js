@@ -160,7 +160,7 @@ function renderInvoicesHub(){
   $("content").innerHTML=`
     <div class="inv-head">
       <h1>الفواتير</h1>
-      <p class="mv-sub">كل فاتورة مربوطة بحركتها وجهخصها.</p>
+      <p class="mv-sub">كل فاتورة مربوطة بحركتها وبشخصها.</p>
     </div>
     <section class="inv-sum" aria-label="فواتير هذا الشهر"><div class="inv-sum-head"><span>إجمالي فواتير هذا الشهر</span><strong><span class="num" dir="ltr">${mvMoney(monthTotal)}</span> ج.م · ${monthInvoices.length} فاتورة</strong></div><small>الفاتورة بلا تاريخ تُحسب بتاريخ إضافتها.</small></section>
     <label class="inv-search">${mvIco("search")}<input id="invQ" type="search" data-no-translate value="${esc(f.q)}" placeholder="ابحث برقم الفاتورة أو مورد أو شخص..." aria-label="بحث في الفواتير"></label>

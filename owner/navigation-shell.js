@@ -176,7 +176,8 @@ function renderAppSidebar(){
   const effectivePlan=catalogPlans.find(plan=>plan.code===period.effectivePlanCode)||null;
   const planName=effectivePlan?(currentBandLang()==="en"&&effectivePlan.name_en?effectivePlan.name_en:effectivePlan.name):null;
   const en=currentBandLang()==="en";
-  const planLabel=period.kind==="trial"&&period.entitled?(en?"Current plan: Trial":"الباقة الحالية: تجريبية"):period.expired?(en?"Current plan: Expired":"الباقة الحالية: منتهية"):planName?`${en?"Current plan":"الباقة الحالية"}: ${planName}`:(en?"Current plan: Free":"الباقة الحالية: مجانية");
+  const planKnown=!!(state.subscriptionCatalog||state.subscription);
+  const planLabel=!planKnown?(en?"Loading plan…":"جارٍ تحميل الباقة…"):period.kind==="trial"&&period.entitled?(en?"Current plan: Trial":"الباقة الحالية: تجريبية"):period.expired?(en?"Current plan: Expired":"الباقة الحالية: منتهية"):planName?`${en?"Current plan":"الباقة الحالية"}: ${planName}`:(en?"Current plan: Free":"الباقة الحالية: مجانية");
   const daysLeft=period.daysLeft;
   const progress=period.progress;
   box.innerHTML=`<div class="mv-brand"><img class="mv-logo" src="${BAND_LOGO_SRC}" alt="بند Band"><div class="mv-brand-text"><strong>بند</strong><small>BAND</small></div></div><div id="companySwitcherSide" class="company-switcher company-switcher-side hidden" aria-label="الشركة الحالية"></div>
@@ -247,7 +248,7 @@ async function supportModal(){
   const loadMine=async()=>{
     const{data,error}=await sb.rpc("get_my_band_support");
     const box=$("mySupportList");if(!box)return;
-    if(error){box.innerHTML='<p class="muted">الدعم غير مفعّل بعد في قاعدة البيانات.</p>';return;}
+    if(error){box.innerHTML='<p class="muted">تعذر تحميل الدعم الآن؛ حاول مرة أخرى.</p>';return;}
     const tickets=Array.isArray(data)?data:[];
     box.innerHTML=tickets.length?tickets.map(t=>`<div class="card" style="margin-top:10px">
       <div class="row spread"><b>${esc(t.subject)}</b><span>${{open:"مفتوح",in_progress:"قيد المعالجة",closed:"مغلق"}[t.status]||esc(t.status)}</span></div>
@@ -305,12 +306,12 @@ async function cloudBackupsModal(){
     const[backups,trash]=await Promise.all([
       sb.rpc("list_my_band_backups"),sb.rpc("list_my_band_trash")]);
     const bb=$("cloudBackupsList"),tb=$("trashList");if(!bb||!tb)return;
-    bb.innerHTML=backups.error?'<p class="muted">النسخ داخل الحساب غير مفعّلة بعد في قاعدة البيانات.</p>'
+    bb.innerHTML=backups.error?'<p class="muted">تعذر تحميل النسخ داخل الحساب الآن؛ حاول مرة أخرى.</p>'
       :(backups.data||[]).length?backups.data.map(b=>`<div class="row spread"><span>${esc(b.label)} · ${fmtDate(b.created_at)} · ${(Number(b.size_bytes)/1024).toFixed(1)} KB</span>
         <span><button type="button" data-cloud-restore="${b.id}">استعادة</button>
         <button type="button" class="danger" data-cloud-delete="${b.id}">حذف</button></span></div>`).join("")
       :'<p class="muted">لا توجد نسخ محفوظة داخل الحساب بعد.</p>';
-    tb.innerHTML=trash.error?'<p class="muted">سجل المحذوفات غير مفعّل بعد في قاعدة البيانات.</p>'
+    tb.innerHTML=trash.error?'<p class="muted">تعذر تحميل سجل المحذوفات الآن؛ حاول مرة أخرى.</p>'
       :(trash.data||[]).length?trash.data.map(t=>`<div class="row spread"><span>${tableNames[t.table_name]||esc(t.table_name)} · حُذف ${fmtDate(t.deleted_at)} · ينتهي ${fmtDate(t.expires_at)}</span>
         <span><button type="button" data-trash-restore="${t.id}">استرجاع</button>
         <button type="button" class="danger" data-trash-delete="${t.id}">حذف نهائي</button></span></div>`).join("")

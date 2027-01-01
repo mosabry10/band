@@ -80,7 +80,7 @@ async function restoreBackup(file){
   const{data:res,error}=await sb.rpc("restore_backup",{payload:restorePayload});
   if(error){
     msg.textContent=/restore_backup|function|schema cache|PGRST202/i.test(error.message||"")
-      ?"الاستعادة الآمنة غير مفعّلة بعد في قاعدة البيانات. شغّل ملف band-audit-fixes.sql في Supabase SQL Editor مرة واحدة، ثم حاول مرة أخرى. بقيت بياناتك كما هي ولم يُحذف أي شيء."
+      ?"تعذرت الاستعادة الآن؛ حاول مرة أخرى. بقيت بياناتك كما هي ولم يُحذف أي شيء."
       :"توقفت الاستعادة وبقيت بياناتك كما هي. "+bandWriteErrorText(error);
     return;
   }
@@ -477,7 +477,7 @@ function reviewTable(pid,pinnedCat,cats,items,note,statedTotalMinor){
       await sb.from("scan_drafts").update({status:"discarded"}).eq("id",draft.id);
       $("rSave").disabled=false;
       msg.textContent=/fingerprint|confirm_scan_draft|schema cache/i.test(error.message||"")
-      ?"تأكيد المسح الضوئي الآمن غير مفعّل بعد في قاعدة البيانات. شغّل ملف band-audit-fixes.sql في Supabase SQL Editor مرة واحدة، ثم حاول مرة أخرى."
+      ?"تعذر تأكيد المسح الضوئي الآن؛ حاول مرة أخرى."
       :"لم يتم الحفظ. "+bandWriteErrorText(error);return;}
     const res=Array.isArray(data)?data[0]:data;
     closeModal();

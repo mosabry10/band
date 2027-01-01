@@ -99,7 +99,7 @@ async function waitFor(fn, label, timeout = 5000) {
   await login();
   window.__announcements=[{id:"ann1",title:"إشعار تجريبي",body:"وصل للمستخدم",starts_at:new Date().toISOString(),ends_at:null}];
   window.dispatchEvent(new window.Event("focus"));
-  await waitFor(() => text().includes("📣 إشعار من بند") && text().includes("وصل للمستخدم"), "announcement appears without relogin");
+  await waitFor(() => text().includes("إعلان من بند") && text().includes("وصل للمستخدم"), "announcement appears without relogin");
   click(window.document.querySelector("[data-announcement-close]"));
   assert.ok(!$("announcements").textContent.includes("وصل للمستخدم"), "announcement close hides it");
   window.dispatchEvent(new window.Event("focus"));
@@ -109,6 +109,8 @@ async function waitFor(fn, label, timeout = 5000) {
   assert.ok(!window.document.querySelector("[data-person='p1']"), "no people list on home");
 
   // Home buttons: add person modal opens/closes; backup/reports opens; back returns.
+  click(window.document.querySelector("[data-bottom-nav='persons']"));
+  await waitFor(() => window.document.querySelector("[data-bp-add-person]"), "add person on persons page");
   click(window.document.querySelector("[data-bp-add-person]"));
   await waitFor(() => !$("modal").classList.contains("hidden"), "add person modal");
   click(window.document.querySelector("[data-close-modal]"));
