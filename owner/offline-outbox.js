@@ -51,9 +51,9 @@
     catch(err){
      const msg=String(err&&err.message||err),code=String(err&&err.code||"");
      if(code==="23505"&&/client_mutation/i.test(msg)){remove(current.client_mutation_id);continue}
-     const hard=/LIMIT|limit|duplicate|already exists|23514|check constraint|PHOTO_MISSING/i.test(msg+" "+code);
+     const hard=!(code==="23503"&&current.kind==="tx_insert")&&/LIMIT|limit|duplicate|already exists|23514|23503|42501|check constraint|PHOTO_MISSING|BAND_OFFLINE_/i.test(msg+" "+code);
      const conflict=hard;
-     mark(current.client_mutation_id,{attempts:(current.attempts||0)+1,status:conflict?"conflict":"pending",last_error:msg});
+     mark(current.client_mutation_id,{attempts:(current.attempts||0)+1,status:conflict?"conflict":"pending",last_error:msg,last_error_code:code,last_error_details:String(err&&err.details||""),last_error_hint:String(err&&err.hint||"")});
      if(!conflict)break;
     }
    }

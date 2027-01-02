@@ -703,22 +703,103 @@ async function clearSnapshot(uid){
   state.offlineSnapshotAt=null;
 }
 
+async function offlineFindExisting(table,e){
+  const byMutation=await sb.from(table).select("id").eq("client_mutation_id",e.client_mutation_id).eq("owner_user_id",state.user.id).maybeSingle();
+  if(byMutation.data&&byMutation.data.id)return byMutation.data.id;
+  if(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(e.temp_id||""))){
+    const byId=await sb.from(table).select("id").eq("id",e.temp_id).eq("owner_user_id",state.user.id).maybeSingle();
+    if(byId.data&&byId.data.id)return byId.data.id;
+  }
+  return null;
+}
+async function offlineRepairOrganization(row){
+  if(!row||!row.organization_id)return row;
+  if(String(row.organization_id)===String(state.companyPersonalId||""))return row;
+  const found=await sb.from("organizations").select("id")
+    .eq("id",row.organization_id).eq("owner_user_id",state.user.id).maybeSingle();
+  if(found.data&&found.data.id)return row;
+  return {...row,organization_id:state.companyPersonalId||null};
+}
+function offlineCleanPhone(value){
+  if(value==null)return null;
+  const digits=String(value).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).trim();
+  const cleaned=digits.replace(/[^\d+]/g,"").replace(/(?!^)\+/g,"");
+  return cleaned||null;
+}
+async function offlineInsertPerson(e){
+  const exact=await offlineFindExisting("persons",e);
+  if(exact)return exact;
+  const source=await offlineRepairOrganization(e.row||{});
+  const base={
+    owner_user_id:state.user.id,
+    name:String(source.name||"").trim(),
+    note:source.note==null?"":String(source.note),
+    phone:offlineCleanPhone(source.phone),
+    organization_id:source.organization_id||state.companyPersonalId||null,
+    client_mutation_id:e.client_mutation_id
+  };
+  if(!base.name)throw new Error("BAND_OFFLINE_PERSON_NAME_REQUIRED");
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const attempts=[];
+  const addAttempt=row=>{if(!attempts.some(x=>JSON.stringify(x)===JSON.stringify(row)))attempts.push(row);};
+  addAttempt(uuid.test(String(e.temp_id||""))?{id:e.temp_id,...base}:base);
+  let lastError=null;
+  for(let i=0;i<attempts.length;i++){
+    const row=attempts[i];
+    const r=await sb.from("persons").insert(row).select("id").single();
+    if(!r.error&&r.data&&r.data.id)return r.data.id;
+    lastError=r.error||new Error("BAND_OFFLINE_PERSON_SAVE_FAILED");
+    const msg=String(lastError.message||"")+" "+String(lastError.details||"")+" "+String(lastError.code||"");
+    const saved=await offlineFindExisting("persons",e).catch(()=>null);
+    if(saved)return saved;
+    if(/phone/i.test(msg)&&row.phone){
+      const retry={...row};
+      retry.note=[retry.note,"رقم الهاتف: "+row.phone].filter(Boolean).join(" — ");
+      delete retry.phone;
+      addAttempt(retry);
+      continue;
+    }
+    if(/client_mutation_id|schema cache|column/i.test(msg)&&row.client_mutation_id){
+      const retry={...row};delete retry.client_mutation_id;addAttempt(retry);continue;
+    }
+    if(/organization|23503|42501/i.test(msg)&&row.organization_id&&
+       String(row.organization_id)!==String(state.companyPersonalId||"")){
+      addAttempt({...row,organization_id:state.companyPersonalId||null});
+      continue;
+    }
+    if(/organization|23503|42501/i.test(msg)&&row.organization_id){
+      const retry={...row};delete retry.organization_id;addAttempt(retry);continue;
+    }
+    if(/invalid input syntax.*uuid|22P02/i.test(msg)&&row.id){
+      const retry={...row};delete retry.id;addAttempt(retry);continue;
+    }
+    break;
+  }
+  throw lastError;
+}
 async function offlineInsert(table,e){
-  const row={id:e.temp_id,...e.row,client_mutation_id:e.client_mutation_id};
+  if(table==="persons")return offlineInsertPerson(e);
+  const existing=await offlineFindExisting(table,e);
+  if(existing)return existing;
+  let row={id:e.temp_id,...await offlineRepairOrganization(e.row),client_mutation_id:e.client_mutation_id};
   delete row.logo_url;
   let r=await sb.from(table).insert(row).select("id").single();
-  if(r.error&&String(r.error.code)==="23505"){
-    const found=await sb.from(table).select("id").eq("client_mutation_id",e.client_mutation_id).eq("owner_user_id",state.user.id).maybeSingle();
-    if(found.data&&found.data.id)return found.data.id;
+  if(r.error){
+    const reconciled=await offlineFindExisting(table,e).catch(()=>null);
+    if(reconciled)return reconciled;
+    throw r.error;
   }
-  if(r.error)throw r.error;
   return r.data.id;
 }
 async function syncOfflineEntry(e){
   if(e.kind==="company_insert"){
-    const r=await sb.rpc("create_band_workspace",{p_name:e.row.name,p_base_currency:"EGP",p_client_mutation_id:e.client_mutation_id});
-    if(r.error)throw r.error;
-    const id=Array.isArray(r.data)?(r.data[0]&&r.data[0].id||r.data[0]):r.data;
+    let id=await offlineFindExisting("organizations",e);
+    if(!id){
+      const r=await sb.rpc("create_band_workspace",{p_name:e.row.name,p_base_currency:"EGP",p_client_mutation_id:e.client_mutation_id});
+      if(r.error)throw r.error;
+      id=Array.isArray(r.data)?(r.data[0]&&r.data[0].id||r.data[0]):r.data;
+    }
     if(!id)throw new Error("BAND_OFFLINE_COMPANY_ID");
     if(e.photo_key){
       const blob=await BandOfflineOutbox.photoGet(e.photo_key);
@@ -737,17 +818,25 @@ async function syncOfflineEntry(e){
   if(e.kind==="person_insert"){remapOfflineLocal(e.temp_id,await offlineInsert("persons",e));return;}
   if(e.kind==="category_insert"){remapOfflineLocal(e.temp_id,await offlineInsert("categories",e));return;}
   if(e.kind==="tx_insert"){
-    const row={...e.row,client_mutation_id:e.client_mutation_id};
+    const existing=await offlineFindExisting("transactions",e);
+    if(existing){remapOfflineLocal(e.temp_id,existing);return;}
+    const row={...await offlineRepairOrganization(e.row),client_mutation_id:e.client_mutation_id};
     let r=await sb.from("transactions").insert(row).select("id").single();
-    if(r.error&&String(r.error.code)==="23505"){
-      const found=await sb.from("transactions").select("id").eq("client_mutation_id",e.client_mutation_id).eq("owner_user_id",state.user.id).maybeSingle();
-      if(found.data&&found.data.id){remapOfflineLocal(e.temp_id,found.data.id);return;}
+    if(r.error){
+      const reconciled=await offlineFindExisting("transactions",e).catch(()=>null);
+      if(reconciled){remapOfflineLocal(e.temp_id,reconciled);return;}
+      throw r.error;
     }
-    if(r.error)throw r.error;
     remapOfflineLocal(e.temp_id,r.data.id);
     return;
   }
   if(e.kind==="invoice_insert"){
+    const existing=await offlineFindExisting("invoices",e);
+    if(existing){
+      if(e.photo_key)await BandOfflineOutbox.photoDelete(e.photo_key);
+      remapOfflineLocal(e.temp_id,existing);
+      return;
+    }
     const row={...e.row};
     if(e.photo_key){
       const blob=await BandOfflineOutbox.photoGet(e.photo_key);
@@ -780,7 +869,7 @@ async function syncOfflineQueue(){
   if(!left.length){toast("تمت مزامنة ما سُجل دون اتصال بالإنترنت");reconcileCompanyDataFromState();await loadCompanies(state.user);mergePendingOffline();applyCompanyScope();await loadAllKeepView({silent:true,scopes:["persons","categories","transactions","invoices"]});}
   else if(left.some(e=>e.status==="conflict"))toast("يوجد عنصر مسجل دون اتصال بالإنترنت يحتاج مراجعة؛ افتح شارة الانتظار أعلاه");
 }
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&state.user&&state.loadedForUserId===state.user.id&&!state.offlineSnapshotAt)saveSnapshot();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&state.user&&state.loadedForUserId===state.user.id&&!state.offlineSnapshotAt)saveSnapshot();else if(!document.hidden&&navigator.onLine)syncOfflineQueue();});
 window.addEventListener("pagehide",()=>{if(state.user&&state.loadedForUserId===state.user.id&&!state.offlineSnapshotAt)saveSnapshot();});
 window.addEventListener("online",async()=>{if(state.offlineSnapshotAt&&state.user){try{const{data:{session}}=await sb.auth.getSession();if(!session||!session.user||session.user.id!==state.user.id)return;state.user=session.user;}catch(e){return;}loadPersonLocks();await loadCompanies(state.user);await loadAllKeepView({silent:true});}syncOfflineQueue();});
 async function loadAll(user,generation=state.authGeneration,accessPromise=null){
@@ -828,7 +917,7 @@ async function loadAll(user,generation=state.authGeneration,accessPromise=null){
       try{localStorage.setItem("band-theme",state.settings.theme);localStorage.setItem("band-low-stock-alert",lowAlert?"1":"0");localStorage.setItem("band-low-threshold",String(lowThreshold));if(hasDbLow)localStorage.setItem("band-low-stock-db","1");}catch(e){}
     }
     if(state.loadedForUserId===user.id&&$("modal").classList.contains("hidden"))render();}).catch(()=>{});
-    ["shares","inviteLinks","inventory","invoices"].forEach(scope=>staleRefreshScopes.add(scope));resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;state.offlineSnapshotAt=null;render();updateOfflineBadge();await saveSnapshot();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();const defer=window.requestIdleCallback||(fn=>setTimeout(fn,300));defer(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee")refreshStaleForView();});setTimeout(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee")fetchHomeAlertCounts(user);},4000);return true;
+    ["shares","inviteLinks","inventory","invoices"].forEach(scope=>staleRefreshScopes.add(scope));resetNavigation();state.lastRefreshAt=new Date();state.loadedForUserId=user.id;state.offlineSnapshotAt=null;render();updateOfflineBadge();await saveSnapshot();window.scrollTo({top:0,behavior:"auto"});handleInviteAfterLoad();handleNotificationDeepLink();const defer=window.requestIdleCallback||(fn=>setTimeout(fn,300));defer(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee")refreshStaleForView();});setTimeout(()=>{if(state.user&&state.user.id===user.id&&state.role!=="employee")fetchHomeAlertCounts(user);},4000);return true;
   }catch(e){
     if(token!==state.loadToken||generation!==state.authGeneration)return false;
     if(state.loadedForUserId===user.id&&state.persons.length){toast("تعذر تحديث البيانات الآن؛ ما زالت آخر بيانات محملة ظاهرة.");render();return true;}
@@ -861,6 +950,18 @@ async function fetchHomeAlertCounts(user){
     const prev=state.homeAlertCounts||{};
     state.homeAlertCounts=next;
     if((prev.inv!==next.inv||prev.low!==next.low||String(prev.companyId)!==String(next.companyId)||(prev.lowItem&&prev.lowItem.id)!==(next.lowItem&&next.lowItem.id))&&state.view.name==="home"&&state.loadedForUserId===user.id)render();
+  }catch(e){}
+}
+function handleNotificationDeepLink(){
+  try{
+    const q=new URLSearchParams(location.search);
+    const view=q.get("band_view");
+    if(!view)return;
+    const allowed={home:"home",employees:"employees",invoicesHub:"invoicesHub",inventoryHub:"inventoryHub",followers:"followers",subscription:"subscription",movements:"movements",invoices:"invoicesHub",more:"more",notifications:"notifications"};
+    const target=allowed[view];
+    q.delete("band_view");q.delete("band_person");q.delete("band_invoice");
+    history.replaceState(null,"",location.pathname+(q.toString()?"?"+q.toString():""));
+    if(target&&state.role!=="employee")navigate({name:target});
   }catch(e){}
 }
 function inviteNoticeOnce(msg){
@@ -1017,7 +1118,7 @@ async function executeRefresh(user,scopes,silent){
     (typeof document!=="undefined"?document.querySelectorAll("[data-last-refresh]"):[]).forEach(el=>el.textContent=lastRefreshText());
     return;
   }
-  render();handleInviteAfterLoad();
+  render();handleInviteAfterLoad();handleNotificationDeepLink();
   await saveSnapshot();
 }
 function loadAllKeepView(options={}){

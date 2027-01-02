@@ -1,8 +1,8 @@
 "use strict";
-const VERSION="20270102-program46";
+const VERSION="20270102-program47";
 const CHANNEL="program";
 const CACHE="band-program-shell-"+VERSION;
-const SHELL=["index.html", "404.html", "faq.html", "privacy.html", "terms.html", "external-i18n.js?v=20270102-program46", "assets/favicon-32.png?v=20270102-program46", "assets/favicon-192.png?v=20270102-program46", "assets/apple-touch-icon.png?v=20270102-program46", "manifest.webmanifest", "theme-init.js?v=20270102-program46", "css/base.css?v=20270102-program46", "css/responsive-admin.css?v=20270102-program46", "css/ledger.css?v=20270102-program46", "css/sidebar-home.css?v=20270102-program46", "css/identity.css?v=20270102-program46", "css/login.css?v=20270102-program46", "css/home.css?v=20270102-program46", "css/desktop.css?v=20270102-program46", "css/search.css?v=20270102-program46", "css/badges.css?v=20270102-program46", "vendor/supabase.min.js", "experiment-config.js?v=20270102-program46", "app-core.js?v=20270102-program46", "login.js?v=20270102-program46", "home.js?v=20270102-program46", "person.js?v=20270102-program46", "owner/lazy.js?v=20270102-program46", "owner/core-access.js?v=20270102-program46", "owner/settings-employee.js?v=20270102-program46", "owner/data.js?v=20270102-program46", "owner/navigation-shell.js?v=20270102-program46", "owner/shared.js?v=20270102-program46", "owner/invoices-hub.js?v=20270102-program46", "owner/person-ledger.js?v=20270102-program46", "owner/boot.js?v=20270102-program46", "css/app-extras.css?v=20270102-program46", "app-extras.js?v=20270102-program46", "app.js?v=20270102-program46", "assets/logo.png?v=20270102-program46"];
+const SHELL=["index.html", "404.html", "faq.html", "privacy.html", "terms.html", "external-i18n.js?v=20270102-program47", "assets/favicon-32.png?v=20270102-program47", "assets/favicon-192.png?v=20270102-program47", "assets/apple-touch-icon.png?v=20270102-program47", "manifest.webmanifest", "theme-init.js?v=20270102-program47", "css/base.css?v=20270102-program47", "css/responsive-admin.css?v=20270102-program47", "css/ledger.css?v=20270102-program47", "css/sidebar-home.css?v=20270102-program47", "css/identity.css?v=20270102-program47", "css/login.css?v=20270102-program47", "css/home.css?v=20270102-program47", "css/desktop.css?v=20270102-program47", "css/search.css?v=20270102-program47", "css/badges.css?v=20270102-program47", "vendor/supabase.min.js", "experiment-config.js?v=20270102-program47", "app-core.js?v=20270102-program47", "login.js?v=20270102-program47", "home.js?v=20270102-program47", "person.js?v=20270102-program47", "owner/lazy.js?v=20270102-program47", "owner/core-access.js?v=20270102-program47", "owner/settings-employee.js?v=20270102-program47", "owner/data.js?v=20270102-program47", "owner/navigation-shell.js?v=20270102-program47", "owner/shared.js?v=20270102-program47", "owner/invoices-hub.js?v=20270102-program47", "owner/person-ledger.js?v=20270102-program47", "owner/boot.js?v=20270102-program47", "css/app-extras.css?v=20270102-program47", "app-extras.js?v=20270102-program47", "app.js?v=20270102-program47", "assets/logo.png?v=20270102-program47"];
 const SHELL_PAGES=new Set(["index.html","404.html","faq.html","privacy.html","terms.html"]);
 const FALLBACK_PAGE="index.html";
 function versionNumber(name){const match=String(name).match(/(\d+)$/);return match?Number(match[1]):0;}
@@ -79,4 +79,16 @@ self.addEventListener("notificationclick",event=>{
     for(const client of list){if("focus" in client){client.navigate(target);return client.focus();}}
     return clients.openWindow(target);
   }));
+});
+
+self.addEventListener("pushsubscriptionchange",event=>{
+  const key=event.oldSubscription&&event.oldSubscription.options&&event.oldSubscription.options.applicationServerKey;
+  event.waitUntil((async()=>{
+    let subscription=event.newSubscription||null;
+    if(!subscription&&key){
+      try{subscription=await self.registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});}catch(e){}
+    }
+    const list=await clients.matchAll({type:"window",includeUncontrolled:true});
+    list.forEach(client=>client.postMessage({type:"BAND_PUSH_SUBSCRIPTION_CHANGED"}));
+  })());
 });

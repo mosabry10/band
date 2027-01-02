@@ -19,7 +19,16 @@ function sbOf(opts){return (opts&&opts.sb)||(A&&A.sb);}
 function toastOf(opts,msg){if(opts&&opts.toast)opts.toast(msg);else if(A&&A.toast)A.toast(msg);}
 function vapidPublicKey(){
   const cfg=window.BAND_EXPERIMENT_CONFIG||{};
-  return String(cfg.vapidPublicKey||window.BAND_VAPID_PUBLIC_KEY||"").trim();
+  return String((statusCache&&statusCache.vapid_public_key)||cfg.vapidPublicKey||window.BAND_VAPID_PUBLIC_KEY||"").trim();
+}
+function isIosDevice(){
+  return /iphone|ipad|ipod/i.test(navigator.userAgent||"")||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+}
+function isStandaloneApp(){
+  return (window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
+}
+function pushPermission(){
+  return "Notification" in window?Notification.permission:"unsupported";
 }
 function urlBase64ToUint8Array(base64){
   const padding="=".repeat((4-base64.length%4)%4);
@@ -36,13 +45,13 @@ async function loadState(opts){
 }
 async function loadStatus(opts){
   const sb=sbOf(opts);
-  if(!sb||!sb.functions)return {email_configured:false,push_configured:!!vapidPublicKey()};
+  if(!sb||!sb.functions)return {email_configured:false,push_configured:!!vapidPublicKey(),vapid_public_key:vapidPublicKey()};
   try{
     const {data,error}=await sb.functions.invoke("band-notifications",{body:{action:"status"}});
     if(error)throw error;
     statusCache=data||{};
   }catch(e){
-    statusCache={email_configured:false,push_configured:!!vapidPublicKey(),status_unavailable:true};
+    statusCache={email_configured:false,push_configured:!!vapidPublicKey(),vapid_public_key:vapidPublicKey(),status_unavailable:true};
   }
   return statusCache;
 }
@@ -72,6 +81,17 @@ function panelHtml(state,status,employee){
   const prefs=state.preferences||{};
   const items=state.items||[];
   const pushReady=!!(status&&status.push_configured&&vapidPublicKey());
+  const permission=pushPermission();
+  const iosNeedsInstall=isIosDevice()&&!isStandaloneApp();
+  const pushStatus=iosNeedsInstall
+    ?"على الآيفون: افتح بند من أيقونته المثبتة على الشاشة الرئيسية، ثم اضغط «تفعيل إشعارات هذا الجهاز» واضغط «سماح». إن لم تكن الأيقونة موجودة، أضف بند إلى الشاشة الرئيسية أولًا."
+    :permission==="denied"
+      ?"إشعارات بند محظورة على هذا الجهاز. افتح إعدادات الجهاز ثم الإشعارات ثم بند وفعّل السماح، وبعدها ارجع واضغط التفعيل."
+      :permission==="granted"&&state.push_devices
+        ?"إشعارات هذا الجهاز مفعّلة. اضغط «إرسال إشعار تجريبي» للتأكد من وصولها إلى شاشة الجهاز."
+        :pushReady
+          ?"اضغط «تفعيل إشعارات هذا الجهاز» ثم اضغط «سماح» عندما يطلب الجهاز الإذن."
+          :"إشعارات الجهاز غير جاهزة على الخادم بعد. أعد المحاولة بعد قليل.";
   const emailReady=!!(status&&status.email_configured);
   return `<div class="nt-panel">
     <section class="nt-card nt-summary">
@@ -90,7 +110,7 @@ function panelHtml(state,status,employee){
         <button type="button" data-nt-push-off>إيقافها على هذا الجهاز</button>
         <button type="button" data-nt-test>إرسال إشعار تجريبي</button>
       </div>
-      <p class="nt-note" data-nt-status>${pushReady?"إشعارات الجهاز جاهزة للتفعيل على هذا الجهاز.":"إشعارات الجهاز تحتاج ضبط مفاتيح الإرسال على الخادم قبل تفعيلها."}
+      <p class="nt-note" data-nt-status>${pushStatus}
       ${emailReady?" إرسال البريد مضبوط على الخادم.":" إرسال البريد غير مضبوط بعد؛ ستُحفظ الرسائل في قائمة الانتظار ولن تُرسل حتى يضبطه المسؤول."}</p>
     </section>
     <h2 class="nt-title">ما الذي يصلك؟</h2>
@@ -116,22 +136,8 @@ async function savePrefs(opts,prefs){
   cache=data;
   return cache;
 }
-async function enablePush(opts){
+async function saveSubscription(opts,subscription){
   const sb=sbOf(opts);
-  if(!vapidPublicKey())throw new Error("إشعارات الجهاز غير مضبوطة على الخادم بعد.");
-  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
-    throw new Error("هذا المتصفح لا يدعم إشعارات الجهاز. جرّب تثبيت بند على الشاشة الرئيسية أو متصفحًا آخر.");
-  }
-  const permission=await Notification.requestPermission();
-  if(permission!=="granted")throw new Error("لم يُسمح بالإشعارات على هذا الجهاز. فعّل السماح من إعدادات المتصفح ثم حاول مرة أخرى.");
-  const registration=await navigator.serviceWorker.ready;
-  let subscription=await registration.pushManager.getSubscription();
-  if(!subscription){
-    subscription=await registration.pushManager.subscribe({
-      userVisibleOnly:true,
-      applicationServerKey:urlBase64ToUint8Array(vapidPublicKey())
-    });
-  }
   const json=subscription.toJSON();
   const {error}=await sb.rpc("band_push_subscription_save",{
     p_endpoint:json.endpoint,
@@ -141,6 +147,57 @@ async function enablePush(opts){
   });
   if(error)throw error;
   try{localStorage.setItem("band-notifications","1");}catch(e){}
+  return subscription;
+}
+function sameServerKey(subscription){
+  try{
+    const current=subscription&&subscription.options&&subscription.options.applicationServerKey;
+    if(!current)return false;
+    const expected=urlBase64ToUint8Array(vapidPublicKey());
+    const actual=new Uint8Array(current);
+    return actual.length===expected.length&&actual.every((v,i)=>v===expected[i]);
+  }catch(e){return false;}
+}
+async function syncExistingPush(opts){
+  try{
+    if(pushPermission()!=="granted"||!("serviceWorker" in navigator))return null;
+    await loadStatus(opts);
+    if(!vapidPublicKey())return null;
+    const registration=await navigator.serviceWorker.ready;
+    const subscription=await registration.pushManager.getSubscription();
+    if(!subscription||!sameServerKey(subscription))return null;
+    return saveSubscription(opts,subscription);
+  }catch(e){return null;}
+}
+async function enablePush(opts){
+  await loadStatus(opts);
+  if(isIosDevice()&&!isStandaloneApp()){
+    throw new Error("على الآيفون افتح بند من أيقونته المثبتة على الشاشة الرئيسية أولًا، ثم اضغط التفعيل واضغط «سماح».");
+  }
+  if(!vapidPublicKey())throw new Error("إشعارات الجهاز غير جاهزة على الخادم بعد. أعد المحاولة بعد قليل.");
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
+    throw new Error("هذا المتصفح لا يدعم إشعارات الجهاز. جرّب تثبيت بند على الشاشة الرئيسية أو متصفحًا آخر.");
+  }
+  if(Notification.permission==="denied"){
+    throw new Error("إشعارات بند محظورة على هذا الجهاز. فعّل السماح من إعدادات الجهاز ثم الإشعارات ثم بند، وبعدها حاول مرة أخرى.");
+  }
+  const permission=await Notification.requestPermission();
+  if(permission!=="granted")throw new Error("لم يُسمح بالإشعارات على هذا الجهاز. اضغط «سماح» عند طلب الإذن، أو فعّله من إعدادات الجهاز.");
+  const registration=await navigator.serviceWorker.ready;
+  let subscription=await registration.pushManager.getSubscription();
+  if(subscription&&!sameServerKey(subscription)){
+    await subscription.unsubscribe();
+    subscription=null;
+  }
+  if(!subscription){
+    subscription=await registration.pushManager.subscribe({
+      userVisibleOnly:true,
+      applicationServerKey:urlBase64ToUint8Array(vapidPublicKey())
+    });
+  }
+  await saveSubscription(opts,subscription);
+  const prefs=Object.assign({},cache&&cache.preferences,{push_enabled:true});
+  try{await savePrefs(opts,prefs);}catch(e){}
   return subscription;
 }
 async function disablePush(opts){
@@ -157,12 +214,16 @@ async function disablePush(opts){
 }
 async function sendTest(opts){
   const sb=sbOf(opts);
+  await enablePush(opts);
   const {data,error}=await sb.rpc("band_notifications_test");
   if(error)throw error;
+  let delivery={configured:false,sent:0,failed:0,no_devices:0};
   if(sb.functions){
-    try{await sb.functions.invoke("band-notifications",{body:{action:"process_push",notification_id:data}});}catch(e){}
+    const result=await sb.functions.invoke("band-notifications",{body:{action:"process_push",notification_id:data}});
+    if(result.error)throw result.error;
+    delivery=result.data||delivery;
   }
-  return data;
+  return {id:data,delivery};
 }
 async function queueInviteEmail(opts,shareId,inviteUrl){
   const sb=sbOf(opts);
@@ -230,8 +291,10 @@ function bindPanel(root,opts){
   if(testBtn)testBtn.onclick=async()=>{
     testBtn.disabled=true;
     try{
-      await sendTest(opts);
-      toastOf(opts,"أُرسل الإشعار التجريبي داخل بند.");
+      const result=await sendTest(opts);
+      toastOf(opts,result.delivery&&result.delivery.sent
+        ?"أُرسل الإشعار التجريبي إلى هذا الجهاز. راجع شاشة الجهاز."
+        :"حُفظ الإشعار التجريبي داخل بند، لكنه لم يصل إلى الجهاز بعد. تأكد من السماح بالإشعارات ثم حاول مرة أخرى.");
       await rerender();
     }catch(e){
       toastOf(opts,"تعذر إرسال الإشعار التجريبي الآن. تأكد من تشغيل خطوة ٤٨ على نسخة التجربة.");
@@ -251,6 +314,7 @@ async function renderInto(root,opts){
   if(!root)return;
   root.innerHTML=`<div class="nt-panel"><p class="nt-empty">جارٍ تحميل الإشعارات…</p></div>`;
   try{
+    await syncExistingPush(opts);
     const [state,status]=await Promise.all([loadState(opts),loadStatus(opts)]);
     root.innerHTML=panelHtml(state,status,!!(opts&&opts.employee));
     bindPanel(root,opts||{});
@@ -269,10 +333,10 @@ function render(){
     <div class="mr-head"><div class="mr-brand"><img class="band-page-logo" src="${window.BAND_LOGO_SRC||"assets/logo.png"}" alt="بند Band"></div></div>
     <p class="acct-crumb">المزيد ‹ الإشعارات</p>
     <h1 class="mr-title">الإشعارات</h1>
-    <p class="mr-sub">ما يصلك داخل بند وعلى جهازك وبريدك، وتحكمك الكامل يوجد.</p>
+    <p class="mr-sub">ما يصلك داخل بند وعلى جهازك وبريدك، وتتحكم فيها بالكامل.</p>
     <div id="bandNotificationsPanel"></div>
   </div>`;
   renderInto(A.$("bandNotificationsPanel"),{sb:A.sb,toast:A.toast});
 }
-window.BandNotifications={init,render,renderInto,refreshBadge,unread,enablePush,disablePush,sendTest,queueInviteEmail,loadState};
+window.BandNotifications={init,render,renderInto,refreshBadge,unread,enablePush,disablePush,sendTest,queueInviteEmail,loadState,syncExistingPush};
 })();

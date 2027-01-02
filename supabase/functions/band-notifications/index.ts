@@ -24,7 +24,7 @@ const anonKeys = [...new Set([
 const admin = createClient(SUPABASE_URL, serviceKeys[0] || "", {
   auth: { persistSession: false },
 });
-const VERSION = "2026-12-26-notifications-1";
+const VERSION = "2027-01-02-notifications-push2";
 
 function cors(origin: string | null) {
   return {
@@ -59,9 +59,84 @@ function emailConfigured() {
   }
   return false;
 }
-function pushConfigured() {
-  return !!(Deno.env.get("VAPID_PUBLIC_KEY") &&
-    Deno.env.get("VAPID_PRIVATE_KEY") && Deno.env.get("VAPID_SUBJECT"));
+type VapidConfig = { publicKey: string; privateKey: string; subject: string };
+let vapidCache: VapidConfig | null = null;
+const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
+  .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64urlDecode = (value: string) => {
+  const raw = atob(value.replace(/-/g, "+").replace(/_/g, "/") +
+    "=".repeat((4 - value.length % 4) % 4));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+};
+async function ensureVapid(): Promise<VapidConfig | null> {
+  if (vapidCache) return vapidCache;
+  const envPublic = Deno.env.get("VAPID_PUBLIC_KEY") || "";
+  const envPrivate = Deno.env.get("VAPID_PRIVATE_KEY") || "";
+  if (envPublic && envPrivate) {
+    vapidCache = {
+      publicKey: envPublic,
+      privateKey: envPrivate,
+      subject: Deno.env.get("VAPID_SUBJECT") ||
+        "https://mosabry10.github.io/band-experiment/",
+    };
+    return vapidCache;
+  }
+  const { data: row, error } = await admin.from("band_push_config")
+    .select("vapid_public_key,vapid_private_key,vapid_subject").eq("id", true)
+    .maybeSingle();
+  if (error) return null;
+  if (row?.vapid_public_key && row?.vapid_private_key) {
+    vapidCache = {
+      publicKey: row.vapid_public_key,
+      privateKey: row.vapid_private_key,
+      subject: row.vapid_subject || "https://mosabry10.github.io/band-experiment/",
+    };
+    return vapidCache;
+  }
+  const pair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"],
+  ) as CryptoKeyPair;
+  const jwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  if (!jwk.x || !jwk.y || !jwk.d) return null;
+  const publicBytes = new Uint8Array(65);
+  publicBytes[0] = 4;
+  publicBytes.set(b64urlDecode(jwk.x), 1);
+  publicBytes.set(b64urlDecode(jwk.y), 33);
+  const generated: VapidConfig = {
+    publicKey: b64url(publicBytes),
+    privateKey: jwk.d,
+    subject: row?.vapid_subject || "https://mosabry10.github.io/band-experiment/",
+  };
+  const { data: saved, error: saveError } = await admin.from("band_push_config")
+    .update({
+      vapid_public_key: generated.publicKey,
+      vapid_private_key: generated.privateKey,
+      vapid_subject: generated.subject,
+      updated_at: new Date().toISOString(),
+    }).eq("id", true).is("vapid_public_key", null)
+    .select("vapid_public_key,vapid_private_key,vapid_subject").maybeSingle();
+  if (saveError) return null;
+  if (saved?.vapid_public_key && saved?.vapid_private_key) {
+    vapidCache = {
+      publicKey: saved.vapid_public_key,
+      privateKey: saved.vapid_private_key,
+      subject: saved.vapid_subject || generated.subject,
+    };
+    return vapidCache;
+  }
+  const { data: winner } = await admin.from("band_push_config")
+    .select("vapid_public_key,vapid_private_key,vapid_subject").eq("id", true)
+    .maybeSingle();
+  if (!winner?.vapid_public_key || !winner?.vapid_private_key) return null;
+  vapidCache = {
+    publicKey: winner.vapid_public_key,
+    privateKey: winner.vapid_private_key,
+    subject: winner.vapid_subject || generated.subject,
+  };
+  return vapidCache;
+}
+async function pushConfigured() {
+  return !!(await ensureVapid());
 }
 async function userFromRequest(req: Request) {
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -75,10 +150,14 @@ async function userFromRequest(req: Request) {
   }
   return null;
 }
-function isCron(req: Request) {
-  const expected = Deno.env.get("BAND_NOTIFICATIONS_CRON_SECRET") || "";
+async function isCron(req: Request) {
   const supplied = req.headers.get("x-band-cron-secret") || "";
-  return !!expected && supplied === expected;
+  if (!supplied) return false;
+  const expected = Deno.env.get("BAND_NOTIFICATIONS_CRON_SECRET") || "";
+  if (expected && supplied === expected) return true;
+  const { data } = await admin.from("band_push_config")
+    .select("cron_secret").eq("id", true).maybeSingle();
+  return !!data?.cron_secret && supplied === data.cron_secret;
 }
 function template(row: any) {
   const p = row.payload || {};
@@ -190,36 +269,79 @@ async function processEmail(outboxId: string | null, limit = 20) {
   }
   return { configured: true, queued: sent === 0 && failed === 0, sent, failed };
 }
+function notificationUrl(note: any) {
+  const view = String(note.action_view || "notifications");
+  const allowed = new Set([
+    "home", "employees", "invoicesHub", "inventoryHub", "followers",
+    "subscription", "movements", "invoices", "myaccount", "more",
+    "notifications",
+  ]);
+  const params = new URLSearchParams({ band_view: allowed.has(view) ? view : "notifications" });
+  const personId = note.action_params?.person_id;
+  const invoiceId = note.action_params?.invoice_id;
+  if (typeof personId === "string" && /^[0-9a-f-]{36}$/i.test(personId)) {
+    params.set("band_person", personId);
+  }
+  if (typeof invoiceId === "string" && /^[0-9a-f-]{36}$/i.test(invoiceId)) {
+    params.set("band_invoice", invoiceId);
+  }
+  return "index.html?" + params.toString();
+}
 async function processPush(notificationId: string | null, userId: string | null, limit = 50) {
-  if (!pushConfigured()) return { configured: false, sent: 0, failed: 0 };
-  webpush.setVapidDetails(
-    Deno.env.get("VAPID_SUBJECT")!,
-    Deno.env.get("VAPID_PUBLIC_KEY")!,
-    Deno.env.get("VAPID_PRIVATE_KEY")!,
-  );
+  const vapid = await ensureVapid();
+  if (!vapid) return { configured: false, sent: 0, failed: 0, no_devices: 0 };
+  webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
   let query = admin.from("band_notifications").select("*")
     .is("push_sent_at", null).order("created_at", { ascending: true }).limit(limit);
   if (notificationId) query = admin.from("band_notifications").select("*").eq("id", notificationId).limit(1);
   if (userId) query = query.eq("user_id", userId);
   const { data: notes, error } = await query;
   if (error) throw error;
-  let sent = 0, failed = 0;
+  let sent = 0, failed = 0, noDevices = 0, skipped = 0;
   for (const note of notes || []) {
+    if (note.push_sent_at) { sent++; continue; }
+    const staleClaim = new Date(Date.now() - 10 * 60000).toISOString();
+    const claim = await admin.from("band_notifications").update({
+      push_claimed_at: new Date().toISOString(),
+      push_attempts: Number(note.push_attempts || 0) + 1,
+    }).eq("id", note.id).is("push_sent_at", null)
+      .or(`push_claimed_at.is.null,push_claimed_at.lt.${staleClaim}`)
+      .select("id");
+    if (claim.error || !claim.data?.length) { skipped++; continue; }
+    const release = async (message: string) => {
+      await admin.from("band_notifications").update({
+        push_claimed_at: null,
+        push_last_error: message.slice(0, 500),
+      }).eq("id", note.id);
+    };
     const { data: prefs } = await admin.from("band_notification_preferences")
       .select("push_enabled").eq("user_id", note.user_id).maybeSingle();
-    if (prefs && prefs.push_enabled === false) continue;
+    if (prefs && prefs.push_enabled === false) {
+      await admin.from("band_notifications").update({
+        push_sent_at: new Date().toISOString(), push_claimed_at: null,
+        push_last_error: "push_disabled",
+      }).eq("id", note.id);
+      skipped++;
+      continue;
+    }
     const { data: subs } = await admin.from("band_push_subscriptions")
       .select("*").eq("user_id", note.user_id).eq("enabled", true);
+    if (!subs?.length) {
+      noDevices++;
+      await release("no_devices");
+      continue;
+    }
     let delivered = 0;
-    for (const sub of subs || []) {
+    let lastError = "";
+    for (const sub of subs) {
       try {
         await webpush.sendNotification({
           endpoint: sub.endpoint,
           keys: { p256dh: sub.p256dh, auth: sub.auth_secret },
         }, JSON.stringify({
           title: note.title, body: note.body, tag: `band-${note.id}`,
-          url: "index.html",
-        }), { TTL: 86400 });
+          url: notificationUrl(note),
+        }), { TTL: 86400, urgency: "high" });
         delivered++;
         await admin.from("band_push_subscriptions").update({
           failure_count: 0, last_seen_at: new Date().toISOString(),
@@ -227,6 +349,7 @@ async function processPush(notificationId: string | null, userId: string | null,
         }).eq("id", sub.id);
       } catch (e: any) {
         failed++;
+        lastError = String(e?.message || e?.statusCode || "send_failed");
         const gone = e?.statusCode === 404 || e?.statusCode === 410;
         await admin.from("band_push_subscriptions").update({
           enabled: !gone,
@@ -238,11 +361,14 @@ async function processPush(notificationId: string | null, userId: string | null,
     if (delivered) {
       sent++;
       await admin.from("band_notifications").update({
-        push_sent_at: new Date().toISOString(),
+        push_sent_at: new Date().toISOString(), push_claimed_at: null,
+        push_last_error: "",
       }).eq("id", note.id);
+    } else {
+      await release(lastError || "send_failed");
     }
   }
-  return { configured: true, sent, failed };
+  return { configured: true, sent, failed, no_devices: noDevices, skipped };
 }
 
 Deno.serve(async (req) => {
@@ -252,7 +378,7 @@ Deno.serve(async (req) => {
   let body: any = {};
   try { body = await req.json(); } catch { return json(origin, { error: "invalid_json" }, 400); }
   const action = String(body.action || "");
-  const cron = isCron(req);
+  const cron = await isCron(req);
   const user = cron ? null : await userFromRequest(req);
   if (!cron && !user) return json(origin, { error: "login_required" }, 401);
   if (!serviceKeys.length) return json(origin, { error: "server_not_configured" }, 503);
@@ -261,7 +387,8 @@ Deno.serve(async (req) => {
       return json(origin, {
         email_configured: emailConfigured(),
         email_provider: emailConfigured() ? emailProvider() : null,
-        push_configured: pushConfigured(),
+        push_configured: !!(await ensureVapid()),
+        vapid_public_key: (await ensureVapid())?.publicKey || null,
         version: VERSION,
       });
     }
@@ -279,9 +406,10 @@ Deno.serve(async (req) => {
     }
     if (action === "process_push") {
       const notificationId = body.notification_id ? String(body.notification_id) : null;
-      return json(origin, await processPush(notificationId, cron ? null : user!.id, cron ? 100 : 10));
+      return json(origin, await processPush(notificationId, cron || notificationId ? null : user!.id, cron ? 100 : 10));
     }
     if (action === "process_all" && cron) {
+      await admin.rpc("band_generate_subscription_expiry_notifications");
       const email = await processEmail(null, 50);
       const push = await processPush(null, null, 100);
       return json(origin, { email, push });

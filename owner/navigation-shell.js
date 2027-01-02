@@ -746,36 +746,29 @@ function offlineEntryTitle(e){
   return r.name||offlineKindLabel(e);
 }
 function offlineConflictText(e){
-  const m=String(e.last_error||"");
-  if(/LIMIT|limit|باقة|حد/i.test(m))return "تعذر إرساله لأن حد الباقة لا يسمح الآن. يبقى في الانتظار لقرارك: أعد المحاولة بعد ترقية الباقة أو احذفه من الانتظار.";
-  if(/duplicate|already exists|23505/i.test(m))return "تعذر إرساله لوجود عنصر مكرر بالاسم أو البيانات نفسها. يبقى في الانتظار لقرارك: راجعه ثم أعد المحاولة أو احذفه من الانتظار.";
-  if(/42501|permission|BAND_/i.test(m))return "تعذر إرساله لأن الصلاحية لا تسمح الآن. يبقى في الانتظار لقرارك ولن يُرسل تلقائيًا حتى تراجعه.";
-  if(/PHOTO_MISSING/i.test(m))return "صورة الفاتورة غير موجودة على هذا الجهاز. تبقى الفاتورة في الانتظار لقرارك ولن تُرسل من دون الصورة.";
-  return "تعذر إرساله لأن البيانات المرتبطة به تغيرت. يبقى في الانتظار لقرارك ولن يُرسل تلقائيًا حتى تراجعه.";
+  const m=String(e.last_error||"")+" "+String(e.last_error_code||"")+" "+String(e.last_error_details||"");
+  if(/LIMIT|limit|باقة/i.test(m))return "لم يُحفظ بعد لأن حد الحسابات في الباقة ممتلئ. سيبقى هنا ببياناته ولن يُحذف؛ اضغط «إعادة المحاولة» بعد رفع الحد أو ترقية الباقة وسيُحفظ كما أضفته.";
+  if(/23503|foreign key|organization/i.test(m))return "لم يُحفظ بعد لأن الشركة المرتبطة به تغيرت. اضغط «إعادة المحاولة» وسيُحفظ ببياناته في شركتك الحالية، ولن يُحذف من الانتظار قبل حفظه.";
+  if(/42501|permission/i.test(m))return "لم يُحفظ بعد لأن الصلاحية لا تسمح الآن. سيبقى هنا ببياناته ولن يُحذف؛ اضغط «إعادة المحاولة» بعد تسجيل الدخول بالحساب نفسه.";
+  if(/PHOTO_MISSING/i.test(m))return "صورة الفاتورة غير موجودة على هذا الجهاز. ستبقى الفاتورة هنا ولن تُحذف، ولن تُرسل من دون الصورة.";
+  return "لم يُحفظ بعد. اضغط «إعادة المحاولة» وسيُحفظ كما أضفته؛ لن يخرج من الانتظار إلا بعد حفظه فعلًا.";
 }
 function offlineQueueModal(){
   const uid=state.user&&state.user.id;
   const rows=window.BandOfflineOutbox?BandOfflineOutbox.ordered(BandOfflineOutbox.all().filter(e=>!e.user_id||e.user_id===uid)):[];
   modal(`<div class="row spread"><h3>مسجل دون اتصال بالإنترنت</h3><button type="button" data-close-modal aria-label="إغلاق">✕</button></div>
   ${rows.length?rows.map(e=>`<div class="card"><b>${offlineKindLabel(e)}: <span data-no-translate>${esc(offlineEntryTitle(e))}</span></b>${e.row&&e.row.amount_minor?` <span class="num">${esc(fmt(e.row.amount_minor))} ج.م</span>`:""}
-    <p class="muted">${e.status==="conflict"?offlineConflictText(e):"بانتظار المزامنة، وسيُرسل مرة واحدة عند رجوع النت."}</p>
-    <div class="row"><button type="button" data-offline-retry="${esc(e.client_mutation_id)}">إعادة المحاولة</button>
-    <button type="button" class="danger" data-offline-delete="${esc(e.client_mutation_id)}">حذف من الانتظار</button></div></div>`).join(""):'<p class="muted">لا يوجد شيء بانتظار المزامنة.</p>'}`);
-  document.querySelectorAll("[data-offline-retry]").forEach(b=>b.onclick=async()=>{BandOfflineOutbox.mark(b.dataset.offlineRetry,{status:"pending"});closeModal();await syncOfflineQueue();updateOfflineBadge();});
-  document.querySelectorAll("[data-offline-delete]").forEach(b=>b.onclick=async()=>{
-    const deps=BandOfflineOutbox.dependents(b.dataset.offlineDelete);
-    const warn=deps.length?`حذف هذا العنصر من الانتظار نهائيًا؟ سيُحذف معه ${deps.length} عنصر مرتبط به في الانتظار، ولن يُسجل أي منها في الحساب.`:"حذف هذا العنصر من الانتظار نهائيًا؟ لن يُسجل في الحساب.";
-    if(!confirm(warn))return;
-    const removed=[...deps,...BandOfflineOutbox.all().filter(e=>e.client_mutation_id===b.dataset.offlineDelete)];
-    BandOfflineOutbox.removeWithDependents(b.dataset.offlineDelete);
-    for(const e of removed)if(e.photo_key)await BandOfflineOutbox.photoDelete(e.photo_key);
-    if(typeof reconcileCompanyDataFromState==="function")reconcileCompanyDataFromState();
-    mergePendingOffline();
-    const gone=new Set(removed.map(e=>String(e.temp_id)));
-    state.companies=(state.companies||[]).filter(x=>!gone.has(String(x.id)));
-    if(state.companyData)for(const key of COMPANY_DATA_SLICES)state.companyData[key]=(state.companyData[key]||[]).filter(x=>!gone.has(String(x.id)));
-    if(typeof applyCompanyScope==="function")applyCompanyScope();
-    updateOfflineBadge();offlineQueueModal();render();
+    <p class="muted">${e.status==="conflict"?offlineConflictText(e):"بانتظار المزامنة، وسيُحفظ مرة واحدة عند رجوع النت."}</p>
+    <div class="row"><button type="button" data-offline-retry="${esc(e.client_mutation_id)}">إعادة المحاولة</button></div></div>`).join(""):'<p class="muted">لا يوجد شيء بانتظار المزامنة.</p>'}`);
+  document.querySelectorAll("[data-offline-retry]").forEach(b=>b.onclick=async()=>{
+    if(b.disabled)return;
+    b.disabled=true;b.textContent="جارٍ إعادة المحاولة…";
+    BandOfflineOutbox.mark(b.dataset.offlineRetry,{status:"pending"});
+    await syncOfflineQueue();
+    updateOfflineBadge();
+    const left=BandOfflineOutbox.all().filter(e=>!e.user_id||e.user_id===uid);
+    if(left.length)offlineQueueModal();
+    else{closeModal();render();}
   });
 }
 function updateCompanyHeader(){

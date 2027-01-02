@@ -15,7 +15,7 @@ assert(inv.includes("validateInvoiceMagic")&&inv.includes("photoPut(photoKey,fil
 assert(outboxSrc.includes("indexedDB")&&!outboxSrc.includes("base64"),"photo in IndexedDB not localStorage base64");
 assert(data.includes("create_band_workspace")&&data.includes("p_client_mutation_id:e.client_mutation_id"),"company sync idempotent rpc");
 assert(data.includes('offlineInsert("persons",e)')&&data.includes('offlineInsert("categories",e)')&&data.includes('offlineInsert("invoices"'),"direct idempotent inserts");
-assert(nav.includes("offlineKindLabel")&&nav.includes("removeWithDependents")&&nav.includes("offlineConflictText"),"queue modal kinds/conflict/cascade");
+assert(nav.includes("offlineKindLabel")&&nav.includes("offlineConflictText")&&!nav.includes("data-offline-delete"),"queue modal kinds/conflict, no discard");
 assert(i18n.includes('"بانتظار المزامنة":"Waiting to sync"'),"pending english");
 global.localStorage={m:{},getItem(k){return this.m[k]||null},setItem(k,v){this.m[k]=v}};
 delete require.cache[require.resolve("../owner/offline-outbox.js")];

@@ -2,7 +2,7 @@
 (function(){
 if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
-const PROGRAM_VERSION="20270102-program46";
+const PROGRAM_VERSION="20270102-program47";
 const ADMIN_VERSION="20270101-admin10";
 const UPDATE_CHANNEL=/admin\.html$/i.test(location.pathname)?"admin":"program";
 const CURRENT_VERSION=UPDATE_CHANNEL==="admin"?ADMIN_VERSION:PROGRAM_VERSION;
@@ -78,6 +78,11 @@ function updateInstallBtn(){
   slot.innerHTML=`<section class="install-home-card"><span><strong>ثبّت بند على هذا الجهاز</strong><small>يفتح بأيقونته كأي تطبيق، ويسجل دون اتصال بالإنترنت ويزامن بعدها.</small></span><button type="button" class="install-btn" data-install-btn>تثبيت بند</button></section>`;
   slot.querySelector("[data-install-btn]").onclick=doInstall;
 }
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",event=>{
+  if(event.data&&event.data.type==="BAND_PUSH_SUBSCRIPTION_CHANGED"&&window.loadBandNotifications){
+    window.loadBandNotifications().then(n=>n.syncExistingPush&&n.syncExistingPush({})).catch(()=>{});
+  }
+});
 window.addEventListener("appinstalled",()=>{installPrompt=null;updateInstallBtn();});
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;updateInstallBtn();});
 function notify(title,body){

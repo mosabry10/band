@@ -157,7 +157,9 @@ applyTheme();applyLanguage();
 const unlocked=await requireFingerprint();if(!unlocked)return;
 if(blockedReason||(has(status)&&status!=="active")){ctx.waiting=true;ctx.blockedReason=blockedReason||("حالة حسابك الآن: "+statusLabel(status)+". تواصل مع صاحب الحساب.");ctx.page="home";renderShell();if(Pages.waiting)Pages.waiting(ctx,{blocked:true,reason:ctx.blockedReason});return;}
 if(accounts!==null&&accounts.length===0){ctx.waiting=true;ctx.page="home";renderShell();if(Pages.waiting)Pages.waiting(ctx,{});return;}
-navigate("home");}
+const deepView=new URLSearchParams(location.search).get("band_view");
+const deepMap={movements:"movements",invoices:"invoices",invoicesHub:"invoices",inventoryHub:"inventory",myaccount:"myaccount",notifications:"myaccount"};
+navigate(deepMap[deepView]||"home");}
 function applyTheme(){if(!ctx)return;ctx.root.classList.toggle("emp-dark",ctx.prefs.theme==="dark");}
 function applyLanguage(){if(!ctx||!window.BandI18n)return;window.BandI18n.setLang(ctx.prefs.language==="en"?"en":"ar");}
 window.BandEmployeeCore={esc,num,has,digits,fmtNum,money,moneyNum,fmtDate,fmtDateTime,relDate,todayInput,dateInput,uuid,amountToMinor,minorToInput,icon,modeBadge,spendModeLabel,statusLabel,statusClass,statusBadge,toast,friendlyError,rpc,loadingHtml,emptyHtml,errorHtml,pageHead,chipsHtml,searchHtml,bindSearch,bindChips,createList,openModal,closeModal,movementCard,invoiceCard,viewInvoice,invoiceSignedUrl,bindMovementActions,bindInvoiceActions,bindThumbs,openExpense,openUpload,employeeOf,accountsOf,displayName,avatarHtml,hydratePhotos,setPhoto,photoOf,deviceKey,fingerprintState,fingerprintKey,bytesToB64url,applyTheme,applyLanguage,ctx:null};
