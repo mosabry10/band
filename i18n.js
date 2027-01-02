@@ -1380,7 +1380,7 @@ const EN={
 "افتح قائمة إيدج":"Open the Edge menu",
 "آخر حركة سجلتها":"Last transaction you recorded",
 "ابحث في البنود…":"Search categories…",
-"ابحث عن موظف...":"Search for an employee...",
+"ابحث عن موظف...":"Search for an employee...","اختيار موظف موجود":"Choose an existing employee","اختر موظفًا أضفته من قبل لتعيينه على حساب":"Choose an employee you added before to assign to the account of","، ثم حدد صلاحياته على هذا الحساب. لن يُنشأ موظف جديد.":", then set their permissions on this account. No new employee will be created.","إضافة موظف جديد":"Add a new employee","ابحث بالاسم أو اسم المستخدم...":"Search by name or username...","لا يوجد موظفون قدامى بعد.":"No existing employees yet.","لا موظف مطابق لهذا البحث.":"No employee matches this search.","مضاف — تعديل صلاحياته":"Added — edit permissions","لم يُنشأ حساب دخوله بعد":"Sign-in account not created yet",
 "ملحوظة اختيارية":"Optional note",
 "تمت إضافة البند":"Category added",
 "جارٍ تحميل شغلك":"Loading your work",

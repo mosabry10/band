@@ -299,7 +299,7 @@ function render(){
       ${visible.length?visible.map(empCard).join(""):`<p class="mr-none">${scopedPerson?"لا موظف على هذا الحساب بعد، عيّن موظفًا من هنا وحدد صلاحياته على هذا الحساب.":list.length?"لا موظف مطابق لهذه التصفية.":"لا يوجد موظفون بعد، عيّن أول موظف وحدد صلاحياته بنفسك."}</p>`}
     </div>
   </div>`;
-  A.$("empAddBtn").onclick=inviteModal;
+  A.$("empAddBtn").onclick=()=>personFilterId?existingEmployeeModal():inviteModal();
   const empRetry=A.$("empRetryLoad");if(empRetry)empRetry.onclick=()=>{empRetry.disabled=true;load(true);};
   const backPerson=A.$("empBackPerson");if(backPerson)backPerson.onclick=()=>A.navigate({name:"person",personId:personFilterId});
   const showAll=A.$("empShowAll");if(showAll)showAll.onclick=()=>A.navigate({name:"employees"});
@@ -418,6 +418,43 @@ async function setStatus(id,status,stayDetail){
     if(stayDetail){detailId=id;renderDetail();}else render();
   };
 }
+
+function existingEmployeeModal(){
+  const person=(A.state.persons||[]).find(p=>p.id===personFilterId);
+  const list=((data&&data.employees)||[]).filter(e=>e.status!=="revoked");
+  const rows=list.map(e=>{
+    const assigned=rawGrants().some(g=>g.employee_id===e.id&&g.item_type==="person"&&g.item_id===personFilterId);
+    const login=e.username?"@"+e.username:(e.email||"لم يُنشأ حساب دخوله بعد");
+    const hay=A.normalizeSearchText([(e.display_name||""),(e.username||""),(e.email||""),(e.note||""),statusText(e.status)].join(" "));
+    return `<button type="button" class="emp-existing-row" data-existing-employee="${esc(e.id)}" data-existing-search="${esc(hay)}">
+      <span class="emp-existing-avatar" aria-hidden="true">${esc((e.display_name||"م").trim().charAt(0)||"م")}</span>
+      <span class="emp-existing-id"><strong data-no-translate>${esc(e.display_name||e.email||"موظف")}</strong><small dir="ltr" data-no-translate>${esc(login)}</small></span>
+      <span class="emp-existing-state">${assigned?"مضاف — تعديل صلاحياته":statusText(e.status)}</span>
+    </button>`;
+  }).join("");
+  A.modal(`<h3>اختيار موظف موجود</h3>
+    <p>اختر موظفًا أضفته من قبل لتعيينه على حساب <strong data-no-translate>${esc(person?person.name:"")}</strong>، ثم حدد صلاحياته على هذا الحساب. لن يُنشأ موظف جديد.</p>
+    <label>ابحث عن موظف<input id="empExistingSearch" type="search" data-no-translate placeholder="ابحث بالاسم أو اسم المستخدم..." aria-label="بحث عن موظف موجود"></label>
+    <div class="emp-existing-list" id="empExistingList">${rows||`<p class="mr-none">لا يوجد موظفون قدامى بعد.</p>`}</div>
+    <p class="mr-none hidden" id="empExistingEmpty">لا موظف مطابق لهذا البحث.</p>
+    <div class="mr-modal-actions">
+      <button type="button" id="empAddNewInstead">إضافة موظف جديد</button>
+      <button type="button" data-close-modal>إلغاء</button>
+    </div>`);
+  const search=A.$("empExistingSearch");
+  if(search){search.focus();search.oninput=()=>{
+    const q=A.normalizeSearchText(search.value);let shown=0;
+    document.querySelectorAll("[data-existing-employee]").forEach(row=>{
+      const show=!q||row.dataset.existingSearch.includes(q);
+      row.classList.toggle("hidden",!show);if(show)shown++;
+    });
+    const empty=A.$("empExistingEmpty");if(empty)empty.classList.toggle("hidden",shown>0||!list.length);
+  };}
+  document.querySelectorAll("[data-existing-employee]").forEach(b=>b.onclick=()=>{
+    A.closeModal();openEmployee(b.dataset.existingEmployee,null,"permissions");
+  });
+  const addNew=A.$("empAddNewInstead");if(addNew)addNew.onclick=inviteModal;
+}
 function inviteModal(){
   A.modal(`<h3>إضافة موظف</h3>
     <p>اكتب اسمه، ويمكنك اختيار صورته الآن. بعد الحفظ تفتح صفحة الموظف على حساب الدخول، ومنها تنشئ اسم المستخدم وكلمة المرور ثم تختار صلاحياته، وتُرفع الصورة تلقائيًا بعد إنشاء الحساب. إذا أغلقت الصفحة قبل إنشاء الحساب فلن تُحفظ الصورة، ويمكنك إضافتها لاحقًا من صفحة الموظف.</p>
@@ -468,11 +505,11 @@ function openEmployee(id,fallback,tab){
       controls:{...defaultControls(),...(fallback.controls||{})},activity:fallback.activity||[]});
   }
   const e=currentEmployee();
-  detailTab=e&&!e.username?"security":(tab||"permissions");
+  detailTab=tab||(e&&!e.username?"security":"permissions");
   if(e&&personFilterId){permDraft=draftFromGrant(e,personFilterId);permDraft.employee_id=e.id;}
   renderDetail();scrollEmployeeTop();
 }
-function currentEmployee(){return employees().find(e=>e.id===detailId);}
+function currentEmployee(){return employees().find(e=>e.id===detailId)||((data&&data.employees)||[]).find(e=>e.id===detailId);}
 let authClient=null;
 function employeeAuth(){
   if(!authClient)authClient=globalThis.BandEmployeeAuth.create({sb:()=>A.sb,currentUserId,withTimeout});
