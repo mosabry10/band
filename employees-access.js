@@ -207,28 +207,28 @@ function itemLabel(g){return globalThis.BandEmployeeDefaults.itemLabel(g,A.state
 function itemLabelHtml(g){const p=globalThis.BandEmployeeDefaults.itemLabelParts(g,A.state);return esc(p.kind)+": "+(p.name?`<span data-no-translate>${esc(p.name)}</span>`:esc(p.ui));}
 function money(minor){return A.mvMoney(Number(minor||0));}
 function requestDetailHtml(r){
-  const status=r.status==="pending"?"بانتظار إذنك":r.status==="approved"?"تمت الموافقة":r.status==="rejected"?"تم الرفض":"منتهي";
-  const row=(label,value)=>value?`<div><small>${label}</small><b>${value}</b></div>`:"";
-  return `<section class="mr-sec" id="empRequestDetail"><h2>طلب صرف</h2>
-    <article class="emp-request is-focus">
-      <div class="emp-request-grid">
-        ${row("الموظف",r.employee_name||r.employee_email?`<span data-no-translate>${esc(r.employee_name||r.employee_email)}</span>`:"موظف")}
-        ${row("المبلغ",`<span class="num" dir="ltr">${money(r.amount_minor)}</span> جنيه`)}
-        ${row("الحساب",r.person_name?`<span data-no-translate>${esc(r.person_name)}</span>`:"")}
-        ${row("البند",r.category_name?`<span data-no-translate>${esc(r.category_name)}</span>`:"")}
-        ${r.description?`<div><small>السبب</small><b data-no-translate>${esc(r.description)}</b></div>`:""}
-        ${r.notes?`<div><small>ملاحظات</small><b data-no-translate>${esc(r.notes)}</b></div>`:""}
-        ${row("تاريخ الطلب",r.created_at?A.fmtDate(r.created_at):"")}
-        ${row("تاريخ الصرف",r.occurred_at?A.fmtDate(r.occurred_at):"")}
-        ${row("الحالة",status)}
-        ${r.decision_reason?`<div><small>سبب القرار</small><b data-no-translate>${esc(r.decision_reason)}</b></div>`:""}
-      </div>
-      ${r.status==="pending"?`<small>لا يُخصم أي مبلغ إلا بعد اعتمادك، والرفض لا يغيّر شيئًا.</small>
-      <div class="own-emp-actions">
-        <button type="button" class="primary" data-req-approve="${esc(r.id)}">اعتماد الصرف</button>
-        <button type="button" class="is-danger" data-req-reject="${esc(r.id)}">رفض</button>
-      </div>`:""}
-    </article></section>`;
+  const status=r.status==="pending"?"بانتظار قرارك":r.status==="approved"?"تمت الموافقة":r.status==="rejected"?"تم الرفض":"منتهي";
+  const name=r.employee_name||r.employee_email||"موظف";
+  const row=(label,value,nt)=>value?`<div class="req1-row"><small>${label}</small><b ${nt?'data-no-translate':''}>${value}</b></div>`:"";
+  return `<div class="req1-page" id="empRequestDetail">
+    <div class="req1-top"><div><div class="req1-brand">بند</div><h1>طلب صرف</h1><span class="req1-status is-${esc(r.status||"")}">${status}</span></div>
+    <button type="button" class="req1-back" id="reqBack">رجوع</button></div>
+    <div class="req1-amount"><small>المبلغ المطلوب</small><strong class="num" dir="ltr">${money(r.amount_minor)}</strong><span>جنيه</span></div>
+    <div class="req1-emp"><span class="req1-avatar" aria-hidden="true">${esc(name.trim().charAt(0)||"م")}</span><span><b data-no-translate>${esc(name)}</b><small>موظف</small></span></div>
+    <div class="req1-rows">
+      ${row("الحساب",r.person_name?esc(r.person_name):"",1)}
+      ${row("البند",r.category_name?esc(r.category_name):"",1)}
+      ${row("السبب",r.description?esc(r.description):"",1)}
+      ${row("ملاحظات",r.notes?esc(r.notes):"",1)}
+      ${row("تاريخ الطلب",r.created_at?A.fmtDate(r.created_at):"")}
+      ${row("تاريخ الصرف",r.occurred_at?A.fmtDate(r.occurred_at):"")}
+      ${row("سبب القرار",r.decision_reason?esc(r.decision_reason):"",1)}
+    </div>
+    ${r.status==="pending"?`<div class="req1-actions">
+      <button type="button" class="req1-approve" data-req-approve="${esc(r.id)}">اعتماد الصرف</button>
+      <button type="button" class="req1-reject" data-req-reject="${esc(r.id)}">رفض</button>
+    </div>`:""}
+  </div>`;
 }
 function render(){
   document.body.classList.add("page-warm");
@@ -245,6 +245,13 @@ function render(){
   const req=requests();
   const focusRequestId=A.state.view&&A.state.view.requestId;
   const focusRequest=focusRequestId?((data&&data.requests)||[]).find(r=>String(r.id)===String(focusRequestId)):null;
+  if(focusRequestId){
+    A.$("content").innerHTML=focusRequest?requestDetailHtml(focusRequest):(data?`<div class="req1-page"><button type="button" class="req1-back" id="reqBack">رجوع</button><p class="acct-note is-warn">لم يعد هذا الطلب موجودًا أو لا يخص حسابك.</p></div>`:`<div class="req1-page"><p class="mr-none">جارٍ التحميل…</p></div>`);
+    const rb=A.$("reqBack");if(rb)rb.onclick=()=>A.navigate({name:"employees"});
+    document.querySelectorAll("[data-req-approve]").forEach(b=>b.onclick=()=>decide(b.dataset.reqApprove,true));
+    document.querySelectorAll("[data-req-reject]").forEach(b=>b.onclick=()=>decide(b.dataset.reqReject,false));
+    return;
+  }
   const visible=list.filter(e=>{
     if(filter==="active"&&e.status!=="active")return false;
     if(filter==="pending"&&e.status!=="pending"&&e.status!=="pending_account")return false;
@@ -261,7 +268,7 @@ function render(){
     ${scopedPerson?`<div class="own-emp-actions"><button type="button" id="empBackPerson">رجوع لحساب <span data-no-translate>${esc(scopedPerson.name)}</span></button><button type="button" id="empShowAll">كل الموظفين</button></div>`:""}
     <p class="emp-counts"><span><b class="num" dir="ltr">${active}</b> نشط</span><span><b class="num" dir="ltr">${pending}</b> بانتظار التفعيل</span><span><b class="num" dir="ltr">${list.filter(e=>e.status==="suspended").length}</b> موقوف</span></p>
     ${sqlMissing?`<p class="acct-note is-warn">تعذر تحميل بيانات الموظفين كاملة، حاول مرة أخرى بعد قليل. <button type="button" id="empRetryLoad">إعادة المحاولة</button></p>`:""}
-    ${focusRequest?requestDetailHtml(focusRequest):focusRequestId&&data?`<p class="acct-note is-warn">لم يعد هذا الطلب موجودًا أو لا يخص حسابك.</p>`:""}
+
     ${req.filter(r=>!focusRequest||String(r.id)!==String(focusRequest.id)).length?`<section class="mr-sec"><h2>طلبات صرف بانتظار إذنك</h2>
       ${req.filter(r=>!focusRequest||String(r.id)!==String(focusRequest.id)).map(r=>`<article class="emp-request">
         <div>${r.employee_name||r.employee_email?`<strong data-no-translate>${esc(r.employee_name||r.employee_email)}</strong>`:"<strong>موظف</strong>"}
@@ -311,7 +318,7 @@ function empCard(e){
     <div class="own-emp-card-top">
       ${e.photo_path?empPhotoHtml(e):`<span class="own-emp-photo emp-initial" aria-hidden="true">${initial}</span>`}
       <span class="emp-id"><strong data-no-translate>${esc(e.display_name||e.email)}</strong>
-      <small>اسم الدخول: ${e.username||e.email?`<span dir="ltr" data-no-translate>${esc(e.username?"@"+e.username:e.email)}</span>`:"لم يُنشأ بعد"} · ${(e.last_login_at||e.last_activity_at)?"آخر دخول: "+A.fmtDate(e.last_login_at||e.last_activity_at):"لم يسجل الدخول بعد"}</small></span>
+      <small class="emp-login">اسم الدخول: ${e.username||e.email?`<span dir="ltr" data-no-translate>${esc(e.username?"@"+e.username:e.email)}</span>`:"لم يُنشأ بعد"}</small><small class="emp-last">${(e.last_login_at||e.last_activity_at)?"آخر دخول: "+A.fmtDate(e.last_login_at||e.last_activity_at):"لم يسجل الدخول بعد"}</small></span>
       <span class="mr-emp-chip ${e.status==="active"?"is-active":pending?"is-low":"is-locked"}">${statusText(e.status)}</span>
     </div>
     <div class="emp-grid">

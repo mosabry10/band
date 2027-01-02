@@ -1934,7 +1934,7 @@ const EN={
 "لديك إشعار جديد في بند.":"You have a new notification in Band.",
 "إشعار تجريبي من بند":"Test notification from Band",
 "طلب صرف جديد":"New expense request",
-"طلب صرف":"Expense request","تاريخ الطلب":"Request date","تاريخ الصرف":"Expense date","سبب القرار":"Decision reason","لم يعد هذا الطلب موجودًا أو لا يخص حسابك.":"This request no longer exists or does not belong to your account.","طلب الاشتراك":"Subscription request","تمت الموافقة على طلبك وباقتك مفعّلة.":"Your request was approved and your plan is active.","راجع حالة باقتك الحالية بالأسفل، وإن لم تُفعّل بعد فطلبك ما زال قيد المراجعة أو لم يُقبل.":"Check your current plan below; if it is not active yet, your request is still under review or was not approved.",
+"طلب صرف":"Expense request","بانتظار قرارك":"Awaiting your decision","المبلغ المطلوب":"Requested amount","موظف":"Employee","رجوع":"Back","تاريخ الطلب":"Request date","تاريخ الصرف":"Expense date","سبب القرار":"Decision reason","لم يعد هذا الطلب موجودًا أو لا يخص حسابك.":"This request no longer exists or does not belong to your account.","طلب الاشتراك":"Subscription request","تمت الموافقة على طلبك وباقتك مفعّلة.":"Your request was approved and your plan is active.","راجع حالة باقتك الحالية بالأسفل، وإن لم تُفعّل بعد فطلبك ما زال قيد المراجعة أو لم يُقبل.":"Check your current plan below; if it is not active yet, your request is still under review or was not approved.",
 "رُفض طلب الصرف":"Expense request rejected",
 "قُبل طلب الصرف":"Expense request approved",
 "فاتورة تحتاج مراجعة":"Invoice needs review",
