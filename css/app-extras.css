@@ -35,6 +35,24 @@ html[data-theme="dark"] .band-update-banner button.primary{background:#0E6B4F;co
 @media(max-width:900px){
  body{touch-action:pan-y pinch-zoom}
  .table-wrap,.ledger-wrap,.admin-table-wrap,.mr-plans,.mr-chips,.emp-chips,.hp-wrap{touch-action:pan-x pan-y pinch-zoom}
- .band-swipe-back-active{will-change:transform;box-shadow:0 0 42px rgba(7,56,42,.18)}
- .band-swipe-back-return{transition:transform .24s cubic-bezier(.22,.8,.28,1)}
+ body.band-swipe-backing{overscroll-behavior:none}
+ body.band-swipe-backing::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:color-mix(in srgb,var(--bg,#f6f7f6) calc(100% - var(--band-swipe-progress,0)*16%),#07231b)}
+ body.band-swipe-backing .topbar,
+ body.band-swipe-backing:not(.employee-mode) main.wrap,
+ body.band-swipe-backing.employee-mode #employeeView .emp-main,
+ body.band-swipe-backing.employee-mode #employeeView .emp-logo,
+ body.band-swipe-backing.employee-mode #employeeView .emp-brand,
+ body.band-swipe-backing.employee-mode #employeeView .emp-waiting-badge{transform:translate3d(var(--band-swipe-x,0px),0,0);will-change:transform;backface-visibility:hidden}
+ body.band-swipe-backing:not(.employee-mode) main.wrap{position:relative;z-index:1;background:var(--bg,#f6f7f6);min-height:calc(100dvh - 72px)}
+ body.band-swipe-backing.employee-mode #employeeView .emp-main{position:relative;z-index:1;background:var(--surface,#fff);min-height:calc(100dvh - 72px)}
+ body.band-swipe-from-left:not(.employee-mode) main.wrap,body.band-swipe-from-left.employee-mode #employeeView .emp-main{box-shadow:-22px 0 38px rgba(7,35,27,.20)}
+ body.band-swipe-from-right:not(.employee-mode) main.wrap,body.band-swipe-from-right.employee-mode #employeeView .emp-main{box-shadow:22px 0 38px rgba(7,35,27,.20)}
+ body.band-swipe-settling .topbar,
+ body.band-swipe-settling:not(.employee-mode) main.wrap,
+ body.band-swipe-settling.employee-mode #employeeView .emp-main,
+ body.band-swipe-settling.employee-mode #employeeView .emp-logo,
+ body.band-swipe-settling.employee-mode #employeeView .emp-brand,
+ body.band-swipe-settling.employee-mode #employeeView .emp-waiting-badge{transition:transform .26s cubic-bezier(.32,.72,0,1)}
+ body.band-swipe-backing::before{transition:none}
+ body.band-swipe-settling::before{transition:background .26s cubic-bezier(.32,.72,0,1)}
 }

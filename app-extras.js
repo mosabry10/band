@@ -2,8 +2,8 @@
 (function(){
 if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
-const PROGRAM_VERSION="20270102-program51";
-const ADMIN_VERSION="20270102-admin11";
+const PROGRAM_VERSION="20270102-program52";
+const ADMIN_VERSION="20270102-admin12";
 const UPDATE_CHANNEL=/admin\.html$/i.test(location.pathname)?"admin":"program";
 const CURRENT_VERSION=UPDATE_CHANNEL==="admin"?ADMIN_VERSION:PROGRAM_VERSION;
 const updateKey=name=>"band-"+UPDATE_CHANNEL+"-update-"+name;
@@ -425,26 +425,49 @@ function swipeDoGoBack(){
   return !!(window.BandGoBack&&window.BandGoBack());
 }
 function swipeShouldCommit(distance,velocity,width){
-  return distance>=Math.min(110,Math.max(72,width*0.24))||(distance>=46&&velocity>=0.55);
+  return distance>=Math.min(96,Math.max(64,width*0.2))||(distance>=36&&velocity>=0.45);
 }
 window.BandSwipeBack={shouldCommit:swipeShouldCommit,canGoBack:swipeCanGoBack,goBack:swipeDoGoBack};
 function installSwipeBack(){
   if(window.__bandSwipeBack)return;window.__bandSwipeBack=true;
-  let gesture=null;
+  let gesture=null,suppressClickUntil=0;
   const EDGE=30;
-  function reset(root,animate){
-    if(!root)return;
-    root.classList.remove("band-swipe-back-active");
-    if(animate){
-      root.classList.add("band-swipe-back-return");
-      root.style.transform="";
-      setTimeout(()=>root.classList.remove("band-swipe-back-return"),260);
-    }else{
-      root.style.transform="";
-    }
+  function paint(current){
+    if(current.frame)return;
+    current.frame=requestAnimationFrame(()=>{
+      current.frame=0;
+      document.body.style.setProperty("--band-swipe-x",(current.dir*current.shown)+"px");
+      document.body.style.setProperty("--band-swipe-progress",String(Math.min(1,current.shown/Math.max(1,window.innerWidth))));
+    });
   }
+  function begin(current){
+    document.body.classList.add("band-swipe-backing",current.dir>0?"band-swipe-from-left":"band-swipe-from-right");
+    document.body.style.setProperty("--band-swipe-x","0px");
+    document.body.style.setProperty("--band-swipe-progress","0");
+  }
+  function cleanup(){
+    document.body.classList.remove("band-swipe-backing","band-swipe-from-left","band-swipe-from-right","band-swipe-settling");
+    document.body.style.removeProperty("--band-swipe-x");
+    document.body.style.removeProperty("--band-swipe-progress");
+  }
+  function settle(current,target,after){
+    if(current.frame)cancelAnimationFrame(current.frame);
+    document.body.classList.add("band-swipe-settling");
+    requestAnimationFrame(()=>{
+      document.body.style.setProperty("--band-swipe-x",(current.dir*target)+"px");
+      document.body.style.setProperty("--band-swipe-progress",String(Math.min(1,target/Math.max(1,window.innerWidth))));
+    });
+    setTimeout(after,target?270:250);
+  }
+  function cancel(current){
+    if(!current.locked){cleanup();return;}
+    settle(current,0,cleanup);
+  }
+  document.addEventListener("click",event=>{
+    if(Date.now()<suppressClickUntil){event.preventDefault();event.stopPropagation();}
+  },true);
   document.addEventListener("pointerdown",event=>{
-    if(event.pointerType==="touch"&&gesture&&event.pointerId!==gesture.id){reset(gesture.root,true);gesture=null;return;}
+    if(event.pointerType==="touch"&&gesture&&event.pointerId!==gesture.id){const current=gesture;gesture=null;cancel(current);return;}
     if(gesture||event.pointerType!=="touch"||event.isPrimary===false)return;
     if(window.innerWidth>900)return;
     const x=event.clientX,width=window.innerWidth;
@@ -461,43 +484,48 @@ function installSwipeBack(){
     if(!swipeCanGoBack())return;
     const root=swipeBackRoot();
     if(!root)return;
-    gesture={id:event.pointerId,dir:fromLeft?1:-1,startX:x,startY:event.clientY,lastX:x,lastT:event.timeStamp,velocity:0,locked:false,root:root};
+    gesture={id:event.pointerId,dir:fromLeft?1:-1,startX:x,startY:event.clientY,shown:0,distance:0,velocity:0,locked:false,root:root,frame:0,samples:[{x:x,t:event.timeStamp}]};
   },{passive:true,capture:true});
   document.addEventListener("pointermove",event=>{
     if(!gesture||event.pointerId!==gesture.id)return;
     const dx=(event.clientX-gesture.startX)*gesture.dir;
     const dy=Math.abs(event.clientY-gesture.startY);
     if(!gesture.locked){
-      if(Math.max(Math.abs(dx),dy)<10)return;
-      if(dy>Math.abs(dx)*1.15){reset(gesture.root,false);gesture=null;return;}
+      if(Math.max(Math.abs(dx),dy)<8)return;
+      if(dy>Math.abs(dx)*1.2){gesture=null;return;}
       gesture.locked=true;
-      gesture.root.classList.add("band-swipe-back-active");
+      begin(gesture);
     }
-    if(dx<0){gesture.root.style.transform="";return;}
-    const dt=Math.max(1,event.timeStamp-gesture.lastT);
-    gesture.velocity=Math.abs(event.clientX-gesture.lastX)/dt;
-    gesture.lastX=event.clientX;gesture.lastT=event.timeStamp;
-    const shown=dx<=190?dx:190+(dx-190)*0.28;
-    gesture.distance=dx;
-    gesture.root.style.transform="translateX("+(gesture.dir*shown)+"px)";
     if(event.cancelable)event.preventDefault();
+    gesture.samples.push({x:event.clientX,t:event.timeStamp});
+    while(gesture.samples.length>2&&event.timeStamp-gesture.samples[0].t>110)gesture.samples.shift();
+    const first=gesture.samples[0],dt=Math.max(1,event.timeStamp-first.t);
+    gesture.velocity=((event.clientX-first.x)*gesture.dir)/dt;
+    const width=window.innerWidth,soft=width*0.58;
+    gesture.distance=Math.max(0,dx);
+    gesture.shown=gesture.distance<=soft?gesture.distance:soft+(gesture.distance-soft)*0.42;
+    paint(gesture);
   },{passive:false,capture:true});
   function finish(event,cancelled){
     if(!gesture||event.pointerId!==gesture.id)return;
     const current=gesture;gesture=null;
-    if(cancelled||!current.locked){reset(current.root,current.locked);return;}
-    const distance=current.distance||0;
-    if(swipeShouldCommit(distance,current.velocity,window.innerWidth)){
-      current.root.classList.add("band-swipe-back-return");
-      current.root.style.transform="translateX("+(current.dir*Math.min(window.innerWidth*0.42,220))+"px)";
-      setTimeout(()=>{
+    if(current.locked)suppressClickUntil=Date.now()+350;
+    if(cancelled||!current.locked){cancel(current);return;}
+    if(swipeShouldCommit(current.distance,current.velocity,window.innerWidth)){
+      settle(current,window.innerWidth,()=>{
         const done=swipeDoGoBack();
-        reset(current.root,false);
-        current.root.classList.remove("band-swipe-back-return");
-        if(!done)reset(current.root,true);
-      },150);
+        cleanup();
+        if(!done)return;
+        document.body.classList.add("band-swipe-backing","band-swipe-settling");
+        document.body.style.setProperty("--band-swipe-x",(-current.dir*18)+"px");
+        document.body.style.setProperty("--band-swipe-progress","0");
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{
+          document.body.style.setProperty("--band-swipe-x","0px");
+          setTimeout(cleanup,250);
+        }));
+      });
     }else{
-      reset(current.root,true);
+      cancel(current);
     }
   }
   document.addEventListener("pointerup",event=>finish(event,false),{passive:true,capture:true});
