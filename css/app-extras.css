@@ -43,8 +43,8 @@ html[data-theme="dark"] .band-update-banner button.primary{background:#0E6B4F;co
  body.band-swipe-backing.employee-mode #employeeView .emp-logo,
  body.band-swipe-backing.employee-mode #employeeView .emp-brand,
  body.band-swipe-backing.employee-mode #employeeView .emp-waiting-badge{transform:translate3d(var(--band-swipe-x,0px),0,0);will-change:transform;backface-visibility:hidden}
- body.band-swipe-backing:not(.employee-mode) main.wrap{position:relative;z-index:1;background:var(--bg,#f6f7f6);min-height:calc(100dvh - 72px)}
- body.band-swipe-backing.employee-mode #employeeView .emp-main{position:relative;z-index:1;background:var(--surface,#fff);min-height:calc(100dvh - 72px)}
+ body.band-swipe-backing:not(.employee-mode) main.wrap{position:relative;z-index:1;background:var(--section-bg,#C9E7D2);min-height:calc(100dvh - 72px)}
+ body.band-swipe-backing.employee-mode #employeeView .emp-main{position:relative;z-index:1;background:var(--section-bg,#C9E7D2);min-height:calc(100dvh - 72px)}
  body.band-swipe-from-left:not(.employee-mode) main.wrap,body.band-swipe-from-left.employee-mode #employeeView .emp-main{box-shadow:-22px 0 38px rgba(7,35,27,.20)}
  body.band-swipe-from-right:not(.employee-mode) main.wrap,body.band-swipe-from-right.employee-mode #employeeView .emp-main{box-shadow:22px 0 38px rgba(7,35,27,.20)}
  body.band-swipe-settling .topbar,

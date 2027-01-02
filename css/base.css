@@ -291,22 +291,26 @@ input,select,textarea,button{min-width:0}
  input,select,textarea{font-size:16px!important}
 }
 
-/* Section backgrounds E3: same icons/layout, light tint per section */
-body[data-page="home"]{--section-bg:#EAF4EE;--section-accent:#0B6B4F}
-body[data-page="persons"],body[data-page="person"],body[data-page="category"]{--section-bg:#EAF1FA;--section-accent:#2563A8}
-body[data-page="movements"]{--section-bg:#FBF0E4;--section-accent:#C46A1B}
-body[data-page="reports"]{--section-bg:#F9EBF0;--section-accent:#B04A6B}
-body[data-page="employees"],body[data-page="expenseRequest"]{--section-bg:#F0EBFA;--section-accent:#6D4FB3}
-body[data-page="invoices"],body[data-page="invoicesHub"],body[data-page="invoice"]{--section-bg:#E6F4F2;--section-accent:#0E7C86}
-body[data-page="inventory"],body[data-page="inventoryHub"]{--section-bg:#F0F3E2;--section-accent:#6B7C2E}
-body[data-page="more"],body[data-page="settings"],body[data-page="notifications"],body[data-page="followers"],body[data-page="subscription"],body[data-page="payment"]{--section-bg:#F3F0EA;--section-accent:#7A6A53}
-body[data-page]{background:var(--section-bg,var(--bg));transition:background-color .25s ease}
-html[data-theme=dark] body[data-page="home"]{--section-bg:#122019}
-html[data-theme=dark] body[data-page="persons"],html[data-theme=dark] body[data-page="person"],html[data-theme=dark] body[data-page="category"]{--section-bg:#121C28}
-html[data-theme=dark] body[data-page="movements"]{--section-bg:#241A10}
-html[data-theme=dark] body[data-page="reports"]{--section-bg:#24141C}
-html[data-theme=dark] body[data-page="employees"],html[data-theme=dark] body[data-page="expenseRequest"]{--section-bg:#1B1628}
-html[data-theme=dark] body[data-page="invoices"],html[data-theme=dark] body[data-page="invoicesHub"],html[data-theme=dark] body[data-page="invoice"]{--section-bg:#102120}
-html[data-theme=dark] body[data-page="inventory"],html[data-theme=dark] body[data-page="inventoryHub"]{--section-bg:#1A1E10}
-html[data-theme=dark] body[data-page="more"],html[data-theme=dark] body[data-page="settings"],html[data-theme=dark] body[data-page="notifications"],html[data-theme=dark] body[data-page="followers"],html[data-theme=dark] body[data-page="subscription"],html[data-theme=dark] body[data-page="payment"]{--section-bg:#1E1B16}
-@media print{body[data-page]{background:#fff}}
+/* Section backgrounds: clearly visible light tint per section, same icons/layout */
+body{--section-bg:#CDE8D6;--section-accent:#0B6B4F}
+body[data-page="home"]{--section-bg:#C9E7D2;--section-accent:#0B6B4F}
+body[data-page="persons"],body[data-page="person"],body[data-page="category"]{--section-bg:#C9DFF6;--section-accent:#2563A8}
+body[data-page="movements"]{--section-bg:#F6D9B8;--section-accent:#B95E12}
+body[data-page="reports"]{--section-bg:#F2C9D8;--section-accent:#A93E63}
+body[data-page="employees"],body[data-page="expenseRequest"]{--section-bg:#D9CDF4;--section-accent:#6543AC}
+body[data-page="invoices"],body[data-page="invoicesHub"],body[data-page="invoice"]{--section-bg:#BFE6E1;--section-accent:#0B707A}
+body[data-page="inventory"],body[data-page="inventoryHub"]{--section-bg:#DCE7AE;--section-accent:#5F721F}
+body[data-page="more"],body[data-page="settings"],body[data-page="notifications"],body[data-page="followers"],body[data-page="subscription"],body[data-page="payment"]{--section-bg:#E7D9BE;--section-accent:#77603A}
+html body[data-page],html body.employee-mode{background-color:var(--section-bg)}
+html body[data-page] .band-header{background-color:var(--section-bg);border-bottom-color:color-mix(in srgb,var(--section-accent) 22%,transparent)}
+html body[data-page] main.wrap{background:transparent}
+html body.employee-mode #employeeView{background-color:var(--section-bg)}
+html[data-theme=dark] body[data-page="home"]{--section-bg:#173326}
+html[data-theme=dark] body[data-page="persons"],html[data-theme=dark] body[data-page="person"],html[data-theme=dark] body[data-page="category"]{--section-bg:#182C44}
+html[data-theme=dark] body[data-page="movements"]{--section-bg:#3A2712}
+html[data-theme=dark] body[data-page="reports"]{--section-bg:#3A1D29}
+html[data-theme=dark] body[data-page="employees"],html[data-theme=dark] body[data-page="expenseRequest"]{--section-bg:#2A2145}
+html[data-theme=dark] body[data-page="invoices"],html[data-theme=dark] body[data-page="invoicesHub"],html[data-theme=dark] body[data-page="invoice"]{--section-bg:#143636}
+html[data-theme=dark] body[data-page="inventory"],html[data-theme=dark] body[data-page="inventoryHub"]{--section-bg:#2C3517}
+html[data-theme=dark] body[data-page="more"],html[data-theme=dark] body[data-page="settings"],html[data-theme=dark] body[data-page="notifications"],html[data-theme=dark] body[data-page="followers"],html[data-theme=dark] body[data-page="subscription"],html[data-theme=dark] body[data-page="payment"]{--section-bg:#332A1B}
+@media print{html body[data-page]{background:#fff}}
