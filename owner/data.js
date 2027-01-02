@@ -957,11 +957,11 @@ function handleNotificationDeepLink(){
     const q=new URLSearchParams(location.search);
     const view=q.get("band_view");
     if(!view)return;
-    const allowed={home:"home",employees:"employees",invoicesHub:"invoicesHub",inventoryHub:"inventoryHub",followers:"followers",subscription:"subscription",movements:"movements",invoices:"invoicesHub",more:"more",notifications:"notifications",invoice:"invoice",inventory:"inventory"};
+    const allowed={home:"home",employees:"employees",expenseRequest:"expenseRequest",invoicesHub:"invoicesHub",inventoryHub:"inventoryHub",followers:"followers",subscription:"subscription",movements:"movements",invoices:"invoicesHub",more:"more",notifications:"notifications",invoice:"invoice",inventory:"inventory"};
     const kind=q.get("band_kind");
     const personId=q.get("band_person"),invoiceId=q.get("band_invoice"),requestId=q.get("band_request"),itemId=q.get("band_item"),shareId=q.get("band_share");
     let target=null;
-    if(kind==="spend_request"&&requestId)target={name:"employees",requestId};
+    if(kind==="spend_request"&&requestId)target={name:"expenseRequest",requestId,returnTo:"notifications"};
     else if((kind==="invoice_review"||kind==="invoice_decision")&&invoiceId)target={name:"invoice",invoiceId};
     else if(kind==="low_stock"&&personId)target={name:"inventory",personId,itemId};
     else if(kind==="subscription")target={name:"subscription",requestId};

@@ -426,6 +426,11 @@ function renderEmployees(){
   document.body.classList.add("page-warm");
   A.$("content").innerHTML=`<div class="mr-page"><h1 class="mr-title">الموظفون والصلاحيات</h1><p class="mr-none">تعذر تحميل صفحة الموظفين الآن؛ حدّث الصفحة وحاول مرة أخرى.</p></div>`;
 }
+function renderExpenseRequest(){
+  if(window.BandEmployees&&window.BandEmployees.renderRequest){window.BandEmployees.renderRequest();return;}
+  document.body.classList.add("page-warm");
+  A.$("content").innerHTML=`<div class="req1-page"><p class="mr-none">تعذر تحميل طلب الصرف الآن؛ حدّث الصفحة وحاول مرة أخرى.</p></div>`;
+}
 function renderSettings(){
   if(window.BandAccountSettings){window.BandAccountSettings.render();return;}
   document.body.classList.add("page-warm");
@@ -757,5 +762,5 @@ function bindSwipe(plan,price,planCode,pay){
   });
   setPos(0);
 }
-window.BandMore={init,renderMore,renderFollowers,renderEmployees,renderSettings,renderSubscription,renderPayment};
+window.BandMore={init,renderMore,renderFollowers,renderEmployees,renderExpenseRequest,renderSettings,renderSubscription,renderPayment};
 })();

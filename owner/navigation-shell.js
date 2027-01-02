@@ -3,7 +3,7 @@ function isValidView(v){
   if(!v||v.name==="home")return true;
   if(v.personId&&v.personId!=="all"&&!personById(v.personId))return false;
   if(v.name==="category"&&(!v.categoryId||!catById(v.categoryId)))return false;
-  return ["person","category","reports","invoices","persons","invoicesHub","movements","invoice","more","inventory","inventoryHub","employees","followers","settings","subscription","payment","notifications"].includes(v.name);
+  return ["person","category","reports","invoices","persons","invoicesHub","movements","invoice","more","inventory","inventoryHub","employees","expenseRequest","followers","settings","subscription","payment","notifications"].includes(v.name);
 }
 function currentNav(){return{stack:state.navStack,index:state.navIndex};}
 function applyNav(nav){
@@ -48,7 +48,7 @@ function crumbs(){
   const v=state.view;
   pruneNavHistory();
   const showBack=v.name!=="home"&&canGoBack(currentNav(),isValidView);
-  if(["home","movements","invoicesHub","invoice","reports","persons","more"].includes(v.name)){$("crumbs").innerHTML="";return;}
+  if(["home","movements","invoicesHub","invoice","reports","persons","more","expenseRequest"].includes(v.name)){$("crumbs").innerHTML="";return;}
   let h=`${showBack?`<button type="button" id="backBtn" class="back-btn" aria-label="رجوع للصفحة السابقة" title="رجوع للصفحة السابقة المستلم بند"><span aria-hidden="true">→</span> رجوع</button>`:""}<span class="crumbs-path"><button data-nav="home">الرئيسية</button>`;
   if(v.personId){const p=personById(v.personId);h+=` ← <button data-nav="persons">الأشخاص</button> ← <button data-nav="person" data-no-translate>${esc(p?p.name:"")}</button>${isSharedPerson(p)?` <span class="badge-view">متابعة فقط</span>`:""}`;}
   if(v.name==="category"&&v.categoryId){const c=catById(v.categoryId);h+=` ← <span data-no-translate>${esc(c?c.name:"")}</span>`;}
@@ -143,6 +143,7 @@ function render(){if(state.role==="employee"||typeof document==="undefined"||!do
   else if(v.name==="invoice")renderInvoiceDetail(v);
   else if(v.name==="more")window.BandMore.renderMore();
   else if(v.name==="employees")window.BandMore.renderEmployees();
+  else if(v.name==="expenseRequest")window.BandMore.renderExpenseRequest();
   else if(v.name==="followers")window.BandMore.renderFollowers();
   else if(v.name==="settings")window.BandMore.renderSettings();
   else if(v.name==="notifications")window.BandNotifications.render();
@@ -164,7 +165,7 @@ function renderAppSidebar(){
   if(!state.user){box.innerHTML="";return;}
   const v=state.view||{name:"home"};
   const person=sidebarContextPerson();
-  const activeMap={home:"home",movements:"movements",person:"persons",persons:"persons",invoices:"invoices",invoicesHub:"invoices",invoice:"invoices",reports:"reports",category:"persons",more:"more",employees:"employees",subscription:"more",payment:"more",settings:"more",followers:"more",notifications:"more",inventory:"inventoryHub",inventoryHub:"inventoryHub"};
+  const activeMap={home:"home",movements:"movements",person:"persons",persons:"persons",invoices:"invoices",invoicesHub:"invoices",invoice:"invoices",reports:"reports",category:"persons",more:"more",employees:"employees",expenseRequest:"",subscription:"more",payment:"more",settings:"more",followers:"more",notifications:"more",inventory:"inventoryHub",inventoryHub:"inventoryHub"};
   const active=activeMap[v.name]||"";
   const invCount=(state.invoices||[]).filter(i=>i.owner_user_id===state.user.id&&(i.amount_minor==null||!i.transaction_id)).length;
   const lowThreshold=Number(state.settings&&state.settings.lowStockThreshold!=null?state.settings.lowStockThreshold:10);

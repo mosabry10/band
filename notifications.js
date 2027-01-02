@@ -241,7 +241,7 @@ async function queueInviteEmail(opts,shareId,inviteUrl){
 function targetFor(item){
   const params=(item&&item.action_params)||{};
   const kind=item&&item.kind;
-  if(kind==="spend_request"&&params.request_id)return{name:"employees",requestId:params.request_id};
+  if(kind==="spend_request"&&params.request_id)return{name:"expenseRequest",requestId:params.request_id,returnTo:"notifications"};
   if(kind==="spend_decision")return{name:"movements",requestId:params.request_id||null};
   if((kind==="invoice_review"||kind==="invoice_decision")&&params.invoice_id)return{name:"invoice",invoiceId:params.invoice_id};
   if(kind==="low_stock"&&params.person_id)return{name:"inventory",personId:params.person_id,itemId:params.item_id||null};
@@ -250,7 +250,7 @@ function targetFor(item){
   const view=item&&item.action_view;
   if(view==="invoices"&&params.invoice_id)return{name:"invoice",invoiceId:params.invoice_id};
   if(view==="inventoryHub"&&params.person_id)return{name:"inventory",personId:params.person_id,itemId:params.item_id||null};
-  if(view==="employees"&&params.request_id)return{name:"employees",requestId:params.request_id};
+  if(view==="employees"&&params.request_id)return{name:"expenseRequest",requestId:params.request_id,returnTo:"notifications"};
   return{name:view||"notifications"};
 }
 function bindPanel(root,opts){

@@ -1,6 +1,6 @@
 "use strict";
 (function(){
-const VERSION="20270102-program49";
+const VERSION="20270102-program50";
 const url=name=>name+"?v="+VERSION;
 const BUNDLES={
   people:{css:["css/people-person.css","css/people.css","css/person.css"],scripts:["people.js"],ready:()=>!!window.BandPeople&&!!window.BandPerson},
@@ -13,7 +13,7 @@ const BUNDLES={
   notifications:{css:["css/notifications.css"],scripts:["notifications.js"],ready:()=>!!window.BandNotifications},
   actions:{css:[],scripts:["owner/category-movements.js"],ready:()=>typeof txModal==="function"}
 };
-const VIEW_BUNDLE={persons:"people",person:"person",category:"person",movements:"movements",reports:"reports",invoices:"invoices",invoicesHub:"invoices",invoice:"invoices",inventory:"inventory",inventoryHub:"inventory",more:"more",employees:"more",followers:"more",settings:"more",subscription:"more",payment:"more",notifications:"notifications"};
+const VIEW_BUNDLE={persons:"people",person:"person",category:"person",movements:"movements",reports:"reports",invoices:"invoices",invoicesHub:"invoices",invoice:"invoices",inventory:"inventory",inventoryHub:"inventory",more:"more",employees:"more",expenseRequest:"more",followers:"more",settings:"more",subscription:"more",payment:"more",notifications:"notifications"};
 const promises={},cssPromises={},scriptPromises={},initialized=new Set();
 function deps(){return window.__bandDeps;}
 function initModules(){

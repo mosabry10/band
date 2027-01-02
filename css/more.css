@@ -588,7 +588,9 @@ html[data-theme=dark] .bk-secondary,html[data-theme=dark] .bk-square,html[data-t
 html[data-theme=dark] .emp-request.is-focus{background:#14201B}
 
 .fl-card.is-focus{outline:2px solid #0E6B4F;outline-offset:2px}
-.req1-page{max-width:560px;margin:0 auto;padding:8px 4px 110px;background:#fbfcfb}
+body[data-page="expenseRequest"] .topbar,body[data-page="expenseRequest"] #bottomNav,body[data-page="expenseRequest"] #appSidebar,body[data-page="expenseRequest"] #announcements,body[data-page="expenseRequest"] .crumbs{display:none!important}
+body[data-page="expenseRequest"] .wrap{padding-top:18px;padding-bottom:32px}
+.req1-page{max-width:560px;margin:0 auto;padding:8px 4px 32px;background:#fbfcfb}
 .req1-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
 .req1-brand{color:#0b5c46;font-weight:800;font-size:20px}
 .req1-top h1{font-size:34px;margin:6px 0 10px;color:#10201a}

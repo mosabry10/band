@@ -98,14 +98,14 @@ async function load(force){
       if(!reqRes||dataOwnerId!==ownerId||!data)return;
       data.requests=(Array.isArray(reqRes.data)?reqRes.data:[]).map(r=>({...r,id:r.request_id,
         employee_name:r.employee_display_name}));
-      if(A.state.view&&A.state.view.name==="employees"&&!detailId)render();
+      if(A.state.view&&(A.state.view.name==="expenseRequest"||(A.state.view.name==="employees"&&!detailId)))render();
     });
   }catch(e){
     if(!data||dataOwnerId!==ownerId)data={employees:[],grants:[],requests:[],activity:[],workspace:null};
     dataOwnerId=ownerId;
     sqlMissing=true;
   }finally{loading=false;loadingPromise=null;}
-  if(A.state.view&&A.state.view.name==="employees"&&!detailId&&document.getElementById("modal")&&document.getElementById("modal").classList.contains("hidden"))render();
+  if(A.state.view&&(A.state.view.name==="expenseRequest"||(A.state.view.name==="employees"&&!detailId))&&document.getElementById("modal")&&document.getElementById("modal").classList.contains("hidden"))render();
   })();
   return loadingPromise;
 }
@@ -230,8 +230,23 @@ function requestDetailHtml(r){
     </div>`:""}
   </div>`;
 }
+function renderRequest(){
+  document.body.classList.add("page-warm");
+  document.body.dataset.page="expenseRequest";
+  if(!data)load();
+  const view=(A.state&&A.state.view)||{};
+  const requestId=view.requestId;
+  const request=requestId?((data&&data.requests)||[]).find(r=>String(r.id)===String(requestId)):null;
+  A.$("content").innerHTML=request?requestDetailHtml(request):(data?`<div class="req1-page"><button type="button" class="req1-back" id="reqBack">رجوع</button><p class="acct-note is-warn">لم يعد هذا الطلب موجودًا أو لا يخص حسابك.</p></div>`:`<div class="req1-page"><p class="mr-none">جارٍ التحميل…</p></div>`);
+  const rb=A.$("reqBack");
+  if(rb)rb.onclick=()=>A.navigate({name:view.returnTo==="employees"?"employees":"notifications"});
+  document.querySelectorAll("[data-req-approve]").forEach(b=>b.onclick=()=>decide(b.dataset.reqApprove,true));
+  document.querySelectorAll("[data-req-reject]").forEach(b=>b.onclick=()=>decide(b.dataset.reqReject,false));
+  window.scrollTo({top:0,left:0,behavior:"auto"});
+}
 function render(){
   document.body.classList.add("page-warm");
+  if(A.state.view&&A.state.view.name==="expenseRequest"){renderRequest();return;}
   if(detailId){renderDetail();return;}
   if(!data)load();
   personFilterId=(A.state.view&&A.state.view.name==="employees"&&A.state.view.personId)||null;
@@ -243,15 +258,7 @@ function render(){
   const active=list.filter(e=>e.status==="active").length;
   const pending=list.filter(e=>e.status==="pending"||e.status==="pending_account").length;
   const req=requests();
-  const focusRequestId=A.state.view&&A.state.view.requestId;
-  const focusRequest=focusRequestId?((data&&data.requests)||[]).find(r=>String(r.id)===String(focusRequestId)):null;
-  if(focusRequestId){
-    A.$("content").innerHTML=focusRequest?requestDetailHtml(focusRequest):(data?`<div class="req1-page"><button type="button" class="req1-back" id="reqBack">رجوع</button><p class="acct-note is-warn">لم يعد هذا الطلب موجودًا أو لا يخص حسابك.</p></div>`:`<div class="req1-page"><p class="mr-none">جارٍ التحميل…</p></div>`);
-    const rb=A.$("reqBack");if(rb)rb.onclick=()=>A.navigate({name:"employees"});
-    document.querySelectorAll("[data-req-approve]").forEach(b=>b.onclick=()=>decide(b.dataset.reqApprove,true));
-    document.querySelectorAll("[data-req-reject]").forEach(b=>b.onclick=()=>decide(b.dataset.reqReject,false));
-    return;
-  }
+  if(A.state.view&&A.state.view.name==="employees"&&A.state.view.requestId){renderRequest();return;}
   const visible=list.filter(e=>{
     if(filter==="active"&&e.status!=="active")return false;
     if(filter==="pending"&&e.status!=="pending"&&e.status!=="pending_account")return false;
@@ -269,8 +276,8 @@ function render(){
     <p class="emp-counts"><span><b class="num" dir="ltr">${active}</b> نشط</span><span><b class="num" dir="ltr">${pending}</b> بانتظار التفعيل</span><span><b class="num" dir="ltr">${list.filter(e=>e.status==="suspended").length}</b> موقوف</span></p>
     ${sqlMissing?`<p class="acct-note is-warn">تعذر تحميل بيانات الموظفين كاملة، حاول مرة أخرى بعد قليل. <button type="button" id="empRetryLoad">إعادة المحاولة</button></p>`:""}
 
-    ${req.filter(r=>!focusRequest||String(r.id)!==String(focusRequest.id)).length?`<section class="mr-sec"><h2>طلبات صرف بانتظار إذنك</h2>
-      ${req.filter(r=>!focusRequest||String(r.id)!==String(focusRequest.id)).map(r=>`<article class="emp-request">
+    ${req.length?`<section class="mr-sec"><h2>طلبات صرف بانتظار إذنك</h2>
+      ${req.map(r=>`<article class="emp-request">
         <div>${r.employee_name||r.employee_email?`<strong data-no-translate>${esc(r.employee_name||r.employee_email)}</strong>`:"<strong>موظف</strong>"}
         <small>يطلب صرف <b class="num" dir="ltr">${money(r.amount_minor)}</b> جنيه من <span data-no-translate>${esc(r.person_name||"")}</span>${r.category_name?` · بند <span data-no-translate>${esc(r.category_name)}</span>`:""}</small>
         ${r.description?`<small data-no-translate>${esc(r.description)}</small>`:""}
@@ -298,7 +305,7 @@ function render(){
   document.querySelectorAll("[data-emp-open]").forEach(b=>b.onclick=()=>openEmployee(b.dataset.empOpen));
   document.querySelectorAll("[data-emp-delete]").forEach(b=>b.onclick=()=>deleteEmployee(b.dataset.empDelete));
   document.querySelectorAll("[data-req-approve]").forEach(b=>b.onclick=()=>decide(b.dataset.reqApprove,true));
-  document.querySelectorAll("[data-req-reject]").forEach(b=>b.onclick=()=>decide(b.dataset.reqReject,false));hydrateOwnerPhotos(A.$("content"));const focusEl=document.getElementById("empRequestDetail");if(focusEl)setTimeout(()=>focusEl.scrollIntoView({block:"start"}),60);
+  document.querySelectorAll("[data-req-reject]").forEach(b=>b.onclick=()=>decide(b.dataset.reqReject,false));hydrateOwnerPhotos(A.$("content"));
 }
 function empCard(e){
   const gs=grantsOf(e.id);
@@ -1059,5 +1066,5 @@ function openForPerson(personId){
   detailId=null;permDraft=null;filter="all";query="";
   A.navigate({name:"employees",personId});
 }
-window.BandEmployees={init,render,load,reset,openForPerson,summary,isBusy:()=>!!detailId};
+window.BandEmployees={init,render,renderRequest,load,reset,openForPerson,summary,isBusy:()=>!!detailId};
 })();
