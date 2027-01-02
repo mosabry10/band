@@ -44,6 +44,8 @@ function goBack(){
   if(!result.target)return false;
   applyNav(result);render();window.scrollTo({top:0,behavior:"auto"});refreshStaleForView();return true;
 }
+window.BandGoBack=goBack;
+window.BandCanGoBack=function(){pruneNavHistory();return canGoBack(currentNav(),isValidView);};
 function crumbs(){
   const v=state.view;
   pruneNavHistory();

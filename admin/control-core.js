@@ -17,6 +17,7 @@ let featureFilter = "all";
 const promoUi = { p: { search: "", filter: "all" } };
 const ADMIN_TABS = ["overview", "users", "packages", "promos", "announcements", "features", "more"];
 let activeTab = "overview";
+const tabHistory = [];
 const dirtyTabs = new Set(ADMIN_TABS);
 let usersTableDirty = true;
 let overviewVisitMarked = false;
@@ -79,8 +80,9 @@ function promoStatus(p) {
   if (p.max_uses != null && Number(p.max_uses) > 0 && used >= Number(p.max_uses)) return "exhausted";
   return raw === "scheduled" ? "scheduled" : "active";
 }
-async function showTab(tab, scroll) {
+async function showTab(tab, scroll, opts) {
   if (!ADMIN_TABS.includes(tab)) tab = "overview";
+  if (activeTab !== tab && !(opts && opts.back)) { tabHistory.push(activeTab); if (tabHistory.length > 40) tabHistory.shift(); }
   activeTab = tab;
   document.querySelectorAll("[data-admin-tab]").forEach(s => s.classList.toggle("admin-tab-hidden", s.dataset.adminTab !== tab));
   document.querySelectorAll("[data-admin-tab-btn]").forEach(b => {
@@ -110,6 +112,9 @@ async function showTab(tab, scroll) {
   if (typeof renderTab === "function") renderTab(tab);
   return true;
 }
+function goBack() { const prev = tabHistory.pop(); if (!prev) return false; showTab(prev, true, { back: true }); return true; }
+window.BandAdminGoBack = goBack;
+window.BandAdminCanGoBack = function () { return tabHistory.length > 0; };
 async function jumpTo(id) {
   let target = acEl(id);
   if (!target && window.BandAdminLazy) {

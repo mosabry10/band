@@ -2,8 +2,8 @@
 (function(){
 if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
-const PROGRAM_VERSION="20270102-program50";
-const ADMIN_VERSION="20270101-admin10";
+const PROGRAM_VERSION="20270102-program51";
+const ADMIN_VERSION="20270102-admin11";
 const UPDATE_CHANNEL=/admin\.html$/i.test(location.pathname)?"admin":"program";
 const CURRENT_VERSION=UPDATE_CHANNEL==="admin"?ADMIN_VERSION:PROGRAM_VERSION;
 const updateKey=name=>"band-"+UPDATE_CHANNEL+"-update-"+name;
@@ -395,9 +395,118 @@ function registerServiceWorker(){
     })
     .catch(()=>{});
 }
+
+function swipeBackRoot(){
+  if(document.body.classList.contains("employee-mode")){
+    const emp=document.getElementById("employeeView");
+    if(emp&&!emp.classList.contains("hidden"))return emp;
+  }
+  return document.querySelector(".admin-wrap")||document.querySelector(".wrap")||document.getElementById("content");
+}
+function swipeBackButton(){
+  const selectors=["#reqBack","#empDetailBack","#ivdBack","#invBackBtn","[data-emp-back]",".mr-back-link"];
+  for(const selector of selectors){
+    const el=document.querySelector(selector);
+    if(el&&el.offsetParent!==null)return el;
+  }
+  return null;
+}
+function swipeCanGoBack(){
+  if(swipeBackButton())return true;
+  if(document.body.classList.contains("employee-mode"))return !!(window.BandEmployeeCanGoBack&&window.BandEmployeeCanGoBack());
+  if(/admin\.html$/i.test(location.pathname))return !!(window.BandAdminCanGoBack&&window.BandAdminCanGoBack());
+  return !!(window.BandCanGoBack&&window.BandCanGoBack());
+}
+function swipeDoGoBack(){
+  const btn=swipeBackButton();
+  if(btn){btn.click();return true;}
+  if(document.body.classList.contains("employee-mode"))return !!(window.BandEmployeeGoBack&&window.BandEmployeeGoBack());
+  if(/admin\.html$/i.test(location.pathname))return !!(window.BandAdminGoBack&&window.BandAdminGoBack());
+  return !!(window.BandGoBack&&window.BandGoBack());
+}
+function swipeShouldCommit(distance,velocity,width){
+  return distance>=Math.min(110,Math.max(72,width*0.24))||(distance>=46&&velocity>=0.55);
+}
+window.BandSwipeBack={shouldCommit:swipeShouldCommit,canGoBack:swipeCanGoBack,goBack:swipeDoGoBack};
+function installSwipeBack(){
+  if(window.__bandSwipeBack)return;window.__bandSwipeBack=true;
+  let gesture=null;
+  const EDGE=30;
+  function reset(root,animate){
+    if(!root)return;
+    root.classList.remove("band-swipe-back-active");
+    if(animate){
+      root.classList.add("band-swipe-back-return");
+      root.style.transform="";
+      setTimeout(()=>root.classList.remove("band-swipe-back-return"),260);
+    }else{
+      root.style.transform="";
+    }
+  }
+  document.addEventListener("pointerdown",event=>{
+    if(event.pointerType==="touch"&&gesture&&event.pointerId!==gesture.id){reset(gesture.root,true);gesture=null;return;}
+    if(gesture||event.pointerType!=="touch"||event.isPrimary===false)return;
+    if(window.innerWidth>900)return;
+    const x=event.clientX,width=window.innerWidth;
+    const fromLeft=x<=EDGE,fromRight=x>=width-EDGE;
+    if(!fromLeft&&!fromRight)return;
+    const target=event.target;
+    if(target.closest("input,textarea,select,[contenteditable='true'],button,a,label,.modal,.emp-modal-overlay,.admin-more-sheet,[data-no-swipe],.mr-swipe,.bottom-nav,.emp-nav"))return;
+    let node=target;
+    while(node&&node!==document.body){
+      const style=window.getComputedStyle(node);
+      if((style.overflowX==="auto"||style.overflowX==="scroll")&&node.scrollWidth>node.clientWidth+4)return;
+      node=node.parentElement;
+    }
+    if(!swipeCanGoBack())return;
+    const root=swipeBackRoot();
+    if(!root)return;
+    gesture={id:event.pointerId,dir:fromLeft?1:-1,startX:x,startY:event.clientY,lastX:x,lastT:event.timeStamp,velocity:0,locked:false,root:root};
+  },{passive:true,capture:true});
+  document.addEventListener("pointermove",event=>{
+    if(!gesture||event.pointerId!==gesture.id)return;
+    const dx=(event.clientX-gesture.startX)*gesture.dir;
+    const dy=Math.abs(event.clientY-gesture.startY);
+    if(!gesture.locked){
+      if(Math.max(Math.abs(dx),dy)<10)return;
+      if(dy>Math.abs(dx)*1.15){reset(gesture.root,false);gesture=null;return;}
+      gesture.locked=true;
+      gesture.root.classList.add("band-swipe-back-active");
+    }
+    if(dx<0){gesture.root.style.transform="";return;}
+    const dt=Math.max(1,event.timeStamp-gesture.lastT);
+    gesture.velocity=Math.abs(event.clientX-gesture.lastX)/dt;
+    gesture.lastX=event.clientX;gesture.lastT=event.timeStamp;
+    const shown=dx<=190?dx:190+(dx-190)*0.28;
+    gesture.distance=dx;
+    gesture.root.style.transform="translateX("+(gesture.dir*shown)+"px)";
+    if(event.cancelable)event.preventDefault();
+  },{passive:false,capture:true});
+  function finish(event,cancelled){
+    if(!gesture||event.pointerId!==gesture.id)return;
+    const current=gesture;gesture=null;
+    if(cancelled||!current.locked){reset(current.root,current.locked);return;}
+    const distance=current.distance||0;
+    if(swipeShouldCommit(distance,current.velocity,window.innerWidth)){
+      current.root.classList.add("band-swipe-back-return");
+      current.root.style.transform="translateX("+(current.dir*Math.min(window.innerWidth*0.42,220))+"px)";
+      setTimeout(()=>{
+        const done=swipeDoGoBack();
+        reset(current.root,false);
+        current.root.classList.remove("band-swipe-back-return");
+        if(!done)reset(current.root,true);
+      },150);
+    }else{
+      reset(current.root,true);
+    }
+  }
+  document.addEventListener("pointerup",event=>finish(event,false),{passive:true,capture:true});
+  document.addEventListener("pointercancel",event=>finish(event,true),{passive:true,capture:true});
+}
 const observer=new MutationObserver(()=>{showOnboarding();injectMore();updateInstallBtn();});
 document.addEventListener("DOMContentLoaded",()=>{
   registerServiceWorker();
+  installSwipeBack();
   observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
   showOnboarding();injectMore();updateInstallBtn();
 });

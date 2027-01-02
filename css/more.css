@@ -626,3 +626,66 @@ body[data-page="expenseRequest"] .wrap{padding-top:18px;padding-bottom:32px}
 .emp-page .emp-grants span,.emp-page .emp-badges span{font-size:11.5px;padding:5px 10px;line-height:1.5}
 .emp-page .emp-actions2{gap:9px;margin-top:13px}
 .emp-page .emp-actions2 button{min-height:44px!important;padding:10px 8px;font-size:13.5px;border-radius:12px}
+
+.emp2-page{max-width:760px;margin-inline:auto}
+.emp2-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.emp2-head .mr-title{margin:0;font-size:34px;line-height:1.2}
+.emp2-head .mr-sub{margin-top:5px;font-size:14px}
+.emp2-add{flex:0 0 auto;min-height:44px;padding:0 22px;border:0;border-radius:999px;background:#DDEEE5;color:#0B5C46;font:inherit;font-weight:800;cursor:pointer}
+.emp2-strip{display:grid;grid-template-columns:repeat(3,1fr);margin-top:18px;padding:16px 10px 14px;border-radius:16px;background:#07563F;color:#fff;text-align:center}
+.emp2-strip span{display:grid;gap:3px}
+.emp2-strip b{font-size:26px;line-height:1}
+.emp2-strip small{font-size:13px;color:#D9ECE3}
+.emp2-search{margin-top:16px;background:#fff;border-color:#DDE6E1;border-radius:14px;min-height:52px}
+.emp2-chips{margin-top:12px;background:#EEF3F0}
+.emp2-page .own-emp-list{gap:14px;margin-top:14px}
+.emp2-card{margin-top:0!important;padding:17px 18px 16px!important;border-radius:18px!important;box-shadow:none}
+.emp2-top{display:flex;align-items:center;gap:13px}
+.emp2-avatar-wrap{position:relative;flex:0 0 auto}
+.emp2-page .emp2-avatar{width:58px;height:58px;flex-basis:58px;border-radius:50%;border:2px solid #0E7A5B;background:#E3F2EC;color:#0B5C46;font-size:23px;font-weight:800}
+.emp2-dot{position:absolute;left:1px;bottom:2px;width:13px;height:13px;border-radius:50%;background:#9AA8A1;border:2px solid #fff}
+.emp2-dot.is-active{background:#159A6C}
+.emp2-dot.is-pending,.emp2-dot.is-pending_account{background:#D99A16}
+.emp2-dot.is-suspended,.emp2-dot.is-revoked{background:#B3261E}
+.emp2-id{flex:1;min-width:0;display:grid;gap:2px;text-align:start}
+.emp2-id strong{font-size:20px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.emp2-id small{font-size:13.5px;color:#66736C;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.emp2-status{flex:0 0 auto;padding:7px 15px;border-radius:999px;background:#E3F2EC;color:#0B5C46;font-size:13px;font-weight:800}
+.emp2-status.is-pending{background:#FDF0D3;color:#8A5A12}
+.emp2-status.is-suspended{background:#FDE8E8;color:#B3261E}
+.emp2-summary{display:grid;grid-template-columns:repeat(3,1fr);margin-top:16px;padding:13px 6px;border-radius:14px;background:#F3F7F5;text-align:center}
+.emp2-summary span{display:grid;gap:4px;padding:0 6px}
+.emp2-summary span+span{border-inline-start:1px solid #DDE6E1}
+.emp2-summary b{font-size:19px;line-height:1.2;color:#0B5C46}
+.emp2-summary small{font-size:12px;color:#66736C;white-space:nowrap}
+.emp2-allowed{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:13px}
+.emp2-allowed-label{font-size:13.5px;font-weight:700;color:#3F4A45}
+.emp2-chip{padding:6px 14px;border-radius:999px;background:#E3F2EC;color:#0B5C46;font-size:13px;font-weight:800;line-height:1.5}
+.emp2-meta{display:flex;justify-content:space-between;gap:14px;margin-top:13px;font-size:13px;color:#66736C}
+.emp2-meta span:last-child{white-space:nowrap}
+.emp2-actions{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:13px}
+.emp2-actions button{min-height:46px!important;padding:10px 8px;border-radius:12px;font:inherit;font-size:14.5px;font-weight:800;cursor:pointer}
+.emp2-primary{border:0;background:#0B6B4F;color:#fff}
+.emp2-secondary{border:1px solid #C9D8D0;background:#fff;color:#17211D}
+.emp2-delete{width:100%;min-height:42px;margin-top:10px;border:1px solid #F0C4C0;border-radius:12px;background:#fff;color:#B3261E;font:inherit;font-weight:800;cursor:pointer}
+html[data-theme=dark] .emp2-search,html[data-theme=dark] .emp2-secondary,html[data-theme=dark] .emp2-delete{background:#151D1A;color:#ECF1EE;border-color:#27312D}
+html[data-theme=dark] .emp2-summary{background:#1B2A23}
+html[data-theme=dark] .emp2-summary span+span{border-color:#2B3A34}
+html[data-theme=dark] .emp2-id small,html[data-theme=dark] .emp2-meta,html[data-theme=dark] .emp2-summary small{color:#A8B4AF}
+html[data-theme=dark] .emp2-allowed-label{color:#C7D2CC}
+@media(min-width:1100px){.emp2-page{max-width:1180px}.emp2-page .own-emp-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+@media(max-width:700px){
+ .emp2-head .mr-title{font-size:30px}
+ .emp2-add{min-height:42px;padding:0 18px}
+ .emp2-strip{margin-top:15px;padding:14px 6px 12px}
+ .emp2-strip b{font-size:24px}
+ .emp2-card{padding:15px 14px 14px!important}
+ .emp2-page .emp2-avatar{width:54px;height:54px;flex-basis:54px}
+ .emp2-id strong{font-size:18.5px}
+ .emp2-status{padding:6px 12px}
+ .emp2-summary b{font-size:17.5px}
+ .emp2-summary small{font-size:11px}
+ .emp2-meta{font-size:12px}
+}
+
+html[dir=ltr] .emp2-id small{text-align:left}

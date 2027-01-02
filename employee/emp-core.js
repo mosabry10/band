@@ -123,7 +123,8 @@ function renderShell(){const items=navItems();ctx.root.innerHTML='<div class="em
 ctx.content=ctx.root.querySelector("#empMain");
 ctx.root.querySelectorAll("[data-emp-nav]").forEach(btn=>{btn.addEventListener("pointerdown",()=>{if(ctx.loadPage)ctx.loadPage(btn.dataset.empNav).catch(()=>{});},{once:true});btn.addEventListener("click",()=>navigate(btn.dataset.empNav));});
 const logoutBtn=ctx.root.querySelector("[data-emp-logout]");if(logoutBtn)logoutBtn.addEventListener("click",()=>ctx.logout());hydratePhotos(ctx.root);}
-async function navigate(page,params){
+async function navigate(page,params,opts){
+const o=opts||{};if(ctx&&ctx.page&&!o.back&&!o.replace&&(ctx.page!==page||JSON.stringify(ctx.params||{})!==JSON.stringify(params||{}))){ctx.history=ctx.history||[];ctx.history.push({page:ctx.page,params:ctx.params||{}});if(ctx.history.length>40)ctx.history.shift();}
 ctx.page=page;ctx.params=params||{};closeModal();renderShell();window.scrollTo({top:0,behavior:"auto"});
 if(ctx.waiting&&page==="home"&&Pages.waiting)return Pages.waiting(ctx,ctx.params);
 let render=Pages[page];
@@ -135,6 +136,9 @@ render=Pages[page];
 }
 if(typeof render==="function")return render(ctx,ctx.params);
 ctx.content.innerHTML=errorHtml("هذه الصفحة غير متاحة حاليًا.");}
+function goBack(){if(!ctx||!ctx.history||!ctx.history.length)return false;const prev=ctx.history.pop();navigate(prev.page,prev.params,{back:true});return true;}
+window.BandEmployeeGoBack=goBack;
+window.BandEmployeeCanGoBack=function(){return !!(ctx&&ctx.history&&ctx.history.length);};
 function showBlocked(reason){if(!ctx)return;ctx.waiting=true;ctx.blockedReason=reason||"";ctx.page="home";renderShell();if(Pages.waiting)Pages.waiting(ctx,{blocked:true,reason:ctx.blockedReason});}
 function deviceKey(){let key=null;try{key=localStorage.getItem("band-employee-device-key");if(!key){key=uuid();localStorage.setItem("band-employee-device-key",key);}}catch(e){key=key||uuid();}return key;}
 function fingerprintKey(){return "band-emp-fingerprint-"+(ctx.user&&ctx.user.id||"");}
@@ -147,7 +151,7 @@ return new Promise(resolve=>{const btn=ctx.root.querySelector("[data-emp-unlock]
 async function mount(opts){const o=opts||{};document.body.classList.add("employee-mode");let root=document.getElementById("employeeView");if(!root){root=document.createElement("section");root.id="employeeView";const main=document.querySelector("main")||document.body;main.appendChild(root);}root.classList.remove("hidden");
 const emp=employeeOf(o.role);const accounts=accountsOf(o.role);const status=emp.status||o.role&&o.role.status;const blockedReason=emp.blocked_reason||(o.role&&o.role.blocked_reason)||"";
 const prefs=Object.assign({theme:"light",language:"ar"},(emp.preferences&&typeof emp.preferences==="object")?emp.preferences:{});
-ctx={sb:o.sb,user:o.user,role:o.role||{},initialHome:o.initialHome||null,loadPage:typeof o.loadPage==="function"?o.loadPage:null,logout:typeof o.logout==="function"?o.logout:()=>{},root:root,content:null,page:"home",params:{},prefs:prefs,waiting:false,blockedReason:"",blockedShown:false,
+ctx={history:[],sb:o.sb,user:o.user,role:o.role||{},initialHome:o.initialHome||null,loadPage:typeof o.loadPage==="function"?o.loadPage:null,logout:typeof o.logout==="function"?o.logout:()=>{},root:root,content:null,page:"home",params:{},prefs:prefs,waiting:false,blockedReason:"",blockedShown:false,
 navigate:(page,params)=>navigate(page,params),
 refresh:()=>navigate(ctx.page,ctx.params),
 showBlocked:(reason)=>showBlocked(reason),

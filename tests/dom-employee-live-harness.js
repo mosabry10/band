@@ -80,7 +80,7 @@ async function ownerListChecks(){
   window.BandEmployees.render();
   const text=window.document.body.textContent;
   assert.ok(text.includes("موظف نشط")&&text.includes("موظف منتظر"),"both employees listed");
-  assert.ok(text.includes("سجل: حساب تجريبي"),"grant label resolves (itemLabel export)");
+  assert.ok(text.includes("يسمح له:")&&text.includes("حساب تجريبي"),"grant label resolves (itemLabel export)");
   assert.ok(text.includes("لا صلاحيات مضافة بعد"),"pending employee has no grants yet");
   const summary=window.BandEmployees.summary();
   assert.deepStrictEqual(

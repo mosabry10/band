@@ -31,3 +31,10 @@ html[data-theme="dark"] .band-update-banner button.primary{background:#0E6B4F;co
 .band-update-banner button:disabled{opacity:.75;cursor:wait}
 .band-update-spinner{display:inline-block;width:14px;height:14px;margin-inline-end:7px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;vertical-align:-2px;animation:band-update-spin .7s linear infinite}
 @keyframes band-update-spin{to{transform:rotate(360deg)}}
+
+@media(max-width:900px){
+ body{touch-action:pan-y pinch-zoom}
+ .table-wrap,.ledger-wrap,.admin-table-wrap,.mr-plans,.mr-chips,.emp-chips,.hp-wrap{touch-action:pan-x pan-y pinch-zoom}
+ .band-swipe-back-active{will-change:transform;box-shadow:0 0 42px rgba(7,56,42,.18)}
+ .band-swipe-back-return{transition:transform .24s cubic-bezier(.22,.8,.28,1)}
+}

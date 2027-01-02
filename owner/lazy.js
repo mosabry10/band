@@ -1,6 +1,6 @@
 "use strict";
 (function(){
-const VERSION="20270102-program50";
+const VERSION="20270102-program51";
 const url=name=>name+"?v="+VERSION;
 const BUNDLES={
   people:{css:["css/people-person.css","css/people.css","css/person.css"],scripts:["people.js"],ready:()=>!!window.BandPeople&&!!window.BandPerson},

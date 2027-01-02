@@ -267,13 +267,17 @@ function render(){
     const hay=A.normalizeSearchText([(e.display_name||""),(e.username?"@"+e.username:""),(e.username||""),(e.email||""),(e.note||""),statusText(e.status)].join(" "));
     return !q||hay.includes(q);
   });
-  A.$("content").innerHTML=`<div class="mr-page emp-page">
-    <div class="mr-head"><div class="mr-brand"><img class="band-page-logo" src="${BAND_LOGO_SRC}" alt="بند Band"></div>
-      <button type="button" class="mr-add-btn" id="empAddBtn">+ موظف</button></div>
-    <h1 class="mr-title">${scopedPerson?`موظفو حساب <span data-no-translate>${esc(scopedPerson.name)}</span>`:"الموظفون"}</h1>
-    <p class="mr-sub">${scopedPerson?"هؤلاء الموظفون لهم صلاحيات على هذا الحساب. عيّن موظفًا جديدًا من هنا وستكون صلاحياته على هذا الحساب.":"الموظف لا يملك عهدة، ويشتغل فقط على ما تضيفه له بنفسك."}</p>
+  A.$("content").innerHTML=`<div class="mr-page emp-page emp2-page">
+    <div class="emp2-head"><div class="emp2-head-text">
+      <h1 class="mr-title">${scopedPerson?`موظفو حساب <span data-no-translate>${esc(scopedPerson.name)}</span>`:"الموظفون"}</h1>
+      <p class="mr-sub">${scopedPerson?"هؤلاء الموظفون لهم صلاحيات على هذا الحساب فقط.":"كل موظف يرى ما سمحت له به فقط"}</p></div>
+      <button type="button" class="emp2-add" id="empAddBtn">+ موظف</button></div>
     ${scopedPerson?`<div class="own-emp-actions"><button type="button" id="empBackPerson">رجوع لحساب <span data-no-translate>${esc(scopedPerson.name)}</span></button><button type="button" id="empShowAll">كل الموظفين</button></div>`:""}
-    <p class="emp-counts"><span><b class="num" dir="ltr">${active}</b> نشط</span><span><b class="num" dir="ltr">${pending}</b> بانتظار التفعيل</span><span><b class="num" dir="ltr">${list.filter(e=>e.status==="suspended").length}</b> موقوف</span></p>
+    <div class="emp2-strip" aria-label="حالات الموظفين">
+      <span><b class="num" dir="ltr">${active}</b><small>نشط</small></span>
+      <span><b class="num" dir="ltr">${pending}</b><small>بانتظار التفعيل</small></span>
+      <span><b class="num" dir="ltr">${list.filter(e=>e.status==="suspended").length}</b><small>موقوف</small></span>
+    </div>
     ${sqlMissing?`<p class="acct-note is-warn">تعذر تحميل بيانات الموظفين كاملة، حاول مرة أخرى بعد قليل. <button type="button" id="empRetryLoad">إعادة المحاولة</button></p>`:""}
 
     ${req.length?`<section class="mr-sec"><h2>طلبات صرف بانتظار إذنك</h2>
@@ -287,14 +291,13 @@ function render(){
           <button type="button" class="is-danger" data-req-reject="${esc(r.id)}">رفض</button>
         </div></article>`).join("")}
     </section>`:""}
-    <label class="mr-search">${A.mvIco("search")}<input id="empSearch" type="search" data-no-translate placeholder="ابحث عن موظف..." value="${esc(query)}" aria-label="بحث عن موظف"></label>
-    <div class="mr-chips" role="group" aria-label="تصفية الموظفين">
+    <label class="mr-search emp2-search">${A.mvIco("search")}<input id="empSearch" type="search" data-no-translate placeholder="ابحث عن موظف..." value="${esc(query)}" aria-label="بحث عن موظف"></label>
+    <div class="mr-chips emp2-chips" role="group" aria-label="تصفية الموظفين">
       ${[["all","الكل"],["active","نشط"],["pending","بانتظار التفعيل"],["suspended","موقوف"]].map(([k,l])=>`<button type="button" data-emp-filter="${k}" class="${filter===k?"active":""}" aria-pressed="${filter===k}">${l}</button>`).join("")}
     </div>
     <div class="own-emp-list">
       ${visible.length?visible.map(empCard).join(""):`<p class="mr-none">${scopedPerson?"لا موظف على هذا الحساب بعد، عيّن موظفًا من هنا وحدد صلاحياته على هذا الحساب.":list.length?"لا موظف مطابق لهذه التصفية.":"لا يوجد موظفون بعد، عيّن أول موظف وحدد صلاحياته بنفسك."}</p>`}
     </div>
-    <p class="acct-note">اسم الموظف يظهر بجانب كل حركة يسجلها. الحذف النهائي متاح بعد الإيقاف أو الإلغاء، ويزيل حساب الدخول والصلاحيات فقط؛ الحركات والفواتير وسجل النشاط تبقى باسمه.</p>
   </div>`;
   A.$("empAddBtn").onclick=inviteModal;
   const empRetry=A.$("empRetryLoad");if(empRetry)empRetry.onclick=()=>{empRetry.disabled=true;load(true);};
@@ -313,34 +316,51 @@ function empCard(e){
   const catGrants=gs.filter(g=>g.item_type==="category");
   const spendCatIds=[...new Set(personGrants.flatMap(g=>((g.permissions||{}).spend_category_ids)||[]))];
   const allowedCatIds=[...new Set([...catGrants.map(g=>g.item_id),...spendCatIds])];
-  const extraCatChips=spendCatIds.filter(id=>!catGrants.some(g=>g.item_id===id))
-    .map(id=>({item_type:"category",item_id:id}));
-  const badges=[];
-  if(gs.some(g=>{const q=g.permissions||{};return q.can_direct_spend||q.can_request_spend;}))badges.push("تسجيل المصروفات");
-  if(gs.some(g=>{const q=g.permissions||{};return q.can_attach_invoice;}))badges.push("رفع الفواتير");
-  if(gs.some(g=>{const q=g.permissions||{};return q.balance_mode==="hidden";}))badges.push("إخفاء الرصيد عنه");
+  const direct=gs.some(g=>(g.permissions||{}).can_direct_spend);
+  const byPermission=gs.some(g=>(g.permissions||{}).can_request_spend);
+  const spendMode=direct?"مباشر":byPermission?"بإذن":"لا يصرف";
+  const itemNames=[...personGrants,...catGrants].map(g=>{
+    const parts=globalThis.BandEmployeeDefaults.itemLabelParts(g,A.state);
+    return parts.name?`<span data-no-translate>${esc(parts.name)}</span>`:esc(parts.ui);
+  });
+  const permissionNames=[];
+  if(gs.some(g=>(g.permissions||{}).can_attach_invoice))permissionNames.push("رفع فواتير");
+  if(direct||byPermission)permissionNames.push("تسجيل مصروفات");
+  if(gs.some(g=>(g.permissions||{}).balance_mode==="hidden"))permissionNames.push("إخفاء الرصيد عنه");
+  const chips=[...itemNames,...permissionNames].slice(0,2);
   const pending=e.status==="pending"||e.status==="pending_account";
+  const status=e.status==="active"?"نشط":pending?"بانتظار التفعيل":e.status==="suspended"?"موقوف":statusText(e.status);
   const initial=esc((e.display_name||"م").trim().charAt(0)||"م");
-  return `<article class="own-emp-card emp-card2">
-    <div class="own-emp-card-top">
-      ${e.photo_path?empPhotoHtml(e):`<span class="own-emp-photo emp-initial" aria-hidden="true">${initial}</span>`}
-      <span class="emp-id"><strong data-no-translate>${esc(e.display_name||e.email)}</strong>
-      <small class="emp-login">اسم الدخول: ${e.username||e.email?`<span dir="ltr" data-no-translate>${esc(e.username?"@"+e.username:e.email)}</span>`:"لم يُنشأ بعد"}</small><small class="emp-last">${(e.last_login_at||e.last_activity_at)?"آخر دخول: "+A.fmtDate(e.last_login_at||e.last_activity_at):"لم يسجل الدخول بعد"}</small></span>
-      <span class="mr-emp-chip ${e.status==="active"?"is-active":pending?"is-low":"is-locked"}">${statusText(e.status)}</span>
+  const login=e.username?"@"+e.username:(e.email||"");
+  const lastLogin=e.last_login_at||e.last_activity_at;
+  const activity=e.last_activity_at||e.last_login_at;
+  const shortDate=value=>{
+    const d=new Date(value);
+    return Number.isNaN(d.getTime())?A.fmtDate(value):String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");
+  };
+  return `<article class="own-emp-card emp2-card">
+    <div class="emp2-top">
+      <span class="emp2-avatar-wrap">${e.photo_path?empPhotoHtml(e,"emp2-avatar"):`<span class="own-emp-photo emp2-avatar emp2-initial" aria-hidden="true">${initial}</span>`}<i class="emp2-dot is-${esc(e.status||"")}" aria-hidden="true"></i></span>
+      <span class="emp2-id"><strong data-no-translate>${esc(e.display_name||e.email||"موظف")}</strong>
+      ${login?`<small dir="ltr" data-no-translate>${esc(login)}</small>`:`<small>لم يُنشأ بعد</small>`}</span>
+      <span class="emp2-status ${e.status==="active"?"is-active":pending?"is-pending":"is-suspended"}">${status}</span>
     </div>
-    <div class="emp-grid">
-      <div><small>الحسابات المسموحة</small><b class="num" dir="ltr">${personGrants.length}</b></div>
-      <div><small>البنود المسموحة</small><b class="num" dir="ltr">${allowedCatIds.length}</b></div>
-      <div><small>آخر نشاط</small><b>${(e.last_activity_at||e.last_login_at)?A.fmtDate(e.last_activity_at||e.last_login_at):"—"}</b></div>
+    <div class="emp2-summary">
+      <span><b class="num" dir="ltr">${personGrants.length}</b><small>حسابات مسموحة</small></span>
+      <span><b class="num" dir="ltr">${allowedCatIds.length}</b><small>بنود مسموحة</small></span>
+      <span><b>${spendMode}</b><small>طريقة الصرف</small></span>
     </div>
-    <div class="emp-grants">${gs.length||extraCatChips.length?[...gs,...extraCatChips].map(g=>`<span>${itemLabelHtml(g)}</span>`).join(""):`<span>لا صلاحيات مضافة بعد</span>`}</div>
-    ${badges.length?`<div class="emp-badges">${badges.map(b=>`<span>${b}</span>`).join("")}</div>`:""}
-    <div class="own-emp-actions emp-actions2">
-      ${pending?`<button type="button" class="primary" data-emp-open="${esc(e.id)}">بيانات تسجيل الدخول</button>`:`<button type="button" class="primary" data-emp-open="${esc(e.id)}">إدارة الصلاحيات</button>
-      <button type="button" data-emp-open="${esc(e.id)}">عرض ملف الموظف</button>`}
-      ${pending?`<button type="button" data-emp-open="${esc(e.id)}">إدارة الصلاحيات</button>`:""}
-      ${e.status==="suspended"||e.status==="revoked"?`<button type="button" class="is-danger" data-emp-delete="${esc(e.id)}">حذف نهائي</button>`:""}
+    <div class="emp2-allowed"><span class="emp2-allowed-label">يسمح له:</span>${chips.length?chips.map(c=>`<span class="emp2-chip">${c}</span>`).join(""):`<span class="emp2-chip">لا صلاحيات مضافة بعد</span>`}</div>
+    <div class="emp2-meta">
+      <span>${lastLogin?"آخر دخول: "+A.fmtDate(lastLogin):"آخر دخول: لم يسجل الدخول بعد"}</span>
+      <span>${activity?"آخر نشاط "+shortDate(activity):"لا نشاط بعد"}</span>
     </div>
+    <div class="emp2-actions">
+      ${pending?`<button type="button" class="emp2-primary" data-emp-open="${esc(e.id)}">بيانات تسجيل الدخول</button>
+      <button type="button" class="emp2-secondary" data-emp-open="${esc(e.id)}">إدارة الصلاحيات</button>`:`<button type="button" class="emp2-primary" data-emp-open="${esc(e.id)}">إدارة الصلاحيات</button>
+      <button type="button" class="emp2-secondary" data-emp-open="${esc(e.id)}">عرض ملف الموظف</button>`}
+    </div>
+    ${e.status==="suspended"||e.status==="revoked"?`<button type="button" class="emp2-delete" data-emp-delete="${esc(e.id)}">حذف نهائي</button>`:""}
   </article>`;
 }
 function deleteEmployee(id){
