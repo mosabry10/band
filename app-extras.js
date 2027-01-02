@@ -2,7 +2,7 @@
 (function(){
 if(window.__bandExtras)return;window.__bandExtras=true;
 let installPrompt=null;
-const PROGRAM_VERSION="20270102-program55";
+const PROGRAM_VERSION="20270102-program56";
 const ADMIN_VERSION="20270102-admin12";
 const UPDATE_CHANNEL=/admin\.html$/i.test(location.pathname)?"admin":"program";
 const CURRENT_VERSION=UPDATE_CHANNEL==="admin"?ADMIN_VERSION:PROGRAM_VERSION;
@@ -531,10 +531,33 @@ function installSwipeBack(){
   document.addEventListener("pointerup",event=>finish(event,false),{passive:true,capture:true});
   document.addEventListener("pointercancel",event=>finish(event,true),{passive:true,capture:true});
 }
+
+function installPerceivedSpeed(){
+  if(window.__bandPerceivedSpeed)return;window.__bandPerceivedSpeed=true;
+  let pressed=null,pressTimer=0,lastPage=document.body&&document.body.dataset.page;
+  const clearPressed=()=>{if(pressed)pressed.classList.remove("band-pressing");pressed=null;clearTimeout(pressTimer);};
+  document.addEventListener("pointerdown",event=>{
+    const target=event.target&&event.target.closest?event.target.closest("button,a,[role='button'],.bottom-nav button,.emp-nav button"):null;
+    if(!target||target.disabled)return;
+    clearPressed();pressed=target;pressed.classList.add("band-pressing");
+    pressTimer=setTimeout(clearPressed,450);
+  },{passive:true,capture:true});
+  ["pointerup","pointercancel","pointerleave"].forEach(type=>document.addEventListener(type,clearPressed,{passive:true,capture:true}));
+  const enter=()=>{
+    const page=document.body&&document.body.dataset.page;
+    if(!page||page===lastPage)return;lastPage=page;
+    const root=document.getElementById("content")||document.querySelector("main.wrap,.admin-wrap,#employeeView .emp-main");
+    if(!root||root.classList.contains("hidden"))return;
+    root.classList.remove("band-page-enter");void root.offsetWidth;root.classList.add("band-page-enter");
+    setTimeout(()=>root.classList.remove("band-page-enter"),280);
+  };
+  if(document.body)new MutationObserver(enter).observe(document.body,{attributes:true,attributeFilter:["data-page"]});
+}
 const observer=new MutationObserver(()=>{showOnboarding();injectMore();updateInstallBtn();});
 document.addEventListener("DOMContentLoaded",()=>{
   registerServiceWorker();
   installSwipeBack();
+  installPerceivedSpeed();
   observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
   showOnboarding();injectMore();updateInstallBtn();
 });

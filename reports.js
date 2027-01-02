@@ -79,6 +79,13 @@ function inRange(t,range){
 function expenseOf(txs){
   return txs.filter(t=>t.tx_type==="expense").reduce((s,t)=>s+Number(t.amount_minor||0),0);
 }
+function compactBarMoney(minor){
+  const major=Math.abs(Number(minor||0))/100;
+  if(major>=1e9)return (major/1e9).toFixed(major>=1e10?0:1).replace(/\.0$/,"")+"B";
+  if(major>=1e6)return (major/1e6).toFixed(major>=1e7?0:1).replace(/\.0$/,"")+"M";
+  if(major>=1e4)return Math.round(major/1e3)+"K";
+  return A.mvMoney(minor);
+}
 function barsHtml(txs,range){
   const expense=txs.filter(t=>t.tx_type==="expense");
   let buckets=[];
@@ -107,7 +114,7 @@ function barsHtml(txs,range){
   }
   const max=Math.max.apply(null,buckets.map(b=>b.value).concat([1]));
   const html=`<div class="rpx-bars">${buckets.map(b=>`
-    <span class="rpx-bar-col"><i class="${b.current?"is-current":""}" style="height:${b.value?Math.max(12,Math.round(b.value/max*100)):4}%"></i><small>${b.label}</small><b class="rpx-bar-value num" dir="ltr">${b.value?"−":""}${A.mvMoney(b.value)}</b></span>`).join("")}</div>`;
+    <span class="rpx-bar-col"><i class="${b.current?"is-current":""}" style="height:${b.value?Math.max(12,Math.round(b.value/max*100)):4}%"></i><small>${b.label}</small><b class="rpx-bar-value num" dir="ltr" title="${b.value?"−":""}${A.mvMoney(b.value)}">${b.value?"−":""}${compactBarMoney(b.value)}</b></span>`).join("")}</div>`;
   return{html,count:buckets.length};
 }
 function categoryRows(txs,range,totalExpense){

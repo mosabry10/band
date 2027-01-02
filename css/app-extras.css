@@ -56,3 +56,13 @@ html[data-theme="dark"] .band-update-banner button.primary{background:#0E6B4F;co
  body.band-swipe-backing::before{transition:none}
  body.band-swipe-settling::before{transition:background .26s cubic-bezier(.32,.72,0,1)}
 }
+
+/* Perceived speed: feedback starts with the tap, content is visible
+   from the first frame, and motion decelerates with Ease Out. */
+button,a,[role="button"],.bottom-nav button,.emp-nav button{transition:transform 90ms cubic-bezier(.16,1,.3,1),opacity 90ms cubic-bezier(.16,1,.3,1)}
+.band-pressing{transform:scale(.975)!important;opacity:.88}
+@keyframes band-page-enter{from{opacity:.38;transform:translate3d(0,10px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+.band-page-enter{animation:band-page-enter 240ms cubic-bezier(.16,1,.3,1) both;will-change:transform,opacity}
+.band-page-enter img{animation:band-page-enter 240ms cubic-bezier(.16,1,.3,1) both}
+.modal,.emp-modal-overlay,.admin-more-sheet{transition:opacity 180ms cubic-bezier(.16,1,.3,1),transform 180ms cubic-bezier(.16,1,.3,1)}
+@media(prefers-reduced-motion:reduce){.band-page-enter,.band-page-enter img{animation:none}.band-pressing{transform:none!important}}

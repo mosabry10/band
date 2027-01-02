@@ -81,3 +81,12 @@ details.rpx-card .rpx-actions{grid-template-columns:1fr 1fr;margin-top:12px}
 .rpx-chart-foot span{font-size:12px;color:#5F6D67;font-weight:700}
 html[data-theme=dark] .rpx-chart-foot span{color:#A9B6AF}
 .rpx-chart-foot b{text-align:start}
+
+.rpx-bars{gap:6px;max-width:100%}
+.rpx-bar-col{overflow:hidden}
+.rpx-bar-value{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:10px;line-height:1.2}
+.rpx-chart-foot{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.rpx-chart-foot>div{min-width:0}
+.rpx-chart-foot b{white-space:normal;overflow-wrap:anywhere;font-size:clamp(12px,3.8vw,14px)}
+.rpx-cat-head{align-items:flex-start}
+.rpx-cat-amount{min-width:0;text-align:end;white-space:normal;overflow-wrap:anywhere}
