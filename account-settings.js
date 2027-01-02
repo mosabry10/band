@@ -65,11 +65,11 @@ async function loadProfile(){
   publishIdentity();
   if(A.state.view&&A.state.view.name==="settings")render();
 }
-function row(key,icon,tone,title,sub,value){
+function row(key,icon,tone,title,sub,value,userData){
   return `<button type="button" class="mr-row" data-acct-row="${key}">
     <span class="mr-row-ico is-${tone}">${A.mvIco(icon)}</span>
     <span class="mr-row-txt"><strong>${title}</strong>${sub?`<small>${sub}</small>`:""}</span>
-    ${value?`<span class="mr-row-value" data-no-translate>${value}</span>`:""}
+    ${value?`<span class="mr-row-value"${userData?" data-no-translate":""}>${value}</span>`:""}
     <span class="mr-chev" aria-hidden="true">‹</span></button>`;
 }
 function switchRow(key,icon,tone,title,sub,on){
@@ -105,10 +105,10 @@ function render(){
     <p class="msg" id="acctPhotoMsg" role="status"></p>
     ${profile&&profile.sql_missing?`<p class="acct-note is-warn">تعذر تحميل بيانات الحساب كاملة، حاول مرة أخرى بعد قليل.</p>`:""}
     <section class="mr-sec"><h2>الحساب</h2><div class="mr-card">
-      ${row("name","people","green","الاسم","الاسم الظاهر في الحساب",esc(name()||"لم يُضبط بعد"))}
-      ${row("email","invoice","blue","البريد الإلكتروني","بريد تسجيل الدخول واستعادة الحساب",esc(u.email||"")+(confirmed?` <em class="acct-ok">مؤكد ✓</em>`:` <em class="acct-warn">غير مؤكد</em>`))}
-      ${row("phone","help","gold","رقم الهاتف","للتواصل واستعادة الحساب",esc(phone()||"لم يُضبط بعد")+(phone()?` <em class="acct-warn">غير مؤكد</em>`:""))}
-      ${row("company","building","gold","الشركة الحالية","الاسم والشعار",esc(companyName()))}
+      ${row("name","people","green","الاسم","الاسم الظاهر في الحساب",name()?`<span data-no-translate>${esc(name())}</span>`:"لم يُضبط بعد")}
+      ${row("email","invoice","blue","البريد الإلكتروني","بريد تسجيل الدخول واستعادة الحساب",`<span dir="ltr" data-no-translate>${esc(u.email||"")}</span>`+(confirmed?` <em class="acct-ok">مؤكد ✓</em>`:` <em class="acct-warn">غير مؤكد</em>`))}
+      ${row("phone","help","gold","رقم الهاتف","للتواصل واستعادة الحساب",(phone()?`<span dir="ltr" data-no-translate>${esc(phone())}</span>`:"لم يُضبط بعد")+(phone()?` <em class="acct-warn">غير مؤكد</em>`:""))}
+      ${row("company","building","gold","الشركة الحالية","الاسم والشعار",esc(companyName()),true)}
       ${row("subscription","star","violet","الاشتراك والباقات","الباقة الحالية والتجديد",subDaysLeft()!=null?arabicDays(subDaysLeft()):"")}
     </div></section>
     <section class="mr-sec"><h2>الأمان</h2><div class="mr-card">

@@ -594,7 +594,7 @@ function renderDetail(){
   const c=e.controls,gs=grantsOf(e.id),acts=e.activity||[];
   const cred=credentials&&credentials.employeeId===e.id?credentials:null;
   const accountHtml=`<section class="emp-group own-emp-account-card"><h3>${e.username?"حساب الدخول":"إنشاء حساب الدخول للموظف"}</h3>
-      <p class="emp-hint">${e.username?"اسم المستخدم وكلمة المرور اللذان يدخل بهما الموظف.":"هنا مكان اسم المستخدم وكلمة المرور: اكتب كلمة مرور من لديك (٨ رموز على الأقل) أو اضغط توليد إن أردت، ثم اضغط إنشاء الحساب، وبعدهما اختر صلاحياته من تبويب الصلاحيات."} يدخل باسم المستخدم من صفحة الدخول، دون بريد إليكتروني.</p>
+      <p class="emp-hint">${e.username?"اسم المستخدم وكلمة المرور اللذان يدخل بهما الموظف.":"هنا مكان اسم المستخدم وكلمة المرور: اكتب كلمة مرور من لديك (٨ رموز على الأقل) أو اضغط توليد إن أردت، ثم اضغط إنشاء الحساب، وبعدهما اختر صلاحياته من تبويب الصلاحيات."} يدخل باسم المستخدم من صفحة الدخول، دون بريد إلكتروني.</p>
       <form id="empAccountForm">
         <label>اسم المستخدم<input id="empUsername" dir="ltr" data-no-translate required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" value="${esc(e.username||"")}" placeholder="employee.name"></label>
         <label>${e.username?"كلمة مرور جديدة عند إعادة التعيين":"كلمة المرور"}<span class="row"><input id="empPassword" dir="ltr" data-no-translate type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="اكتب كلمة مرور من لديك، ٨ رموز على الأقل"><button type="button" id="empPasswordEye" aria-label="إظهار كلمة المرور" aria-pressed="false">إظهار</button></span></label>
