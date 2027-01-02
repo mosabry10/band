@@ -23,7 +23,7 @@ vm.runInContext(fs.readFileSync(path.join(root, "i18n.js"), "utf8"), sandbox);
 const tr = sandbox.BandI18n.translateString;
 
 const skipDirs = new Set(["node_modules", "tests", "sql", "admin", "ops", "docs", ".git", "vendor"]);
-const skipFiles = new Set(["i18n.js", "admin-i18n.js", "admin.js", "admin-sw.js", "designs.js", "designs.html", "accounting.js", "accounting.html", "accounting-core.js", "faq.html", "privacy.html", "terms.html"]);
+const skipFiles = new Set(["i18n.js", "admin-i18n.js", "admin.js", "admin-sw.js", "admin.html", "designs.js", "designs.html", "accounting.js", "accounting.html", "accounting-core.js", "faq.html", "privacy.html", "terms.html"]);
 const files = [];
 (function walk(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -107,4 +107,53 @@ dom.window.BandI18n.setLang("ar");
 assert.ok(arabic.test(doc.querySelector("p").textContent), "Arabic restored");
 assert.strictEqual(doc.querySelector("strong").textContent, sentinel);
 
-console.log("I18N_NO_ARABIC_OK chunks=" + chunks);
+
+// 3) Phrase audit: Arabic phrases inside template literals / composed fragments
+// (the literal regex above misses nested quotes). Internal matching lists excluded.
+const internalPhrases = new Set([
+  "اسمنت أسمنت حديد رمل زلط نقل عمال أجور أجر مواد بناء كهرباء سباكة دهان خشب ألومنيوم سيراميك بلاط مصنعية عهدة نقدية مصروف مصروفات شراء دفع إيجار ايجار بنزين صيانة معدات أدوات طوب جبس محارة نجارة حدادة زجاج رخام جرانيت تكييف إنارة أسلاك مواسير خلاطات أحواض أبواب شبابيك راتب رواتب طعام أكل شرب مياه غاز تليفون انترنت وقود زيت قطع غيار شحن توصيل عمولة رسوم ضريبة تأمين علاج دواء مدرسة جامعة كتب ملابس",
+  "إأآ", "تصغير/.", "ً-ٰٟ", "مرحبا)/."
+]);
+const phraseResidual = [];
+let phrases = 0;
+for (const f of files) {
+  let src = fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:])\/\/.*$/gm, "$1");
+  const re = /[؀-ۿ][؀-ۿ\s،؛؟.!:٪%٠-٩0-9\-–—/()«»]*[؀-ۿ٪%٠-٩0-9.!؟:)]|[؀-ۿ]/g;
+  let m;
+  while ((m = re.exec(src))) {
+    const c = m[0].trim().replace(/\s+/g, " ");
+    if (c.length < 2 || internalPhrases.has(c)) continue;
+    phrases++;
+    const out = tr(c);
+    if (arabic.test(out)) phraseResidual.push(path.relative(root, f) + ": " + JSON.stringify(c) + " => " + JSON.stringify(out));
+  }
+}
+assert.ok(phrases > 3000, "phrase audit covered source: " + phrases);
+assert.deepStrictEqual([...new Set(phraseResidual)], [], "untranslated phrases:\n" + [...new Set(phraseResidual)].slice(0, 30).join("\n"));
+
+// Composed / dynamic fragments seen live (prefixes, split nodes, server labels)
+for (const s of ["فاتورة TEST-INV-1", "فاتورة رقم 123", "صفحة عرض مستقلة داخل مخزون الشخص", "لا يوجد أصناف ما زال.",
+  "حُذف 02/01/2027 · ينتهي 01/02/2027", "ينتهي بعد ٣ أيام", "تنبيه نفاد المخزون", "تذكير انتهاء الاشتراك",
+  "إعدادات الإشعارات", "تعليم الكل كمقروء", "تغيير صورة الحساب", "بريد مؤكد", "شكل الأرقام", "آخر تسجيل دخول",
+  "الجهاز المسجل", "يرى المبلغ كله", "يرى مبلغًا تحدده أنت فقط", "لا يرى أي مبلغ", "طلبات صرف بانتظار إذنك",
+  "إيقاف مؤقت", "إلغاء نهائي", "جهاز واحد فقط", "حدود الصرف", "حفظ الصلاحيات"]) {
+  assert.ok(!arabic.test(tr(s)), "composed fragment translates: " + s + " => " + tr(s));
+}
+
+// 4) External pages: English version + toggle, no Arabic UI in English mode
+for (const page of ["faq.html", "privacy.html", "terms.html"]) {
+  const html2 = fs.readFileSync(path.join(root, page), "utf8");
+  assert.ok(html2.includes("external-i18n.js") && html2.includes('id="langToggle"'), page + " has toggle");
+  const d2 = new JSDOM(html2, { url: "https://example.test/" + page, runScripts: "dangerously" });
+  d2.window.localStorage.setItem("band-lang", "en");
+  d2.window.eval(fs.readFileSync(path.join(root, "external-i18n.js"), "utf8"));
+  const bodyText = d2.window.document.body.textContent.replace("عربي", "");
+  assert.ok(!arabic.test(bodyText), page + " English has no Arabic: " + bodyText.match(/.{0,40}[؀-ۿ].{0,40}/g));
+  assert.strictEqual(d2.window.document.documentElement.dir, "ltr", page + " ltr");
+  assert.ok(!arabic.test(d2.window.document.title), page + " English title");
+  d2.window.document.getElementById("langToggle").click();
+  assert.ok(arabic.test(d2.window.document.body.textContent), page + " Arabic restored");
+  assert.strictEqual(d2.window.document.documentElement.dir, "rtl", page + " rtl restored");
+}
+
+console.log("I18N_NO_ARABIC_OK chunks=" + chunks + " phrases=" + phrases);
