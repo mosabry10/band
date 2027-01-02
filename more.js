@@ -251,7 +251,7 @@ function followerAccountRow(sh){
 }
 function followerCard(g){
   const search=norm([g.email,...g.active.map(sh=>followerPersonName(sh.person_id)),...g.pending.map(sh=>followerPersonName(sh.person_id))].join(" "));
-  return `<article class="fl-card" data-follower-card data-search="${A.esc(search)}">
+  return `<article class="fl-card" data-follower-card data-share-ids="${A.esc([...g.active,...g.pending].map(sh=>sh.id).join(" "))}" data-search="${A.esc(search)}">
     <div class="fl-card-top"><span class="mr-row-ico is-blue">${ico("eye")}</span>
       <span class="fl-id"><strong dir="ltr" data-no-translate>${A.esc(g.email)}</strong>
       <small>${g.active.length?`يتابع ${g.active.length===1?"حسابًا واحدًا":g.active.length+" حسابات"} قراءة فقط`:"لم يفعّل المتابعة بعد"}</small></span>
@@ -301,6 +301,8 @@ function renderFollowers(){
     <p class="mr-none mr-hidden" data-mr-none>لا متابع أو حساب بهذا البحث.</p>
   </div>`;
   A.$("flBack").onclick=()=>A.navigate({name:"more"});
+  const focusShare=A.state.view&&A.state.view.shareId;
+  if(focusShare){const card=[...document.querySelectorAll("[data-share-ids]")].find(c=>(c.dataset.shareIds||"").split(" ").includes(String(focusShare)));if(card){card.classList.add("is-focus");setTimeout(()=>card.scrollIntoView({block:"center"}),60);}}
   const search=A.$("flSearch");
   search.oninput=()=>{
     const q=norm(search.value);
@@ -457,6 +459,7 @@ function renderSubscription(){
     <div class="mr-head">${brandHtml()}</div>
     <h1 class="mr-title">الباقات والاشتراك</h1>
     <p class="mr-sub">باقتك واستخدامك وباقات الاشتراك</p>
+    ${A.state.view&&A.state.view.requestId?`<section class="mr-card" id="subscriptionRequestDetail"><h2>طلب الاشتراك</h2><p>${period.kind==="active"&&period.entitled?"تمت الموافقة على طلبك وباقتك مفعّلة.":"راجع حالة باقتك الحالية بالأسفل، وإن لم تُفعّل بعد فطلبك ما زال قيد المراجعة أو لم يُقبل."}</p>${periodDate}</section>`:""}
     <div class="mr-trial-bar">
       <span class="mr-trial-chip">${barLabel}</span>${periodDate}
       ${days!=null?`<div class="mr-trial-days"><small>${trial?(en?"Trial remaining":"باقي من التجربة"):(en?"Subscription remaining":"باقي من اشتراكك")}</small>

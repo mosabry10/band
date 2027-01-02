@@ -98,7 +98,7 @@ html[data-theme=dark] .pl-sec-head button{background:#151D1A;border-color:#27312
 .ap-lock-txt strong{display:block}
 .ap-lock-txt small{color:#5F6D67;font-size:12.5px}
 .ap-lock input{position:absolute;opacity:0;pointer-events:none}
-.ap-switch{flex:0 0 auto;width:52px;height:30px;border-radius:999px;background:#CBD5D0;position:relative;transition:background .2s}
+.ap-switch{display:block;flex:0 0 auto;width:52px;min-width:52px;max-width:52px;height:30px;min-height:30px;max-height:30px;box-sizing:border-box;border-radius:999px;background:#CBD5D0;position:relative;transition:background .2s}
 .ap-switch::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#FFFFFF;transition:transform .2s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .ap-lock input:checked+.ap-switch{background:#0B6B4F}
 .ap-lock input:checked+.ap-switch::after{transform:translateX(-22px)}

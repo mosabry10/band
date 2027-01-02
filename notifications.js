@@ -111,7 +111,7 @@ function panelHtml(state,status,employee){
         <button type="button" data-nt-test>إرسال إشعار تجريبي</button>
       </div>
       <p class="nt-note" data-nt-status>${pushStatus}
-      ${emailReady?" إرسال البريد مضبوط على الخادم.":" إرسال البريد غير مضبوط بعد؛ ستُحفظ الرسائل في قائمة الانتظار ولن تُرسل حتى يضبطه المسؤول."}</p>
+      ${emailReady?" إرسال البريد مضبوط على الخادم.":" البريد الإلكتروني غير مفعّل بعد، فالإشعارات تصلك داخل بند وعلى جهازك فقط."}</p>
     </section>
     <h2 class="nt-title">ما الذي يصلك؟</h2>
     <section class="nt-squares">
@@ -122,7 +122,7 @@ function panelHtml(state,status,employee){
     </section>
     <h2 class="nt-title">الإشعارات</h2>
     <section class="nt-card nt-list">
-      ${items.length?items.map(item=>`<button type="button" class="nt-item ${item.read_at?"":"is-unread"}" data-nt-open="${esc(item.id)}" data-nt-view="${esc(item.action_view||"")}">
+      ${items.length?items.map(item=>`<button type="button" class="nt-item ${item.read_at?"":"is-unread"}" data-nt-open="${esc(item.id)}" data-nt-view="${esc(item.action_view||"")}" data-nt-kind="${esc(item.kind||"")}" data-nt-params="${esc(JSON.stringify(item.action_params||{}))}">
         <span class="nt-dot" aria-hidden="true"></span>
         <span class="nt-item-txt"><strong>${esc(item.title)}</strong><small>${esc(item.body||"")}</small><time>${esc(dateText(item.created_at))}</time></span>
         <span class="mr-chev" aria-hidden="true">‹</span></button>`).join(""):`<p class="nt-empty">لا توجد إشعارات بعد. عند حدوث شيء يحتاج انتباهك، سيظهر هنا.</p>`}
@@ -238,6 +238,21 @@ async function queueInviteEmail(opts,shareId,inviteUrl){
   }
   return Object.assign({},data,delivery);
 }
+function targetFor(item){
+  const params=(item&&item.action_params)||{};
+  const kind=item&&item.kind;
+  if(kind==="spend_request"&&params.request_id)return{name:"employees",requestId:params.request_id};
+  if(kind==="spend_decision")return{name:"movements",requestId:params.request_id||null};
+  if((kind==="invoice_review"||kind==="invoice_decision")&&params.invoice_id)return{name:"invoice",invoiceId:params.invoice_id};
+  if(kind==="low_stock"&&params.person_id)return{name:"inventory",personId:params.person_id,itemId:params.item_id||null};
+  if(kind==="subscription")return{name:"subscription",requestId:params.request_id||null};
+  if(kind==="invite")return{name:"followers",shareId:params.share_id||null};
+  const view=item&&item.action_view;
+  if(view==="invoices"&&params.invoice_id)return{name:"invoice",invoiceId:params.invoice_id};
+  if(view==="inventoryHub"&&params.person_id)return{name:"inventory",personId:params.person_id,itemId:params.item_id||null};
+  if(view==="employees"&&params.request_id)return{name:"employees",requestId:params.request_id};
+  return{name:view||"notifications"};
+}
 function bindPanel(root,opts){
   const rerender=()=>renderInto(root,opts);
   root.querySelectorAll("[data-nt-pref]").forEach(btn=>{
@@ -304,9 +319,11 @@ function bindPanel(root,opts){
   root.querySelectorAll("[data-nt-open]").forEach(btn=>{
     btn.onclick=async()=>{
       try{await sbOf(opts).rpc("band_notifications_mark_read",{p_ids:[btn.dataset.ntOpen]});}catch(e){}
-      const view=btn.dataset.ntView;
-      if(opts&&opts.onAction)opts.onAction(view);
-      else if(A&&A.navigate&&view)A.navigate({name:view});
+      let params={};try{params=JSON.parse(btn.dataset.ntParams||"{}");}catch(e){}
+      const item={kind:btn.dataset.ntKind,action_view:btn.dataset.ntView,action_params:params};
+      const target=targetFor(item);
+      if(opts&&opts.onAction)opts.onAction(target.name,target,item);
+      else if(A&&A.navigate)A.navigate(target);
     };
   });
 }
@@ -338,5 +355,5 @@ function render(){
   </div>`;
   renderInto(A.$("bandNotificationsPanel"),{sb:A.sb,toast:A.toast});
 }
-window.BandNotifications={init,render,renderInto,refreshBadge,unread,enablePush,disablePush,sendTest,queueInviteEmail,loadState,syncExistingPush};
+window.BandNotifications={init,render,renderInto,refreshBadge,unread,enablePush,disablePush,sendTest,queueInviteEmail,loadState,syncExistingPush,targetFor};
 })();

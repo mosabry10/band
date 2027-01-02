@@ -277,13 +277,20 @@ function notificationUrl(note: any) {
     "notifications",
   ]);
   const params = new URLSearchParams({ band_view: allowed.has(view) ? view : "notifications" });
-  const personId = note.action_params?.person_id;
-  const invoiceId = note.action_params?.invoice_id;
-  if (typeof personId === "string" && /^[0-9a-f-]{36}$/i.test(personId)) {
-    params.set("band_person", personId);
+  if (typeof note.kind === "string" && /^[a-z_]{2,40}$/.test(note.kind)) {
+    params.set("band_kind", note.kind);
   }
-  if (typeof invoiceId === "string" && /^[0-9a-f-]{36}$/i.test(invoiceId)) {
-    params.set("band_invoice", invoiceId);
+  const ids: Record<string, unknown> = {
+    band_person: note.action_params?.person_id,
+    band_invoice: note.action_params?.invoice_id,
+    band_request: note.action_params?.request_id,
+    band_item: note.action_params?.item_id,
+    band_share: note.action_params?.share_id,
+  };
+  for (const [key, value] of Object.entries(ids)) {
+    if (typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value)) {
+      params.set(key, value);
+    }
   }
   return "index.html?" + params.toString();
 }

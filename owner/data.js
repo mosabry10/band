@@ -957,11 +957,19 @@ function handleNotificationDeepLink(){
     const q=new URLSearchParams(location.search);
     const view=q.get("band_view");
     if(!view)return;
-    const allowed={home:"home",employees:"employees",invoicesHub:"invoicesHub",inventoryHub:"inventoryHub",followers:"followers",subscription:"subscription",movements:"movements",invoices:"invoicesHub",more:"more",notifications:"notifications"};
-    const target=allowed[view];
-    q.delete("band_view");q.delete("band_person");q.delete("band_invoice");
+    const allowed={home:"home",employees:"employees",invoicesHub:"invoicesHub",inventoryHub:"inventoryHub",followers:"followers",subscription:"subscription",movements:"movements",invoices:"invoicesHub",more:"more",notifications:"notifications",invoice:"invoice",inventory:"inventory"};
+    const kind=q.get("band_kind");
+    const personId=q.get("band_person"),invoiceId=q.get("band_invoice"),requestId=q.get("band_request"),itemId=q.get("band_item"),shareId=q.get("band_share");
+    let target=null;
+    if(kind==="spend_request"&&requestId)target={name:"employees",requestId};
+    else if((kind==="invoice_review"||kind==="invoice_decision")&&invoiceId)target={name:"invoice",invoiceId};
+    else if(kind==="low_stock"&&personId)target={name:"inventory",personId,itemId};
+    else if(kind==="subscription")target={name:"subscription",requestId};
+    else if(kind==="invite")target={name:"followers",shareId};
+    else if(allowed[view])target={name:allowed[view],personId:personId||undefined,invoiceId:invoiceId||undefined,requestId:requestId||undefined,itemId:itemId||undefined,shareId:shareId||undefined};
+    ["band_view","band_person","band_invoice","band_kind","band_request","band_item","band_share"].forEach(k=>q.delete(k));
     history.replaceState(null,"",location.pathname+(q.toString()?"?"+q.toString():""));
-    if(target&&state.role!=="employee")navigate({name:target});
+    if(target&&state.role!=="employee")navigate(target);
   }catch(e){}
 }
 function inviteNoticeOnce(msg){

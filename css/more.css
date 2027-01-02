@@ -79,7 +79,7 @@ html[data-theme=dark] .mr-badge.is-green{background:#16241F;color:#7FC3AC}
 .mr-mini-bar{display:block;height:6px;border-radius:99px;background:#EFE9FB;margin-top:9px;overflow:hidden;max-width:260px}
 .mr-mini-bar i{display:block;height:6px;border-radius:99px;background:#6D4FC2}
 html[data-theme=dark] .mr-mini-bar{background:#221D33}
-.mr-switch{flex:0 0 52px;width:52px;height:30px;border-radius:99px;background:#D8DEDA;position:relative;transition:background .18s}
+.mr-switch{display:block;flex:0 0 auto;width:52px;min-width:52px;max-width:52px;height:30px;min-height:30px;max-height:30px;box-sizing:border-box;border-radius:99px;background:#D8DEDA;position:relative;transition:background .18s}
 .mr-switch i{position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#FFFFFF;box-shadow:0 1px 4px rgba(20,35,31,.25);transition:transform .18s}
 .mr-switch.on{background:#0E6B4F}
 .mr-switch.on i{transform:translateX(-22px)}
@@ -576,8 +576,15 @@ html[data-theme=dark] .emp-file-cam{border-color:#151D1A}
 .bk-support-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
 .bk-square{border:1px solid #E3EAE6;border-radius:16px;background:#FFFFFF;padding:20px 8px;font:inherit;cursor:pointer;color:#17211D}
 .nt-squares{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
-.nt-square{display:flex;flex-direction:column;align-items:flex-start;gap:14px;border:1px solid #E3EAE6;border-radius:18px;background:#FFFFFF;padding:18px;font:inherit;cursor:pointer;color:#17211D;text-align:start}
+.nt-square{display:flex;flex-direction:column;align-items:flex-start;gap:14px;min-height:0;border:1px solid #E3EAE6;border-radius:18px;background:#FFFFFF;padding:18px;font:inherit;cursor:pointer;color:#17211D;text-align:start}
 html[data-theme=dark] .bk-secondary,html[data-theme=dark] .bk-square,html[data-theme=dark] .nt-square{background:#151D1A;border-color:#27312D;color:#ECF1EE}
 @media(min-width:1100px){.nt-squares{grid-template-columns:repeat(4,1fr)}}
 
 @media(min-width:1100px){.emp-save-sticky{bottom:16px}}
+
+.emp-request.is-focus{border:2px solid #0E6B4F;border-radius:18px;padding:18px;background:#F4FAF6}
+.emp-request-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px}
+.emp-request-grid small{display:block;color:#5F6D67;margin-bottom:3px}
+html[data-theme=dark] .emp-request.is-focus{background:#14201B}
+
+.fl-card.is-focus{outline:2px solid #0E6B4F;outline-offset:2px}

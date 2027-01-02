@@ -76,7 +76,7 @@ async function load(force){
   loading=true;
   loadingPromise=(async()=>{
   try{
-    const reqPromise=rpcTimed("band_owner_list_spend_requests",{p_status:"pending"},10000).catch(()=>null);
+    const reqPromise=rpcTimed("band_owner_list_spend_requests",{p_status:null},10000).catch(()=>null);
     let empRes=null;
     for(let attempt=0;attempt<3;attempt++){
       empRes=await rpcTimed("band_owner_list_employees",undefined,10000).catch(e=>({data:null,error:e}));
@@ -206,6 +206,30 @@ function statusText(){return globalThis.BandEmployeeDefaults.statusText.apply(nu
 function itemLabel(g){return globalThis.BandEmployeeDefaults.itemLabel(g,A.state);}
 function itemLabelHtml(g){const p=globalThis.BandEmployeeDefaults.itemLabelParts(g,A.state);return esc(p.kind)+": "+(p.name?`<span data-no-translate>${esc(p.name)}</span>`:esc(p.ui));}
 function money(minor){return A.mvMoney(Number(minor||0));}
+function requestDetailHtml(r){
+  const status=r.status==="pending"?"بانتظار إذنك":r.status==="approved"?"تمت الموافقة":r.status==="rejected"?"تم الرفض":"منتهي";
+  const row=(label,value)=>value?`<div><small>${label}</small><b>${value}</b></div>`:"";
+  return `<section class="mr-sec" id="empRequestDetail"><h2>طلب صرف</h2>
+    <article class="emp-request is-focus">
+      <div class="emp-request-grid">
+        ${row("الموظف",r.employee_name||r.employee_email?`<span data-no-translate>${esc(r.employee_name||r.employee_email)}</span>`:"موظف")}
+        ${row("المبلغ",`<span class="num" dir="ltr">${money(r.amount_minor)}</span> جنيه`)}
+        ${row("الحساب",r.person_name?`<span data-no-translate>${esc(r.person_name)}</span>`:"")}
+        ${row("البند",r.category_name?`<span data-no-translate>${esc(r.category_name)}</span>`:"")}
+        ${r.description?`<div><small>السبب</small><b data-no-translate>${esc(r.description)}</b></div>`:""}
+        ${r.notes?`<div><small>ملاحظات</small><b data-no-translate>${esc(r.notes)}</b></div>`:""}
+        ${row("تاريخ الطلب",r.created_at?A.fmtDate(r.created_at):"")}
+        ${row("تاريخ الصرف",r.occurred_at?A.fmtDate(r.occurred_at):"")}
+        ${row("الحالة",status)}
+        ${r.decision_reason?`<div><small>سبب القرار</small><b data-no-translate>${esc(r.decision_reason)}</b></div>`:""}
+      </div>
+      ${r.status==="pending"?`<small>لا يُخصم أي مبلغ إلا بعد اعتمادك، والرفض لا يغيّر شيئًا.</small>
+      <div class="own-emp-actions">
+        <button type="button" class="primary" data-req-approve="${esc(r.id)}">اعتماد الصرف</button>
+        <button type="button" class="is-danger" data-req-reject="${esc(r.id)}">رفض</button>
+      </div>`:""}
+    </article></section>`;
+}
 function render(){
   document.body.classList.add("page-warm");
   if(detailId){renderDetail();return;}
@@ -219,6 +243,8 @@ function render(){
   const active=list.filter(e=>e.status==="active").length;
   const pending=list.filter(e=>e.status==="pending"||e.status==="pending_account").length;
   const req=requests();
+  const focusRequestId=A.state.view&&A.state.view.requestId;
+  const focusRequest=focusRequestId?((data&&data.requests)||[]).find(r=>String(r.id)===String(focusRequestId)):null;
   const visible=list.filter(e=>{
     if(filter==="active"&&e.status!=="active")return false;
     if(filter==="pending"&&e.status!=="pending"&&e.status!=="pending_account")return false;
@@ -235,8 +261,9 @@ function render(){
     ${scopedPerson?`<div class="own-emp-actions"><button type="button" id="empBackPerson">رجوع لحساب <span data-no-translate>${esc(scopedPerson.name)}</span></button><button type="button" id="empShowAll">كل الموظفين</button></div>`:""}
     <p class="emp-counts"><span><b class="num" dir="ltr">${active}</b> نشط</span><span><b class="num" dir="ltr">${pending}</b> بانتظار التفعيل</span><span><b class="num" dir="ltr">${list.filter(e=>e.status==="suspended").length}</b> موقوف</span></p>
     ${sqlMissing?`<p class="acct-note is-warn">تعذر تحميل بيانات الموظفين كاملة، حاول مرة أخرى بعد قليل. <button type="button" id="empRetryLoad">إعادة المحاولة</button></p>`:""}
-    ${req.length?`<section class="mr-sec"><h2>طلبات صرف بانتظار إذنك</h2>
-      ${req.map(r=>`<article class="emp-request">
+    ${focusRequest?requestDetailHtml(focusRequest):focusRequestId&&data?`<p class="acct-note is-warn">لم يعد هذا الطلب موجودًا أو لا يخص حسابك.</p>`:""}
+    ${req.filter(r=>!focusRequest||String(r.id)!==String(focusRequest.id)).length?`<section class="mr-sec"><h2>طلبات صرف بانتظار إذنك</h2>
+      ${req.filter(r=>!focusRequest||String(r.id)!==String(focusRequest.id)).map(r=>`<article class="emp-request">
         <div>${r.employee_name||r.employee_email?`<strong data-no-translate>${esc(r.employee_name||r.employee_email)}</strong>`:"<strong>موظف</strong>"}
         <small>يطلب صرف <b class="num" dir="ltr">${money(r.amount_minor)}</b> جنيه من <span data-no-translate>${esc(r.person_name||"")}</span>${r.category_name?` · بند <span data-no-translate>${esc(r.category_name)}</span>`:""}</small>
         ${r.description?`<small data-no-translate>${esc(r.description)}</small>`:""}
@@ -264,7 +291,7 @@ function render(){
   document.querySelectorAll("[data-emp-open]").forEach(b=>b.onclick=()=>openEmployee(b.dataset.empOpen));
   document.querySelectorAll("[data-emp-delete]").forEach(b=>b.onclick=()=>deleteEmployee(b.dataset.empDelete));
   document.querySelectorAll("[data-req-approve]").forEach(b=>b.onclick=()=>decide(b.dataset.reqApprove,true));
-  document.querySelectorAll("[data-req-reject]").forEach(b=>b.onclick=()=>decide(b.dataset.reqReject,false));hydrateOwnerPhotos(A.$("content"));
+  document.querySelectorAll("[data-req-reject]").forEach(b=>b.onclick=()=>decide(b.dataset.reqReject,false));hydrateOwnerPhotos(A.$("content"));const focusEl=document.getElementById("empRequestDetail");if(focusEl)setTimeout(()=>focusEl.scrollIntoView({block:"start"}),60);
 }
 function empCard(e){
   const gs=grantsOf(e.id);
